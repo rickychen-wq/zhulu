@@ -79,7 +79,41 @@ ZL.GENERALS = [
   { id: 'dingfeng', name: '丁奉', title: '雪中奮短兵', fac: 'wu', star: 3, troop: 'arc', img: 'dingfeng', own: false,
     st: { 武力: 78, 智力: 66, 統率: 76, 速度: 68, 政治: 50 }, skill: { name: '短兵', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: [] },
   { id: 'huaxiong', name: '華雄', title: '西涼猛將', fac: 'qun', star: 3, troop: 'cav', img: 'huaxiong', own: true, lv: 11,
-    st: { 武力: 86, 智力: 30, 統率: 70, 速度: 72, 政治: 18 }, skill: { name: '猛攻', type: '被動', text: '普通攻擊傷害提高 15%。' }, bond: [] }
+    st: { 武力: 86, 智力: 30, 統率: 70, 速度: 72, 政治: 18 }, skill: { name: '猛攻', type: '被動', text: '普通攻擊傷害提高 15%。' }, bond: [] },
+  { id: 'sunce', name: '孫策', title: '小霸王', fac: 'wu', star: 5, troop: 'cav', img: 'sunce', own: false,
+    st: { 武力: 95, 智力: 70, 統率: 92, 速度: 90, 政治: 72 }, skill: { name: '霸王之怒', type: '主動 · 35%', text: '對敵軍全體造成傷害率 120% 的攻擊，自身傷害提高 10%。' }, bond: ["江東雙璧：周瑜"] },
+  { id: 'machao', name: '馬超', title: '錦馬超', fac: 'shu', star: 5, troop: 'cav', img: 'machao', own: false,
+    st: { 武力: 97, 智力: 44, 統率: 86, 速度: 92, 政治: 30 }, skill: { name: '西涼鐵騎', type: '主動 · 40%', text: '對敵軍單體連續突擊 2 次（傷害率 140%、160%）。' }, bond: [] },
+  { id: 'guojia', name: '郭嘉', title: '鬼才', fac: 'wei', star: 5, troop: 'arc', img: 'guojia', own: false,
+    st: { 武力: 18, 智力: 98, 統率: 80, 速度: 74, 政治: 84 }, skill: { name: '十勝十敗', type: '主動 · 40%', text: '對敵軍全體造成智力 85% 的計策傷害，並使 1 名敵人混亂 1 回合。' }, bond: ["魏之霸業：曹操"] },
+  { id: 'dianwei', name: '典韋', title: '古之惡來', fac: 'wei', star: 4, troop: 'inf', img: 'dianwei', own: false,
+    st: { 武力: 95, 智力: 35, 統率: 80, 速度: 62, 政治: 20 }, skill: { name: '古之惡來', type: '被動', text: '受到攻擊時，有 40% 機率立刻反擊（傷害率 130%）。' }, bond: ["虎衛：許褚"] },
+  { id: 'xuchu', name: '許褚', title: '虎痴', fac: 'wei', star: 4, troop: 'inf', img: 'xuchu', own: false,
+    st: { 武力: 96, 智力: 30, 統率: 78, 速度: 64, 政治: 18 }, skill: { name: '裸衣鬥', type: '主動 · 35%', text: '對敵軍單體造成傷害率 190% 的猛擊。' }, bond: ["虎衛：典韋"] },
+  { id: 'weiyan', name: '魏延', title: '子午奇謀', fac: 'shu', star: 4, troop: 'inf', img: 'weiyan', own: false,
+    st: { 武力: 92, 智力: 64, 統率: 84, 速度: 76, 政治: 40 }, skill: { name: '子午谷', type: '主動 · 40%', text: '對敵軍單體造成傷害率 170% 的奇襲。' }, bond: [] },
+  { id: 'jiangwei', name: '姜維', title: '麒麟兒', fac: 'shu', star: 4, troop: 'cav', img: 'jiangwei', own: false,
+    st: { 武力: 88, 智力: 88, 統率: 90, 速度: 80, 政治: 66 }, skill: { name: '九伐中原', type: '主動 · 35%', text: '對敵軍單體造成智力 160% 的計策傷害。' }, bond: ["臥龍傳人：諸葛亮"] },
+  { id: 'luxun', name: '陸遜', title: '書生都督', fac: 'wu', star: 4, troop: 'arc', img: 'luxun', own: false,
+    st: { 武力: 64, 智力: 95, 統率: 90, 速度: 78, 政治: 86 }, skill: { name: '火燒連營', type: '主動 · 35%', text: '對敵軍全體造成智力 80% 的計策傷害並灼燒 2 回合。' }, bond: ["江東都督：呂蒙"] },
+  { id: 'lumeng', name: '呂蒙', title: '吳下阿蒙', fac: 'wu', star: 4, troop: 'inf', img: 'lumeng', own: false,
+    st: { 武力: 84, 智力: 86, 統率: 88, 速度: 74, 政治: 70 }, skill: { name: '白衣渡江', type: '追擊', text: '普通攻擊後，有 40% 機率再攻擊一個隨機目標（傷害率 120%）。' }, bond: ["江東都督：陸遜"] },
+  { id: 'dongzhuo', name: '董卓', title: '魔王', fac: 'qun', star: 4, troop: 'cav', img: 'dongzhuo', own: false,
+    st: { 武力: 86, 智力: 70, 統率: 82, 速度: 58, 政治: 30 }, skill: { name: '暴虐', type: '被動', text: '自身造成的傷害提高 15%。' }, bond: [] },
+  { id: 'xuhuang', name: '徐晃', title: '周亞夫之風', fac: 'wei', star: 3, troop: 'inf', img: 'xuhuang', own: false,
+    st: { 武力: 84, 智力: 58, 統率: 80, 速度: 66, 政治: 48 }, skill: { name: '斷糧', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: [] },
+  { id: 'pangde', name: '龐德', title: '抬櫬死戰', fac: 'wei', star: 3, troop: 'cav', img: 'pangde', own: false,
+    st: { 武力: 87, 智力: 50, 統率: 74, 速度: 72, 政治: 36 }, skill: { name: '抬櫬決死', type: '被動', text: '自身造成的傷害提高 12%。' }, bond: [] },
+  { id: 'madai', name: '馬岱', title: '忠勇西涼', fac: 'shu', star: 3, troop: 'cav', img: 'madai', own: false,
+    st: { 武力: 80, 智力: 60, 統率: 72, 速度: 78, 政治: 44 }, skill: { name: '斬魏延', type: '追擊', text: '普通攻擊後，有 30% 機率再攻擊一次。' }, bond: [] },
+  { id: 'guanping', name: '關平', title: '虎子', fac: 'shu', star: 3, troop: 'inf', img: 'guanping', own: false,
+    st: { 武力: 82, 智力: 62, 統率: 74, 速度: 70, 政治: 52 }, skill: { name: '父子同心', type: '主動 · 40%', text: '對敵軍單體造成傷害率 140% 的攻擊。' }, bond: ["父子：關羽"] },
+  { id: 'huanggai', name: '黃蓋', title: '苦肉忠臣', fac: 'wu', star: 3, troop: 'inf', img: 'huanggai', own: false,
+    st: { 武力: 80, 智力: 68, 統率: 76, 速度: 60, 政治: 56 }, skill: { name: '苦肉計', type: '主動 · 35%', text: '對敵軍全體造成智力 60% 的計策傷害並灼燒 2 回合。' }, bond: [] },
+  { id: 'chengpu', name: '程普', title: '江表老將', fac: 'wu', star: 3, troop: 'cav', img: 'chengpu', own: false,
+    st: { 武力: 78, 智力: 70, 統率: 82, 速度: 64, 政治: 66 }, skill: { name: '老成持重', type: '指揮', text: '戰鬥前 3 回合，我軍全體受到的傷害降低 12%。' }, bond: [] },
+  { id: 'yanliang', name: '顏良', title: '河北名將', fac: 'qun', star: 3, troop: 'cav', img: 'yanliang', own: false,
+    st: { 武力: 90, 智力: 40, 統率: 74, 速度: 70, 政治: 30 }, skill: { name: '河北槍王', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: [] }
 ];
 
 ZL.PLAYER = {
@@ -116,11 +150,16 @@ ZL.BONDS = [
   { name: '三顧茅廬', need: ['liubei', 'zhugeliang'], eff: '智力 +12%' },
   { name: '五子良將', need: ['zhangliao', 'yujin', 'yuejin'], eff: '統率 +10%' },
   { name: '魏之霸業', need: ['caocao', 'simayi'], eff: '傷害 +8%' },
-  { name: '吳國君臣', need: ['sunquan', 'zhouyu'], eff: '速度 +10' }
+  { name: '吳國君臣', need: ['sunquan', 'zhouyu'], eff: '速度 +10' },
+  { name: '江東雙璧', need: ['sunce', 'zhouyu'], eff: '傷害 +10%' },
+  { name: '虎衛', need: ['dianwei', 'xuchu'], eff: '統率 +12%' },
+  { name: '江東都督', need: ['luxun', 'lumeng'], eff: '智力 +12%' },
+  { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], eff: '智力 +10%' },
+  { name: '父子', need: ['guanyu', 'guanping'], eff: '全屬性 +8%' }
 ];
 ZL.RIMG = { 糧: 'res-grain', 木: 'res-wood', 鐵: 'res-iron', 石: 'res-stone' };
 ZL.ri = (k, cls) => `<img class="rimg ${cls || ''}" src="assets/ui/${ZL.RIMG[k]}.webp" alt="${k}">`;
 ZL.RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };
 
 /* 立繪臉部位置（x, y, 臉寬，皆為比例），用來對齊卡片、詳情與招募演出 */
-ZL.FOCUS = {"guanyu": [0.61, 0.278, 0.152], "zhugeliang": [0.571, 0.136, 0.189], "liubei": [0.533, 0.142, 0.21], "caocao": [0.582, 0.161, 0.208], "simayi": [0.518, 0.216, 0.247], "sunquan": [0.546, 0.151, 0.225], "zhouyu": [0.496, 0.144, 0.227], "lubu": [0.458, 0.224, 0.219], "zhangliao": [0.465, 0.294, 0.18], "zhaoyun": [0.562, 0.214, 0.184], "ganning": [0.488, 0.188, 0.137], "diaochan": [0.609, 0.22, 0.24], "xiahoudun": [0.545, 0.235, 0.212], "zhangfei": [0.556, 0.316, 0.19], "taishici": [0.51, 0.174, 0.212], "huangzhong": [0.372, 0.25, 0.211], "yuejin": [0.521, 0.261, 0.219], "liaohua": [0.616, 0.172, 0.19], "lingtong": [0.505, 0.234, 0.161], "zhangjiao": [0.567, 0.22, 0.155], "yujin": [0.547, 0.179, 0.208], "zhoucang": [0.56, 0.17, 0.17], "dingfeng": [0.653, 0.189, 0.199], "huaxiong": [0.57, 0.18, 0.2]};
+ZL.FOCUS = {"guanyu": [0.61, 0.278, 0.152], "zhugeliang": [0.571, 0.136, 0.189], "liubei": [0.533, 0.142, 0.21], "caocao": [0.582, 0.161, 0.208], "simayi": [0.518, 0.216, 0.247], "sunquan": [0.546, 0.151, 0.225], "zhouyu": [0.496, 0.144, 0.227], "lubu": [0.458, 0.224, 0.219], "zhangliao": [0.465, 0.294, 0.18], "zhaoyun": [0.562, 0.214, 0.184], "ganning": [0.488, 0.188, 0.137], "diaochan": [0.609, 0.22, 0.24], "xiahoudun": [0.545, 0.235, 0.212], "zhangfei": [0.556, 0.316, 0.19], "taishici": [0.51, 0.174, 0.212], "huangzhong": [0.372, 0.25, 0.211], "yuejin": [0.521, 0.261, 0.219], "liaohua": [0.616, 0.172, 0.19], "lingtong": [0.505, 0.234, 0.161], "zhangjiao": [0.567, 0.22, 0.155], "yujin": [0.547, 0.179, 0.208], "zhoucang": [0.56, 0.17, 0.17], "dingfeng": [0.653, 0.189, 0.199], "huaxiong": [0.57, 0.18, 0.2], "sunce": [0.583, 0.21, 0.15], "machao": [0.52, 0.278, 0.156], "guojia": [0.58, 0.203, 0.199], "dianwei": [0.479, 0.274, 0.171], "xuchu": [0.538, 0.204, 0.154], "weiyan": [0.468, 0.196, 0.165], "jiangwei": [0.549, 0.249, 0.164], "luxun": [0.57, 0.185, 0.18], "lumeng": [0.57, 0.163, 0.199], "dongzhuo": [0.585, 0.151, 0.142], "xuhuang": [0.624, 0.224, 0.181], "pangde": [0.5, 0.289, 0.18], "madai": [0.632, 0.2, 0.189], "guanping": [0.607, 0.191, 0.163], "huanggai": [0.581, 0.185, 0.201], "chengpu": [0.542, 0.28, 0.171], "yanliang": [0.632, 0.224, 0.14]};

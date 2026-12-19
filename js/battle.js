@@ -10,7 +10,9 @@
   const SL = { guanyu: 'jade', liubei: 'jade', liaohua: 'jade', zhoucang: 'jade', zhaoyun: 'azure', zhugeliang: 'azure', huangzhong: 'gold', zhangfei: 'crimson',
     caocao: 'violet', simayi: 'violet', zhangliao: 'azure', xiahoudun: 'crimson', yuejin: 'azure', yujin: 'azure',
     sunquan: 'crimson', zhouyu: 'crimson', ganning: 'crimson', taishici: 'gold', lingtong: 'crimson', dingfeng: 'crimson',
-    lubu: 'gold', diaochan: 'violet', zhangjiao: 'violet', huaxiong: 'black' };
+    lubu: 'gold', diaochan: 'violet', zhangjiao: 'violet', huaxiong: 'black',
+    sunce: 'gold', machao: 'azure', guojia: 'violet', dianwei: 'black', xuchu: 'crimson', weiyan: 'crimson', jiangwei: 'jade', luxun: 'crimson', lumeng: 'crimson', dongzhuo: 'black',
+    xuhuang: 'azure', pangde: 'black', madai: 'azure', guanping: 'jade', huanggai: 'crimson', chengpu: 'gold', yanliang: 'gold' };
   const SLRGB = { black: '255,90,60', gold: '255,214,120', jade: '120,255,170', crimson: '255,120,80', azure: '150,210,255', violet: '200,150,255' };
   const slOf = u => SL[u.id] || (R.GEN[u.id] ? ({ shu: 'jade', wei: 'azure', wu: 'crimson', qun: 'violet' })[R.GEN[u.id].f] : 'black');
   let root = null, run = 0, sp = (ZL.SET && ZL.SET.bspeed) || 1.6, units = [[], []], rep = null;

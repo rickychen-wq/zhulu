@@ -712,3 +712,8 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #legend.min > :not(.hd){display:none!important}
 #legend.min #lgTog .mini{display:flex}
 #legend.min #lgTog em{transform:rotate(-90deg)}
+/* 招募演出：不用 filter（Safari 會把光暈裁成方框、在頂端留下一條線），改用漸層光 */
+#gacha .seal{filter:none!important;overflow:visible}
+#gacha .seal::before{content:'';position:absolute;left:50%;top:46%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(closest-side,var(--bc),transparent 72%);opacity:.55;pointer-events:none;z-index:-1}
+#gacha .seal img{position:relative}
+#gacha .beam{filter:none!important;top:0;height:100%;background:linear-gradient(90deg,transparent,var(--bc) 35%,rgba(255,255,255,.85) 50%,var(--bc) 65%,transparent);-webkit-mask:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(transparent,#000 22%,#000 78%,transparent)}

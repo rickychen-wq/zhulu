@@ -150,14 +150,36 @@
     yujin: { n: '于禁', s: 3, f: 'wei', tp: 'inf', st: [76, 64, 80, 58], k: { t: 'pas', guard: 0.15, self: true, name: '嚴整' } },
     zhoucang: { n: '周倉', s: 3, f: 'shu', tp: 'inf', st: [81, 38, 66, 70], k: { t: 'pas', protect: 0.3, name: '護主' } },
     dingfeng: { n: '丁奉', s: 3, f: 'wu', tp: 'arc', st: [78, 66, 76, 68], k: { t: 'act', rate: 0.4, hits: [1.5], name: '短兵' } },
-    huaxiong: { n: '華雄', s: 3, f: 'qun', tp: 'cav', st: [86, 30, 70, 72], k: { t: 'pas', buff: 0.15, self: true, name: '猛攻' } }
+    huaxiong: { n: '華雄', s: 3, f: 'qun', tp: 'cav', st: [86, 30, 70, 72], k: { t: 'pas', buff: 0.15, self: true, name: '猛攻' } },
+    sunce: { n: '孫策', s: 5, f: 'wu', tp: 'cav', st: [95, 70, 92, 90], k: { t: 'act', rate: 0.35, aoe: true, hits: [1.2], name: '霸王之怒' } },
+    machao: { n: '馬超', s: 5, f: 'shu', tp: 'cav', st: [97, 44, 86, 92], k: { t: 'act', rate: 0.4, hits: [1.4, 1.6], name: '西涼鐵騎' } },
+    guojia: { n: '郭嘉', s: 5, f: 'wei', tp: 'arc', st: [18, 98, 80, 74], k: { t: 'act', rate: 0.4, aoe: true, int: true, hits: [0.85], stun: 1, name: '十勝十敗' } },
+    dianwei: { n: '典韋', s: 4, f: 'wei', tp: 'inf', st: [95, 35, 80, 62], k: { t: 'counter', rate: 0.4, m: 1.3, name: '古之惡來' } },
+    xuchu: { n: '許褚', s: 4, f: 'wei', tp: 'inf', st: [96, 30, 78, 64], k: { t: 'act', rate: 0.35, hits: [1.9], name: '裸衣鬥' } },
+    weiyan: { n: '魏延', s: 4, f: 'shu', tp: 'inf', st: [92, 64, 84, 76], k: { t: 'act', rate: 0.4, hits: [1.7], name: '子午谷' } },
+    jiangwei: { n: '姜維', s: 4, f: 'shu', tp: 'cav', st: [88, 88, 90, 80], k: { t: 'act', rate: 0.35, int: true, hits: [1.6], name: '九伐中原' } },
+    luxun: { n: '陸遜', s: 4, f: 'wu', tp: 'arc', st: [64, 95, 90, 78], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.8], dot: 0.5, dur: 2, name: '火燒連營' } },
+    lumeng: { n: '呂蒙', s: 4, f: 'wu', tp: 'inf', st: [84, 86, 88, 74], k: { t: 'chase', rate: 0.4, m: 1.2, name: '白衣渡江' } },
+    dongzhuo: { n: '董卓', s: 4, f: 'qun', tp: 'cav', st: [86, 70, 82, 58], k: { t: 'pas', buff: 0.15, self: true, name: '暴虐' } },
+    xuhuang: { n: '徐晃', s: 3, f: 'wei', tp: 'inf', st: [84, 58, 80, 66], k: { t: 'act', rate: 0.4, hits: [1.5], name: '斷糧' } },
+    pangde: { n: '龐德', s: 3, f: 'wei', tp: 'cav', st: [87, 50, 74, 72], k: { t: 'pas', buff: 0.12, self: true, name: '抬櫬決死' } },
+    madai: { n: '馬岱', s: 3, f: 'shu', tp: 'cav', st: [80, 60, 72, 78], k: { t: 'chase', rate: 0.3, m: 1.0, name: '斬魏延' } },
+    guanping: { n: '關平', s: 3, f: 'shu', tp: 'inf', st: [82, 62, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.4], name: '父子同心' } },
+    huanggai: { n: '黃蓋', s: 3, f: 'wu', tp: 'inf', st: [80, 68, 76, 60], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.6], dot: 0.4, dur: 2, name: '苦肉計' } },
+    chengpu: { n: '程普', s: 3, f: 'wu', tp: 'cav', st: [78, 70, 82, 64], k: { t: 'cmd', guard: 0.12, rounds: 3, name: '老成持重' } },
+    yanliang: { n: '顏良', s: 3, f: 'qun', tp: 'cav', st: [90, 40, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北槍王' } }
   };
   R.BONDS = [
     { name: '桃園結義', need: ['liubei', 'guanyu', 'zhangfei'], all: 0.1 },
     { name: '三顧茅廬', need: ['liubei', 'zhugeliang'], int: 0.12 },
     { name: '五子良將', need: ['zhangliao', 'yujin', 'yuejin'], def: 0.1 },
     { name: '魏之霸業', need: ['caocao', 'simayi'], dmg: 0.08 },
-    { name: '吳國君臣', need: ['sunquan', 'zhouyu'], spd: 10 }
+    { name: '吳國君臣', need: ['sunquan', 'zhouyu'], spd: 10 },
+    { name: '江東雙璧', need: ['sunce', 'zhouyu'], dmg: 0.1 },
+    { name: '虎衛', need: ['dianwei', 'xuchu'], def: 0.12 },
+    { name: '江東都督', need: ['luxun', 'lumeng'], int: 0.12 },
+    { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], int: 0.1 },
+    { name: '父子', need: ['guanyu', 'guanping'], all: 0.08 }
   ];
   /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +5% */
   R.UP_COST = [1, 1, 2, 2, 3];
@@ -344,6 +366,9 @@
     { id: 'up1', n: '突破一位武將', need: 1, cur: p => Object.values(p.gens).some(g => g.up) ? 1 : 0, r: { coin: 500 } },
     { id: 'land10', n: '擁有 10 塊土地', need: 10, cur: p => p.land.length, r: { tokens: 5, bag: { bookL: 1 } } },
     { id: 'palace6', n: '主城府升到 Lv6', need: 6, cur: p => p.bld.palace, r: { tokens: 10, coin: 1000 } },
+    { id: 'col10', n: '收集 10 位武將', need: 10, cur: p => Object.keys(p.gens).length, r: { tokens: 5 } },
+    { id: 'col20', n: '收集 20 位武將', need: 20, cur: p => Object.keys(p.gens).length, r: { tokens: 10 } },
+    { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 2 } } },
     { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
   ];
   R.questState = p => R.QUESTS.map(q => ({ q, cur: Math.min(q.need, q.cur(p)), done: (p.quests || {})[q.id] === true }));

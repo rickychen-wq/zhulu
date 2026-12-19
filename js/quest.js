@@ -1,7 +1,7 @@
 /* 新手目標：地圖右上角的目標卡、全部目標清單、領獎 */
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net;
-  const GO = { daily1: 'shop', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map' };
+  const GO = { daily1: 'shop', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map', col10: 'rec', col20: 'rec', col30: 'rec' };
   let busy = false, sig = '';
   const rw = r => [r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tokens ? `<em><img src="assets/item/token.webp" alt="">×${r.tokens}</em>` : '']
     .concat(Object.entries(r.bag || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="">×${n}</em>`)).join('');
