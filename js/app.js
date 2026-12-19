@@ -67,6 +67,25 @@
   addEventListener('hashchange', () => go(location.hash.slice(1)));
   ZL.fit();
 
+  /* ---------- 離線收益：離開一段時間回來，告訴玩家這段時間領地產出了多少 ---------- */
+  function away() {
+    const k = 'zl-away-' + N.uid, save = () => { const v = ZL.view; if (v) try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), res: v.res })); } catch (e) {} };
+    let o = null; try { o = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    const v = ZL.view;
+    if (o && v && Date.now() - o.t > 10 * 60e3) {
+      const d = R.RES.map(r => [r, Math.round(v.res[r] - o.res[r])]).filter(x => x[1] > 0);
+      const min = Math.round((Date.now() - o.t) / 60e3), tt = min >= 60 ? `${Math.floor(min / 60)} 小時 ${min % 60} 分` : `${min} 分鐘`;
+      if (d.length) {
+        const el = document.createElement('div'); el.id = 'away'; el.className = 'glass';
+        el.innerHTML = `<b>歡迎回來，主公</b><span>離開 ${tt}，領地產出</span><div>${d.map(([r, n]) => `<em>${ZL.ri(r, 'sm')}+${fmt(n)}</em>`).join('')}</div>`;
+        $('#stage').appendChild(el); ZL.SFX.chime(3);
+        setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 5200);
+        el.onclick = () => el.remove();
+      }
+    }
+    save(); setInterval(save, 20000); addEventListener('pagehide', save);
+  }
+
   /* ---------- 啟動 ---------- */
   let gsig = '', rsig = '';
   function tick() {
@@ -91,6 +110,7 @@
     go(location.hash.slice(1) || 'map');
     setInterval(tick, 1000);
     ZL.Guide.maybe();
+    away();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { if (self === top) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 })();

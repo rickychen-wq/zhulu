@@ -84,7 +84,7 @@ exports.build = onCall(opts, guard((uid, a) => run(uid, 'build', a, {})));
 exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
-for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar', 'claimDaily']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
 /** 偵查：要讀目標格主人的資料 */
 exports.scout = onCall(opts, guard((uid, a) => db.runTransaction(async tx => {
   const now = Date.now();

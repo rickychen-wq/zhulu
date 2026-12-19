@@ -371,6 +371,22 @@
     { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 2 } } },
     { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
   ];
+  /* 每日任務：每天 00:00（台灣時間）重置 */
+  R.DQ = [
+    { id: 'd_march', n: '出征 3 次', need: 3, key: 'march', r: { coin: 150 } },
+    { id: 'd_win', n: '打贏 2 場', need: 2, key: 'win', r: { bag: { spd15: 1 } } },
+    { id: 'd_build', n: '升級建築 1 次', need: 1, key: 'build', r: { coin: 100 } },
+    { id: 'd_pull', n: '名將招募 1 次', need: 1, key: 'pull', r: { bag: { grain: 1 } } },
+    { id: 'd_refill', n: '補兵 1 次', need: 1, key: 'refill', r: { bag: { bookS: 1 } } },
+    { id: 'd_all', n: '領完上面 5 個每日任務', need: 5, key: '_got', r: { tokens: 3 } }
+  ];
+  const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
+  R.dqAdd = (p, now, key, n) => { const q = dqDay(p, now); q.c[key] = (q.c[key] || 0) + (n || 1); };
+  R.dqState = (p, now) => {
+    const q = (p.dq && p.dq.day === R.day(now)) ? p.dq : { c: {}, got: {} };
+    const got = Object.keys(q.got).filter(k => k !== 'd_all').length;
+    return R.DQ.map(d => ({ q: d, cur: Math.min(d.need, d.key === '_got' ? got : (q.c[d.key] || 0)), done: !!q.got[d.id] }));
+  };
   R.questState = p => R.QUESTS.map(q => ({ q, cur: Math.min(q.need, q.cur(p)), done: (p.quests || {})[q.id] === true }));
   R.giveReward = (p, r) => {
     if (r.coin) p.coin = (p.coin || 0) + r.coin;
@@ -442,6 +458,7 @@
     pay(p, R.bldCost(id, lv));
     const dur = Math.round(R.bldSec(id, lv) * 1000 / ctx.speed);
     p.queue.push({ id, to: lv + 1, start: ctx.now, end: ctx.now + dur });
+    R.dqAdd(p, ctx.now, 'build');
     return { end: ctx.now + dur };
   };
 
@@ -478,7 +495,7 @@
     pay(p, { 糧: c.糧, 木: c.木 });
     const cap = R.troopCap(p);
     s.g.forEach((id, j) => { if (id) s.tr[j] = cap; });
-    p.refills = (p.refills || 0) + 1;
+    p.refills = (p.refills || 0) + 1; R.dqAdd(p, ctx.now, 'refill');
     return { need: c.need };
   };
 
@@ -506,6 +523,7 @@
     ctx.live.m = ctx.live.m || {};
     ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
     s.st = 'out'; s.m = id; s.back = t2; s.ok = false;
+    R.dqAdd(p, ctx.now, 'march');
     return { id, t1, t2, grain: plan.grain };
   };
 
@@ -531,7 +549,7 @@
         ctx.map.t[k] = { o: p.uid, f: p.fac, a: p.alias };
         p.land.push(k); taken = true;
       }
-      p.wins = (p.wins || 0) + 1;
+      p.wins = (p.wins || 0) + 1; R.dqAdd(p, ctx.now, 'win');
       A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 40 * t.lv; });
       loot = R.loot(t, ctx.rnd);
       p.coin = (p.coin || 0) + loot.coin; p.bag = p.bag || {};
@@ -561,7 +579,7 @@
       out.push(id);
     }
     if (n === 10) p.first10 = false;
-    p.pulls = (p.pulls || 0) + n;
+    p.pulls = (p.pulls || 0) + n; R.dqAdd(p, ctx.now, 'pull', n);
     const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = { exp: 0, n: 1 }; return { id, dup: had }; });
     return { res, pity: p.pity, tokens: p.tokens };
   };
@@ -595,6 +613,14 @@
     pay(p, { 糧: R.SCOUT_GRAIN });
     const pw = foe.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(foe, i), foe.starve) : 0);
     return { alias: foe.alias, fac: foe.fac, land: foe.land.length, palace: foe.bld.palace, wall: foe.bld.wall, best: Math.max(0, ...pw), squads: pw.filter(Boolean).length, troops: R.troopsOf(foe), gens: Object.keys(foe.gens).length, starve: !!foe.starve, lead: (foe.squads[0] || {}).g ? foe.squads[0].g[0] : null };
+  };
+  O.claimDaily = (ctx, a) => {
+    const p = needP(ctx), st = R.dqState(p, ctx.now).find(x => x.q.id === a.id);
+    if (!st) fail('沒有這個每日任務');
+    if (st.done) fail('今天已經領過了');
+    if (st.cur < st.q.need) fail('任務還沒完成');
+    dqDay(p, ctx.now).got[st.q.id] = true; R.giveReward(p, st.q.r);
+    return { id: st.q.id, r: st.q.r };
   };
   O.claimQuest = (ctx, a) => {
     const p = needP(ctx), q = R.QUESTS.find(x => x.id === a.id);
