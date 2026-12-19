@@ -1,69 +1,70 @@
-/* 大地圖：六角格、領土、城池、行軍、拖曳縮放 */
+/* 大地圖：六角格、領土、城池、行軍、出征 */
 (function () {
-  const { $, R } = ZL;
-  const HR = 28, HW = Math.sqrt(3) * HR, RH = HR * 1.5, COLS = 31, ROWS = 24, MW = 1536, MH = 1024, Q = 1.5;
+  const { $ } = ZL, R = window.ZLR, N = ZL.Net;
+  const HR = 28, HW = Math.sqrt(3) * HR, RH = HR * 1.5, COLS = R.COLS, ROWS = R.ROWS, MW = 1536, MH = 1024, Q = 1.5;
   const cv = $('#mapcv'), cx = cv.getContext('2d');
   const img = new Image(); img.src = 'assets/map.webp';
   const center = (c, r) => [HW * (c + 0.5 * (r & 1)) + HW / 2, r * RH + HR + 6];
-  const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) ^ 0x5bd1e995; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  // 六角格距離（odd-r 轉 cube）
-  const cube = (c, r) => { const x = c - (r - (r & 1)) / 2; return [x, r, -x - r]; };
-  const hd = (a, b) => { const p = cube(...a), q = cube(...b); return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])); };
-  const TERR = ['平原', '平原', '農田', '森林', '丘陵', '山地', '河岸'];
+  const hd = R.hd, key = R.key;
+  const NUM = '一二三四五';
+  const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  ZL.fmtT = fmtT;
 
-  /* ---------- 建立格子資料 ---------- */
+  /* ---------- 格子 ---------- */
   const cells = [], byKey = {};
-  const luo = ZL.CITIES[0];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const d = hd([c, r], [luo.c, luo.r]), n = hash(c, r);
-    const lv = Math.max(1, Math.min(9, Math.round(9 - d * 0.55 + (n - 0.5) * 2)));
-    let fac = null, best = 99;
-    for (const [f, cap] of Object.entries(ZL.CAPITALS)) {
-      const dd = hd([c, r], cap) + (hash(c + 7, r + 3) - 0.5) * 2.4, rad = f === 'wei' ? 6.6 : 5.6;
-      if (dd < rad && dd < best) { best = dd; fac = f; }
-    }
-    const city = ZL.CITIES.find(k => k.c === c && k.r === r) || null;
-    if (city) fac = city.fac;
-    const cell = { c, r, lv: city ? Math.max(lv, 5 + city.lv) : lv, fac, city, terr: TERR[Math.floor(hash(c + 3, r + 11) * TERR.length)], mine: false };
-    cells.push(cell); byKey[c + ',' + r] = cell;
+    const t = R.tile(c, r); t.zone = R.zone(c, r); t.k = key(c, r);
+    cells.push(t); byKey[t.k] = t;
   }
-  const home = ZL.PLAYER.home;
-  cells.forEach(k => { if (hd([k.c, k.r], home) <= 2 && (k.fac === 'shu' || !k.fac)) { k.fac = 'shu'; k.mine = true; } });
-  byKey[home.join(',')].homeCity = true;
-  const count = f => cells.filter(k => k.fac === f).length;
-  $('#lgWei').textContent = count('wei'); $('#lgShu').textContent = count('shu'); $('#lgWu').textContent = count('wu'); $('#lgNone').textContent = count(null);
+  const own = k => (N.map.t || {})[k] || null;
+  const me = () => ZL.view;
+  const isMine = k => { const o = own(k); return o && o.o === N.uid; };
+  const frontier = () => {
+    const v = me(); if (!v) return new Set();
+    const mine = new Set(v.land.concat([key(...v.home)])), out = new Set();
+    mine.forEach(k => R.nbrs(...R.unkey(k)).forEach(([x, y]) => { const kk = key(x, y), o = own(kk); if (!mine.has(kk) && !(o && o.f === v.fac)) out.add(kk); }));
+    return out;
+  };
 
-  /* ---------- 靜態底圖（只畫一次） ---------- */
+  /* ---------- 靜態底圖：地形、勢力、國界（地圖有變化才重畫） ---------- */
   const base = document.createElement('canvas'); base.width = MW * Q; base.height = MH * Q;
   const b = base.getContext('2d'); b.scale(Q, Q);
   const hexPath = (g, x, y, rr = HR) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); g[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); };
   const NB = r => (r & 1) ? [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]] : [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
+  let ready = false;
   function drawBase() {
     b.drawImage(img, 0, 0, MW, MH);
-    b.fillStyle = 'rgba(6,7,11,.28)'; b.fillRect(0, 0, MW, MH);
+    b.fillStyle = 'rgba(6,7,11,.3)'; b.fillRect(0, 0, MW, MH);
     for (const k of cells) {
-      const [x, y] = center(k.c, k.r);
+      const [x, y] = center(k.c, k.r), o = own(k.k);
       hexPath(b, x, y, HR - 0.5);
-      if (k.fac) { b.fillStyle = `rgba(${ZL.FACTIONS[k.fac].rgb},${k.mine ? 0.34 : 0.22})`; b.fill(); }
+      if (o) { b.fillStyle = `rgba(${ZL.FACTIONS[o.f].rgb},${o.o === N.uid ? 0.4 : 0.27})`; b.fill(); }
+      else if (k.zone) { b.fillStyle = `rgba(${ZL.FACTIONS[k.zone].rgb},.07)`; b.fill(); }
       b.strokeStyle = 'rgba(255,240,200,.07)'; b.lineWidth = 1; b.stroke();
     }
-    // 國界：相鄰不同陣營的邊
+    // 國界：有主的格子跟不同陣營（或無主）相鄰的邊
     b.lineCap = 'round';
     for (const pass of [[7, 0.18], [2.2, 0.9]]) for (const k of cells) {
-      if (!k.fac) continue;
+      const o = own(k.k); if (!o) continue;
       const [x, y] = center(k.c, k.r), nb = NB(k.r);
       for (let i = 0; i < 6; i++) {
-        const o = byKey[(k.c + nb[i][0]) + ',' + (k.r + nb[i][1])];
-        if (o && o.fac === k.fac) continue;
-        const a0 = Math.PI / 180 * (60 * i - 30 + 60 * 0) , ang = [0, -60, -120, 180, 120, 60][i];
-        const p1 = Math.PI / 180 * (ang - 30), p2 = Math.PI / 180 * (ang + 30);
-        b.strokeStyle = `rgba(${ZL.FACTIONS[k.fac].rgb},${pass[1]})`; b.lineWidth = pass[0];
+        const n = own(key(k.c + nb[i][0], k.r + nb[i][1]));
+        if (n && n.f === o.f) continue;
+        const ang = [0, -60, -120, 180, 120, 60][i], p1 = Math.PI / 180 * (ang - 30), p2 = Math.PI / 180 * (ang + 30);
+        b.strokeStyle = `rgba(${ZL.FACTIONS[o.f].rgb},${pass[1]})`; b.lineWidth = pass[0];
         b.beginPath(); b.moveTo(x + (HR - 2) * Math.cos(p1), y + (HR - 2) * Math.sin(p1)); b.lineTo(x + (HR - 2) * Math.cos(p2), y + (HR - 2) * Math.sin(p2)); b.stroke();
       }
     }
-    // 自己的領地：金色內框
-    for (const k of cells) if (k.mine) { const [x, y] = center(k.c, k.r); hexPath(b, x, y, HR - 4); b.strokeStyle = 'rgba(255,214,140,.55)'; b.lineWidth = 1.4; b.stroke(); }
+    for (const k of cells) if (isMine(k.k)) { const [x, y] = center(k.c, k.r); hexPath(b, x, y, HR - 4); b.strokeStyle = 'rgba(255,214,140,.6)'; b.lineWidth = 1.4; b.stroke(); }
+    legend();
   }
+  function legend() {
+    const n = { wei: 0, shu: 0, wu: 0 }; let tot = 0;
+    Object.values(N.map.t || {}).forEach(o => { n[o.f]++; tot++; });
+    $('#lgWei').textContent = n.wei; $('#lgShu').textContent = n.shu; $('#lgWu').textContent = n.wu; $('#lgNone').textContent = cells.length - tot;
+  }
+  let fr = new Set();
+  function mapChanged() { fr = frontier(); if (ready) drawBase(); }
 
   /* ---------- 攝影機 ---------- */
   const cam = { x: 0, y: 0, z: 1 };
@@ -77,17 +78,15 @@
     W = v.VW; H = v.VH; k = v.k;
     Object.assign(cv.style, { left: -v.OX + 'px', top: -v.OY + 'px', width: W + 'px', height: H + 'px' });
     cv.width = Math.round(W * k); cv.height = Math.round(H * k);
-    minZ = Math.max(W / MW, H / MH);
-    if (!cam.init) { const [hx, hy] = center(...home); cam.x = hx + 120; cam.y = hy - 120; cam.z = Math.max(minZ, 1.25); cam.init = true; }
-    clampCam();
+    minZ = Math.max(W / MW, H / MH); clampCam();
   });
+  function lookAt(c, r, z) { const [x, y] = center(c, r); cam.x = x + 120 / (z || cam.z); cam.y = y - 60 / (z || cam.z); if (z) cam.z = z; clampCam(); }
   const toWorld = (sx, sy) => [cam.x + (sx - W / 2) / cam.z, cam.y + (sy - H / 2) / cam.z];
-  const toScreen = (wx, wy) => [(wx - cam.x) * cam.z + W / 2, (wy - cam.y) * cam.z + H / 2];
   function pick(wx, wy) {
     let best = null, bd = 1e9;
     const r = Math.round((wy - HR - 6) / RH);
     for (let rr = r - 1; rr <= r + 1; rr++) for (let c = 0; c < COLS; c++) {
-      const kk = byKey[c + ',' + rr]; if (!kk) continue;
+      const kk = byKey[key(c, rr)]; if (!kk) continue;
       const [x, y] = center(c, rr), d = (x - wx) ** 2 + (y - wy) ** 2; if (d < bd) { bd = d; best = kk; }
     }
     return bd < HR * HR * 1.1 ? best : null;
@@ -124,68 +123,161 @@
 
   /* ---------- 格子資訊卡 ---------- */
   let sel = null;
+  const tName = t => t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
+  function why(t) {
+    const v = me(), o = own(t.k);
+    if (!v) return '';
+    if (o && o.o === N.uid) return o.h ? '這是你的主城' : '這是你的領地';
+    if (o && o.f === v.fac) return '同國盟友的土地';
+    if (o && o.h) return '敵方主城要等攻城戰開放';
+    if (t.city && !R.siegeOpen(Date.now(), N.season())) return '城池只能在攻城時段進攻（週三、週六 21:00）';
+    if (!fr.has(t.k)) return '只能進攻和你領地相鄰的格子';
+    if (v.land.length >= R.landMax(v)) return `土地已達上限 ${R.landMax(v)} 格，先升級主城府`;
+    return '';
+  }
   function select(kk) {
-    sel = kk; if (!kk) { $('#tile').classList.remove('on'); return; }
+    sel = kk; closeDlg();
+    if (!kk) { $('#tile').classList.remove('on'); return; }
     ZL.SFX.tap();
-    const f = kk.fac ? ZL.FACTIONS[kk.fac] : null, dist = hd([kk.c, kk.r], home);
-    const owner = kk.homeCity ? '你的主城' : kk.mine ? '你的領地' : kk.city && kk.city.lv === 3 ? '無人佔領（賽季勝利條件）' : f ? `${f.full} · 化名玩家` : '無主之地';
-    $('#tName').textContent = kk.city ? kk.city.name : kk.homeCity ? '主城 · 赤壁孤狼' : `${kk.terr} Lv${kk.lv}`;
-    $('#tSub').textContent = kk.city ? ['', '縣城', '郡城', '天下之中'][kk.city.lv] + ` · Lv${kk.lv}` : `座標 (${kk.c}, ${kk.r})`;
-    const prod = 100 + kk.lv * 140, guard = kk.lv * 1150;
+    const v = me(), o = own(kk.k), f = o ? ZL.FACTIONS[o.f] : null, dist = v ? hd([kk.c, kk.r], v.home) : 0;
+    let owner = '無主之地';
+    if (o) owner = o.o === N.uid ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${o.a}${o.h ? '（主城）' : ''}`;
+    else if (kk.city && kk.city.lv === 3) owner = '無人佔領 · 賽季勝利條件';
+    $('#tName').textContent = o && o.h ? `${o.a} 的主城` : tName(kk);
+    $('#tSub').textContent = (kk.city ? ['', '縣城', '郡城', '天下之中'][kk.city.lv] + ` · Lv${kk.lv} · ` : '') + `座標 (${kk.c}, ${kk.r})`;
+    const tp = R.tileProd(kk), npc = R.npcUnits(kk.lv, !!kk.city), gp = R.power(npc);
     $('#tDl').innerHTML = [
       ['擁有者', `<span style="color:${f ? f.color : '#c9c1ad'}">${owner}</span>`],
-      ['每小時產量', `${ZL.fmt(prod)}`], ['守軍', kk.mine ? '—' : ZL.fmt(guard)],
-      ['距離主城', `${dist} 格 · 行軍約 ${dist} 分鐘`]
-    ].map(([a, v]) => `<dt>${a}</dt><dd>${v}</dd>`).join('');
-    $('#tGo').disabled = kk.mine; $('#tGo').textContent = kk.city && kk.city.lv >= 2 ? '攻城（攻城時段）' : '出征';
+      ['佔領後產出', `<span style="color:${ZL.RCOL[tp.res]}">${tp.res}</span> +${ZL.fmt(tp.n)}／時`],
+      ['守軍', o && o.o === N.uid ? '—' : `3 隊 · ${ZL.fmt(npc.reduce((a, u) => a + u.troops, 0))} 兵`],
+      ['守軍戰力', o && o.o === N.uid ? '—' : ZL.fmt(gp)],
+      ['距離主城', `${dist} 格`]
+    ].map(([a, x]) => `<dt>${a}</dt><dd>${x}</dd>`).join('');
+    const w = why(kk);
+    $('#tGo').disabled = !!w; $('#tGo').textContent = kk.city ? '攻城' : '出征';
+    $('#tWhy').textContent = w;
     $('#tile').classList.add('on');
   }
   $('#tileX').onclick = () => select(null);
-  $('#tGo').onclick = () => ZL.toast('示範版：出征功能在核心玩法階段開放');
-  $('#tSpy').onclick = () => ZL.toast('示範版：偵查需要先蓋密探所');
+  $('#tGo').onclick = () => { if (sel) openDlg(sel); };
+  $('#tSpy').onclick = () => ZL.toast(ZL.view && ZL.view.bld.spy ? '偵查功能下一版開放' : '要先蓋密探所才能偵查');
 
-  /* ---------- 行軍（示範） ---------- */
-  const mFrom = center(...home), mTo = center(12, 14);
-  let mT = 0.4; const mDur = 220; // 秒
+  /* ---------- 出征視窗 ---------- */
+  let dlgT = null, dlgSq = -1;
+  function closeDlg() { $('#mdlg').classList.remove('on'); dlgT = null; }
+  function openDlg(t) {
+    dlgT = t; const v = me();
+    const ok = v.squads.map((s, i) => i < R.squadSlots(v) && s.st === 'home' && s.g[0] && s.tr.reduce((a, b2) => a + b2, 0) >= 100);
+    if (!ok[dlgSq]) dlgSq = ok.indexOf(true);
+    $('#tile').classList.remove('on');
+    renderDlg(); $('#mdlg').classList.add('on'); ZL.SFX.whoosh(0.3);
+  }
+  function renderDlg() {
+    const t = dlgT, v = me(); if (!t || !v) return;
+    const slots = R.squadSlots(v), npc = R.npcUnits(t.lv, !!t.city), gp = R.power(npc);
+    const rows = v.squads.slice(0, Math.min(5, slots + 1)).map((s, i) => {
+      const lead = s.g[0] ? ZL.GENERALS.find(g => g.id === s.g[0]) : null, tr = s.tr.reduce((a, b2) => a + b2, 0);
+      let st = '', dis = false;
+      if (i >= slots) { st = `校場 Lv${i + 1} 解鎖`; dis = true; }
+      else if (!lead) { st = '尚未編成'; dis = true; }
+      else if (s.st !== 'home') { st = '出征中'; dis = true; }
+      else if (tr < 100) { st = '兵力不足'; dis = true; }
+      else st = `兵力 ${ZL.fmt(tr)}`;
+      return `<button class="sq${i === dlgSq ? ' on' : ''}" data-i="${i}" ${dis ? 'disabled' : ''}>${lead ? `<img src="assets/card/${lead.img}.webp" alt="">` : '<span class="em">＋</span>'}<b>第${NUM[i]}隊${lead ? ' · ' + lead.name : ''}</b><span>${st}</span></button>`;
+    }).join('');
+    let plan = '<div class="none">沒有可以出征的部隊。到「部隊」編成武將、補滿兵力再來。</div>', can = false;
+    if (dlgSq >= 0) {
+      const pl = R.marchPlan(v, dlgSq, [t.c, t.r]), mine = R.power(R.squadUnits(v, dlgSq), v.starve);
+      const sec = pl.sec / N.speed(), lack = v.res.糧 < pl.grain, odds = R.odds(mine, gp);
+      const oc = { 壓制: '#8ef0b8', 優勢: '#c5f08e', 勢均力敵: '#f0d98e', 劣勢: '#f0a98e', 以卵擊石: '#ff7b6b' }[odds];
+      can = !lack;
+      plan = `<dl>
+        <dt>行軍距離</dt><dd>${pl.dist} 格（從主城出發）</dd>
+        <dt>單程時間</dt><dd>${fmtT(sec)}</dd>
+        <dt>糧草消耗</dt><dd class="${lack ? 'no' : ''}"><i style="background:${ZL.RCOL.糧}">糧</i>${ZL.fmt(pl.grain)}<small>／持有 ${ZL.fmt(v.res.糧)}</small></dd>
+        <dt>出征兵力</dt><dd>${ZL.fmt(pl.troops)}</dd>
+      </dl>
+      <div class="vs"><div><small>我軍戰力</small><b>${ZL.fmt(mine)}</b></div><div class="od" style="color:${oc}">${odds}</div><div><small>守軍戰力</small><b>${ZL.fmt(gp)}</b></div></div>
+      ${v.starve ? '<p class="warn">斷糧中，戰力只剩 70%</p>' : lack ? '<p class="warn">糧草不夠走這一趟</p>' : '<p class="hint2">打贏就佔領這一格，部隊會自動回城</p>'}`;
+    }
+    $('#mdlg').innerHTML = `<button class="x" aria-label="關閉">×</button>
+      <div class="hd"><h3>${t.city ? '攻城' : '出征'} · ${tName(t)}</h3><span>座標 (${t.c}, ${t.r})</span></div>
+      <div class="sqs">${rows}</div><div class="plan">${plan}</div>
+      <button class="btn gold" id="mGo" ${can ? '' : 'disabled'}>出征</button>`;
+  }
+  $('#mdlg').addEventListener('click', async e => {
+    if (e.target.closest('.x')) { ZL.SFX.tap(); closeDlg(); return; }
+    const sq = e.target.closest('.sq'); if (sq && !sq.disabled) { dlgSq = +sq.dataset.i; ZL.SFX.tap(); renderDlg(); return; }
+    if (e.target.closest('#mGo')) {
+      const t = dlgT, btn = $('#mGo'); btn.disabled = true; btn.textContent = '傳令中…';
+      try {
+        const r = await N.call('march', { i: dlgSq, to: [t.c, t.r] });
+        ZL.SFX.drum(); setTimeout(() => ZL.SFX.whoosh(0.6), 120); ZL.FX.shake = 6;
+        ZL.toast(`第${NUM[dlgSq]}隊出發！消耗糧草 ${ZL.fmt(r.grain)}`);
+        closeDlg(); sel = null;
+      } catch (err) { ZL.toast(err.message || '出征失敗'); btn.disabled = false; btn.textContent = '出征'; }
+    }
+  });
+
+  /* ---------- 行軍清單 ---------- */
+  function marchList() {
+    const now = Date.now(), ms = Object.values(N.live.m || {}).filter(m => m.u === N.uid && now < m.t2).sort((a, b2) => a.t0 - b2.t0);
+    const html = ms.map(m => {
+      const g = ZL.GENERALS.find(x => x.id === m.lead), t = byKey[key(...m.to)], go = m.ph === 'go' && now < m.t1;
+      const p = go ? (now - m.t0) / (m.t1 - m.t0) : m.ph === 'go' ? 1 : (now - m.t1) / (m.t2 - m.t1);
+      const left = go ? (m.t1 - now) / 1000 : (m.t2 - now) / 1000;
+      const st = go ? `行軍中 → ${tName(t)}` : m.ph === 'go' ? '交戰中…' : `${m.win ? '凱旋' : m.draw ? '撤退' : '敗退'}回城`;
+      return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="assets/card/${g ? g.img : 'guanyu'}.webp" alt=""><div><div class="hd"><b>第${NUM[m.sq]}隊 · ${g ? g.name : ''}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="st">${st}</div><div class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(1)}%"></i></div></div></button>`;
+    }).join('');
+    const el = $('#marches'); if (el._h !== html) { el.innerHTML = html; el._h = html; }
+  }
+  $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; ZL.SFX.tap(); const [c, r] = R.unkey(b2.dataset.k); lookAt(c, r); };
 
   /* ---------- 每幀繪製 ---------- */
-  let active = false, ready = false, t0 = performance.now();
-  img.onload = () => { drawBase(); ready = true; };
+  let active = false, t0 = performance.now(), lastList = 0;
+  img.onload = () => { ready = true; mapChanged(); };
   function draw(now) {
     requestAnimationFrame(draw);
     if (!active || !ready) return;
-    const t = (now - t0) / 1000;
+    const t = (now - t0) / 1000, wall = Date.now();
     cx.setTransform(k, 0, 0, k, 0, 0);
     cx.fillStyle = '#05060a'; cx.fillRect(0, 0, W, H);
     cx.save(); cx.translate(W / 2, H / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y);
     cx.drawImage(base, 0, 0, MW, MH);
-    // 行軍路線
-    mT = Math.min(1, mT + 1 / mDur / 60); if (mT >= 1) mT = 0.05;
-    cx.lineCap = 'round';
-    cx.setLineDash([10, 10]); cx.lineDashOffset = -t * 30;
-    cx.strokeStyle = 'rgba(160,255,210,.85)'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(...mFrom); cx.lineTo(...mTo); cx.stroke();
+    // 可進攻的邊境
+    const pulse = 0.25 + 0.2 * Math.sin(t * 2.2);
+    cx.setLineDash([4, 5]); cx.strokeStyle = `rgba(255,236,180,${pulse})`; cx.lineWidth = 1.3;
+    fr.forEach(kk => { const c = byKey[kk]; if (!c) return; const [x, y] = center(c.c, c.r); hexPath(cx, x, y, HR - 5); cx.stroke(); });
     cx.setLineDash([]);
-    cx.strokeStyle = 'rgba(80,230,160,.22)'; cx.lineWidth = 10; cx.beginPath(); cx.moveTo(...mFrom); cx.lineTo(...mTo); cx.stroke();
-    const mx = mFrom[0] + (mTo[0] - mFrom[0]) * mT, my = mFrom[1] + (mTo[1] - mFrom[1]) * mT;
-    flag(mx, my, ZL.FACTIONS.shu.color, '關');
-    // 目標圈
-    ring(...mTo, 'rgba(255,120,90,', t);
-    // 城池
+    // 城池與主城
     for (const c of ZL.CITIES) cityIcon(c, t);
-    homeIcon(t);
+    for (const [kk, o] of Object.entries(N.map.t || {})) if (o.h) homeIcon(R.unkey(kk), o, t);
+    // 行軍
+    cx.lineCap = 'round';
+    for (const m of Object.values(N.live.m || {})) {
+      if (wall >= m.t2) continue;
+      const mine = m.u === N.uid, col = ZL.FACTIONS[m.f].rgb, A = center(...m.from), B = center(...m.to);
+      const go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
+      const [sx, sy] = go ? A : B, [ex, ey] = go ? B : A;
+      cx.setLineDash([10, 10]); cx.lineDashOffset = -t * 30;
+      cx.strokeStyle = mine ? 'rgba(160,255,210,.85)' : `rgba(${col},.7)`; cx.lineWidth = mine ? 3 : 2;
+      cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.stroke(); cx.setLineDash([]);
+      if (mine) { cx.strokeStyle = 'rgba(80,230,160,.2)'; cx.lineWidth = 10; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.stroke(); }
+      if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${col},`, t);
+      const g = ZL.GENERALS.find(x => x.id === m.lead);
+      flag(sx + (ex - sx) * p, sy + (ey - sy) * p, ZL.FACTIONS[m.f].color, g ? g.name[0] : '軍');
+    }
     // 選取
     if (sel) { const [x, y] = center(sel.c, sel.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
+    if (dlgT) { const [x, y] = center(dlgT.c, dlgT.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = 'rgba(255,140,110,.95)'; cx.lineWidth = 3; cx.stroke(); }
     // 放大時顯示等級
     if (cam.z > 1.7) {
       cx.font = '600 10px "Noto Sans TC",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(255,240,210,.55)';
       const [ax, ay] = toWorld(0, 0), [bx, by] = toWorld(W, H);
-      for (const kk of cells) { if (kk.city || kk.homeCity) continue; const [x, y] = center(kk.c, kk.r); if (x < ax - 40 || x > bx + 40 || y < ay - 40 || y > by + 40) continue; cx.fillText('Lv' + kk.lv, x, y + 4); }
+      for (const kk of cells) { if (kk.city || (own(kk.k) || {}).h) continue; const [x, y] = center(kk.c, kk.r); if (x < ax - 40 || x > bx + 40 || y < ay - 40 || y > by + 40) continue; cx.fillText('Lv' + kk.lv, x, y + 4); }
     }
     cx.restore();
-    // 行軍卡
-    const left = Math.round((1 - mT) * mDur);
-    $('#mTime').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-    $('#mBar').style.width = (mT * 100).toFixed(1) + '%';
+    if (now - lastList > 250) { lastList = now; marchList(); }
   }
   requestAnimationFrame(draw);
   function ring(x, y, col, t) { const p = (t % 1.6) / 1.6; cx.strokeStyle = col + (1 - p) * 0.8 + ')'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 10 + p * 22, 0, 7); cx.stroke(); }
@@ -193,13 +285,12 @@
     cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y + 2, 9, 4, 0, 0, 7); cx.fill();
     cx.strokeStyle = '#e8dcc0'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - 30); cx.stroke();
     cx.fillStyle = col; cx.beginPath(); cx.moveTo(x, y - 30); cx.lineTo(x + 20, y - 25); cx.lineTo(x, y - 18); cx.closePath(); cx.fill();
-    cx.fillStyle = '#fff'; cx.font = '900 9px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.fillText(ch, x + 7, y - 21.5);
+    cx.fillStyle = '#fff'; cx.font = '900 9px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(ch, x + 7, y - 21.5);
   }
   function cityIcon(c, t) {
-    const [x, y] = center(c.c, c.r), s = [0, 11, 15, 21][c.lv], f = c.fac ? ZL.FACTIONS[c.fac] : null;
+    const [x, y] = center(c.c, c.r), s = [0, 11, 15, 21][c.lv], o = own(key(c.c, c.r)), f = o ? ZL.FACTIONS[o.f] : null;
     const col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2';
     if (c.lv === 3) { const g = cx.createRadialGradient(x, y, 4, x, y, 60); g.addColorStop(0, `rgba(255,210,120,${0.35 + 0.15 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 60, 0, 7); cx.fill(); }
-    // 城牆方塊
     cx.save(); cx.translate(x, y);
     cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = c.lv === 3 ? 2.4 : 1.8;
     cx.beginPath(); cx.rect(-s, -s * 0.75, s * 2, s * 1.5); cx.fill(); cx.stroke();
@@ -207,22 +298,30 @@
     cx.fillStyle = col; cx.font = `900 ${Math.round(s * 0.95)}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.fillText(c.name[0], 0, 1);
     cx.restore();
-    // 名牌（固定大小，不隨縮放）
-    const fs = (c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5) / cam.z * Math.min(1.3, Math.max(0.85, cam.z));
+    plate(x, y + s * 0.75, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : '#efe4c9');
+  }
+  function plate(x, y, text, size, color) {
+    const fs = size / cam.z * Math.min(1.3, Math.max(0.85, cam.z));
     cx.font = `700 ${fs}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    const tw = cx.measureText(c.name).width + 12 / cam.z, ty = y + s * 0.75 + fs + 5 / cam.z;
+    const tw = cx.measureText(text).width + 12 / cam.z, ty = y + fs + 5 / cam.z;
     cx.fillStyle = 'rgba(6,7,11,.72)'; cx.beginPath(); cx.roundRect(x - tw / 2, ty - fs - 1 / cam.z, tw, fs * 1.45, 4 / cam.z); cx.fill();
-    cx.fillStyle = c.lv === 3 ? '#ffe7a8' : '#efe4c9'; cx.fillText(c.name, x, ty);
+    cx.fillStyle = color; cx.fillText(text, x, ty);
   }
-  function homeIcon(t) {
-    const [x, y] = center(...home);
+  function homeIcon(at, o, t) {
+    const [x, y] = center(...at), mine = o.o === N.uid, f = ZL.FACTIONS[o.f], col = mine ? '#ffd98a' : f.color;
     cx.save(); cx.translate(x, y);
-    const g = cx.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, 'rgba(255,220,150,.55)'); g.addColorStop(1, 'rgba(255,220,150,0)');
-    cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 34 + 3 * Math.sin(t * 3), 0, 7); cx.fill();
-    cx.fillStyle = '#0b0c10'; cx.strokeStyle = '#ffd98a'; cx.lineWidth = 2;
-    cx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; cx[i ? 'lineTo' : 'moveTo'](15 * Math.cos(a), 15 * Math.sin(a)); } cx.closePath(); cx.fill(); cx.stroke();
-    cx.fillStyle = '#ffd98a'; cx.font = '900 14px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('主', 0, 1);
+    if (mine) { const g = cx.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, 'rgba(255,220,150,.55)'); g.addColorStop(1, 'rgba(255,220,150,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 34 + 3 * Math.sin(t * 3), 0, 7); cx.fill(); }
+    const s = mine ? 15 : 11;
+    cx.fillStyle = '#0b0c10'; cx.strokeStyle = col; cx.lineWidth = 2;
+    cx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; cx[i ? 'lineTo' : 'moveTo'](s * Math.cos(a), s * Math.sin(a)); } cx.closePath(); cx.fill(); cx.stroke();
+    cx.fillStyle = col; cx.font = `900 ${mine ? 14 : 11}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(mine ? '主' : o.a[0], 0, 1);
     cx.restore();
+    if (!mine && cam.z > 1.15) plate(x, y + 10, o.a, 10.5, '#e6dcc4');
   }
-  ZL.Map = { show(on) { active = on; if (!on) select(null); } };
+  let homed = false;
+  ZL.Map = {
+    show(on) { active = on; if (!on) { select(null); closeDlg(); } else if (!homed && ZL.view) { homed = true; lookAt(...ZL.view.home, 1.3); } },
+    refresh() { if (dlgT && $('#mdlg').classList.contains('on')) { const s = JSON.stringify([Math.floor(ZL.view.res.糧 / 200), ZL.view.squads.map(q => q.st + q.tr.join())]); if (s !== renderDlg._s) { renderDlg._s = s; renderDlg(); } } },
+    mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
+  };
 })();

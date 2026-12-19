@@ -1,42 +1,57 @@
-/* 部隊編成：五隊、每隊三位武將、緣分 */
+/* 部隊編成：五隊、每隊三位武將、兵力、補兵、軍糧 */
 (function () {
-  const { $, fmt, SFX, FX } = ZL, G = ZL.GENERALS, S = ZL.SQUADS;
+  const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, G = ZL.GENERALS;
   const byId = id => G.find(g => g.id === id);
   const NUM = ['一', '二', '三', '四', '五'], ROLE = ['主將', '副將', '副將'];
-  let cur = 0, pick = null;
-  const unlocked = () => ZL.BUILDINGS.find(b => b.id === 'drill').lv;
-  const troops = () => ZL.BUILDINGS.find(b => b.id === 'barracks').lv * 1000 + 2000;
-  const where = id => S.findIndex(sq => sq.includes(id));
-  const stam = id => 60 + Math.floor(((id.charCodeAt(0) * 7 + id.length * 13) % 40));
+  let cur = 0, pick = null, busy = false;
+  const V = () => ZL.view;
+  const where = id => V().squads.findIndex(sq => sq.g.includes(id));
+  const sum = a => a.reduce((x, y) => x + y, 0);
 
   function tabs() {
-    const u = unlocked();
-    $('#sqtabs').innerHTML = S.map((sq, i) => {
-      const lead = sq[0] ? byId(sq[0]).name : null;
-      return `<button class="glass${i === cur ? ' on' : ''}" data-i="${i}" ${i >= u ? 'disabled' : ''}><b>第${NUM[i]}隊</b><span>${i >= u ? `校場 Lv${i + 1} 解鎖` : lead ? `主將 ${lead}` : '尚未編成'}</span></button>`;
+    const v = V(), u = R.squadSlots(v);
+    $('#sqtabs').innerHTML = v.squads.map((sq, i) => {
+      const lead = sq.g[0] ? byId(sq.g[0]).name : null;
+      const st = i >= u ? `校場 Lv${i + 1} 解鎖` : sq.st !== 'home' ? '出征中' : lead ? `主將 ${lead}` : '尚未編成';
+      return `<button class="glass${i === cur ? ' on' : ''}${sq.st !== 'home' ? ' out' : ''}" data-i="${i}" ${i >= u ? 'disabled' : ''}><b>第${NUM[i]}隊</b><span>${st}</span></button>`;
     }).join('');
   }
   function slots() {
-    const sq = S[cur], tp = troops();
-    $('#slots').innerHTML = sq.map((id, i) => {
-      if (!id) return `<button class="slot${pick === i ? ' pick' : ''}" data-s="${i}"><span class="role">${ROLE[i]}</span><span class="add"><em>＋</em>點這裡，再點下方武將</span></button>`;
-      const g = byId(id), st = stam(id);
+    const v = V(), sq = v.squads[cur], cap = R.troopCap(v), out = sq.st !== 'home';
+    $('#slots').innerHTML = sq.g.map((id, i) => {
+      if (!id) return `<button class="slot${pick === i ? ' pick' : ''}" data-s="${i}" ${out ? 'disabled' : ''}><span class="role">${ROLE[i]}</span><span class="add"><em>＋</em>點這裡，再點下方武將</span></button>`;
+      const g = byId(id), tr = sq.tr[i], pct = tr / cap * 100;
       return `<button class="slot fill s${g.star}${pick === i ? ' pick' : ''}" data-s="${i}">
         <img src="assets/card/${g.img}.webp" alt="${g.name}"><span class="role">${ROLE[i]}</span>
-        <span class="rm" data-rm="${i}" role="button" aria-label="移出">×</span>
+        ${out ? '' : `<span class="rm" data-rm="${i}" role="button" aria-label="移出">×</span>`}
         <span class="bt"><b>${g.name}</b><span>${ZL.FACTIONS[g.fac].full} · ${ZL.TROOPS[g.troop]} · Lv${g.lv}</span>
-        <span class="bar"><i style="width:100%"></i></span><span>兵力 ${fmt(tp)} / ${fmt(tp)}　體力 ${st}</span></span></button>`;
+        <span class="bar${pct < 50 ? ' low' : ''}"><i style="width:${pct.toFixed(1)}%"></i></span><span>兵力 ${fmt(tr)} / ${fmt(cap)}</span></span></button>`;
     }).join('');
   }
   function summary() {
-    const ids = S[cur].filter(Boolean), gs = ids.map(byId), tp = troops();
-    const power = gs.reduce((a, g) => a + Object.values(g.st).reduce((x, y) => x + y, 0) * (1 + g.star * 0.1), 0) * 10;
-    const tc = {}; gs.forEach(g => tc[ZL.TROOPS[g.troop]] = (tc[ZL.TROOPS[g.troop]] || 0) + 1);
-    const slow = gs.some(g => g.troop === 'inf') ? '一般' : gs.length ? '快' : '—';
+    const v = V(), sq = v.squads[cur], ids = sq.g.filter(Boolean), units = R.squadUnits(v, cur);
+    const power = R.power(units, v.starve), tr = sum(sq.tr), up = tr * R.UPKEEP;
+    const tc = {}; ids.forEach(id => { const t = ZL.TROOPS[byId(id).troop]; tc[t] = (tc[t] || 0) + 1; });
+    const rc = R.refillCost(v, cur), out = sq.st !== 'home';
+    const m = out && sq.m ? (N.live.m || {})[sq.m] : null;
+    let status = '';
+    if (out) {
+      const now = Date.now(), go = m && m.ph === 'go' && now < m.t1;
+      status = `<div class="out">${m ? (go ? `行軍中 · ${ZL.fmtT((m.t1 - now) / 1000)} 後抵達` : m.ph === 'go' ? '交戰中…' : `回城中 · ${ZL.fmtT((m.t2 - now) / 1000)}`) : '出征中'}</div>`;
+    }
+    const lack = rc.need && (v.res.糧 < rc.糧 || v.res.木 < rc.木);
     $('#sqsum').innerHTML = `<h3>第${NUM[cur]}隊</h3>
-      <dl><dt>總兵力</dt><dd>${fmt(tp * gs.length)}</dd><dt>戰力</dt><dd style="color:var(--gold2)">${fmt(power)}</dd>
-      <dt>兵種</dt><dd>${Object.entries(tc).map(([k, v]) => `${k} ×${v}`).join('　') || '—'}</dd><dt>行軍速度</dt><dd>${slow}</dd></dl>
-      <div class="bonds">${ZL.BONDS.map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} · ${b.eff}</span>`).join('')}</div>`;
+      <dl><dt>總兵力</dt><dd>${fmt(tr)}</dd><dt>戰力</dt><dd style="color:${v.starve ? '#ff9b8a' : 'var(--gold2)'}">${fmt(power)}${v.starve ? ' （斷糧 -30%）' : ''}</dd>
+      <dt>兵種</dt><dd>${Object.entries(tc).map(([k, x]) => `${k} ×${x}`).join('　') || '—'}</dd>
+      <dt>軍糧</dt><dd><i class="ri" style="background:${ZL.RCOL.糧}">糧</i>-${fmt(up)}／時</dd>
+      <dt>行軍速度</dt><dd>${ids.length ? `每格 ${ZL.fmtT(R.marchSecPerHex(v, cur) / N.speed())}` : '—'}</dd></dl>
+      ${status}
+      <div class="refill${rc.need ? '' : ' full'}">
+        <div><b>${rc.need ? `補兵 ${fmt(rc.need)}` : '兵力已滿'}</b>${rc.need ? `<span><i class="ri" style="background:${ZL.RCOL.糧}">糧</i><em class="${v.res.糧 < rc.糧 ? 'no' : ''}">${fmt(rc.糧)}</em><i class="ri" style="background:${ZL.RCOL.木}">木</i><em class="${v.res.木 < rc.木 ? 'no' : ''}">${fmt(rc.木)}</em></span>` : '<span>打仗會折損兵力，回城後在這裡補滿</span>'}</div>
+        <button class="btn gold" id="aRefill" ${!rc.need || out || lack || busy ? 'disabled' : ''}>補滿</button>
+      </div>
+      <div class="bonds">${ZL.BONDS.filter(b => b.need.some(n => ids.includes(n))).map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} · ${b.eff}</span>`).join('')}</div>`;
+    const rb = $('#aRefill'); if (rb) rb.onclick = refill;
   }
   function pool() {
     const own = G.filter(g => g.own).sort((a, b) => b.star - a.star || b.lv - a.lv);
@@ -44,28 +59,60 @@
       const w = where(g.id), tag = w === cur ? '隊中' : w >= 0 ? `第${NUM[w]}隊` : '';
       return ZL.cardHTML(g, tag ? ' used' : '').replace('</button>', tag ? `<span class="tag">${tag}</span></button>` : '</button>');
     }).join('');
-    $('#poolHint').textContent = pick === null ? '點上面的位置，再點武將放進去' : `選一位武將放進「${ROLE[pick]}」`;
+    const out = V().squads[cur].st !== 'home';
+    $('#poolHint').textContent = out ? '這一隊出征中，回城後才能換人' : pick === null ? '點上面的位置，再點武將放進去' : `選一位武將放進「${ROLE[pick]}」`;
   }
-  const all = () => { tabs(); slots(); summary(); pool(); };
+  let sig = '';
+  const all = () => { if (!V()) return; sig = signature(); tabs(); slots(); summary(); pool(); };
+  const signature = () => { const v = V(); return JSON.stringify([cur, pick, busy, v.squads, v.starve, Math.floor(v.res.糧 / 500), Math.floor(v.res.木 / 500), Object.keys(v.gens).length, v.bld.barracks, v.bld.drill]); };
+
+  async function save(g, i) {
+    const before = ZL.BONDS.filter(b => b.need.every(n => V().squads[cur].g.includes(n))).length;
+    busy = true;
+    try { await N.call('setSquad', { i: cur, g }); }
+    catch (e) { ZL.toast(e.message || '調整失敗'); busy = false; ZL.apply(); all(); return false; }
+    busy = false; ZL.apply(); all();
+    if (i != null) { const el = document.querySelector(`.slot[data-s="${i}"]`); if (el) { const [x, y] = ZL.stagePos(el); FX.spark(x, y, 40, '255,214,140', [3, 10]); } }
+    const nb = ZL.BONDS.filter(b => b.need.every(n => V().squads[cur].g.includes(n)));
+    if (nb.length > before) { const b = nb[nb.length - 1]; ZL.toast(`緣分啟動：${b.name}（${b.eff}）`); SFX.gong(); FX.shake = 6; }
+    return true;
+  }
+  async function refill() {
+    busy = true; all();
+    try { const r = await N.call('refill', { i: cur }); SFX.drum(); ZL.toast(`補兵 ${fmt(r.need)} 完成`); const el = $('#slots'); const [x, y] = ZL.stagePos(el); FX.rise(x, y + 80, 50, '160,255,200'); }
+    catch (e) { ZL.toast(e.message || '補兵失敗'); }
+    busy = false; ZL.apply(); all(); ZL.renderRes();
+  }
+
   $('#sqtabs').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; cur = +b.dataset.i; pick = null; SFX.tap(); all(); };
   $('#slots').onclick = e => {
+    if (busy) return;
+    const sq = V().squads[cur];
+    if (sq.st !== 'home') { ZL.toast('部隊出征中，回城後才能調整'); return; }
     const rm = e.target.closest('[data-rm]');
-    if (rm) { S[cur][+rm.dataset.rm] = null; pick = +rm.dataset.rm; SFX.tap(); all(); return; }
+    if (rm) { const g = sq.g.slice(); g[+rm.dataset.rm] = null; pick = +rm.dataset.rm; SFX.tap(); save(g); return; }
     const s = e.target.closest('.slot'); if (!s) return;
-    const i = +s.dataset.s; pick = pick === i ? null : i; SFX.tap(); slots(); pool();
+    const i = +s.dataset.s; pick = pick === i ? null : i; SFX.tap(); all();
   };
   $('#poolRow').onclick = e => {
+    if (busy) return;
     const c = e.target.closest('.card'); if (!c) return;
+    const sq = V().squads[cur];
+    if (sq.st !== 'home') { ZL.toast('部隊出征中，回城後才能調整'); return; }
     const id = c.dataset.id, w = where(id);
     if (w >= 0 && w !== cur) { ZL.toast(`${byId(id).name} 已經在第${NUM[w]}隊`); return; }
     if (w === cur) { ZL.toast(`${byId(id).name} 已經在這一隊`); return; }
-    let i = pick !== null ? pick : S[cur].indexOf(null);
+    const i = pick !== null ? pick : sq.g.indexOf(null);
     if (i < 0) { ZL.toast('這一隊滿了，先點一個位置再換人'); return; }
-    const before = ZL.BONDS.filter(b => b.need.every(n => S[cur].includes(n))).length;
-    S[cur][i] = id; pick = null; SFX.chime(2); all();
-    const el = document.querySelector(`.slot[data-s="${i}"]`); if (el) { const [x, y] = ZL.stagePos(el); FX.spark(x, y, 40, '255,214,140', [3, 10]); }
-    const nb = ZL.BONDS.filter(b => b.need.every(n => S[cur].includes(n)));
-    if (nb.length > before) { const b = nb[nb.length - 1]; ZL.toast(`緣分啟動：${b.name}（${b.eff}）`); SFX.gong(); FX.shake = 6; }
+    const g = sq.g.slice(); g[i] = id; pick = null; SFX.chime(2);
+    save(g, i).then(ok => { if (ok && !V().squads[cur].tr[i]) ZL.toast(`${byId(id).name} 還沒有兵，記得補兵`); });
   };
-  ZL.Army = { show(on) { if (on) all(); }, refresh() { if ($('#pg-army').classList.contains('on')) all(); } };
+  ZL.Army = {
+    show(on) { if (on) all(); },
+    refresh() {
+      if (!$('#pg-army').classList.contains('on') || !V()) return;
+      if (signature() !== sig) all();
+      else if (V().squads[cur].st !== 'home') summary();
+    }
+  };
 })();

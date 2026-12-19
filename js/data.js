@@ -89,28 +89,18 @@ ZL.PLAYER = {
   home: [9, 16] /* 主城的六角格（col,row） */
 };
 
-/* 城池：col,row 為六角格座標；lv: 1 縣城 2 郡城 3 洛陽 */
-ZL.CITIES = [
-  { name: '洛陽', c: 15, r: 11, lv: 3, fac: null },
-  { name: '許昌', c: 19, r: 8, lv: 2, fac: 'wei' }, { name: '鄴城', c: 17, r: 4, lv: 2, fac: 'wei' },
-  { name: '長安', c: 9, r: 9, lv: 2, fac: null }, { name: '成都', c: 5, r: 18, lv: 2, fac: 'shu' },
-  { name: '襄陽', c: 14, r: 16, lv: 2, fac: 'shu' }, { name: '建業', c: 25, r: 17, lv: 2, fac: 'wu' },
-  { name: '虎牢關', c: 17, r: 10, lv: 1, fac: null }, { name: '漢中', c: 7, r: 13, lv: 1, fac: 'shu' },
-  { name: '宛城', c: 13, r: 13, lv: 1, fac: null }, { name: '濮陽', c: 21, r: 6, lv: 1, fac: 'wei' },
-  { name: '下邳', c: 23, r: 11, lv: 1, fac: 'wu' }, { name: '江陵', c: 11, r: 19, lv: 1, fac: 'shu' },
-  { name: '柴桑', c: 20, r: 19, lv: 1, fac: 'wu' }, { name: '天水', c: 4, r: 10, lv: 1, fac: null },
-  { name: '北平', c: 24, r: 3, lv: 1, fac: 'wei' }, { name: '吳郡', c: 27, r: 20, lv: 1, fac: 'wu' }
-];
-ZL.CAPITALS = { wei: [19, 6], shu: [7, 17], wu: [24, 18] };
+/* 城池與各國首都：座標定義在 rules.js（伺服器共用） */
+ZL.CITIES = ZLR.CITIES.map(c => Object.assign({ fac: null }, c));
+ZL.CAPITALS = ZLR.CAPITALS;
 
 /* 建築：sheet/idx 對應建築圖示拼圖；eff(lv) 回傳效果文字 */
 ZL.BUILDINGS = [
   { id: 'palace', name: '主城府', sheet: 'a', idx: 0, lv: 8, desc: '主城的核心。其他建築的等級不能超過主城府。', eff: l => `土地上限 ${l * 5 + 10} 格` },
-  { id: 'farm', name: '農田', sheet: 'a', idx: 1, lv: 7, desc: '產出糧草，用來養兵、補兵與行軍。', eff: l => `糧 +${l * 300}／小時` },
+  { id: 'farm', name: '農田', sheet: 'a', idx: 1, lv: 7, desc: '產出糧草。每 1 兵每小時吃 0.02 糧，出征和補兵也要糧，糧草歸零全軍戰力 -30%。', eff: l => `糧 +${l * 300}／小時` },
   { id: 'lumber', name: '伐木場', sheet: 'a', idx: 2, lv: 6, desc: '產出木材，建築與攻城器械都要用。', eff: l => `木 +${l * 300}／小時` },
   { id: 'mine', name: '礦場', sheet: 'a', idx: 3, lv: 5, desc: '產出鐵礦，打造兵器與訓練騎兵。', eff: l => `鐵 +${l * 300}／小時` },
   { id: 'quarry', name: '採石場', sheet: 'a', idx: 4, lv: 4, desc: '產出石材，城牆與高級建築需要。', eff: l => `石 +${l * 300}／小時` },
-  { id: 'store', name: '倉庫', sheet: 'a', idx: 5, lv: 5, desc: '資源上限。倉庫滿了，土地就會停止產出。', eff: l => `每種資源上限 ${(l * 6000).toLocaleString('en-US')}` },
+  { id: 'store', name: '倉庫', sheet: 'a', idx: 5, lv: 5, desc: '資源上限。倉庫滿了，土地就會停止產出。', eff: l => `每種資源上限 ${(10000 + l * 6000).toLocaleString('en-US')}` },
   { id: 'barracks', name: '兵營', sheet: 'b', idx: 0, lv: 4, desc: '提高每位武將可以帶的兵力。', eff: l => `每位武將帶兵 ${(l * 1000 + 2000).toLocaleString('en-US')}` },
   { id: 'drill', name: '校場', sheet: 'b', idx: 1, lv: 2, max: 5, desc: '決定可以同時出征的隊伍數量。', eff: l => `可出征 ${l} 隊` },
   { id: 'wall', name: '城牆', sheet: 'b', idx: 2, lv: 3, desc: '主城被攻擊時的防禦耐久。', eff: l => `城防 ${(l * 5000).toLocaleString('en-US')}` },

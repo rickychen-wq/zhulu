@@ -4,20 +4,7 @@
   const P = ZL.PLAYER, G = ZL.GENERALS;
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   const pool = s => G.filter(g => g.star === s);
-  let busy = false, demoFirst = true;
-
-  function roll() {
-    let s;
-    if (P.pity >= 49 || demoFirst) s = 5;
-    else { const r = Math.random(); s = r < 0.02 ? 5 : r < 0.12 ? 4 : 3; }
-    demoFirst = false;
-    if (s === 5) {
-      P.pity = 0;
-      const up = Math.random() < 0.5 ? (Math.random() < 0.5 ? 'guanyu' : 'lubu') : null;
-      return up ? G.find(g => g.id === up) : pick(pool(5));
-    }
-    P.pity++; return pick(pool(s));
-  }
+  let busy = false;
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function ui() {
     $('#tokN').textContent = P.tokens; $('#pityN').textContent = 50 - P.pity;
@@ -28,9 +15,16 @@
 
   async function pull(n) {
     if (busy) return;
-    if (P.tokens < n) { P.tokens += 20; ui(); ZL.toast('示範版：送你 20 張招募令'); return; }
-    busy = true; P.tokens -= n; ui();
-    const res = Array.from({ length: n }, roll);
+    if (P.tokens < n) {
+      if (ZL.Net.isLive()) { ZL.toast('招募令不足'); return; }
+      await ZL.Net.call('demoTokens'); ZL.apply(); ui(); ZL.renderRes(); ZL.toast('示範模式：送你 20 張招募令'); return;
+    }
+    busy = true;
+    let out;
+    try { out = await ZL.Net.call('recruit', { n }); }
+    catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
+    const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
+    P.tokens = out.tokens; P.pity = out.pity; ui();
     const top = Math.max(...res.map(g => g.star));
     const gc = $('#gacha'); gc.style.display = 'block'; $('#nav').style.opacity = 0; $('#top').style.opacity = 0;
     const bk = gc.querySelector('.bk'), seal = gc.querySelector('.seal'), beam = gc.querySelector('.beam'), tn = gc.querySelector('.tapnext');
@@ -59,8 +53,7 @@
     const big = n === 1 ? res : res.filter(g => g.star === 5);
     for (const g of big) { await reveal(g); }
     if (n > 1) await grid(res);
-    res.forEach(g => { if (!g.own) { g.own = true; g.lv = 1; } });
-    ZL.Gen.refresh();
+    ZL.apply(); ZL.Gen.refresh && ZL.Gen.refresh(); ZL.renderRes();
     A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await wait(300);
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
     gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
@@ -76,7 +69,7 @@
     nv.querySelector('b').textContent = g.name;
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
-    nv.querySelector('small').textContent = g.own ? '已擁有，轉為武將碎片 ×10' : '新武將加入麾下！';
+    nv.querySelector('small').textContent = g.dup ? '已擁有，轉為將魂 ×1（之後用來升星）' : '新武將加入麾下！';
     A(gl, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 });
     A(im, [{ opacity: 0, transform: 'translateX(-160px) scale(1.08)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 700 });
     SFX.whoosh(0.5);
@@ -95,7 +88,7 @@
 
   async function grid(res) {
     const gc = $('#gacha'), gr = gc.querySelector('.grid10');
-    gr.innerHTML = res.map(g => ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.own ? g.lv : 1 }))).join('');
+    gr.innerHTML = res.map(g => ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.dup ? g.lv : 1 }))).join('');
     gr.style.display = 'grid';
     const cards = [...gr.children];
     for (let i = 0; i < cards.length; i++) {
@@ -112,7 +105,6 @@
 
   $('#pull1').onclick = () => pull(1);
   $('#pull10').onclick = () => pull(10);
-  ui();
   /* 刀戟交擊點：依背景圖 cover 縮放算出在舞台上的位置 */
   let clash = [300, 200], sparkT = 0;
   function place() {
@@ -121,7 +113,7 @@
     Object.assign($('#rays').style, { left: clash[0] + 'px', top: clash[1] + 'px' });
   }
   ZL.onResize(place);
-  ZL.Rec = { show(on) {
+  ZL.Rec = { ui, show(on) {
     FX.ambient = on ? 0.3 : 0; clearInterval(sparkT);
     if (on) { place(); sparkT = setInterval(() => { if (!busy) { FX.spark(clash[0], clash[1], 22, '255,214,140', [2, 9], [0.4, 0.9]); if (Math.random() < 0.4) FX.spark(clash[0], clash[1], 10, '255,255,230', [4, 12], [0.2, 0.5]); } }, 1400); }
   } };

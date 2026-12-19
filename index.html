@@ -136,6 +136,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .fac b{display:block;font:700 17px var(--serif)}
 .fac span{display:block;font-size:13px;color:#b7af9f}
 .fac em{font-style:normal;font-size:13px;color:#cfc6b2}
+.cont{width:100%;margin-top:10px;height:44px;font-size:15px}
+#aliasRow label{display:block;font-size:13px;color:#b7af9f;margin:4px 0 6px}
+#aliasRow{margin-bottom:6px}
 .fac.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,rgba(0,0,0,.3))}
 #goBattle{margin-top:8px}
 #goBattle:disabled{filter:grayscale(1) brightness(.6);cursor:default;box-shadow:none}
@@ -166,7 +169,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
         <button class="btn gold" id="btnLogin" type="submit">登入</button>
       </form>
       <button class="swap" id="lgSwap">還沒有帳號？立即註冊</button>
-      <div class="links"><button id="btnSkip">看戰鬥演出</button><span>·</span><button id="btnGame">直接進入遊戲</button></div>
+      <div class="links"><button id="btnSkip">看戰鬥演出</button><span>·</span><button id="btnGame">先玩示範模式</button></div>
     </div>
     <div class="step" id="s2">
       <h2>選擇你的國家</h2>
@@ -174,10 +177,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
       <button class="fac" data-f="wei" style="--c:var(--wei)"><i>魏</i><div><b>魏國</b><span>國策「鐵騎」：騎兵行軍速度 +10%</span></div><em>11 人</em></button>
       <button class="fac" data-f="shu" style="--c:var(--shu)"><i>蜀</i><div><b>蜀國</b><span>國策「仁德」：傷兵治療成本 -20%</span></div><em>9 人</em></button>
       <button class="fac" data-f="wu" style="--c:var(--wu)"><i>吳</i><div><b>吳國</b><span>國策「水師」：渡河不減速</span></div><em>10 人</em></button>
+      <div id="aliasRow"><label for="alias2">你的化名</label><input id="alias2" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off"></div>
+      <p class="err" id="facErr"></p>
       <button class="btn gold" id="goBattle" disabled>出征</button>
     </div>
   </div>
-  <div class="demo">示範畫面，人數與資料皆為範例</div>
+  <div class="demo">第一季內測中 · 時間加速 20 倍</div>
 </section>
 
 <style>
@@ -315,9 +320,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
+<script src="js/firebase-config.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
+const FB = window.firebase && window.ZL && ZL.FIREBASE ? (firebase.apps.length ? firebase.app() : firebase.initializeApp(ZL.FIREBASE)) : null;
 const stage = $('#stage'), cam = $('#cam');
 const R = (a, b) => a + Math.random() * (b - a);
 
@@ -575,47 +586,99 @@ Promise.all(imgs.map(src => new Promise(r => { const i = new Image(); i.onload =
     $('#load').remove(); $('#splash').classList.add('go'); ambient = 0.35;
     setTimeout(() => { $('#splash').classList.add('ready'); ready = true; }, 2600);
     setTimeout(() => { sfx.boom(); }, 50);
+    if (location.hash === '#battle') { history.replaceState(null, '', location.pathname); ready = true; startBattle(); }
+    else if (location.hash === '#faction' && FB) { history.replaceState(null, '', location.pathname); const off = FB.auth().onAuthStateChanged(u => { off(); if (u) { ready = true; toFaction(); } }); }
   });
+if (FB) FB.auth().onAuthStateChanged(u => {
+  const c = $('#btnCont'); if (c) c.remove();
+  if (!u) return;
+  const b = document.createElement('button'); b.id = 'btnCont'; b.className = 'btn ghost cont';
+  b.textContent = '以 ' + u.email.split('@')[0] + ' 繼續遊戲';
+  b.onclick = async () => { try { localStorage.removeItem('zl-mode'); } catch (x) {} const p = await FB.firestore().doc('players/' + u.uid).get().catch(() => null); if (p && p.exists) location.href = 'game.html#map'; else toFaction(); };
+  $('#lgForm').after(b);
+});
 $('#splash').onclick = () => {
   audio(); goFull(); if (!ready) return;
   sfx.whoosh(0.7); show('login'); ambient = 0.25;
 };
 
-/* ---------- 登入與選國 ---------- */
+/* ---------- 登入與選國（Firebase：帳號 → 內部 email，角色由伺服器建立） ---------- */
 let faction = null;
 let signup = false;
+const email = a => a.trim().toLowerCase() + '@zhulu.game';
+const errMsg = e => ({ 'auth/email-already-in-use': '這個帳號已經有人用了', 'auth/invalid-credential': '帳號或密碼錯誤', 'auth/wrong-password': '帳號或密碼錯誤', 'auth/user-not-found': '帳號或密碼錯誤', 'auth/too-many-requests': '嘗試太多次，請稍後再試', 'auth/network-request-failed': '網路連線失敗', 'auth/weak-password': '密碼至少 6 個字' })[e && e.code] || (e && e.message) || '發生錯誤，請再試一次';
+function busyBtn(btn, on, text) { btn.disabled = on; if (text) btn.textContent = text; }
 $('#lgSwap').onclick = () => {
   signup = !signup; $('#panel').classList.toggle('signup', signup); $('#lgErr').textContent = ''; sfx.drum();
   $('#lgTitle').textContent = signup ? '建立帳號' : '登入逐鹿';
-  $('#lgHint').textContent = signup ? '示範版：資料只存在這支手機，還沒接上伺服器' : '歡迎回來，主公';
+  $('#lgHint').textContent = signup ? '帳號密碼只有你知道，敵國只看得到化名' : '歡迎回來，主公';
   $('#btnLogin').textContent = signup ? '註冊並選擇國家' : '登入';
   $('#lgSwap').textContent = signup ? '已經有帳號？回到登入' : '還沒有帳號？立即註冊';
 };
-$('#lgForm').onsubmit = e => {
+async function toFaction() {
+  sfx.drum(); show('login'); $('#s1').classList.remove('on'); $('#s2').classList.add('on');
+  let al = ''; try { al = localStorage.getItem('zl-alias') || ''; } catch (x) {}
+  $('#alias2').value = al; $('#aliasRow').style.display = al ? 'none' : '';
+  try {
+    const m = await FB.firestore().doc('world/meta').get(), c = (m.exists && m.data().count) || { wei: 0, shu: 0, wu: 0 };
+    document.querySelectorAll('.fac').forEach(b => { b.querySelector('em').textContent = (c[b.dataset.f] || 0) + ' 人'; });
+  } catch (x) { document.querySelectorAll('.fac em').forEach(e => e.textContent = ''); }
+}
+$('#lgForm').onsubmit = async e => {
   e.preventDefault();
-  const acct = $('#acct').value.trim(), pw = $('#pw').value, err = $('#lgErr');
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(acct)) { err.textContent = '帳號要 3 到 20 個英文或數字'; return; }
+  const acct = $('#acct').value.trim(), pw = $('#pw').value, err = $('#lgErr'), btn = $('#btnLogin');
+  err.textContent = '';
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(acct)) { err.textContent = '帳號要 3 到 20 個英文、數字或底線'; return; }
   if (pw.length < 6) { err.textContent = '密碼至少 6 個字'; return; }
+  if (!FB) { err.textContent = '連不上伺服器，可以先按「直接進入遊戲」玩示範模式'; return; }
+  try { localStorage.removeItem('zl-mode'); } catch (x) {}
   if (signup) {
     if ($('#pw2').value !== pw) { err.textContent = '兩次密碼不一樣'; return; }
     const al = $('#alias').value.trim();
     if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; return; }
+    busyBtn(btn, true, '建立中…');
+    try { await FB.auth().createUserWithEmailAndPassword(email(acct), pw); }
+    catch (x) { err.textContent = errMsg(x); busyBtn(btn, false, '註冊並選擇國家'); return; }
     try { localStorage.setItem('zl-alias', al); } catch (x) {}
-    sfx.drum(); $('#s1').classList.remove('on'); $('#s2').classList.add('on');
+    busyBtn(btn, false, '註冊並選擇國家');
+    toFaction();
   } else {
-    try { if (!localStorage.getItem('zl-alias')) localStorage.setItem('zl-alias', acct.slice(0, 8)); } catch (x) {}
-    sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250);
+    busyBtn(btn, true, '登入中…');
+    try {
+      const u = (await FB.auth().signInWithEmailAndPassword(email(acct), pw)).user;
+      const p = await FB.firestore().doc('players/' + u.uid).get();
+      busyBtn(btn, false, '登入');
+      if (p.exists) { sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250); }
+      else toFaction();
+    } catch (x) { err.textContent = errMsg(x); busyBtn(btn, false, '登入'); }
   }
 };
 document.querySelectorAll('.fac').forEach(b => b.onclick = () => {
   document.querySelectorAll('.fac').forEach(x => x.classList.toggle('sel', x === b));
   faction = b.dataset.f; $('#goBattle').disabled = false; sfx.clang();
 });
-$('#goBattle').onclick = () => { sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250); };
+$('#goBattle').onclick = async () => {
+  const btn = $('#goBattle'), err = $('#facErr'), al = $('#alias2').value.trim();
+  err.textContent = '';
+  if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; $('#aliasRow').style.display = ''; return; }
+  busyBtn(btn, true, '建立角色中…');
+  try {
+    await FB.functions('asia-east1').httpsCallable('register', { timeout: 30000 })({ alias: al, fac: faction });
+    try { localStorage.setItem('zl-alias', al); } catch (x) {}
+    sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250);
+  } catch (x) {
+    err.textContent = x && x.message && x.code !== 'functions/internal' ? x.message : '伺服器忙碌，請再試一次';
+    if (/化名/.test(err.textContent)) $('#aliasRow').style.display = '';
+    busyBtn(btn, false, '出征');
+  }
+};
 $('#btnSkip').onclick = () => startBattle();
-$('#btnGame').onclick = () => { location.href = 'game.html#map'; };
+$('#btnGame').onclick = () => { try { localStorage.setItem('zl-mode', 'demo'); } catch (x) {} location.href = 'game.html#map'; };
 $('#again').onclick = () => startBattle();
-$('#home').onclick = () => { location.href = 'game.html#map'; };
+$('#home').onclick = () => {
+  let demo = false; try { demo = localStorage.getItem('zl-mode') === 'demo'; } catch (x) {}
+  if (demo || (FB && FB.auth().currentUser)) location.href = 'game.html#map'; else { show('login'); ambient = 0.25; }
+};
 $('#skipBtn').onclick = () => { run++; finish(true); };
 
 /* ---------- 戰鬥 ---------- */
