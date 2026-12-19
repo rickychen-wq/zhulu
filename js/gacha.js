@@ -1,0 +1,118 @@
+/* 招募：機率、保底、開獎演出 */
+(function () {
+  const { $, A, FX, SFX } = ZL;
+  const P = ZL.PLAYER, G = ZL.GENERALS;
+  const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
+  const pool = s => G.filter(g => g.star === s);
+  let busy = false, demoFirst = true;
+
+  function roll() {
+    let s;
+    if (P.pity >= 49 || demoFirst) s = 5;
+    else { const r = Math.random(); s = r < 0.02 ? 5 : r < 0.12 ? 4 : 3; }
+    demoFirst = false;
+    if (s === 5) {
+      P.pity = 0;
+      const up = Math.random() < 0.5 ? (Math.random() < 0.5 ? 'guanyu' : 'lubu') : null;
+      return up ? G.find(g => g.id === up) : pick(pool(5));
+    }
+    P.pity++; return pick(pool(s));
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function ui() {
+    $('#tokN').textContent = P.tokens; $('#pityN').textContent = 50 - P.pity;
+    $('#pityBar').style.width = (P.pity / 50 * 100) + '%';
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const tap = () => new Promise(r => { const g = $('#gacha'); const h = () => { g.removeEventListener('click', h); SFX.tap(); r(); }; setTimeout(() => g.addEventListener('click', h), 350); });
+
+  async function pull(n) {
+    if (busy) return;
+    if (P.tokens < n) { P.tokens += 20; ui(); ZL.toast('示範版：送你 20 張招募令'); return; }
+    busy = true; P.tokens -= n; ui();
+    const res = Array.from({ length: n }, roll);
+    const top = Math.max(...res.map(g => g.star));
+    const gc = $('#gacha'); gc.style.display = 'block'; $('#nav').style.opacity = 0; $('#top').style.opacity = 0;
+    const bk = gc.querySelector('.bk'), seal = gc.querySelector('.seal'), beam = gc.querySelector('.beam'), tn = gc.querySelector('.tapnext');
+    tn.style.display = 'none';
+    A(bk, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    // 令牌落下
+    seal.style.setProperty('--bc', 'rgba(233,196,122,.9)');
+    A(seal, [{ opacity: 0, transform: 'translateY(-420px) rotate(-8deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0)', offset: 0.75 }, { opacity: 1, transform: 'translateY(-14px)', offset: 0.88 }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'ease-in' });
+    await wait(520); SFX.drum(); FX.shake = 8; await wait(300);
+    // 顏色預告：五星會先假裝是紫色，再升金
+    const tease = top === 5 ? [3, 4, 5] : top === 4 ? [3, 4] : [3];
+    for (const s of tease) {
+      seal.style.setProperty('--bc', `rgb(${RC[s]})`);
+      A(seal, [{ transform: 'rotate(0)' }, { transform: 'rotate(-6deg) scale(1.04)' }, { transform: 'rotate(6deg) scale(1.06)' }, { transform: 'rotate(0) scale(1)' }], { duration: 380, easing: 'ease-in-out' });
+      SFX.chime(s - 1); FX.spark(640, 360, 26 + s * 10, RC[s], [3, 10]); FX.shake = s * 3;
+      await wait(s === 5 ? 700 : 520);
+    }
+    // 光柱爆開
+    beam.style.setProperty('--bc', `rgba(${RC[top]},.85)`);
+    A(beam, [{ opacity: 0, transform: 'scaleX(.2)' }, { opacity: 1, transform: 'scaleX(1)' }, { opacity: 0, transform: 'scaleX(2.2)' }], { duration: 900 });
+    A(seal, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 320 });
+    top === 5 ? SFX.boom() : SFX.whoosh(0.5); FX.shake = top === 5 ? 26 : 12;
+    FX.spark(640, 360, top === 5 ? 160 : 70, RC[top], [6, 22], [0.6, 1.4]); FX.rise(640, 500, top === 5 ? 80 : 30, RC[top]);
+    await wait(450);
+    // 五星與四星逐一揭曉
+    const big = n === 1 ? res : res.filter(g => g.star === 5);
+    for (const g of big) { await reveal(g); }
+    if (n > 1) await grid(res);
+    res.forEach(g => { if (!g.own) { g.own = true; g.lv = 1; } });
+    ZL.Gen.refresh();
+    A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await wait(300);
+    gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
+    gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
+    $('#nav').style.opacity = ''; $('#top').style.opacity = ''; busy = false;
+  }
+
+  async function reveal(g) {
+    const gc = $('#gacha'), rv = gc.querySelector('.reveal'), im = rv.querySelector('img'), nv = rv.querySelector('.nmv'), gl = rv.querySelector('.glow');
+    rv.getAnimations({ subtree: true }).forEach(a => a.cancel());
+    rv.style.display = 'block'; rv.style.setProperty('--brgb', RC[g.star]); rv.style.setProperty('--bc', `rgb(${RC[g.star]})`);
+    const bust = g.star < 5;
+    im.src = `assets/gen/${g.img}.webp`;
+    Object.assign(im.style, bust ? { height: '560px', left: '200px', bottom: '40px', WebkitMask: 'linear-gradient(#000 72%,transparent)', mask: 'linear-gradient(#000 72%,transparent)' } : { height: '760px', left: '180px', bottom: '-60px', WebkitMask: '', mask: '' });
+    nv.querySelector('b').textContent = g.name;
+    nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
+    nv.querySelector('em').textContent = '';
+    nv.querySelector('small').textContent = g.own ? '已擁有，轉為武將碎片 ×10' : '新武將加入麾下！';
+    A(gl, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 });
+    A(im, [{ opacity: 0, transform: 'translateX(-160px) scale(1.08)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 700 });
+    SFX.whoosh(0.5);
+    await wait(380);
+    A(nv, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    if (g.star === 5) { SFX.gong(); FX.shake = 14; FX.spark(900, 260, 90, RC[5], [5, 18], [0.6, 1.4]); }
+    await wait(300);
+    const em = nv.querySelector('em');
+    for (let i = 0; i < g.star; i++) { em.textContent = '★'.repeat(i + 1); SFX.chime(1); await wait(120); }
+    gc.querySelector('.tapnext').style.display = 'block';
+    await tap();
+    gc.querySelector('.tapnext').style.display = 'none';
+    A(rv, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await wait(220);
+    rv.style.display = 'none'; rv.getAnimations().forEach(a => a.cancel());
+  }
+
+  async function grid(res) {
+    const gc = $('#gacha'), gr = gc.querySelector('.grid10');
+    gr.innerHTML = res.map(g => ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.own ? g.lv : 1 }))).join('');
+    gr.style.display = 'grid';
+    const cards = [...gr.children];
+    for (let i = 0; i < cards.length; i++) {
+      const g = res[i];
+      A(cards[i], [{ opacity: 0, transform: 'rotateY(90deg) scale(.8)' }, { opacity: 1, transform: 'rotateY(0) scale(1)' }], { duration: 300 });
+      g.star === 5 ? SFX.boom() : g.star === 4 ? SFX.chime(3) : SFX.tap();
+      if (g.star >= 4) { const col = i % 5, row = Math.floor(i / 5); FX.spark(640 + (col - 2) * 166, 360 + (row - 0.5) * 216, g.star === 5 ? 60 : 30, RC[g.star], [3, 12]); }
+      await wait(g.star === 5 ? 320 : 140);
+    }
+    gc.querySelector('.tapnext').style.display = 'block';
+    await tap();
+    gc.querySelector('.tapnext').style.display = 'none';
+  }
+
+  $('#pull1').onclick = () => pull(1);
+  $('#pull10').onclick = () => pull(10);
+  ui();
+  ZL.Rec = { show(on) { FX.ambient = on ? 0.3 : 0; } };
+})();

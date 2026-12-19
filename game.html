@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>逐鹿</title>
+<meta name="claude:search" content="三國戰略遊戲《逐鹿》的遊戲主畫面示範：六角格大地圖、魏蜀吳三國領土、城池與行軍路線，武將收藏與詳情，以及抽卡招募與三到五星的開獎演出。深墨黑底配鎏金，橫屏手機遊戲介面。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06070b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="逐鹿">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="rotate"><div><div class="ph"></div><h2>請將手機轉為橫向</h2><p>《逐鹿》是橫屏遊戲，轉過來看效果最好</p><button id="rotGo">直接觀看</button></div></div>
+
+<div id="view"><div id="stage">
+
+  <!-- 地圖 -->
+  <section class="page" id="pg-map">
+    <canvas id="mapcv"></canvas>
+    <div id="legend" class="glass">
+      <div class="hd">天下形勢</div>
+      <div><i style="background:var(--wei)"></i>魏國<b id="lgWei">0</b></div>
+      <div><i style="background:var(--shu)"></i>蜀國<b id="lgShu">0</b></div>
+      <div><i style="background:var(--wu)"></i>吳國<b id="lgWu">0</b></div>
+      <div><i style="background:#6b6559"></i>無主<b id="lgNone">0</b></div>
+    </div>
+    <div id="march" class="glass">
+      <div class="hd"><span>第一隊 · 關羽</span><span id="mTime">02:14</span></div>
+      <div>行軍中 → 宛城外圍 Lv6</div>
+      <div class="bar"><i id="mBar" style="width:40%"></i></div>
+    </div>
+    <div id="tile" class="glass">
+      <button class="x" id="tileX" aria-label="關閉">×</button>
+      <h3 id="tName">平原</h3>
+      <div class="sub" id="tSub"></div>
+      <dl id="tDl"></dl>
+      <div class="row"><button class="btn gold" id="tGo">出征</button><button class="btn ghost" id="tSpy">偵查</button></div>
+    </div>
+    <div id="zoom"><button class="glass" id="zIn" aria-label="放大">＋</button><button class="glass" id="zOut" aria-label="縮小">－</button></div>
+  </section>
+
+  <!-- 主城（下一輪） -->
+  <section class="page" id="pg-city"><div class="bleed bg"></div>
+    <div class="soon glass"><h2>主城建造中</h2><p>建築升級、資源產量、倉庫上限會放在這裡，下一輪開放</p></div>
+  </section>
+
+  <!-- 部隊（下一輪） -->
+  <section class="page" id="pg-army"><div class="bleed bg"></div>
+    <div class="soon glass"><h2>部隊編成建造中</h2><p>五支隊伍、每隊三位武將、兵種與緣分搭配，下一輪開放</p></div>
+  </section>
+
+  <!-- 武將 -->
+  <section class="page" id="pg-gen"><div class="bleed bg"></div>
+    <div id="gwrap">
+      <div id="gfilter">
+        <button class="on" data-f="all">全部</button><button data-f="wei">魏</button><button data-f="shu">蜀</button><button data-f="wu">吳</button><button data-f="qun">群</button>
+        <span id="gcount"></span>
+      </div>
+      <div id="glist"></div>
+    </div>
+    <div id="gdetail"></div>
+  </section>
+
+  <!-- 招募 -->
+  <section class="page" id="pg-rec"><div class="bleed bg"></div><div class="bleed shade"></div>
+    <div id="banner">
+      <img class="a1" src="assets/guanyu.webp" alt="關羽">
+      <img class="a2" src="assets/lubu.webp" alt="呂布">
+      <div class="ttl">武聖飛將</div>
+    </div>
+    <div id="recbox" class="glass">
+      <h2>名將招募</h2>
+      <p class="sub">本期提升：關羽、呂布（五星出現時各佔 25%）</p>
+      <div class="odds">
+        <div><span style="color:var(--s5)">★★★★★ 傳說</span><b>2%</b></div>
+        <div><span style="color:var(--s4)">★★★★ 名將</span><b>10%</b></div>
+        <div><span style="color:var(--s3)">★★★ 武將</span><b>88%</b></div>
+      </div>
+      <div class="pity">距離保底五星還有 <b id="pityN">37</b> 抽<i><b id="pityBar"></b></i></div>
+      <div class="have"><span>持有招募令</span><b id="tokN">12</b></div>
+      <div class="row">
+        <button class="btn ghost" id="pull1">招募 1 次<small>招募令 ×1</small></button>
+        <button class="btn gold" id="pull10">招募 10 次<small>招募令 ×10</small></button>
+      </div>
+      <p class="note">示範畫面：招募令數量為範例，機率與保底照企劃書設定</p>
+    </div>
+    <div id="gacha">
+      <div class="bleed bk"></div>
+      <div class="beam"></div>
+      <div class="seal">令</div>
+      <div class="reveal"><div class="glow"></div><img alt=""><div class="nmv"><b></b><span></span><em></em><small></small></div></div>
+      <div class="grid10"></div>
+      <div class="tapnext">點擊繼續</div>
+    </div>
+  </section>
+
+  <div id="top">
+    <div id="me"><div class="av"></div><div><b id="alias">赤壁孤狼</b><span>蜀國 · 勢力 12,480</span></div></div>
+    <div id="res"></div>
+    <div id="season"><b>第一季 · 群雄割據</b>距賽季結束 18 天</div>
+  </div>
+
+  <nav id="nav" class="glass">
+    <button data-p="map" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>地圖</button>
+    <button data-p="city"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 20h18M5 20V10l3-2 3 2v10M13 20v-7h6v7M4 10h8"/><path d="M8 8V4l3 1.5L8 7"/></svg>主城</button>
+    <button data-p="army"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 21V3"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg>部隊</button>
+    <button data-p="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 13a7 7 0 0 1 14 0v2H5z"/><path d="M12 3v3M8 19h8l-1 2H9z"/><path d="M9 15v4M15 15v4"/></svg>武將</button>
+    <button data-p="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l2.4 5 5.6.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9L9.6 8z"/></svg>招募</button>
+  </nav>
+
+  <div id="toast" class="glass"></div>
+  <canvas id="fx"></canvas>
+</div></div>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/map.js"></script>
+<script src="js/generals.js"></script>
+<script src="js/gacha.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -149,6 +149,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
       <p class="note">2 到 8 個字，賽季中不能更改</p>
       <button class="btn gold" id="btnLogin"><span class="gdot"></span>以 Google 帳號登入</button>
       <button class="btn ghost" id="btnSkip">直接看戰鬥演出</button>
+      <button class="btn ghost" id="btnGame">直接進入遊戲</button>
     </div>
     <div class="step" id="s2">
       <h2>選擇你的國家</h2>
@@ -283,7 +284,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
         <li><span>獲得</span><div>戰功 <b>+120</b>　鐵 <b>+800</b>　名將招募令 <b>×1</b></div></li>
         <li><span>本場最佳</span><div>關羽「青龍斬」造成 <b>8,000</b> 傷害</div></li>
       </ul>
-      <div class="row"><button class="btn gold" id="again">再看一次</button><button class="btn ghost" id="home">返回首頁</button></div>
+      <div class="row"><button class="btn gold" id="again">再看一次</button><button class="btn ghost" id="home">進入遊戲</button></div>
     </div>
   </div>
 
@@ -574,10 +575,11 @@ document.querySelectorAll('.fac').forEach(b => b.onclick = () => {
   document.querySelectorAll('.fac').forEach(x => x.classList.toggle('sel', x === b));
   faction = b.dataset.f; $('#goBattle').disabled = false; sfx.clang();
 });
-$('#goBattle').onclick = () => startBattle();
+$('#goBattle').onclick = () => { sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250); };
 $('#btnSkip').onclick = () => startBattle();
+$('#btnGame').onclick = () => { location.href = 'game.html#map'; };
 $('#again').onclick = () => startBattle();
-$('#home').onclick = () => { run++; resetBattle(); show('login'); ambient = 0.25; };
+$('#home').onclick = () => { location.href = 'game.html#map'; };
 $('#skipBtn').onclick = () => { run++; finish(true); };
 
 /* ---------- 戰鬥 ---------- */
