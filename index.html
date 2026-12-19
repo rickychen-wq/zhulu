@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #view{position:fixed;inset:0;overflow:hidden;background:#000}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
-.ext{position:absolute;inset:-400px -640px}
+#stage{--ox:0px;--oy:0px}
 #cam{position:absolute;inset:0}
 .scene{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
 .scene.on{opacity:1;visibility:visible;transition:opacity .9s}
@@ -57,9 +57,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #install li{counter-increment:n;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(233,196,122,.16);font-size:15px;line-height:1.45}
 #install li::before{content:counter(n);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--sans);color:#1b1307;background:var(--gold)}
 #install li b{color:var(--gold2)}
-#install .share{display:inline-block;width:16px;height:18px;vertical-align:-3px;margin:0 2px;border:2px solid var(--gold2);border-top:0;border-radius:0 0 3px 3px;position:relative}
-#install .share::before{content:'';position:absolute;left:5px;top:-9px;width:2px;height:13px;background:var(--gold2)}
-#install .share::after{content:'';position:absolute;left:2px;top:-10px;width:6px;height:6px;border-left:2px solid var(--gold2);border-top:2px solid var(--gold2);transform:rotate(45deg)}
+#install .ic{width:22px;height:22px;vertical-align:-5px;margin-left:6px;color:var(--gold2)}
 #install .later{margin-top:12px;font-size:14px;color:#9a9282;padding:10px 16px}
 #insBtn{display:none}
 @media (max-height:500px){#install img{width:56px;height:56px;border-radius:14px;margin-bottom:8px}#install h2{font-size:20px;margin-bottom:4px}#install .why{font-size:13px;margin-bottom:10px}#install ol{gap:6px;margin-bottom:8px}#install li{padding:8px 12px;font-size:14px}#install .later{margin-top:4px;padding:6px 16px}}
@@ -77,10 +75,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 
 <style>
 #splash{cursor:pointer}
-#splash .bg{position:absolute;inset:-400px -640px;background:url(assets/bg-login.webp) center/cover;filter:brightness(.42) saturate(.9);-webkit-mask:radial-gradient(circle at 50% 46%,#000 calc(var(--r) - 18%),transparent var(--r));mask:radial-gradient(circle at 50% 46%,#000 calc(var(--r) - 18%),transparent var(--r))}
+#splash .bg{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:url(assets/bg-login.webp) center/cover;filter:brightness(.42) saturate(.9);-webkit-mask:radial-gradient(circle at 50% 46%,#000 calc(var(--r) - 18%),transparent var(--r));mask:radial-gradient(circle at 50% 46%,#000 calc(var(--r) - 18%),transparent var(--r))}
 #splash.go .bg{animation:bloom 2.6s cubic-bezier(.3,.6,.2,1) forwards}
 @keyframes bloom{to{--r:140%}}
-#splash .vig{position:absolute;inset:-400px -640px;background:radial-gradient(ellipse 50% 60% at 50% 50%,transparent 40%,rgba(0,0,0,.85) 100%)}
+#splash .vig{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:radial-gradient(ellipse 820px 520px at 50% 48%,transparent 40%,rgba(0,0,0,.85) 100%)}
 #splash .tw{position:absolute;left:330px;top:137px;width:0;height:359px;overflow:hidden;opacity:0}
 #splash .title{display:block;width:620px;height:359px;filter:drop-shadow(0 0 22px rgba(233,196,122,.35))}
 #splash.go .tw{animation:brush 1.7s .7s cubic-bezier(.6,.1,.3,1) forwards}
@@ -102,10 +100,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 </section>
 
 <style>
-#login .bg{position:absolute;inset:-420px -660px;background:url(assets/bg-login.webp) center/cover;filter:brightness(.62) saturate(1.05)}
+#login .bg{position:absolute;inset:calc(-1 * var(--oy) - 24px) calc(-1 * var(--ox) - 36px);background:url(assets/bg-login.webp) center/cover;filter:brightness(.62) saturate(1.05)}
 #login.on .bg{animation:kb 26s ease-out forwards}
 @keyframes kb{from{transform:scale(1.12)}to{transform:scale(1)}}
-#login .shade{position:absolute;inset:-400px -640px;background:linear-gradient(90deg,rgba(4,5,9,.35) 0%,rgba(4,5,9,.18) 30%,rgba(4,5,9,.3) 52%,rgba(4,5,9,.8) 74%,rgba(4,5,9,.9) 100%)}
+#login .shade{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:linear-gradient(90deg,rgba(4,5,9,.3),rgba(4,5,9,.18) calc(var(--ox) + 300px),rgba(4,5,9,.28) calc(var(--ox) + 600px),rgba(4,5,9,.8) calc(var(--ox) + 960px),rgba(4,5,9,.88))}
 #login .logo{position:absolute;left:70px;top:58px;width:300px;filter:drop-shadow(0 0 22px rgba(233,196,122,.3)) drop-shadow(0 4px 12px #000)}
 #login .tag{position:absolute;left:78px;top:240px;font:700 15px var(--serif);letter-spacing:.42em;color:var(--gold)}
 #login .season{position:absolute;left:78px;bottom:92px;max-width:420px}
@@ -165,9 +163,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 </section>
 
 <style>
-#battle .bg{position:absolute;inset:-420px -660px;background:url(assets/bg-battle.webp) center/cover;filter:brightness(.7) saturate(1.1)}
-#battle .vig{position:absolute;inset:-400px -640px;background:radial-gradient(ellipse 50% 48% at 50% 52%,transparent 40%,rgba(0,0,0,.75) 100%),linear-gradient(transparent 62%,rgba(0,0,0,.55) 74%)}
-.unit{position:absolute;top:150px;width:400px;height:600px;opacity:0;will-change:transform,filter}
+#battle .bg{position:absolute;inset:calc(-1 * var(--oy) - 24px) calc(-1 * var(--ox) - 36px);background:url(assets/bg-battle.webp) center/cover;filter:brightness(.7) saturate(1.1)}
+#battle .vig{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:radial-gradient(ellipse 860px 520px at 50% 52%,transparent 40%,rgba(0,0,0,.75) 100%),linear-gradient(transparent calc(var(--oy) + 440px),rgba(0,0,0,.55) calc(var(--oy) + 720px))}
+.unit{position:absolute;top:150px;width:400px;height:600px;opacity:0}
 .unit img{width:100%;height:100%;object-fit:contain;object-position:bottom}
 .fade{-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent),linear-gradient(#000 78%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent) intersect,linear-gradient(#000 78%,transparent)}
 #uL{left:70px;filter:drop-shadow(0 0 26px rgba(88,224,160,.25))}
@@ -175,7 +173,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .unit .sh{position:absolute;left:12%;right:12%;bottom:-6px;height:40px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.7),transparent 70%)}
 .unit.hit{animation:hit .38s}
 @keyframes hit{0%{filter:brightness(4) saturate(0)}100%{filter:brightness(1)}}
-#hud::before{content:'';position:absolute;left:-640px;right:-640px;top:-400px;bottom:0;background:linear-gradient(rgba(0,0,0,.6) calc(100% - 110px),transparent);z-index:-1}
+#hud::before{content:'';position:absolute;left:calc(-1 * var(--ox));right:calc(-1 * var(--ox));top:calc(-1 * var(--oy));bottom:0;background:linear-gradient(rgba(0,0,0,.6) calc(100% - 110px),transparent);z-index:-1}
 #hud{position:absolute;z-index:5;left:0;right:0;top:0;height:110px;display:grid;grid-template-columns:1fr 200px 1fr;align-items:start;gap:24px;padding:24px 36px;opacity:0;transition:opacity .5s;}
 #hud.on{opacity:1}
 .side .nm{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
@@ -202,8 +200,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 @keyframes dmg{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92)}22%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}
 #call{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:58;padding:10px 26px;border-radius:999px;font:700 18px var(--serif);color:var(--gold2);opacity:0;white-space:nowrap}
 #rout{position:absolute;left:0;right:0;top:300px;text-align:center;z-index:58;font:900 64px var(--serif);letter-spacing:.3em;color:#ffb3a3;text-shadow:0 0 30px rgba(224,80,62,.7),0 4px 0 #000;opacity:0;pointer-events:none}
-#dim{position:absolute;inset:-400px -640px;z-index:56;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,.92));opacity:0;pointer-events:none}
-#flash{position:absolute;inset:-400px -640px;z-index:85;background:#fff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+#dim{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));z-index:56;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,.92));opacity:0;pointer-events:none}
+#flash{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));z-index:85;background:#fff;opacity:0;pointer-events:none}
 </style>
 <section id="battle" class="scene">
   <div class="bg"></div><div class="vig"></div>
@@ -220,13 +218,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 
   <style>
   #vs{position:absolute;inset:0;z-index:60;display:none}
-  #vs .half{position:absolute;inset:-400px -640px;overflow:hidden}
-  #vs .hl{clip-path:polygon(0 0,57% 0,43% 100%,0 100%);background:linear-gradient(110deg,#07150f 0%,#0f3323 55%,#0a1f16 100%)}
-  #vs .hr{clip-path:polygon(57% 0,100% 0,100% 100%,43% 100%);background:linear-gradient(250deg,#170707 0%,#3d1210 55%,#1f0a09 100%)}
+  #vs .half{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));overflow:hidden}
+  #vs .hl{clip-path:polygon(0 0,calc(var(--ox) + 730px + var(--oy) * .25) 0,calc(var(--ox) + 550px - var(--oy) * .25) 100%,0 100%);background:linear-gradient(110deg,#07150f 0%,#0f3323 55%,#0a1f16 100%)}
+  #vs .hr{clip-path:polygon(calc(var(--ox) + 730px + var(--oy) * .25) 0,100% 0,100% 100%,calc(var(--ox) + 550px - var(--oy) * .25) 100%);background:linear-gradient(250deg,#170707 0%,#3d1210 55%,#1f0a09 100%)}
   #vs .half::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(104deg,transparent 0 22px,rgba(255,255,255,.025) 22px 24px)}
-  #vs .hl img{position:absolute;left:680px;bottom:340px;height:760px;filter:drop-shadow(0 0 40px rgba(88,224,160,.35))}
-  #vs .hr img{position:absolute;right:680px;bottom:340px;height:760px;filter:drop-shadow(0 0 40px rgba(224,80,62,.4))}
-  #vs .seam{position:absolute;left:50%;top:-400px;width:6px;height:1520px;margin-left:-3px;background:linear-gradient(transparent 20%,#fff4cf,transparent 80%);transform:rotate(13.3deg);box-shadow:0 0 30px 10px rgba(255,220,150,.6);opacity:0}
+  #vs .hl img{position:absolute;left:calc(var(--ox) + 40px);bottom:calc(var(--oy) - 60px);height:760px}
+  #vs .hr img{position:absolute;right:calc(var(--ox) + 40px);bottom:calc(var(--oy) - 60px);height:760px}
+  #vs .seam{position:absolute;left:50%;top:calc(-1 * var(--oy));width:6px;height:calc(720px + 2 * var(--oy));margin-left:-3px;background:linear-gradient(transparent,#fff4cf,transparent);transform:rotate(14deg);box-shadow:0 0 30px 10px rgba(255,220,150,.6);opacity:0}
   #vs .vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 150px/1 var(--serif);font-style:italic;color:var(--gold2);text-shadow:0 0 40px rgba(233,196,122,.8),0 8px 0 #2a1b05;opacity:0}
   #vs .tagL,#vs .tagR{position:absolute;bottom:88px;opacity:0}
   #vs .tagL{left:70px}#vs .tagR{right:70px;text-align:right}
@@ -245,10 +243,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 
   <style>
   #cut{position:absolute;inset:0;z-index:62;display:none;pointer-events:none}
-  #cut .band{position:absolute;left:-700px;right:-700px;top:150px;height:420px;transform:skewY(-7deg) scaleX(0);transform-origin:left;background:linear-gradient(90deg,rgba(10,40,28,.96),rgba(18,70,48,.9) 45%,rgba(8,20,16,.96));border-top:2px solid rgba(160,255,210,.6);border-bottom:2px solid rgba(233,196,122,.7);box-shadow:0 0 60px rgba(88,224,160,.35);overflow:hidden}
+  #cut .band{position:absolute;left:calc(-1 * var(--ox) - 160px);right:calc(-1 * var(--ox) - 160px);top:150px;height:420px;transform:skewY(-7deg) scaleX(0);transform-origin:left;background:linear-gradient(90deg,rgba(10,40,28,.96),rgba(18,70,48,.9) 45%,rgba(8,20,16,.96));border-top:2px solid rgba(160,255,210,.6);border-bottom:2px solid rgba(233,196,122,.7);box-shadow:0 0 60px rgba(88,224,160,.35);overflow:hidden}
   #cut .lines{position:absolute;inset:-50% -20%;background:repeating-linear-gradient(0deg,transparent 0 14px,rgba(200,255,230,.10) 14px 16px,transparent 16px 40px,rgba(255,230,170,.08) 40px 41px);animation:speed .25s linear infinite}
   @keyframes speed{to{transform:translateX(-120px)}}
-  #cut .hero{position:absolute;left:30px;top:20px;height:900px;transform:translateX(-500px);filter:drop-shadow(0 0 30px rgba(140,255,200,.45)) brightness(1.08) contrast(1.06)}
+  #cut .hero{position:absolute;left:30px;top:20px;height:900px;transform:translateX(-500px)}
   #cut .skill{position:absolute;left:560px;top:250px;width:640px;opacity:0;filter:drop-shadow(0 0 26px rgba(120,255,190,.6)) drop-shadow(0 6px 16px #000)}
   #cut .sname{position:absolute;left:600px;top:200px;font:700 20px var(--serif);letter-spacing:.5em;color:#bdf5d6;opacity:0;text-shadow:0 2px 10px #000}
   </style>
@@ -261,7 +259,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 
   <style>
   #win{position:absolute;inset:0;z-index:70;display:none}
-#win::before{content:'';position:absolute;inset:-400px -640px;background:radial-gradient(ellipse 40% 45% at 50% 42%,rgba(30,22,8,.55),rgba(0,0,0,.88))}
+#win::before{content:'';position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:radial-gradient(ellipse 760px 480px at 50% 42%,rgba(30,22,8,.55),rgba(0,0,0,.88))}
   #win .splat{position:absolute;left:50%;top:210px;width:760px;height:300px;transform:translate(-50%,-50%) scale(.2);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.95),rgba(0,0,0,.7) 60%,transparent);opacity:0}
   #win .big{position:absolute;left:0;right:0;top:110px;text-align:center;font:900 170px/1 var(--serif);letter-spacing:.12em;padding-left:.12em;background:linear-gradient(180deg,#fff6d6 0%,#f0c66e 45%,#a8701e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(240,190,90,.55)) drop-shadow(0 6px 0 #2b1a04);opacity:0}
   #res{position:absolute;left:50%;top:340px;width:640px;transform:translate(-50%,40px);padding:26px 32px;opacity:0}
@@ -311,8 +309,9 @@ const cv = $('#fx'), cx = cv.getContext('2d');
 function fit() {
   const s = Math.min(innerWidth / 1280, innerHeight / 720);
   stage.style.transform = `translate(-50%,-50%) scale(${s})`;
-  VW = innerWidth / s; VH = innerHeight / s; OX = (VW - 1280) / 2; OY = (VH - 720) / 2;
-  const k = Math.min(2, s * (devicePixelRatio || 1));
+  VW = innerWidth / s; VH = innerHeight / s; OX = Math.max(0, (VW - 1280) / 2); OY = Math.max(0, (VH - 720) / 2);
+  stage.style.setProperty('--ox', OX + 'px'); stage.style.setProperty('--oy', OY + 'px');
+  const k = Math.min(1.5, s * (devicePixelRatio || 1));
   Object.assign(cv.style, { left: -OX + 'px', top: -OY + 'px', width: VW + 'px', height: VH + 'px' });
   cv.width = Math.round(VW * k); cv.height = Math.round(VH * k); cx.setTransform(k, 0, 0, k, k * OX, k * OY);
   $('#rotate').classList.toggle('on', innerHeight > innerWidth && !rotDismissed && !$('#install').classList.contains('on'));
@@ -328,8 +327,14 @@ const standalone = matchMedia('(display-mode: standalone)').matches || matchMedi
 const framed = (() => { try { return self !== top; } catch (e) { return true; } })();
 let later = false; try { later = sessionStorage.getItem('zl-later') === '1'; } catch (e) {}
 let promptEvt = null;
+const svg = d => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  more: svg('<circle cx="12" cy="12" r="10"/><circle cx="7.5" cy="12" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="16.5" cy="12" r=".9" fill="currentColor"/>'),
+  share: svg('<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M8.5 10H6.5a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5h-2"/>'),
+  add: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>')
+};
 const steps = {
-  ios: ['點網址列旁的<b>「分享」</b>按鈕<i class="share"></i>', '往下滑，選<b>「加入主畫面」</b>', '按右上角<b>「加入」</b>，之後從主畫面的《逐鹿》圖示打開'],
+  ios: ['點網址列旁的<b>「⋯」</b>按鈕' + IC.more, '點<b>「分享」</b>' + IC.share, '往下滑，選<b>「加入主畫面」</b>' + IC.add, '按右上角<b>「加入」</b>，之後從主畫面的《逐鹿》圖示打開'],
   android: ['點瀏覽器右上角的<b>「⋮」</b>選單', '選<b>「加到主畫面」</b>或<b>「安裝應用程式」</b>', '之後從主畫面的《逐鹿》圖示打開']
 };
 function showInstall() {
