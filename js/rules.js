@@ -167,7 +167,16 @@
     guanping: { n: '關平', s: 3, f: 'shu', tp: 'inf', st: [82, 62, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.4], name: '父子同心' } },
     huanggai: { n: '黃蓋', s: 3, f: 'wu', tp: 'inf', st: [80, 68, 76, 60], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.6], dot: 0.4, dur: 2, name: '苦肉計' } },
     chengpu: { n: '程普', s: 3, f: 'wu', tp: 'cav', st: [78, 70, 82, 64], k: { t: 'cmd', guard: 0.12, rounds: 3, name: '老成持重' } },
-    yanliang: { n: '顏良', s: 3, f: 'qun', tp: 'cav', st: [90, 40, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北槍王' } }
+    yanliang: { n: '顏良', s: 3, f: 'qun', tp: 'cav', st: [90, 40, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北槍王' } },
+    sunshangxiang: { n: '孫尚香', s: 5, f: 'wu', tp: 'arc', st: [86, 72, 78, 94], k: { t: 'act', rate: 0.4, aoe: true, hits: [0.75, 0.75], name: '弓腰姬' } },
+    caoren: { n: '曹仁', s: 4, f: 'wei', tp: 'inf', st: [84, 62, 94, 58], k: { t: 'cmd', guard: 0.16, rounds: 3, name: '樊城固守' } },
+    zhanghe: { n: '張郃', s: 4, f: 'wei', tp: 'cav', st: [89, 72, 86, 84], k: { t: 'chase', rate: 0.4, m: 1.2, name: '巧變' } },
+    huangyueying: { n: '黃月英', s: 4, f: 'shu', tp: 'arc', st: [52, 90, 76, 70], k: { t: 'act', rate: 0.4, aoe: true, int: true, hits: [0.75], name: '木牛流馬' } },
+    yuanshao: { n: '袁紹', s: 4, f: 'qun', tp: 'arc', st: [72, 74, 86, 62], k: { t: 'act', rate: 0.35, aoe: true, hits: [0.9], name: '亂擊' } },
+    huatuo: { n: '華佗', s: 4, f: 'qun', tp: 'arc', st: [20, 92, 72, 66], k: { t: 'pas', heal: 0.09, name: '青囊' } },
+    wenchou: { n: '文醜', s: 3, f: 'qun', tp: 'cav', st: [89, 36, 72, 74], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北虎將' } },
+    guanxing: { n: '關興', s: 3, f: 'shu', tp: 'cav', st: [82, 60, 72, 74], k: { t: 'act', rate: 0.4, hits: [1.4], name: '承父志' } },
+    zhoutai: { n: '周泰', s: 3, f: 'wu', tp: 'inf', st: [84, 44, 82, 62], k: { t: 'counter', rate: 0.35, m: 1.1, name: '不屈' } }
   };
   R.BONDS = [
     { name: '桃園結義', need: ['liubei', 'guanyu', 'zhangfei'], all: 0.1 },
@@ -179,7 +188,12 @@
     { name: '虎衛', need: ['dianwei', 'xuchu'], def: 0.12 },
     { name: '江東都督', need: ['luxun', 'lumeng'], int: 0.12 },
     { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], int: 0.1 },
-    { name: '父子', need: ['guanyu', 'guanping'], all: 0.08 }
+    { name: '父子', need: ['guanyu', 'guanping'], all: 0.08 },
+    { name: '弓腰姬', need: ['liubei', 'sunshangxiang'], spd: 10 },
+    { name: '河北雙雄', need: ['yanliang', 'wenchou'], dmg: 0.1 },
+    { name: '臥龍伉儷', need: ['zhugeliang', 'huangyueying'], int: 0.12 },
+    { name: '虎子', need: ['guanping', 'guanxing'], all: 0.06 },
+    { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], all: 0.1 }
   ];
   /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +5% */
   R.UP_COST = [1, 1, 2, 2, 3];
@@ -375,6 +389,7 @@
     { id: 'col10', n: '收集 10 位武將', need: 10, cur: p => Object.keys(p.gens).length, r: { tokens: 5 } },
     { id: 'col20', n: '收集 20 位武將', need: 20, cur: p => Object.keys(p.gens).length, r: { tokens: 10 } },
     { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 2 } } },
+    { id: 'col40', n: '收集 40 位武將', need: 40, cur: p => Object.keys(p.gens).length, r: { tokens: 20, bag: { bookL: 3 } } },
     { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
   ];
   /* 每日任務：每天 00:00（台灣時間）重置 */

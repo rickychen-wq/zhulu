@@ -1,5 +1,5 @@
 // 逐鹿 Service Worker：圖檔快取優先、網頁網路優先。更新素材時把版本號 +1。
-const V = 'zhulu-v14';
+const V = 'zhulu-v15';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'assets/bg-login.webp', 'assets/bg-battle.webp', 'assets/title.webp', 'assets/guanyu.webp', 'assets/lubu.webp',
   'assets/skill.webp', 'assets/fx-slash.webp', 'assets/fx-cut.webp',

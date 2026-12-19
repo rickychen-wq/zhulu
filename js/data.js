@@ -113,7 +113,25 @@ ZL.GENERALS = [
   { id: 'chengpu', name: '程普', title: '江表老將', fac: 'wu', star: 3, troop: 'cav', img: 'chengpu', own: false,
     st: { 武力: 78, 智力: 70, 統率: 82, 速度: 64, 政治: 66 }, skill: { name: '老成持重', type: '指揮', text: '戰鬥前 3 回合，我軍全體受到的傷害降低 12%。' }, bond: [] },
   { id: 'yanliang', name: '顏良', title: '河北名將', fac: 'qun', star: 3, troop: 'cav', img: 'yanliang', own: false,
-    st: { 武力: 90, 智力: 40, 統率: 74, 速度: 70, 政治: 30 }, skill: { name: '河北槍王', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: [] }
+    st: { 武力: 90, 智力: 40, 統率: 74, 速度: 70, 政治: 30 }, skill: { name: '河北槍王', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: ["河北雙雄：文醜"] },
+  { id: 'sunshangxiang', name: '孫尚香', title: '弓腰姬', fac: 'wu', star: 5, troop: 'arc', img: 'sunshangxiang', own: false,
+    st: { 武力: 86, 智力: 72, 統率: 78, 速度: 94, 政治: 60 }, skill: { name: '弓腰姬', type: '主動 · 40%', text: '對敵軍全體連射兩輪，每輪造成傷害率 75% 的攻擊。' }, bond: ["弓腰姬：劉備", "孫氏：孫策、孫權"] },
+  { id: 'caoren', name: '曹仁', title: '天人之勇', fac: 'wei', star: 4, troop: 'inf', img: 'caoren', own: false,
+    st: { 武力: 84, 智力: 62, 統率: 94, 速度: 58, 政治: 60 }, skill: { name: '樊城固守', type: '指揮', text: '戰鬥前 3 回合，我軍全體受到的傷害降低 16%。' }, bond: [] },
+  { id: 'zhanghe', name: '張郃', title: '巧變名將', fac: 'wei', star: 4, troop: 'cav', img: 'zhanghe', own: false,
+    st: { 武力: 89, 智力: 72, 統率: 86, 速度: 84, 政治: 58 }, skill: { name: '巧變', type: '追擊', text: '普通攻擊後，有 40% 機率再造成傷害率 120% 的攻擊。' }, bond: [] },
+  { id: 'huangyueying', name: '黃月英', title: '巧手奇才', fac: 'shu', star: 4, troop: 'arc', img: 'huangyueying', own: false,
+    st: { 武力: 52, 智力: 90, 統率: 76, 速度: 70, 政治: 80 }, skill: { name: '木牛流馬', type: '主動 · 40%', text: '對敵軍全體造成智力 75% 的計策傷害。' }, bond: ["臥龍伉儷：諸葛亮"] },
+  { id: 'yuanshao', name: '袁紹', title: '四世三公', fac: 'qun', star: 4, troop: 'arc', img: 'yuanshao', own: false,
+    st: { 武力: 72, 智力: 74, 統率: 86, 速度: 62, 政治: 80 }, skill: { name: '亂擊', type: '主動 · 35%', text: '對敵軍全體造成傷害率 90% 的攻擊。' }, bond: [] },
+  { id: 'huatuo', name: '華佗', title: '神醫', fac: 'qun', star: 4, troop: 'arc', img: 'huatuo', own: false,
+    st: { 武力: 20, 智力: 92, 統率: 72, 速度: 66, 政治: 70 }, skill: { name: '青囊', type: '被動', text: '每回合為我軍損傷最重的武將回復 9% 兵力。' }, bond: [] },
+  { id: 'wenchou', name: '文醜', title: '河北虎將', fac: 'qun', star: 3, troop: 'cav', img: 'wenchou', own: false,
+    st: { 武力: 89, 智力: 36, 統率: 72, 速度: 74, 政治: 28 }, skill: { name: '河北虎將', type: '主動 · 40%', text: '對敵軍單體造成傷害率 150% 的攻擊。' }, bond: ["河北雙雄：顏良"] },
+  { id: 'guanxing', name: '關興', title: '少年虎將', fac: 'shu', star: 3, troop: 'cav', img: 'guanxing', own: false,
+    st: { 武力: 82, 智力: 60, 統率: 72, 速度: 74, 政治: 50 }, skill: { name: '承父志', type: '主動 · 40%', text: '對敵軍單體造成傷害率 140% 的攻擊。' }, bond: ["虎子：關平"] },
+  { id: 'zhoutai', name: '周泰', title: '捨身護主', fac: 'wu', star: 3, troop: 'inf', img: 'zhoutai', own: false,
+    st: { 武力: 84, 智力: 44, 統率: 82, 速度: 62, 政治: 40 }, skill: { name: '不屈', type: '反擊', text: '受到攻擊時，有 35% 機率反擊，造成傷害率 110% 的攻擊。' }, bond: [] }
 ];
 
 ZL.PLAYER = {
@@ -155,11 +173,16 @@ ZL.BONDS = [
   { name: '虎衛', need: ['dianwei', 'xuchu'], eff: '統率 +12%' },
   { name: '江東都督', need: ['luxun', 'lumeng'], eff: '智力 +12%' },
   { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], eff: '智力 +10%' },
-  { name: '父子', need: ['guanyu', 'guanping'], eff: '全屬性 +8%' }
+  { name: '父子', need: ['guanyu', 'guanping'], eff: '全屬性 +8%' },
+  { name: '弓腰姬', need: ['liubei', 'sunshangxiang'], eff: '速度 +10' },
+  { name: '河北雙雄', need: ['yanliang', 'wenchou'], eff: '傷害 +10%' },
+  { name: '臥龍伉儷', need: ['zhugeliang', 'huangyueying'], eff: '智力 +12%' },
+  { name: '虎子', need: ['guanping', 'guanxing'], eff: '全屬性 +6%' },
+  { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], eff: '全屬性 +10%' }
 ];
 ZL.RIMG = { 糧: 'res-grain', 木: 'res-wood', 鐵: 'res-iron', 石: 'res-stone' };
 ZL.ri = (k, cls) => `<img class="rimg ${cls || ''}" src="assets/ui/${ZL.RIMG[k]}.webp" alt="${k}">`;
 ZL.RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };
 
 /* 立繪臉部位置（x, y, 臉寬，皆為比例），用來對齊卡片、詳情與招募演出 */
-ZL.FOCUS = {"guanyu": [0.61, 0.278, 0.152], "zhugeliang": [0.571, 0.136, 0.189], "liubei": [0.533, 0.142, 0.21], "caocao": [0.582, 0.161, 0.208], "simayi": [0.518, 0.216, 0.247], "sunquan": [0.546, 0.151, 0.225], "zhouyu": [0.496, 0.144, 0.227], "lubu": [0.458, 0.224, 0.219], "zhangliao": [0.465, 0.294, 0.18], "zhaoyun": [0.562, 0.214, 0.184], "ganning": [0.488, 0.188, 0.137], "diaochan": [0.609, 0.22, 0.24], "xiahoudun": [0.545, 0.235, 0.212], "zhangfei": [0.556, 0.316, 0.19], "taishici": [0.51, 0.174, 0.212], "huangzhong": [0.372, 0.25, 0.211], "yuejin": [0.521, 0.261, 0.219], "liaohua": [0.616, 0.172, 0.19], "lingtong": [0.505, 0.234, 0.161], "zhangjiao": [0.567, 0.22, 0.155], "yujin": [0.547, 0.179, 0.208], "zhoucang": [0.56, 0.17, 0.17], "dingfeng": [0.653, 0.189, 0.199], "huaxiong": [0.57, 0.18, 0.2], "sunce": [0.583, 0.21, 0.15], "machao": [0.52, 0.278, 0.156], "guojia": [0.58, 0.203, 0.199], "dianwei": [0.479, 0.274, 0.171], "xuchu": [0.538, 0.204, 0.154], "weiyan": [0.468, 0.196, 0.165], "jiangwei": [0.549, 0.249, 0.164], "luxun": [0.57, 0.185, 0.18], "lumeng": [0.57, 0.163, 0.199], "dongzhuo": [0.585, 0.151, 0.142], "xuhuang": [0.624, 0.224, 0.181], "pangde": [0.5, 0.289, 0.18], "madai": [0.632, 0.2, 0.189], "guanping": [0.607, 0.191, 0.163], "huanggai": [0.581, 0.185, 0.201], "chengpu": [0.542, 0.28, 0.171], "yanliang": [0.632, 0.224, 0.14]};
+ZL.FOCUS = {"guanyu": [0.61, 0.278, 0.152], "zhugeliang": [0.571, 0.136, 0.189], "liubei": [0.533, 0.142, 0.21], "caocao": [0.582, 0.161, 0.208], "simayi": [0.518, 0.216, 0.247], "sunquan": [0.546, 0.151, 0.225], "zhouyu": [0.496, 0.144, 0.227], "lubu": [0.458, 0.224, 0.219], "zhangliao": [0.465, 0.294, 0.18], "zhaoyun": [0.562, 0.214, 0.184], "ganning": [0.488, 0.188, 0.137], "diaochan": [0.609, 0.22, 0.24], "xiahoudun": [0.545, 0.235, 0.212], "zhangfei": [0.556, 0.316, 0.19], "taishici": [0.51, 0.174, 0.212], "huangzhong": [0.372, 0.25, 0.211], "yuejin": [0.521, 0.261, 0.219], "liaohua": [0.616, 0.172, 0.19], "lingtong": [0.505, 0.234, 0.161], "zhangjiao": [0.567, 0.22, 0.155], "yujin": [0.547, 0.179, 0.208], "zhoucang": [0.56, 0.17, 0.17], "dingfeng": [0.653, 0.189, 0.199], "huaxiong": [0.57, 0.18, 0.2], "sunce": [0.583, 0.21, 0.15], "machao": [0.52, 0.278, 0.156], "guojia": [0.58, 0.203, 0.199], "dianwei": [0.479, 0.274, 0.171], "xuchu": [0.538, 0.204, 0.154], "weiyan": [0.468, 0.196, 0.165], "jiangwei": [0.549, 0.249, 0.164], "luxun": [0.57, 0.185, 0.18], "lumeng": [0.57, 0.163, 0.199], "dongzhuo": [0.585, 0.151, 0.142], "xuhuang": [0.624, 0.224, 0.181], "pangde": [0.5, 0.289, 0.18], "madai": [0.632, 0.2, 0.189], "guanping": [0.607, 0.191, 0.163], "huanggai": [0.581, 0.185, 0.201], "chengpu": [0.542, 0.28, 0.171], "yanliang": [0.632, 0.224, 0.14], "sunshangxiang": [0.664, 0.179, 0.216], "caoren": [0.574, 0.197, 0.156], "zhanghe": [0.593, 0.221, 0.178], "huangyueying": [0.628, 0.191, 0.224], "yuanshao": [0.588, 0.191, 0.171], "huatuo": [0.533, 0.194, 0.195], "wenchou": [0.546, 0.234, 0.155], "guanxing": [0.546, 0.229, 0.159], "zhoutai": [0.604, 0.209, 0.194]};
