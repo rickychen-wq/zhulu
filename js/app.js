@@ -24,7 +24,7 @@
       return `<div class="rs${neg ? ' neg' : ''}${full ? ' full' : ''}${k === '糧' && v.starve ? ' starve' : ''}" title="${tip}" data-k="${k}">
         <i style="background:${ZL.RCOL[k]}">${k}</i><span class="v"><b>${short(val)}</b><small>${full ? '倉庫已滿' : (ph >= 0 ? '+' : '') + short(ph) + '/時'}</small></span>
         <u style="width:${Math.min(100, val / cap * 100).toFixed(1)}%"></u></div>`;
-    }).join('') + `<div class="rs tok" title="招募令"><i style="background:linear-gradient(#ffe29a,#c48a2c)">令</i><span class="v"><b>${fmt(v.tokens)}</b><small>招募令</small></span></div>`;
+    }).join('') + `<div class="rs tok" title="銅幣與招募令"><img src="assets/item/coin.webp" alt=""><span class="v"><b>${short(v.coin || 0)}</b><small>銅幣</small></span><img src="assets/item/token.webp" alt="" class="tk"><span class="v"><b>${fmt(v.tokens)}</b><small>招募令</small></span></div>`;
     $('#starve').classList.toggle('on', !!v.starve);
   };
 
@@ -79,7 +79,7 @@
     const v = ZL.apply(); if (!v) return;
     ZL.renderRes(); header();
     [ZL.City, ZL.Army, ZL.Map, ZL.Shop].forEach(m => m && m.refresh && m.refresh());
-    const g = JSON.stringify(Object.keys(v.gens).map(id => id + R.genLv(v.gens[id].exp)));
+    const g = JSON.stringify(Object.keys(v.gens).map(id => [id, R.genLv(v.gens[id].exp), v.gens[id].exp, v.gens[id].n, v.gens[id].up]));
     if (g !== gsig) { gsig = g; ZL.Gen.refresh(); }
     const r = v.tokens + ',' + v.pity;
     if (r !== rsig) { rsig = r; ZL.Rec && ZL.Rec.ui && ZL.Rec.ui(); }
@@ -88,7 +88,7 @@
     if (w === 'p' || w === 'meta' || w === 'ready') tick();
     if (w === 'map' && ZL.Map) ZL.Map.mapChanged();
     if (w === 'reports') badge();
-    if (w && w.report) ZL.Report.arrive(w.report);
+    if (w && w.report) ZL.Report.arrive(w.report, w.more);
   });
   N.init().then(mode => {
     document.body.classList.toggle('demo', mode === 'demo');

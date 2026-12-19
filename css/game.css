@@ -456,6 +456,9 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #bt .pl.s5{border-color:rgba(243,201,107,.55)}#bt .pl.s4{border-color:rgba(185,140,255,.5)}
 #bt .pl.dead{opacity:.45;transition:opacity .6s}
 .bu.dead{transition:filter .6s,opacity .6s,transform .6s;filter:grayscale(1) brightness(.5);opacity:.5;transform:scale(var(--sc)) translateY(18px)}
+.bfx.norm{mix-blend-mode:normal}
+#rpt .loot em.cn::before,#bt .end .loot em.cn::before{content:'';width:20px;height:20px;background:url(../assets/item/coin.webp) center/contain no-repeat}
+#bt .end .loot em{display:flex;align-items:center;gap:6px}
 .bfx{position:absolute;z-index:8;pointer-events:none;mix-blend-mode:screen;transform:rotate(var(--r)) scaleX(var(--fx));opacity:0}
 .bdmg{position:absolute;z-index:9;pointer-events:none;font:900 36px var(--serif);color:#fff;white-space:nowrap;text-shadow:0 0 12px rgba(255,80,60,.9),0 3px 0 #300}
 .bdmg.crit{font-size:52px;color:#ffe6a0;text-shadow:0 0 18px rgba(255,170,60,.95),0 4px 0 #3a1600}
@@ -500,7 +503,7 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #daily .rw div{display:grid;justify-items:center;gap:4px;padding:8px 4px 6px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(233,196,122,.15)}
 #daily .rw img{width:52px;height:52px;border-radius:10px}
 #daily .rw em{font-style:normal;font:700 13px var(--sans);color:var(--gold2)}
-.cbig{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:900 22px var(--serif);color:#2a1a06;background:radial-gradient(circle at 35% 30%,#fff2c4,#e4b456 55%,#9c6a1e);box-shadow:inset 0 -3px 6px rgba(0,0,0,.35),0 0 16px rgba(233,180,90,.35)}
+.cbig{width:52px;height:52px;display:block;font-size:0;background:url(../assets/item/coin.webp) center/contain no-repeat;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
 #daily .btn{width:100%}
 #purse{position:absolute;left:22px;top:330px;width:360px;padding:16px 18px;display:grid;gap:10px}
 #purse > div{display:flex;justify-content:space-between;align-items:center}
@@ -508,7 +511,7 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #purse b{display:flex;align-items:center;gap:8px;font:900 26px var(--serif);color:var(--gold2);font-variant-numeric:tabular-nums}
 #purse b img{width:30px;height:30px;border-radius:7px}
 #purse p{font-size:12px;color:#8f887b;line-height:1.6}
-.coin{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font:900 12px var(--serif);font-style:normal;color:#2a1a06;background:radial-gradient(circle at 35% 30%,#fff2c4,#e4b456 55%,#9c6a1e);flex:none}
+.coin{width:26px;height:26px;display:inline-block;font-size:0;background:url(../assets/item/coin.webp) center/contain no-repeat;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 #shopbox{position:absolute;left:402px;right:22px;top:80px;bottom:96px;padding:14px 16px;display:grid;grid-template-rows:auto 1fr;gap:12px}
 #shopbox .tabs{display:flex;gap:6px;align-items:center}
 #shopbox .tabs button{height:38px;padding:0 20px;border-radius:999px;font:700 15px var(--serif);color:#b5ad9c;border:1px solid rgba(255,255,255,.1)}
@@ -551,3 +554,41 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #legend #rank i{width:8px;height:8px;border-radius:50%}
 #rank b{margin-left:auto;padding-left:12px;color:var(--gold2)}
 #rank .me{color:var(--gold2)!important}
+#gdetail .grow{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);display:grid;gap:8px}
+#gdetail .xp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:12px}
+#gdetail .xp span{font:700 14px var(--serif);color:var(--gold2)}
+#gdetail .xp i{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
+#gdetail .xp i b{display:block;height:100%;background:linear-gradient(90deg,#c9973f,#fff0c2)}
+#gdetail .xp small{color:#8f887b;font-variant-numeric:tabular-nums}
+#gdetail .up{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+#gdetail .up small{display:block;font-size:11.5px;color:#b5ad9c;margin-top:3px}
+#gdetail .gems{display:flex;gap:5px}
+#gdetail .gems i{width:14px;height:14px;transform:rotate(45deg);border:1.5px solid rgba(233,196,122,.5);background:rgba(0,0,0,.4)}
+#gdetail .gems i.on{background:linear-gradient(135deg,#fff0c2,#d9a441);border-color:#fff0c2;box-shadow:0 0 10px rgba(255,214,140,.7)}
+#gdetail .up .btn{height:38px;padding:0 16px;font-size:14px}
+#gdetail .grow .hint{font-size:11px;color:#8f887b}
+#chatBtn{position:relative;height:40px;padding:0 14px 0 10px;border-radius:999px;display:flex;align-items:center;gap:6px;font:600 13px var(--sans);color:var(--gold2)}
+#chatBtn svg{width:20px;height:20px}
+#chatBtn em{position:absolute;right:-4px;top:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#3fb46f;color:#fff;font:700 11px/20px var(--sans);font-style:normal;text-align:center;box-shadow:0 0 10px rgba(63,180,111,.7)}
+#chat{position:absolute;z-index:75;right:22px;top:74px;bottom:92px;width:380px;padding:14px;display:grid;grid-template-rows:auto 1fr auto auto;gap:10px;transform:translateX(40px);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#chat.on{transform:none;opacity:1;pointer-events:auto}
+#chat .hd{display:flex;align-items:baseline;gap:10px;padding-right:36px}
+#chat .hd b{font:900 20px var(--serif)}
+#chat .hd span{font-size:11px;color:#8f887b}
+#chat .x{position:absolute;right:10px;top:8px;width:36px;height:36px;border-radius:10px;color:#9c9484;font-size:20px}
+#chat .list{overflow-y:auto;display:grid;align-content:start;gap:8px;padding-right:4px;scrollbar-width:thin;-webkit-user-select:text;user-select:text}
+#chat .msg{max-width:88%;padding:7px 11px;border-radius:12px 12px 12px 4px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.07)}
+#chat .msg.me{justify-self:end;border-radius:12px 12px 4px 12px;background:rgba(233,196,122,.14);border-color:rgba(233,196,122,.3)}
+#chat .who{display:flex;gap:8px;align-items:baseline}
+#chat .who b{font:700 13px var(--serif);color:var(--gold2)}
+#chat .who small{font-size:10.5px;color:#7f786c}
+#chat .msg p{font-size:14px;line-height:1.45;word-break:break-word}
+#chat .none{font-size:13px;color:#9c9484;padding:10px 4px}
+#chat .quick{display:flex;flex-wrap:wrap;gap:6px}
+#chat .quick button{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid rgba(233,196,122,.3);color:var(--gold)}
+#chat form{display:grid;grid-template-columns:1fr auto;gap:8px}
+#chat input{height:42px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.45);color:var(--paper);padding:0 12px;font:15px var(--sans);-webkit-user-select:text;user-select:text}
+#chat input:focus{outline:none;border-color:var(--gold)}
+#chat form .btn{height:42px;padding:0 16px;font-size:14px}
+.rs.tok img{width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.rs.tok img.tk{border-radius:6px;margin-left:4px}

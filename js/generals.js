@@ -36,9 +36,28 @@
         ${Object.entries(g.st).map(([k, v]) => `<div class="stat"><span>${k}</span><i><b style="width:${v}%"></b></i><em>${v}</em></div>`).join('')}
         <div class="skill"><b>${g.skill.name}</b><small>${g.skill.type}</small><p>${g.skill.text}</p></div>
         ${g.bond.length ? `<div class="bond">${g.bond.map(b => `<span>緣分 · ${b}</span>`).join('')}</div>` : ''}
-        ${g.own ? '' : '<p class="lockmsg">尚未獲得，可從「招募」取得</p>'}
+        ${g.own ? growth(g) : '<p class="lockmsg">尚未獲得，可從「招募」取得</p>'}
       </div>`;
   }
+  function growth(g) {
+    const R = window.ZLR, v = ZL.view, pg = v && v.gens[g.id]; if (!pg) return '';
+    const lv = R.genLv(pg.exp), a = R.expFor(lv), b = R.expFor(lv + 1), up = pg.up || 0, souls = R.soulsOf(pg), need = R.UP_COST[up];
+    return `<div class="grow">
+      <div class="xp"><span>Lv${lv}</span><i><b style="width:${lv >= 50 ? 100 : ((pg.exp || 0) - a) / (b - a) * 100}%"></b></i><small>${lv >= 50 ? '滿級' : `${ZL.fmt((pg.exp || 0) - a)} / ${ZL.fmt(b - a)}`}</small></div>
+      <div class="up"><div><span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><small>突破 ${up} 階 · 全屬性 +${up * 5}%　將魂 ${souls}${up < R.UP_MAX ? ` / ${need}` : ''}</small></div>
+      <button class="btn ${up < R.UP_MAX && souls >= need ? 'gold' : 'ghost'}" id="gUp" ${up >= R.UP_MAX || souls < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '已滿階' : '突破'}</button></div>
+      <p class="hint">兵書在「行囊」使用，可以提升等級</p></div>`;
+  }
+  $('#gdetail').addEventListener('click', async e => {
+    const b = e.target.closest('#gUp'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = '突破中…';
+    try {
+      const r = await ZL.Net.call('awaken', { g: cur });
+      ZL.SFX.gong(); ZL.FX.shake = 10; ZL.FX.spark(820, 360, 120, '255,214,140', [5, 16], [0.6, 1.3]); ZL.FX.rise(820, 520, 60, '255,214,140');
+      ZL.toast(`突破成功！第 ${r.up} 階，全屬性 +${r.up * 5}%`);
+    } catch (err) { ZL.toast(err.message || '突破失敗'); }
+    ZL.apply(); detail();
+  });
   $('#gfilter').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     filter = b.dataset.f; ZL.SFX.tap();

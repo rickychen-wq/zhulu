@@ -159,6 +159,10 @@
     { name: '魏之霸業', need: ['caocao', 'simayi'], dmg: 0.08 },
     { name: '吳國君臣', need: ['sunquan', 'zhouyu'], spd: 10 }
   ];
+  /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +5% */
+  R.UP_COST = [1, 1, 2, 2, 3];
+  R.UP_MAX = 5;
+  R.soulsOf = g => (g.n || 1) - 1 - R.UP_COST.slice(0, g.up || 0).reduce((a, b) => a + b, 0);
   R.genLv = exp => Math.min(50, 1 + Math.floor(Math.sqrt((exp || 0) / 40)));
   R.STARTER = { shu: ['zhangfei', 'liaohua', 'zhoucang'], wei: ['xiahoudun', 'yuejin', 'yujin'], wu: ['taishici', 'lingtong', 'dingfeng'] };
   R.TROOP_SPEED = { cav: 0.8, inf: 1.15, arc: 1 };
@@ -177,7 +181,7 @@
     const s = p.squads[i], ids = s.g.filter(Boolean), bf = bondFx(ids);
     return s.g.map((id, j) => {
       if (!id) return null;
-      const G = R.GEN[id], lv = R.genLv((p.gens[id] || {}).exp), m = 1 + (lv - 1) * 0.012 + bf.all;
+      const G = R.GEN[id], pg = p.gens[id] || {}, lv = R.genLv(pg.exp), m = 1 + (lv - 1) * 0.012 + (pg.up || 0) * 0.05 + bf.all;
       return { id, name: G.n, tp: G.tp, troops: s.tr[j], max: R.troopCap(p), atk: G.st[0] * m, int: G.st[1] * (m + bf.int), def: G.st[2] * (m + bf.def), spd: G.st[3] * m + bf.spd, k: G.k, dmg: bf.dmg, lv, slot: j };
     }).filter(Boolean);
   };
@@ -506,6 +510,25 @@
     return { res, pity: p.pity, tokens: p.tokens };
   };
 
+  /** 國家頻道：同國才看得到 */
+  O.say = (ctx, a) => {
+    const p = needP(ctx), x = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!x) fail('請輸入內容');
+    if (p.lastSay && ctx.now - p.lastSay < 3000) fail('發言太快了，等一下再說');
+    p.lastSay = ctx.now;
+    const c = ctx.chat; c.m = (c.m || []).concat([{ u: p.uid, a: p.alias, t: ctx.now, x }]).slice(-60);
+    return {};
+  };
+  O.awaken = (ctx, a) => {
+    const p = needP(ctx), g = p.gens[a.g];
+    if (!g) fail('你還沒有這位武將');
+    const up = g.up || 0;
+    if (up >= R.UP_MAX) fail('已經突破到最高階');
+    const need = R.UP_COST[up];
+    if (R.soulsOf(g) < need) fail(`將魂不足，需要 ${need} 個（重複招募到同一位武將就會得到將魂）`);
+    g.up = up + 1;
+    return { g: a.g, up: g.up };
+  };
   O.daily = ctx => {
     const p = needP(ctx), d = R.day(ctx.now);
     if (p.daily === d) fail('今天的補給已經領過了，明天再來');

@@ -27,11 +27,14 @@ async function run(uid, op, args, need) {
     const season = meta.season || DEFAULT_SEASON(now);
     const p = data(ps);
     if (p) R.settle(p, now, season.speed);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, map: mps ? (data(mps) || { t: {} }) : null, live: ls ? (data(ls) || { m: {} }) : null, others: {}, rnd: rnd(), reports: [] };
+    const CH = need.chat && p ? db.doc('chat/' + p.fac) : null;
+    const chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map: mps ? (data(mps) || { t: {} }) : null, live: ls ? (data(ls) || { m: {} }) : null, others: {}, rnd: rnd(), reports: [] };
     const res = R.ops[op](ctx, args || {});
     if (ctx.p) tx.set(P(uid), ctx.p);
     if (need.map) tx.set(MAP, ctx.map);
     if (need.live) tx.set(LIVE, ctx.live);
+    if (CH) tx.set(CH, ctx.chat);
     if (op === 'register' || !ms.exists) tx.set(META, ctx.meta);
     return res;
   });
@@ -81,7 +84,8 @@ exports.build = onCall(opts, guard((uid, a) => run(uid, 'build', a, {})));
 exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
-for (const op of ['buy', 'daily', 'useItem']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+for (const op of ['buy', 'daily', 'useItem', 'awaken']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+exports.say = onCall(opts, guard((uid, a) => run(uid, 'say', a, { chat: true })));
 exports.march = onCall(opts, guard((uid, a) => run(uid, 'march', a, { map: true, live: true })));
 
 /** 玩家端計時到了會呼叫：結算自己的資源、處理已抵達的部隊 */

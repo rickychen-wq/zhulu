@@ -8,6 +8,9 @@ service cloud.firestore {
         allow read: if request.auth != null && request.auth.uid == uid;
       }
     }
+    match /chat/{fac} {
+      allow read: if request.auth != null && get(/databases/$(database)/documents/players/$(request.auth.uid)).data.fac == fac;
+    }
     match /world/{doc} {
       allow read: if request.auth != null;
     }

@@ -6,6 +6,13 @@
   const POS = [{ x: 200, y: 292, s: 1.06, z: 3 }, { x: 8, y: 236, s: 0.92, z: 2 }, { x: 392, y: 236, s: 0.92, z: 1 }];
   const NPC_IMG = { 山賊頭目: 'npc-chief', 山賊: 'npc-bandit', 守將: 'npc-guard', 城防軍: 'npc-guard', 弓弩手: 'npc-bandit' };
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
+  /* 每位武將的刀光顏色：山賊黑、呂布金，其他依武將個性 */
+  const SL = { guanyu: 'jade', liubei: 'jade', liaohua: 'jade', zhoucang: 'jade', zhaoyun: 'azure', zhugeliang: 'azure', huangzhong: 'gold', zhangfei: 'crimson',
+    caocao: 'violet', simayi: 'violet', zhangliao: 'azure', xiahoudun: 'crimson', yuejin: 'azure', yujin: 'azure',
+    sunquan: 'crimson', zhouyu: 'crimson', ganning: 'crimson', taishici: 'gold', lingtong: 'crimson', dingfeng: 'crimson',
+    lubu: 'gold', diaochan: 'violet', zhangjiao: 'violet', huaxiong: 'black' };
+  const SLRGB = { black: '255,90,60', gold: '255,214,120', jade: '120,255,170', crimson: '255,120,80', azure: '150,210,255', violet: '200,150,255' };
+  const slOf = u => SL[u.id] || (R.GEN[u.id] ? ({ shu: 'jade', wei: 'azure', wu: 'crimson', qun: 'violet' })[R.GEN[u.id].f] : 'black');
   let root = null, run = 0, sp = 1.6, units = [[], []], rep = null;
   const wait = ms => new Promise(r => setTimeout(r, ms / sp));
   const A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o, { duration: (o && o.duration || 300) / sp }));
@@ -77,7 +84,7 @@
   /** 特效圖：name 對應 assets/fx-*.webp */
   function sprite(name, x, y, w, h, o) {
     o = o || {};
-    const im = document.createElement('img'); im.className = 'bfx' + (o.wipe ? ' wipe' : ''); im.src = `assets/fx-${name}.webp`;
+    const im = document.createElement('img'); im.className = 'bfx' + (o.wipe ? ' wipe' : '') + (o.norm ? ' norm' : ''); im.src = `assets/fx-${name}.webp`;
     Object.assign(im.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px', '--r': (o.rot || 0) + 'deg', '--fx': o.flip ? -1 : 1 });
     root.appendChild(im);
     const d = o.dur || 650;
@@ -130,10 +137,10 @@
       for (const o of tg) {
         const [cx, cy] = center(o.x.side, o.x.i);
         if (k.int) { sprite(k.dot ? 'fire' : k.stun ? 'ink' : 'thunder', cx, cy - (k.dot ? -10 : 30), k.dot ? 280 : 260, k.dot ? 280 : 320, { dur: 820 }); }
-        else { sprite('cut', cx, cy, 520, 347, { wipe: true, rot: o.x.side ? -18 : 18, flip: !!o.x.side, dur: 520 }); }
+        else { const c = slOf(att.u); sprite('sl-' + c, cx, cy, 470, 470, { wipe: true, norm: c === 'black', rot: o.x.side ? -10 : 10, flip: !!att.side, dur: 560 }); if (c !== 'black') sprite('cut', cx, cy, 420, 280, { wipe: true, rot: att.side ? -18 : 18, flip: !!att.side, dur: 420 }); }
         sprite('ring', cx, cy + 90, 300, 300, { dur: 700, s0: 0.3, s1: 1.4 });
         hit(o.x, true); setHp(o.x, o.x.hp - o.v); num(o.x, o.v, 'crit');
-        FX.spark(cx, cy, 40, k.int ? (k.dot ? '255,150,80' : '170,200,255') : '255,214,140', [4, 14]);
+        FX.spark(cx, cy, 40, k.int ? (k.dot ? '255,150,80' : '170,200,255') : SLRGB[slOf(att.u)], [4, 14]);
         if (k.hits && k.hits.length > 1 && !k.aoe) await wait(260); else await wait(60);
       }
       k.int ? SFX.boom() : (SFX.clang(), SFX.boom());
@@ -149,9 +156,10 @@
       if (j === 1 && e.s) { tag(att, e.s); await wait(160); }
       if (ranged) { arrow(att, o.x); SFX.whoosh(0.18); await wait(300); }
       else await wait(150);
-      if (!ranged) sprite('slash', cx, cy, 420, 280, { wipe: true, rot: (o.x.side ? -1 : 1) * (10 + Math.random() * 20), flip: !!o.x.side, dur: 420 });
+      const c = slOf(att.u);
+      if (!ranged) sprite('sl-' + c, cx, cy, 330, 330, { wipe: true, norm: c === 'black', rot: (att.side ? -1 : 1) * (Math.random() * 24 - 6), flip: !!att.side, dur: 440 });
       hit(o.x); setHp(o.x, o.x.hp - o.v); num(o.x, o.v);
-      FX.spark(cx, cy, 18, '255,200,140', [3, 10]);
+      FX.spark(cx, cy, 18, SLRGB[c], [3, 10]);
       SFX.clang();
       await wait(240);
     }
@@ -205,7 +213,7 @@
     const loot = r.loot ? [`銅幣 +${fmt(r.loot.coin)}`].concat(Object.entries(r.loot.items || {}).map(([id, n]) => `${R.ITEMS[id] ? R.ITEMS[id].n : id} ×${n}`)) : [];
     end.className = 'end on ' + (r.win ? 'win' : 'lose');
     end.innerHTML = `<b>${t}</b><span>${r.win ? (r.taken ? '佔領 ' + r.name : '擊敗 ' + r.name + ' 的守軍') : r.draw ? '8 回合未分勝負，部隊撤回' : '部隊敗退回城'}</span>
-      ${loot.length ? `<div class="loot">${loot.map(x => `<em>${x}</em>`).join('')}</div>` : ''}
+      ${loot.length ? `<div class="loot">${loot.map((x, i) => `<em class="${i ? '' : 'cn'}">${x}</em>`).join('')}</div>` : ''}
       <div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn gold" data-e="close">返回</button></div>`;
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.e === 'again') play(rep); else close(); };
     if (r.win) { SFX.gong(); FX.spark(640, 300, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(640, 420, 50, '255,214,140'); FX.shake = 12; }
