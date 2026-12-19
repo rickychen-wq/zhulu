@@ -1,13 +1,18 @@
 /* 主框架：資源列、分頁切換 */
 (function () {
   const { $, fmt } = ZL, P = ZL.PLAYER;
-  const RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };
+  try { const a = localStorage.getItem('zl-alias'); if (a) P.alias = a; } catch (e) {}
   $('#alias').textContent = P.alias;
-  $('#res').innerHTML = Object.entries(P.res).map(([k, [v, cap, ph]]) =>
-    `<div class="rs" title="${k}：每小時 +${fmt(ph)}"><i style="background:${RCOL[k]}">${k}</i>${fmt(v)}<small>/${fmt(cap / 1000)}k</small></div>`).join('') +
-    `<div class="rs"><i style="background:linear-gradient(#ffe29a,#c48a2c)">銅</i>${fmt(P.coin)}</div>`;
+  ZL.renderRes = () => {
+    $('#res').innerHTML = Object.entries(P.res).map(([k, [v, cap, ph]]) =>
+      `<div class="rs" title="${k}：每小時 +${fmt(ph)}"><i style="background:${ZL.RCOL[k]}">${k}</i><span style="color:${v >= cap ? '#ffb3a3' : ''}">${fmt(v)}</span><small>/${fmt(cap / 1000)}k</small></div>`).join('') +
+      `<div class="rs"><i style="background:linear-gradient(#ffe29a,#c48a2c)">銅</i>${fmt(P.coin)}</div>`;
+  };
+  ZL.renderRes();
+  // 資源每秒依產量增加，滿倉就停（示範：時間加速 60 倍）
+  setInterval(() => { Object.values(P.res).forEach(r => { r[0] = Math.min(r[1], r[0] + r[2] / 60); }); ZL.renderRes(); if (ZL.City) ZL.City.refresh(); }, 1000);
 
-  const pages = { map: ZL.Map, city: null, army: null, gen: ZL.Gen, rec: ZL.Rec };
+  const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, rec: ZL.Rec };
   let cur = null;
   function go(p) {
     if (!(p in pages)) p = 'map';

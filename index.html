@@ -109,12 +109,18 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #login .season{position:absolute;left:78px;bottom:92px;max-width:420px}
 #login .season b{display:block;font:900 22px var(--serif);color:var(--gold2);margin-bottom:6px}
 #login .season span{font-size:14px;color:#cfc6b2}
-#panel{position:absolute;right:64px;top:50%;width:440px;transform:translateY(-50%);padding:34px 34px 30px}
+#panel{position:absolute;right:64px;top:50%;width:440px;transform:translateY(-50%);padding:28px 32px 18px}
 #panel h2{font:900 26px/1.2 var(--serif);color:var(--gold2);margin-bottom:6px}
 #panel .hint{font-size:14px;color:#b8b0a0;margin-bottom:22px}
 #panel label{display:block;font-size:13px;color:#d9cfb8;margin-bottom:8px}
-#alias{width:100%;height:50px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--paper);font:500 17px var(--sans);margin-bottom:8px}
-#alias::placeholder{color:#7f786c}
+.fld{width:100%;height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--paper);font:500 16px var(--sans);margin-bottom:12px;-webkit-user-select:text;user-select:text}
+.fld::placeholder{color:#7f786c}
+.reg{display:none}#panel.signup .reg{display:block}
+#panel .reg .note{margin:-6px 0 12px}
+.err{min-height:20px;font-size:13px;color:#ffb3a3;margin:-4px 0 6px}
+.swap{display:block;width:100%;margin-top:12px;font-size:14px;color:var(--gold);padding:8px}
+.links{display:flex;justify-content:center;gap:10px;font-size:13px;color:#8f887b}
+.links button{color:#b9b1a0;padding:6px 4px}
 #panel .note{font-size:13px;color:#8f887b;margin-bottom:20px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:14px;font:700 17px var(--sans);transition:transform .15s,box-shadow .2s,filter .2s}
 .btn:active{transform:scale(.97)}
@@ -142,14 +148,25 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   <div class="season"><b>第一季　群雄割據</b><span>四週一季，賽季結束時佔領洛陽的國家，就是天下之主。</span></div>
   <div id="panel" class="glass">
     <div class="step on" id="s1">
-      <h2>報上名號</h2>
-      <p class="hint">敵國只會看到你的化名，季末揭面時才公開真身</p>
-      <label for="alias">你的化名</label>
-      <input id="alias" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off">
-      <p class="note">2 到 8 個字，賽季中不能更改</p>
-      <button class="btn gold" id="btnLogin"><span class="gdot"></span>以 Google 帳號登入</button>
-      <button class="btn ghost" id="btnSkip">直接看戰鬥演出</button>
-      <button class="btn ghost" id="btnGame">直接進入遊戲</button>
+      <h2 id="lgTitle">登入逐鹿</h2>
+      <p class="hint" id="lgHint">歡迎回來，主公</p>
+      <form id="lgForm" autocomplete="on">
+        <label for="acct">帳號</label>
+        <input id="acct" class="fld" maxlength="20" placeholder="英文或數字" autocomplete="username" autocapitalize="off">
+        <label for="pw">密碼</label>
+        <input id="pw" class="fld" type="password" maxlength="32" placeholder="至少 6 個字" autocomplete="current-password">
+        <div class="reg">
+          <label for="pw2">確認密碼</label>
+          <input id="pw2" class="fld" type="password" maxlength="32" placeholder="再輸入一次" autocomplete="new-password">
+          <label for="alias">你的化名</label>
+          <input id="alias" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off">
+          <p class="note">敵國只會看到化名，季末揭面時才公開真身</p>
+        </div>
+        <p class="err" id="lgErr"></p>
+        <button class="btn gold" id="btnLogin" type="submit">登入</button>
+      </form>
+      <button class="swap" id="lgSwap">還沒有帳號？立即註冊</button>
+      <div class="links"><button id="btnSkip">看戰鬥演出</button><span>·</span><button id="btnGame">直接進入遊戲</button></div>
     </div>
     <div class="step" id="s2">
       <h2>選擇你的國家</h2>
@@ -566,10 +583,29 @@ $('#splash').onclick = () => {
 
 /* ---------- 登入與選國 ---------- */
 let faction = null;
-$('#btnLogin').onclick = () => {
-  const a = $('#alias');
-  if (!a.value.trim()) a.value = '赤壁孤狼';
-  sfx.drum(); $('#s1').classList.remove('on'); $('#s2').classList.add('on');
+let signup = false;
+$('#lgSwap').onclick = () => {
+  signup = !signup; $('#panel').classList.toggle('signup', signup); $('#lgErr').textContent = ''; sfx.drum();
+  $('#lgTitle').textContent = signup ? '建立帳號' : '登入逐鹿';
+  $('#lgHint').textContent = signup ? '示範版：資料只存在這支手機，還沒接上伺服器' : '歡迎回來，主公';
+  $('#btnLogin').textContent = signup ? '註冊並選擇國家' : '登入';
+  $('#lgSwap').textContent = signup ? '已經有帳號？回到登入' : '還沒有帳號？立即註冊';
+};
+$('#lgForm').onsubmit = e => {
+  e.preventDefault();
+  const acct = $('#acct').value.trim(), pw = $('#pw').value, err = $('#lgErr');
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(acct)) { err.textContent = '帳號要 3 到 20 個英文或數字'; return; }
+  if (pw.length < 6) { err.textContent = '密碼至少 6 個字'; return; }
+  if (signup) {
+    if ($('#pw2').value !== pw) { err.textContent = '兩次密碼不一樣'; return; }
+    const al = $('#alias').value.trim();
+    if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; return; }
+    try { localStorage.setItem('zl-alias', al); } catch (x) {}
+    sfx.drum(); $('#s1').classList.remove('on'); $('#s2').classList.add('on');
+  } else {
+    try { if (!localStorage.getItem('zl-alias')) localStorage.setItem('zl-alias', acct.slice(0, 8)); } catch (x) {}
+    sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250);
+  }
 };
 document.querySelectorAll('.fac').forEach(b => b.onclick = () => {
   document.querySelectorAll('.fac').forEach(x => x.classList.toggle('sel', x === b));

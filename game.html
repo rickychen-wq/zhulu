@@ -49,13 +49,18 @@
   </section>
 
   <!-- 主城（下一輪） -->
-  <section class="page" id="pg-city"><div class="bleed bg"></div>
-    <div class="soon glass"><h2>主城建造中</h2><p>建築升級、資源產量、倉庫上限會放在這裡，下一輪開放</p></div>
+  <section class="page" id="pg-city"><div class="bleed bg"></div><div class="bleed shade"></div>
+    <div id="bgrid"></div>
+    <div id="queue"></div>
+    <div id="bdet" class="glass"></div>
   </section>
 
   <!-- 部隊（下一輪） -->
   <section class="page" id="pg-army"><div class="bleed bg"></div>
-    <div class="soon glass"><h2>部隊編成建造中</h2><p>五支隊伍、每隊三位武將、兵種與緣分搭配，下一輪開放</p></div>
+    <div id="sqtabs"></div>
+    <div id="slots"></div>
+    <div id="sqsum" class="glass"></div>
+    <div id="pool" class="glass"><div class="hd">可派遣武將<span id="poolHint">點上面的位置，再點武將放進去</span></div><div class="row" id="poolRow"></div></div>
   </section>
 
   <!-- 武將 -->
@@ -126,6 +131,8 @@
 <script src="js/map.js"></script>
 <script src="js/generals.js"></script>
 <script src="js/gacha.js"></script>
+<script src="js/city.js"></script>
+<script src="js/army.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

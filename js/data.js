@@ -102,3 +102,30 @@ ZL.CITIES = [
   { name: '北平', c: 24, r: 3, lv: 1, fac: 'wei' }, { name: '吳郡', c: 27, r: 20, lv: 1, fac: 'wu' }
 ];
 ZL.CAPITALS = { wei: [19, 6], shu: [7, 17], wu: [24, 18] };
+
+/* 建築：sheet/idx 對應建築圖示拼圖；eff(lv) 回傳效果文字 */
+ZL.BUILDINGS = [
+  { id: 'palace', name: '主城府', sheet: 'a', idx: 0, lv: 8, desc: '主城的核心。其他建築的等級不能超過主城府。', eff: l => `土地上限 ${l * 5 + 10} 格` },
+  { id: 'farm', name: '農田', sheet: 'a', idx: 1, lv: 7, desc: '產出糧草，用來養兵、補兵與行軍。', eff: l => `糧 +${l * 300}／小時` },
+  { id: 'lumber', name: '伐木場', sheet: 'a', idx: 2, lv: 6, desc: '產出木材，建築與攻城器械都要用。', eff: l => `木 +${l * 300}／小時` },
+  { id: 'mine', name: '礦場', sheet: 'a', idx: 3, lv: 5, desc: '產出鐵礦，打造兵器與訓練騎兵。', eff: l => `鐵 +${l * 300}／小時` },
+  { id: 'quarry', name: '採石場', sheet: 'a', idx: 4, lv: 4, desc: '產出石材，城牆與高級建築需要。', eff: l => `石 +${l * 300}／小時` },
+  { id: 'store', name: '倉庫', sheet: 'a', idx: 5, lv: 5, desc: '資源上限。倉庫滿了，土地就會停止產出。', eff: l => `每種資源上限 ${(l * 6000).toLocaleString('en-US')}` },
+  { id: 'barracks', name: '兵營', sheet: 'b', idx: 0, lv: 4, desc: '提高每位武將可以帶的兵力。', eff: l => `每位武將帶兵 ${(l * 1000 + 2000).toLocaleString('en-US')}` },
+  { id: 'drill', name: '校場', sheet: 'b', idx: 1, lv: 2, max: 5, desc: '決定可以同時出征的隊伍數量。', eff: l => `可出征 ${l} 隊` },
+  { id: 'wall', name: '城牆', sheet: 'b', idx: 2, lv: 3, desc: '主城被攻擊時的防禦耐久。', eff: l => `城防 ${(l * 5000).toLocaleString('en-US')}` },
+  { id: 'strat', name: '軍機處', sheet: 'b', idx: 3, lv: 1, desc: '研究兵種科技，提升騎、步、弓兵的能力。', eff: l => `兵種科技 ${l} 級` },
+  { id: 'relay', name: '驛站', sheet: 'b', idx: 4, lv: 2, desc: '提升所有部隊的行軍速度。', eff: l => `行軍速度 +${l * 5}%` },
+  { id: 'spy', name: '密探所', sheet: 'b', idx: 5, lv: 0, desc: '解鎖偵查、假情報、離間、內應等計謀。', eff: l => l ? `可用計謀 ${Math.min(4, l)} 種` : '尚未建造' }
+];
+
+/* 部隊：每隊 3 個位置（主將、副將、副將） */
+ZL.SQUADS = [['guanyu', 'zhangfei', 'liubei'], ['zhaoyun', 'zhugeliang', null], [null, null, null], [null, null, null], [null, null, null]];
+ZL.BONDS = [
+  { name: '桃園結義', need: ['liubei', 'guanyu', 'zhangfei'], eff: '全屬性 +10%' },
+  { name: '三顧茅廬', need: ['liubei', 'zhugeliang'], eff: '智力 +12%' },
+  { name: '五子良將', need: ['zhangliao', 'yujin', 'yuejin'], eff: '統率 +10%' },
+  { name: '魏之霸業', need: ['caocao', 'simayi'], eff: '傷害 +8%' },
+  { name: '吳國君臣', need: ['sunquan', 'zhouyu'], eff: '速度 +10' }
+];
+ZL.RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };
