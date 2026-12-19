@@ -730,3 +730,6 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #away span{font-size:12px;color:#9c9484}
 #away div{display:flex;gap:12px;margin-top:4px}
 #away em{display:flex;align-items:center;font-style:normal;font:700 15px var(--sans);color:#8ff0b8}
+#recbox .pools{display:flex;gap:6px;margin-bottom:12px}
+#recbox .pools button{flex:1;height:36px;border-radius:999px;font:700 14px var(--serif);color:#b5ad9c;border:1px solid rgba(255,255,255,.12)}
+#recbox .pools button.on{background:linear-gradient(180deg,#f6dc9b,#c9973f);color:#1b1307;border-color:transparent}

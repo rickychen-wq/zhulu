@@ -302,12 +302,18 @@
   /* ================= 招募 ================= */
   R.PITY = 50;
   R.FEATURED = ['guanyu', 'lubu'];
+  /* 卡池：同時開放兩個限定卡池，五星出現時有一半機率是該池的兩位主打 */
+  R.BANNERS = [
+    { id: 'b1', name: '武聖飛將', feat: ['guanyu', 'lubu'], img: 'banner', clash: [0.215, 0.225] },
+    { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] }
+  ];
   const pool = s => Object.keys(R.GEN).filter(id => R.GEN[id].s === s);
-  R.roll = (p, rnd, guarantee4) => {
+  R.roll = (p, rnd, guarantee4, feat) => {
+    feat = feat || R.FEATURED;
     let s;
     if (p.pity >= R.PITY - 1) s = 5; else { const r = rnd(); s = r < 0.02 ? 5 : r < 0.12 ? 4 : 3; }
     if (guarantee4 && s < 4) s = 4;
-    if (s === 5) { p.pity = 0; if (rnd() < 0.5) return R.FEATURED[Math.floor(rnd() * 2)]; } else p.pity++;
+    if (s === 5) { p.pity = 0; if (rnd() < 0.5) return feat[Math.floor(rnd() * feat.length)]; } else p.pity++;
     const a = pool(s); return a[Math.floor(rnd() * a.length)];
   };
 
@@ -568,14 +574,14 @@
   O.cleanLive = ctx => { let n = 0; for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
 
   O.recruit = (ctx, a) => {
-    const p = needP(ctx), n = a.n === 10 ? 10 : 1;
+    const p = needP(ctx), n = a.n === 10 ? 10 : 1, bn = R.BANNERS.find(b => b.id === a.b) || R.BANNERS[0];
     if (p.tokens < n) fail('招募令不足');
     p.tokens -= n;
     const out = [];
     for (let i = 0; i < n; i++) {
       let id;
-      if (n === 10 && p.first10 && i === 9 && !out.some(x => R.GEN[x].s === 5)) { p.pity = R.PITY - 1; id = R.roll(p, ctx.rnd); }
-      else id = R.roll(p, ctx.rnd, n === 10 && i === 9 && !out.some(x => R.GEN[x].s >= 4));
+      if (n === 10 && p.first10 && i === 9 && !out.some(x => R.GEN[x].s === 5)) { p.pity = R.PITY - 1; id = R.roll(p, ctx.rnd, false, bn.feat); }
+      else id = R.roll(p, ctx.rnd, n === 10 && i === 9 && !out.some(x => R.GEN[x].s >= 4), bn.feat);
       out.push(id);
     }
     if (n === 10) p.first10 = false;

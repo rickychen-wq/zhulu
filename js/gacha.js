@@ -4,7 +4,8 @@
   const P = ZL.PLAYER, G = ZL.GENERALS;
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   const pool = s => G.filter(g => g.star === s);
-  let busy = false;
+  let busy = false, bn = window.ZLR.BANNERS[0];
+  try { bn = window.ZLR.BANNERS.find(b => b.id === localStorage.getItem('zl-pool')) || bn; } catch (e) {}
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function ui() {
     $('#tokN').textContent = P.tokens; $('#pityN').textContent = 50 - P.pity;
@@ -21,7 +22,7 @@
     }
     busy = true;
     let out;
-    try { out = await ZL.Net.call('recruit', { n }); }
+    try { out = await ZL.Net.call('recruit', { n, b: bn.id }); }
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
     P.tokens = out.tokens; P.pity = out.pity; ui();
@@ -117,10 +118,26 @@
   let clash = [300, 200], sparkT = 0;
   function place() {
     const v = ZL.V, sc = Math.max(v.VW / 1536, v.VH / 1024);
-    clash = [-v.OX + 0.215 * 1536 * sc, -v.OY + 0.225 * 1024 * sc];
+    clash = [-v.OX + bn.clash[0] * 1536 * sc, -v.OY + bn.clash[1] * 1024 * sc];
     Object.assign($('#rays').style, { left: clash[0] + 'px', top: clash[1] + 'px' });
   }
   ZL.onResize(place);
+  function setPool() {
+    const G = window.ZLR.GEN, names = bn.feat.map(id => G[id].n);
+    document.querySelectorAll('#recbox .pools button').forEach(b => b.classList.toggle('on', b.dataset.b === bn.id));
+    $('#pg-rec .bg').style.backgroundImage = `url(assets/${bn.img}.webp)`;
+    $('#banner .ttl').textContent = bn.name;
+    $('#banner .sub2').textContent = '限時名將 · ' + names.join(' ');
+    $('#recSub').textContent = `本期提升：${names.join('、')}（五星出現時各佔 25%）`;
+    place();
+  }
+  $('#recbox .pools').onclick = e => {
+    const b = e.target.closest('button'); if (!b || busy) return;
+    bn = window.ZLR.BANNERS.find(x => x.id === b.dataset.b); try { localStorage.setItem('zl-pool', bn.id); } catch (er) {}
+    SFX.whoosh(0.4); setPool(); FX.spark(clash[0], clash[1], 60, '255,214,140', [3, 14]);
+    const bg = $('#pg-rec .bg'); bg.animate([{ opacity: 0.2, filter: 'brightness(2)' }, { opacity: 1 }], { duration: 500 });
+  };
+  setPool();
   ZL.Rec = { ui, show(on) {
     FX.ambient = on ? 0.3 : 0; clearInterval(sparkT);
     if (on) { place(); sparkT = setInterval(() => { if (!busy) { FX.spark(clash[0], clash[1], 22, '255,214,140', [2, 9], [0.4, 0.9]); if (Math.random() < 0.4) FX.spark(clash[0], clash[1], 10, '255,255,230', [4, 12], [0.2, 0.5]); } }, 1400); }
