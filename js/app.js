@@ -22,7 +22,7 @@
       const [val, cap, ph] = P.res[k], full = val >= cap, neg = ph < 0;
       const tip = `${k}：${fmt(val)} / ${fmt(cap)}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產出 ${fmt(ph + R.upkeep(v))}，軍糧 -${fmt(R.upkeep(v))}）` : ''}`;
       return `<div class="rs${neg ? ' neg' : ''}${full ? ' full' : ''}${k === '糧' && v.starve ? ' starve' : ''}" title="${tip}" data-k="${k}">
-        <i style="background:${ZL.RCOL[k]}">${k}</i><span class="v"><b>${short(val)}</b><small>${full ? '倉庫已滿' : (ph >= 0 ? '+' : '') + short(ph) + '/時'}</small></span>
+        ${ZL.ri(k)}<span class="v"><b>${short(val)}</b><small>${full ? '倉庫已滿' : (ph >= 0 ? '+' : '') + short(ph) + '/時'}</small></span>
         <u style="width:${Math.min(100, val / cap * 100).toFixed(1)}%"></u></div>`;
     }).join('') + `<div class="rs tok" title="銅幣與招募令"><img src="assets/item/coin.webp" alt=""><span class="v"><b>${short(v.coin || 0)}</b><small>銅幣</small></span><img src="assets/item/token.webp" alt="" class="tk"><span class="v"><b>${fmt(v.tokens)}</b><small>招募令</small></span></div>`;
     $('#starve').classList.toggle('on', !!v.starve);
@@ -34,7 +34,7 @@
     $('#alias').textContent = v.alias;
     $('#meSub').textContent = `${f.full} · 領地 ${v.land.length}/${R.landMax(v)} 格`;
     const av = $('#me .av'); av.style.borderColor = f.color; av.style.boxShadow = `0 0 14px rgba(${f.rgb},.5)`;
-    const lead = v.squads[0].g[0] || Object.keys(v.gens)[0]; if (lead) av.style.backgroundImage = `url(assets/card/${lead}.webp)`;
+    const lead = ZL.avatarOf(v); if (lead) av.style.backgroundImage = `url(assets/card/${lead}.webp)`;
     const s = N.season(), left = Math.max(0, Math.ceil((s.end - Date.now()) / 864e5));
     $('#season').innerHTML = `<b>${s.name || '第一季 · 群雄割據'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}${N.isLive() ? '' : ' · 示範模式'}`;
   }
@@ -45,14 +45,8 @@
   ZL.openReports = id => { ZL.Report.open(id); try { localStorage.setItem('zl-rseen-' + N.uid, Date.now()); } catch (e) {} badge(); };
   $('#rptBtn').onclick = () => { ZL.SFX.tap(); ZL.openReports(); };
 
-  /* ---------- 選單 ---------- */
-  $('#me').onclick = e => { e.stopPropagation(); ZL.SFX.tap(); $('#menu').classList.toggle('on'); };
-  document.addEventListener('click', () => $('#menu').classList.remove('on'));
-  $('#mAcct').textContent = N.isLive() ? '帳號 ' + (N.account || '') : '示範模式（資料存在這支手機）';
-  $('#mOut').onclick = () => N.signOut();
-  $('#mReset').style.display = N.isLive() ? 'none' : '';
-  $('#mReset').onclick = () => { if (confirm('示範資料會全部清掉，重新開始？')) N.resetDemo(); };
-  $('#mBattle').onclick = () => { location.href = 'index.html#battle'; };
+  /* ---------- 個人頁 ---------- */
+  $('#me').onclick = e => { e.stopPropagation(); ZL.SFX.tap(); ZL.Profile.open(); };
 
   /* ---------- 分頁 ---------- */
   const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, shop: ZL.Shop, rec: ZL.Rec };
@@ -78,7 +72,7 @@
   function tick() {
     const v = ZL.apply(); if (!v) return;
     ZL.renderRes(); header();
-    [ZL.City, ZL.Army, ZL.Map, ZL.Shop].forEach(m => m && m.refresh && m.refresh());
+    [ZL.City, ZL.Army, ZL.Map, ZL.Shop, ZL.Quest].forEach(m => m && m.refresh && m.refresh());
     const g = JSON.stringify(Object.keys(v.gens).map(id => [id, R.genLv(v.gens[id].exp), v.gens[id].exp, v.gens[id].n, v.gens[id].up]));
     if (g !== gsig) { gsig = g; ZL.Gen.refresh(); }
     const r = v.tokens + ',' + v.pity;
@@ -96,6 +90,7 @@
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 700);
     go(location.hash.slice(1) || 'map');
     setInterval(tick, 1000);
+    ZL.Guide.maybe();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { if (self === top) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 })();

@@ -36,7 +36,7 @@
       <div class="hd"><img src="${icon(b)}" alt=""><div><h2>${b.name}</h2><span>${b.lv ? '目前 Lv' + b.lv : '尚未建造'}　·　上限 Lv${max}</span></div></div>
       <p>${b.desc}</p>
       <dl class="ef"><dt>目前</dt><dd>${b.eff(b.lv)}</dd><dt>升級後</dt><dd class="nx">${maxed ? '—' : b.eff(b.lv + 1)}</dd></dl>
-      <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}"><i style="background:${ZL.RCOL[k]}">${k}</i>${fmt(x)}</div>`).join('')}</div>
+      <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}">${ZL.ri(k)}${fmt(x)}</div>`).join('')}</div>
       <div class="tm">升級時間 ${hm(sec)}${N.speed() > 1 ? `（內測 ${N.speed()} 倍速）` : ''}</div>
       <button class="btn gold" id="bUp" ${warn || busy ? 'disabled' : ''}>${busy ? '傳令中…' : b.lv ? '升級到 Lv' + (b.lv + 1) : '建造'}</button>
       <div class="warn">${warn}</div>`;

@@ -31,21 +31,26 @@
     cx.setTransform(v.k, 0, 0, v.k, v.k * v.OX, v.k * v.OY);
   });
   const parts = [];
+  /* 玩家設定（存在這支手機） */
+  const SET = ZL.SET = Object.assign({ sound: true, fx: 'high', bspeed: 1.6, autoplay: false }, (() => { try { return JSON.parse(localStorage.getItem('zl-set') || '{}'); } catch (e) { return {}; } })());
+  ZL.saveSet = () => { try { localStorage.setItem('zl-set', JSON.stringify(SET)); } catch (e) {} if (ZL.SFX) ZL.SFX.muted = !SET.sound; };
   const FX = ZL.FX = { ambient: 0, shake: 0 };
+  const q = () => SET.fx === 'low' ? 0.35 : 1;
   FX.spark = (x, y, n, col, sp = [3, 12], life = [0.4, 1], g = 0.12) => {
+    n = Math.round(n * q());
     for (let i = 0; i < n; i++) {
       const a = R(0, Math.PI * 2), s = R(sp[0], sp[1]);
       parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: R(life[0], life[1]), r: R(1, 2.6), col, g, drag: 0.93, k: 's' });
     }
   };
   FX.ember = (x, y, col) => parts.push({ x, y, vx: R(-0.3, 0.3), vy: R(-1.3, -0.4), t: 0, life: R(2.5, 6), r: R(1, 2.6), col: col || (Math.random() < 0.8 ? '255,186,104' : '150,240,200'), g: -0.004, drag: 0.996, k: 'e' });
-  FX.rise = (x, y, n, col) => { for (let i = 0; i < n; i++) parts.push({ x: x + R(-120, 120), y: y + R(-20, 60), vx: R(-0.4, 0.4), vy: R(-6, -2), t: 0, life: R(0.8, 1.8), r: R(1.2, 3), col, g: -0.02, drag: 0.985, k: 'e' }); };
+  FX.rise = (x, y, n, col) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) parts.push({ x: x + R(-120, 120), y: y + R(-20, 60), vx: R(-0.4, 0.4), vy: R(-6, -2), t: 0, life: R(0.8, 1.8), r: R(1.2, 3), col, g: -0.02, drag: 0.985, k: 'e' }); };
   FX.clear = () => { parts.length = 0; };
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000), f = dt * 60; last = now;
     cx.clearRect(-V.OX - 2, -V.OY - 2, V.VW + 4, V.VH + 4);
-    if (FX.ambient && Math.random() < FX.ambient * V.VW / 1280) FX.ember(R(-V.OX, 1280 + V.OX), R(620, 740 + V.OY));
+    if (FX.ambient && Math.random() < FX.ambient * q() * V.VW / 1280) FX.ember(R(-V.OX, 1280 + V.OX), R(620, 740 + V.OY));
     cx.globalCompositeOperation = 'lighter';
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.t += dt;
@@ -69,7 +74,7 @@
   requestAnimationFrame(frame);
 
   /* ---------- 音效（即時合成） ---------- */
-  let ac = null, nb = null; const SFX = ZL.SFX = { muted: false };
+  let ac = null, nb = null; const SFX = ZL.SFX = { muted: !SET.sound };
   function audio() {
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { ac = null; } }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});

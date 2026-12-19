@@ -326,6 +326,33 @@
   const shopDay = (p, now) => { const d = R.day(now); if (!p.shop || p.shop.day !== d) p.shop = { day: d, bought: {} }; return p.shop; };
   R.shopLeft = (p, now, id) => { const it = R.SHOP.find(x => x.id === id); const sh = (p.shop && p.shop.day === R.day(now)) ? p.shop.bought : {}; return it ? it.limit - (sh[id] || 0) : 0; };
 
+  /* ================= 新手目標（任務） ================= */
+  const sq = (p, i) => (p.squads[i] && p.squads[i].g[0]) ? 1 : 0;
+  R.QUESTS = [
+    { id: 'daily1', n: '領取一次每日補給', need: 1, cur: p => p.daily ? 1 : 0, r: { coin: 200 } },
+    { id: 'land1', n: '出征佔領第 1 塊土地', need: 1, cur: p => p.land.length, r: { tokens: 2 } },
+    { id: 'farm3', n: '把農田升到 Lv3', need: 3, cur: p => p.bld.farm, r: { bag: { spd15: 2 } } },
+    { id: 'pull1', n: '完成一次名將招募', need: 1, cur: p => p.pulls || 0, r: { coin: 200 } },
+    { id: 'sq2', n: '編成第二隊', need: 1, cur: p => sq(p, 1), r: { bag: { bookS: 2 } } },
+    { id: 'refill1', n: '打完仗後補兵一次', need: 1, cur: p => p.refills || 0, r: { bag: { grain: 1, wood: 1 } } },
+    { id: 'palace4', n: '主城府升到 Lv4', need: 4, cur: p => p.bld.palace, r: { tokens: 3 } },
+    { id: 'land5', n: '擁有 5 塊土地', need: 5, cur: p => p.land.length, r: { tokens: 5, coin: 300 } },
+    { id: 'book1', n: '讓武將讀一本兵書', need: 1, cur: p => p.books || 0, r: { coin: 150 } },
+    { id: 'barracks4', n: '兵營升到 Lv4，帶更多兵', need: 4, cur: p => p.bld.barracks, r: { bag: { spd60: 1 } } },
+    { id: 'drill3', n: '校場升到 Lv3，解鎖第三隊', need: 3, cur: p => p.bld.drill, r: { tokens: 3 } },
+    { id: 'win10', n: '累積打贏 10 場', need: 10, cur: p => p.wins || 0, r: { tokens: 5 } },
+    { id: 'up1', n: '突破一位武將', need: 1, cur: p => Object.values(p.gens).some(g => g.up) ? 1 : 0, r: { coin: 500 } },
+    { id: 'land10', n: '擁有 10 塊土地', need: 10, cur: p => p.land.length, r: { tokens: 5, bag: { bookL: 1 } } },
+    { id: 'palace6', n: '主城府升到 Lv6', need: 6, cur: p => p.bld.palace, r: { tokens: 10, coin: 1000 } },
+    { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
+  ];
+  R.questState = p => R.QUESTS.map(q => ({ q, cur: Math.min(q.need, q.cur(p)), done: (p.quests || {})[q.id] === true }));
+  R.giveReward = (p, r) => {
+    if (r.coin) p.coin = (p.coin || 0) + r.coin;
+    if (r.tokens) p.tokens += r.tokens;
+    if (r.bag) { p.bag = p.bag || {}; for (const id in r.bag) p.bag[id] = (p.bag[id] || 0) + r.bag[id]; }
+  };
+
   /* ================= 新玩家 ================= */
   R.newPlayer = (uid, alias, fac, home, now) => {
     const g = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']), gens = {};
@@ -341,6 +368,7 @@
     for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
       if (R.zone(c, r) !== fac || r < 2 || c < 2 || r > R.ROWS - 4 || c > R.COLS - 3) continue;
       const t = R.tile(c, r); if (t.city || t.lv > 4) continue;
+      if (R.CITIES.some(k => R.hd([k.c, k.r], [c, r]) < 2)) continue;
       if (taken[R.key(c, r)]) continue;
       if (R.nbrs(c, r).some(([x, y]) => taken[R.key(x, y)])) continue;
       if (Object.keys(taken).some(k => taken[k].h && R.hd(R.unkey(k), [c, r]) < 3)) continue;
@@ -425,6 +453,7 @@
     pay(p, { 糧: c.糧, 木: c.木 });
     const cap = R.troopCap(p);
     s.g.forEach((id, j) => { if (id) s.tr[j] = cap; });
+    p.refills = (p.refills || 0) + 1;
     return { need: c.need };
   };
 
@@ -506,6 +535,7 @@
       out.push(id);
     }
     if (n === 10) p.first10 = false;
+    p.pulls = (p.pulls || 0) + n;
     const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = { exp: 0, n: 1 }; return { id, dup: had }; });
     return { res, pity: p.pity, tokens: p.tokens };
   };
@@ -528,6 +558,35 @@
     if (R.soulsOf(g) < need) fail(`將魂不足，需要 ${need} 個（重複招募到同一位武將就會得到將魂）`);
     g.up = up + 1;
     return { g: a.g, up: g.up };
+  };
+  O.claimQuest = (ctx, a) => {
+    const p = needP(ctx), q = R.QUESTS.find(x => x.id === a.id);
+    if (!q) fail('沒有這個目標');
+    p.quests = p.quests || {};
+    if (p.quests[q.id]) fail('這個目標的獎勵已經領過了');
+    if (q.cur(p) < q.need) fail('目標還沒完成');
+    p.quests[q.id] = true; R.giveReward(p, q.r);
+    return { id: q.id, r: q.r };
+  };
+  O.setAvatar = (ctx, a) => {
+    const p = needP(ctx);
+    if (!p.gens[a.g]) fail('只能用已經擁有的武將當頭像');
+    p.avatar = a.g; return { avatar: a.g };
+  };
+  R.RENAME_COST = 500;
+  O.rename = (ctx, a) => {
+    const p = needP(ctx), alias = String(a.alias || '').trim(), meta = ctx.meta;
+    if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('化名要 2 到 8 個字，不能有空白或符號');
+    if (alias === p.alias) fail('跟現在的化名一樣');
+    meta.aliases = meta.aliases || {};
+    if (meta.aliases[alias] && meta.aliases[alias] !== p.uid) fail('這個化名已經有人用了');
+    const cost = (p.renamed || 0) ? R.RENAME_COST : 0;
+    if ((p.coin || 0) < cost) fail(`改名需要 ${cost} 銅幣`);
+    p.coin -= cost; p.renamed = (p.renamed || 0) + 1;
+    delete meta.aliases[p.alias]; meta.aliases[alias] = p.uid;
+    for (const k in (ctx.map.t || {})) if (ctx.map.t[k].o === p.uid) ctx.map.t[k].a = alias;
+    p.alias = alias;
+    return { alias, cost };
   };
   O.daily = ctx => {
     const p = needP(ctx), d = R.day(ctx.now);
@@ -561,7 +620,7 @@
     } else if (it.exp) {
       const g = p.gens[a.g]; if (!g) fail('請選擇一位武將');
       const before = R.genLv(g.exp); if (before >= 50) fail('已經滿級了');
-      g.exp = (g.exp || 0) + it.exp * n; out = { g: a.g, from: before, to: R.genLv(g.exp) };
+      g.exp = (g.exp || 0) + it.exp * n; p.books = (p.books || 0) + n; out = { g: a.g, from: before, to: R.genLv(g.exp) };
     }
     p.bag[id] -= n; if (!p.bag[id]) delete p.bag[id];
     if (it.min) R.settle(p, ctx.now, ctx.speed);

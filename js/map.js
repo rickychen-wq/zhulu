@@ -4,6 +4,10 @@
   const HR = 28, HW = Math.sqrt(3) * HR, RH = HR * 1.5, COLS = R.COLS, ROWS = R.ROWS, MW = 1536, MH = 1024, Q = 1.5;
   const cv = $('#mapcv'), cx = cv.getContext('2d');
   const img = new Image(); img.src = 'assets/map.webp';
+  const spr = {}; ['city-1', 'city-2', 'city-3', 'camp'].forEach(n => { const i = new Image(); i.src = `assets/ui/${n}.webp`; spr[n] = i; });
+  const ok = i => i && i.complete && i.naturalWidth;
+  function sprite(n, x, y, w) { const i = spr[n]; if (!ok(i)) return false; const h = w * i.naturalHeight / i.naturalWidth; cx.drawImage(i, x - w / 2, y - h * 0.62, w, h); return h; }
+  function base2(x, y, rx, col, a) { cx.fillStyle = `rgba(${col},${a})`; cx.beginPath(); cx.ellipse(x, y + 6, rx, rx * 0.42, 0, 0, 7); cx.fill(); }
   const center = (c, r) => [HW * (c + 0.5 * (r & 1)) + HW / 2, r * RH + HR + 6];
   const hd = R.hd, key = R.key;
   const NUM = '一二三四五';
@@ -149,12 +153,15 @@
     let owner = '無主之地';
     if (o) owner = o.o === N.uid ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${o.a}${o.h ? '（主城）' : ''}`;
     else if (kk.city && kk.city.lv === 3) owner = '無人佔領 · 賽季勝利條件';
+    const TER = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river' };
+    $('#tArt').style.backgroundImage = `url(assets/ui/${kk.city ? 'city-' + kk.city.lv : o && o.h ? 'camp' : 'ter-' + TER[kk.terr]}.webp)`;
+    $('#tArt').className = kk.city || (o && o.h) ? 'spr' : '';
     $('#tName').textContent = o && o.h ? `${o.a} 的主城` : tName(kk);
     $('#tSub').textContent = (kk.city ? ['', '縣城', '郡城', '天下之中'][kk.city.lv] + ` · Lv${kk.lv} · ` : '') + `座標 (${kk.c}, ${kk.r})`;
     const tp = R.tileProd(kk), npc = R.npcUnits(kk.lv, !!kk.city), gp = R.power(npc);
     $('#tDl').innerHTML = [
       ['擁有者', `<span style="color:${f ? f.color : '#c9c1ad'}">${owner}</span>`],
-      ['佔領後產出', `<span style="color:${ZL.RCOL[tp.res]}">${tp.res}</span> +${ZL.fmt(tp.n)}／時`],
+      ['佔領後產出', `${ZL.ri(tp.res, 'sm')}${tp.res} +${ZL.fmt(tp.n)}／時`],
       ['守軍', o && o.o === N.uid ? '—' : `3 隊 · ${ZL.fmt(npc.reduce((a, u) => a + u.troops, 0))} 兵`],
       ['守軍戰力', o && o.o === N.uid ? '—' : ZL.fmt(gp)],
       ['距離主城', `${dist} 格`]
@@ -200,7 +207,7 @@
       plan = `<dl>
         <dt>行軍距離</dt><dd>${pl.dist} 格（從主城出發）</dd>
         <dt>單程時間</dt><dd>${fmtT(sec)}</dd>
-        <dt>糧草消耗</dt><dd class="${lack ? 'no' : ''}"><i style="background:${ZL.RCOL.糧}">糧</i>${ZL.fmt(pl.grain)}<small>／持有 ${ZL.fmt(v.res.糧)}</small></dd>
+        <dt>糧草消耗</dt><dd class="${lack ? 'no' : ''}">${ZL.ri('糧', 'sm')}${ZL.fmt(pl.grain)}<small>／持有 ${ZL.fmt(v.res.糧)}</small></dd>
         <dt>出征兵力</dt><dd>${ZL.fmt(pl.troops)}</dd>
       </dl>
       <div class="vs"><div><small>我軍戰力</small><b>${ZL.fmt(mine)}</b></div><div class="od" style="color:${oc}">${odds}</div><div><small>守軍戰力</small><b>${ZL.fmt(gp)}</b></div></div>
@@ -294,17 +301,14 @@
     cx.fillStyle = '#fff'; cx.font = '900 9px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(ch, x + 7, y - 21.5);
   }
   function cityIcon(c, t) {
-    const [x, y] = center(c.c, c.r), s = [0, 11, 15, 21][c.lv], o = own(key(c.c, c.r)), f = o ? ZL.FACTIONS[o.f] : null;
-    const col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2';
-    if (c.lv === 3) { const g = cx.createRadialGradient(x, y, 4, x, y, 60); g.addColorStop(0, `rgba(255,210,120,${0.35 + 0.15 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 60, 0, 7); cx.fill(); }
-    cx.save(); cx.translate(x, y);
-    cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = c.lv === 3 ? 2.4 : 1.8;
-    cx.beginPath(); cx.rect(-s, -s * 0.75, s * 2, s * 1.5); cx.fill(); cx.stroke();
-    for (let i = -1; i <= 1; i++) { cx.fillStyle = col; cx.fillRect(i * s * 0.66 - s * 0.16, -s * 0.75 - s * 0.32, s * 0.32, s * 0.32); }
-    cx.fillStyle = col; cx.font = `900 ${Math.round(s * 0.95)}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.fillText(c.name[0], 0, 1);
-    cx.restore();
-    plate(x, y + s * 0.75, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : '#efe4c9');
+    const [x, y] = center(c.c, c.r), o = own(key(c.c, c.r)), f = o ? ZL.FACTIONS[o.f] : null;
+    const w = [0, 50, 66, 96][c.lv];
+    if (c.lv === 3) { const g = cx.createRadialGradient(x, y, 4, x, y, 70); g.addColorStop(0, `rgba(255,210,120,${0.35 + 0.15 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 70, 0, 7); cx.fill(); }
+    base2(x, y, w * 0.46, f ? f.rgb : '0,0,0', f ? 0.55 : 0.45);
+    if (f) { cx.strokeStyle = `rgba(${f.rgb},.95)`; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y + 6, w * 0.46, w * 0.19, 0, 0, 7); cx.stroke(); }
+    const h = sprite('city-' + c.lv, x, y, w);
+    if (!h) { const s2 = [0, 11, 15, 21][c.lv], col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2'; cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath(); cx.rect(x - s2, y - s2 * 0.75, s2 * 2, s2 * 1.5); cx.fill(); cx.stroke(); }
+    plate(x, y + w * 0.3, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : f ? '#fff' : '#efe4c9');
   }
   function plate(x, y, text, size, color) {
     const fs = size / cam.z * Math.min(1.3, Math.max(0.85, cam.z));
@@ -314,20 +318,21 @@
     cx.fillStyle = color; cx.fillText(text, x, ty);
   }
   function homeIcon(at, o, t) {
-    const [x, y] = center(...at), mine = o.o === N.uid, f = ZL.FACTIONS[o.f], col = mine ? '#ffd98a' : f.color;
-    cx.save(); cx.translate(x, y);
-    if (mine) { const g = cx.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, 'rgba(255,220,150,.55)'); g.addColorStop(1, 'rgba(255,220,150,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 34 + 3 * Math.sin(t * 3), 0, 7); cx.fill(); }
-    const s = mine ? 15 : 11;
-    cx.fillStyle = '#0b0c10'; cx.strokeStyle = col; cx.lineWidth = 2;
-    cx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; cx[i ? 'lineTo' : 'moveTo'](s * Math.cos(a), s * Math.sin(a)); } cx.closePath(); cx.fill(); cx.stroke();
-    cx.fillStyle = col; cx.font = `900 ${mine ? 14 : 11}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(mine ? '主' : o.a[0], 0, 1);
-    cx.restore();
-    if (!mine && cam.z > 1.15) plate(x, y + 10, o.a, 10.5, '#e6dcc4');
+    const [x, y] = center(...at), mine = o.o === N.uid, f = ZL.FACTIONS[o.f], w = mine ? 58 : 44;
+    if (mine) { const g = cx.createRadialGradient(x, y, 2, x, y, 44); g.addColorStop(0, 'rgba(255,220,150,.5)'); g.addColorStop(1, 'rgba(255,220,150,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 44 + 3 * Math.sin(t * 3), 0, 7); cx.fill(); }
+    base2(x, y, w * 0.46, f.rgb, 0.6);
+    cx.strokeStyle = mine ? '#ffd98a' : `rgba(${f.rgb},1)`; cx.lineWidth = mine ? 2.4 : 1.8; cx.beginPath(); cx.ellipse(x, y + 6, w * 0.46, w * 0.19, 0, 0, 7); cx.stroke();
+    if (!sprite('camp', x, y, w)) {
+      cx.fillStyle = '#0b0c10'; cx.strokeStyle = mine ? '#ffd98a' : f.color; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 12, 0, 7); cx.fill(); cx.stroke();
+    }
+    if (mine) plate(x, y + 16, '主城', 11, '#ffe7a8');
+    else if (cam.z > 1.15) plate(x, y + 12, o.a, 10.5, '#e6dcc4');
   }
   let homed = false;
   ZL.Map = {
     show(on) { active = on; if (!on) { select(null); closeDlg(); } else if (!homed && ZL.view) { homed = true; lookAt(...ZL.view.home, 1.3); } },
     refresh() { if (dlgT && $('#mdlg').classList.contains('on')) { const s = JSON.stringify([Math.floor(ZL.view.res.糧 / 200), ZL.view.squads.map(q => q.st + q.tr.join())]); if (s !== renderDlg._s) { renderDlg._s = s; renderDlg(); } } },
+    screenOf: (c, r) => { const [x, y] = center(c, r), v = ZL.V; return [(x - cam.x) * cam.z + W / 2 - v.OX, (y - cam.y) * cam.z + H / 2 - v.OY]; },
     mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
   };
 })();

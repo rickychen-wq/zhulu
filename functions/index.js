@@ -35,7 +35,7 @@ async function run(uid, op, args, need) {
     if (need.map) tx.set(MAP, ctx.map);
     if (need.live) tx.set(LIVE, ctx.live);
     if (CH) tx.set(CH, ctx.chat);
-    if (op === 'register' || !ms.exists) tx.set(META, ctx.meta);
+    if (op === 'register' || op === 'rename' || !ms.exists) tx.set(META, ctx.meta);
     return res;
   });
 }
@@ -84,7 +84,8 @@ exports.build = onCall(opts, guard((uid, a) => run(uid, 'build', a, {})));
 exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
-for (const op of ['buy', 'daily', 'useItem', 'awaken']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+exports.rename = onCall(opts, guard((uid, a) => run(uid, 'rename', a, { map: true })));
 exports.say = onCall(opts, guard((uid, a) => run(uid, 'say', a, { chat: true })));
 exports.march = onCall(opts, guard((uid, a) => run(uid, 'march', a, { map: true, live: true })));
 

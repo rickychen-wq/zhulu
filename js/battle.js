@@ -13,7 +13,7 @@
     lubu: 'gold', diaochan: 'violet', zhangjiao: 'violet', huaxiong: 'black' };
   const SLRGB = { black: '255,90,60', gold: '255,214,120', jade: '120,255,170', crimson: '255,120,80', azure: '150,210,255', violet: '200,150,255' };
   const slOf = u => SL[u.id] || (R.GEN[u.id] ? ({ shu: 'jade', wei: 'azure', wu: 'crimson', qun: 'violet' })[R.GEN[u.id].f] : 'black');
-  let root = null, run = 0, sp = 1.6, units = [[], []], rep = null;
+  let root = null, run = 0, sp = (ZL.SET && ZL.SET.bspeed) || 1.6, units = [[], []], rep = null;
   const wait = ms => new Promise(r => setTimeout(r, ms / sp));
   const A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o, { duration: (o && o.duration || 300) / sp }));
 
@@ -29,7 +29,7 @@
     $('#stage').appendChild(root);
     root.querySelector('.ctl').onclick = e => {
       const b = e.target.closest('button'); if (!b) return; SFX.tap();
-      if (b.dataset.a === 'speed') { sp = sp >= 3 ? 1.6 : 3.2; b.textContent = sp >= 3 ? '正常速度' : '加速 ×2'; }
+      if (b.dataset.a === 'speed') { sp = sp >= 3 ? 1.6 : 3.2; b.textContent = sp >= 3 ? '正常速度' : '加速 ×2'; ZL.SET.bspeed = sp; ZL.saveSet(); }
       else { run++; finish(true); }
     };
   }
@@ -175,6 +175,7 @@
   async function play(r) {
     if (!r || !r.log || !r.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); return; }
     if (!root) build();
+    sp = ZL.SET.bspeed || 1.6; root.querySelector('[data-a=speed]').textContent = sp >= 3 ? '正常速度' : '加速 ×2';
     rep = r; const my = ++run;
     root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').innerHTML = ''; root.querySelector('.end').classList.remove('on');
     root.querySelectorAll('.bdmg,.bfx,.btag').forEach(x => x.remove());

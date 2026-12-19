@@ -118,6 +118,8 @@ ZL.BONDS = [
   { name: '魏之霸業', need: ['caocao', 'simayi'], eff: '傷害 +8%' },
   { name: '吳國君臣', need: ['sunquan', 'zhouyu'], eff: '速度 +10' }
 ];
+ZL.RIMG = { 糧: 'res-grain', 木: 'res-wood', 鐵: 'res-iron', 石: 'res-stone' };
+ZL.ri = (k, cls) => `<img class="rimg ${cls || ''}" src="assets/ui/${ZL.RIMG[k]}.webp" alt="${k}">`;
 ZL.RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };
 
 /* 立繪臉部位置（x, y, 臉寬，皆為比例），用來對齊卡片、詳情與招募演出 */

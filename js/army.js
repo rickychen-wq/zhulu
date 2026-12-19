@@ -41,13 +41,13 @@
     }
     const lack = rc.need && (v.res.糧 < rc.糧 || v.res.木 < rc.木);
     $('#sqsum').innerHTML = `<h3>第${NUM[cur]}隊</h3>
-      <dl><dt>總兵力</dt><dd>${fmt(tr)}</dd><dt>戰力</dt><dd style="color:${v.starve ? '#ff9b8a' : 'var(--gold2)'}">${fmt(power)}${v.starve ? ' （斷糧 -30%）' : ''}</dd>
+      <dl><dt>總兵力</dt><dd><img class="rimg sm" src="assets/ui/ic-troops.webp" alt="">${fmt(tr)}</dd><dt>戰力</dt><dd style="color:${v.starve ? '#ff9b8a' : 'var(--gold2)'}">${fmt(power)}${v.starve ? ' （斷糧 -30%）' : ''}</dd>
       <dt>兵種</dt><dd>${Object.entries(tc).map(([k, x]) => `${k} ×${x}`).join('　') || '—'}</dd>
-      <dt>軍糧</dt><dd><i class="ri" style="background:${ZL.RCOL.糧}">糧</i>-${fmt(up)}／時</dd>
+      <dt>軍糧</dt><dd>${ZL.ri('糧', 'sm')}-${fmt(up)}／時</dd>
       <dt>行軍速度</dt><dd>${ids.length ? `每格 ${ZL.fmtT(R.marchSecPerHex(v, cur) / N.speed())}` : '—'}</dd></dl>
       ${status}
       <div class="refill${rc.need ? '' : ' full'}">
-        <div><b>${rc.need ? `補兵 ${fmt(rc.need)}` : '兵力已滿'}</b>${rc.need ? `<span><i class="ri" style="background:${ZL.RCOL.糧}">糧</i><em class="${v.res.糧 < rc.糧 ? 'no' : ''}">${fmt(rc.糧)}</em><i class="ri" style="background:${ZL.RCOL.木}">木</i><em class="${v.res.木 < rc.木 ? 'no' : ''}">${fmt(rc.木)}</em></span>` : '<span>打仗會折損兵力，回城後在這裡補滿</span>'}</div>
+        <div><b>${rc.need ? `補兵 ${fmt(rc.need)}` : '兵力已滿'}</b>${rc.need ? `<span>${ZL.ri('糧', 'sm')}<em class="${v.res.糧 < rc.糧 ? 'no' : ''}">${fmt(rc.糧)}</em>${ZL.ri('木', 'sm')}<em class="${v.res.木 < rc.木 ? 'no' : ''}">${fmt(rc.木)}</em></span>` : '<span>打仗會折損兵力，回城後在這裡補滿</span>'}</div>
         <button class="btn gold" id="aRefill" ${!rc.need || out || lack || busy ? 'disabled' : ''}>補滿</button>
       </div>
       <div class="bonds">${ZL.BONDS.filter(b => b.need.some(n => ids.includes(n))).map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} · ${b.eff}</span>`).join('')}</div>`;

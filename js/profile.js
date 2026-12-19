@@ -1,0 +1,81 @@
+/* 個人頁：頭像、化名、戰績、設定、帳號 */
+(function () {
+  const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net;
+  let mode = 'main', busy = false;
+  const G = id => ZL.GENERALS.find(g => g.id === id);
+  ZL.avatarOf = v => v.avatar || v.squads[0].g[0] || Object.keys(v.gens)[0];
+  const toggle = (k, on, a, b) => `<div class="tg" data-k="${k}"><button class="${on ? 'on' : ''}" data-v="1">${a}</button><button class="${on ? '' : 'on'}" data-v="0">${b}</button></div>`;
+  function render() {
+    const v = ZL.view; if (!v) return;
+    const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
+    const power = Math.max(0, ...v.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(v, i), v.starve) : 0));
+    const days = Math.max(1, Math.ceil((Date.now() - (v.created || Date.now())) / 864e5));
+    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['招募次數', fmt(v.pulls || 0)], ['征戰天數', `${days} 天`]];
+    const box = $('#prof .box');
+    if (mode === 'avatar') {
+      const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);
+      box.innerHTML = `<button class="x" aria-label="關閉">×</button><h3>更換頭像<small>選一位已擁有的武將；之後還會開放專屬頭像</small></h3>
+        <div class="avs">${own.map(g => `<button class="av s${g.star}${g.id === av.id ? ' on' : ''}" data-av="${g.id}"><img src="assets/card/${g.img}.webp" alt=""><span>${g.name}</span></button>`).join('')}</div>
+        <div class="row"><button class="btn ghost" data-m="main">返回</button></div>`;
+      return;
+    }
+    const cost = (v.renamed || 0) ? R.RENAME_COST : 0;
+    box.innerHTML = `<button class="x" aria-label="關閉">×</button>
+      <div class="left">
+        <button class="face s${av.star}" data-m="avatar"><img src="assets/card/${av.img}.webp" alt=""><img class="frame" src="assets/frame.webp" alt="" onerror="this.remove()"><span>更換</span></button>
+        <h2>${v.alias}</h2>
+        <div class="tag"><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span>帳號 ${N.account || ''}</span>` : '<span>示範模式</span>'}</div>
+        <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
+      </div>
+      <div class="right">
+        <h4>戰績</h4>
+        <div class="stats">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+        <h4>設定</h4>
+        <div class="set">
+          <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
+          <div><span>戰鬥播放速度</span>${toggle('bspeed', S.bspeed < 3, '正常', '兩倍')}</div>
+          <div><span>打完自動播放戰鬥</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
+          <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
+        </div>
+        <div class="row">
+          <button class="btn ghost" data-a="battle">觀看開場戰鬥</button>
+          <button class="btn ghost" data-a="guide">新手導覽</button>
+          ${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}
+          <button class="btn ghost out" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
+        </div>
+      </div>`;
+  }
+  function open() { mode = 'main'; render(); $('#prof').classList.add('on'); }
+  function close() { $('#prof').classList.remove('on'); }
+  $('#prof').addEventListener('click', async e => {
+    if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; }
+    const m = e.target.closest('[data-m]'); if (m) { SFX.tap(); mode = m.dataset.m; render(); return; }
+    const av = e.target.closest('[data-av]');
+    if (av && !busy) {
+      busy = true;
+      try { await N.call('setAvatar', { g: av.dataset.av }); SFX.chime(3); ZL.toast('頭像已更換'); } catch (err) { ZL.toast(err.message || '更換失敗'); }
+      busy = false; ZL.apply(); mode = 'main'; render(); return;
+    }
+    const tg = e.target.closest('.tg button');
+    if (tg) {
+      const k = tg.parentNode.dataset.k, on = tg.dataset.v === '1', S = ZL.SET;
+      if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = on ? 1.6 : 3.2; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
+      ZL.saveSet(); SFX.tap(); render(); return;
+    }
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    SFX.tap();
+    if (a.dataset.a === 'out') N.signOut();
+    else if (a.dataset.a === 'reset') { if (confirm('示範資料會全部清掉，重新開始？')) N.resetDemo(); }
+    else if (a.dataset.a === 'battle') location.href = 'index.html#battle';
+    else if (a.dataset.a === 'guide') { close(); ZL.Guide.start(); }
+  });
+  $('#prof').addEventListener('submit', async e => {
+    e.preventDefault(); if (busy) return;
+    const al = $('#rnIn').value.trim(); if (!al) return;
+    busy = true; render();
+    try { await N.call('rename', { alias: al }); SFX.gong(); ZL.toast(`化名改為「${al}」`); FX.spark(640, 300, 60, '255,214,140', [3, 12]); }
+    catch (err) { ZL.toast(err.message || '改名失敗'); }
+    busy = false; ZL.apply(); render();
+  });
+  ZL.Profile = { open, close };
+})();

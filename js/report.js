@@ -19,6 +19,7 @@
     if (r.win) { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 14; FX.spark(640, 330, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(640, 420, 50, '255,214,140'); }
     else { SFX.drum(); setTimeout(() => SFX.drum(), 220); FX.shake = 8; FX.spark(640, 330, 50, '255,120,100', [3, 10]); }
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 4200);
+    if (ZL.SET.autoplay && r.log && r.log.length && !document.body.classList.contains('battling')) setTimeout(() => { if (el.isConnected) { el.remove(); ZL.Battle.play(r); } }, 1400);
   }
 
   /* ---------- 清單 ---------- */

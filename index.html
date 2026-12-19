@@ -597,8 +597,16 @@ if (FB) FB.auth().onAuthStateChanged(u => {
   b.onclick = async () => { try { localStorage.removeItem('zl-mode'); } catch (x) {} const p = await FB.firestore().doc('players/' + u.uid).get().catch(() => null); if (p && p.exists) location.href = 'game.html#map'; else toFaction(); };
   $('#lgForm').after(b);
 });
+/* 保持登入：已經登入、也建好角色的人，點開場畫面就直接進遊戲 */
+let autoGo = false;
+if (FB) FB.auth().onAuthStateChanged(async u => {
+  autoGo = false; if (!u) return;
+  try { const p = await FB.firestore().doc('players/' + u.uid).get(); autoGo = p.exists; } catch (x) {}
+  if (autoGo) $('#splash .tap').textContent = '觸碰進入天下 · ' + u.email.split('@')[0];
+});
 $('#splash').onclick = () => {
   audio(); goFull(); if (!ready) return;
+  if (autoGo) { try { localStorage.removeItem('zl-mode'); } catch (x) {} sfx.whoosh(0.7); setTimeout(() => location.href = 'game.html#map', 200); return; }
   sfx.whoosh(0.7); show('login'); ambient = 0.25;
 };
 

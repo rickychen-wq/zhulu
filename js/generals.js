@@ -44,7 +44,7 @@
     const lv = R.genLv(pg.exp), a = R.expFor(lv), b = R.expFor(lv + 1), up = pg.up || 0, souls = R.soulsOf(pg), need = R.UP_COST[up];
     return `<div class="grow">
       <div class="xp"><span>Lv${lv}</span><i><b style="width:${lv >= 50 ? 100 : ((pg.exp || 0) - a) / (b - a) * 100}%"></b></i><small>${lv >= 50 ? '滿級' : `${ZL.fmt((pg.exp || 0) - a)} / ${ZL.fmt(b - a)}`}</small></div>
-      <div class="up"><div><span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><small>突破 ${up} 階 · 全屬性 +${up * 5}%　將魂 ${souls}${up < R.UP_MAX ? ` / ${need}` : ''}</small></div>
+      <div class="up"><div><span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><small>突破 ${up} 階 · 全屬性 +${up * 5}%　<img class="rimg sm" src="assets/ui/ic-soul.webp" alt="">將魂 ${souls}${up < R.UP_MAX ? ` / ${need}` : ''}</small></div>
       <button class="btn ${up < R.UP_MAX && souls >= need ? 'gold' : 'ghost'}" id="gUp" ${up >= R.UP_MAX || souls < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '已滿階' : '突破'}</button></div>
       <p class="hint">兵書在「行囊」使用，可以提升等級</p></div>`;
   }

@@ -88,15 +88,23 @@
 
   async function grid(res) {
     const gc = $('#gacha'), gr = gc.querySelector('.grid10');
-    gr.innerHTML = res.map(g => ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.dup ? g.lv : 1 }))).join('');
+    gr.innerHTML = res.map(g => `<div class="fl s${g.star}"><div class="in"><div class="bk2"></div>${ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.dup ? g.lv : 1 }))}</div></div>`).join('');
     gr.style.display = 'grid';
     const cards = [...gr.children];
+    // 卡背依序落下，稀有的卡背會先發光
+    cards.forEach((c, i) => A(c, [{ opacity: 0, transform: 'translateY(-60px) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 55 }));
+    SFX.whoosh(0.5);
+    await wait(10 * 55 + 420);
+    cards.forEach((c, i) => { if (res[i].star >= 4) c.classList.add('hot'); });
+    SFX.chime(3);
+    await wait(500);
     for (let i = 0; i < cards.length; i++) {
-      const g = res[i];
-      A(cards[i], [{ opacity: 0, transform: 'rotateY(90deg) scale(.8)' }, { opacity: 1, transform: 'rotateY(0) scale(1)' }], { duration: 300 });
-      g.star === 5 ? SFX.boom() : g.star === 4 ? SFX.chime(3) : SFX.tap();
-      if (g.star >= 4) { const col = i % 5, row = Math.floor(i / 5); FX.spark(640 + (col - 2) * 166, 360 + (row - 0.5) * 216, g.star === 5 ? 60 : 30, RC[g.star], [3, 12]); }
-      await wait(g.star === 5 ? 320 : 140);
+      const g = res[i], col = i % 5, row = Math.floor(i / 5), x = 640 + (col - 2) * 166, y = 360 + (row - 0.5) * 216;
+      cards[i].classList.add('open');
+      if (g.star === 5) { SFX.boom(); setTimeout(() => SFX.gong(), 120); FX.shake = 14; FX.spark(x, y, 90, RC[5], [4, 16], [0.6, 1.3]); FX.rise(x, y + 60, 30, RC[5]); }
+      else if (g.star === 4) { SFX.chime(3); FX.spark(x, y, 40, RC[4], [3, 12]); }
+      else SFX.tap();
+      await wait(g.star === 5 ? 520 : g.star === 4 ? 260 : 150);
     }
     gc.querySelector('.tapnext').style.display = 'block';
     await tap();
