@@ -4,7 +4,7 @@
   const W = 240, H = 360;
   // 位置：0 主將在前排中間，1、2 副將在後排兩側
   const POS = [{ x: 200, y: 292, s: 1.06, z: 3 }, { x: 8, y: 236, s: 0.92, z: 2 }, { x: 392, y: 236, s: 0.92, z: 1 }];
-  const NPC_IMG = { 山賊頭目: 'npc-chief', 山賊: 'npc-bandit', 守將: 'npc-guard', 城防軍: 'npc-guard', 弓弩手: 'npc-bandit' };
+  const NPC_IMG = { 山賊頭目: 'npc-chief', 山賊: 'npc-bandit', 守將: 'npc-guard', 城防軍: 'npc-guard', 弓弩手: 'npc-bandit', 屯田校尉: 'npc-guard', 屯田兵: 'npc-bandit' };
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   /* 每位武將的刀光顏色：山賊黑、呂布金，其他依武將個性 */
   const SL = { guanyu: 'jade', liubei: 'jade', liaohua: 'jade', zhoucang: 'jade', zhaoyun: 'azure', zhugeliang: 'azure', huangzhong: 'gold', zhangfei: 'crimson',

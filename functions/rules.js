@@ -186,9 +186,9 @@
     }).filter(Boolean);
   };
   /** 野地守軍 */
-  R.npcUnits = (lv, city) => {
+  R.npcUnits = (lv, city, owned) => {
     const L = lv + (city ? 2 : 0), s = 45 + L * 6, tr = 300 + L * 450;
-    const names = city ? ['守將', '城防軍', '弓弩手'] : ['山賊頭目', '山賊', '山賊'];
+    const names = city ? ['守將', '城防軍', '弓弩手'] : owned ? ['屯田校尉', '屯田兵', '屯田兵'] : ['山賊頭目', '山賊', '山賊'];
     return [0, 1, 2].map(j => ({ id: 'npc' + j, name: names[j], tp: ['inf', 'arc', 'cav'][j], troops: tr, max: tr, atk: s, int: s * 0.7, def: s, spd: s * 0.8, k: null, dmg: 0, lv: L, slot: j }));
   };
 
@@ -492,7 +492,8 @@
     const s = p.squads[m.sq], k = R.key(...m.to), t = R.tile(...m.to);
     const ownR = (ctx.map.t || {})[k], foe = ownR ? ctx.others[ownR.o] : null;
     const A = R.squadUnits(p, m.sq);
-    const D = R.npcUnits(t.lv, !!t.city);
+    // 別人的地：守軍會隨對方城牆等級變強
+    const D = R.npcUnits(t.lv + (foe ? Math.floor((foe.bld.wall || 0) / 2) : 0), !!t.city, !!foe);
     const seed = Math.floor(ctx.rnd() * 2 ** 31);
     const b = R.battle(A, D, seed, { starveA: p.starve });
     // 兵力結算

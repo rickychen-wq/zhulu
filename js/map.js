@@ -159,7 +159,7 @@
     $('#tArt').className = kk.city || (o && o.h) ? 'spr' : '';
     $('#tName').textContent = o && o.h ? `${o.a} 的主城` : tName(kk);
     $('#tSub').textContent = (kk.city ? ['', '縣城', '郡城', '天下之中'][kk.city.lv] + ` · Lv${kk.lv} · ` : '') + `座標 (${kk.c}, ${kk.r})`;
-    const tp = R.tileProd(kk), npc = R.npcUnits(kk.lv, !!kk.city), gp = R.power(npc);
+    const tp = R.tileProd(kk), npc = R.npcUnits(kk.lv, !!kk.city, !!o), gp = R.power(npc);
     $('#tDl').innerHTML = [
       ['擁有者', `<span style="color:${f ? f.color : '#c9c1ad'}">${owner}</span>`],
       ['佔領後產出', `${ZL.ri(tp.res, 'sm')}${tp.res} +${ZL.fmt(tp.n)}／時`],
@@ -206,7 +206,7 @@
   }
   function renderDlg() {
     const t = dlgT, v = me(); if (!t || !v) return;
-    const slots = R.squadSlots(v), npc = R.npcUnits(t.lv, !!t.city), gp = R.power(npc);
+    const slots = R.squadSlots(v), npc = R.npcUnits(t.lv, !!t.city, !!own(t.k)), gp = R.power(npc);
     const rows = v.squads.slice(0, Math.min(5, slots + 1)).map((s, i) => {
       const lead = s.g[0] ? ZL.GENERALS.find(g => g.id === s.g[0]) : null, tr = s.tr.reduce((a, b2) => a + b2, 0);
       let st = '', dis = false;
@@ -230,7 +230,7 @@
         <dt>出征兵力</dt><dd>${ZL.fmt(pl.troops)}</dd>
       </dl>
       <div class="vs"><div><small>我軍戰力</small><b>${ZL.fmt(mine)}</b></div><div class="od" style="color:${oc}">${odds}</div><div><small>守軍戰力</small><b>${ZL.fmt(gp)}</b></div></div>
-      ${v.starve ? '<p class="warn">斷糧中，戰力只剩 70%</p>' : lack ? '<p class="warn">糧草不夠走這一趟</p>' : '<p class="hint2">打贏就佔領這一格，部隊會自動回城</p>'}`;
+      ${v.starve ? '<p class="warn">斷糧中，戰力只剩 70%</p>' : lack ? '<p class="warn">糧草不夠走這一趟</p>' : (own(t.k) ? '<p class="hint2">敵方土地：守軍會依對方城牆等級變得更強，打贏就搶過來</p>' : '<p class="hint2">打贏就佔領這一格，部隊會自動回城</p>')}`;
     }
     $('#mdlg').innerHTML = `<button class="x" aria-label="關閉">×</button>
       <div class="hd"><h3>${t.city ? '攻城' : '出征'} · ${tName(t)}</h3><span>座標 (${t.c}, ${t.r})</span></div>
