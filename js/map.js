@@ -62,6 +62,12 @@
     const n = { wei: 0, shu: 0, wu: 0 }; let tot = 0;
     Object.values(N.map.t || {}).forEach(o => { n[o.f]++; tot++; });
     $('#lgWei').textContent = n.wei; $('#lgShu').textContent = n.shu; $('#lgWu').textContent = n.wu; $('#lgNone').textContent = cells.length - tot;
+    // 勢力榜：依佔地數排名
+    const by = {};
+    Object.values(N.map.t || {}).forEach(o => { const x = by[o.o] = by[o.o] || { a: o.a, f: o.f, n: 0, me: o.o === N.uid }; x.n++; });
+    const top = Object.values(by).sort((a, b) => b.n - a.n), mi = top.findIndex(x => x.me);
+    $('#rank').innerHTML = '<div class="hd">勢力榜</div>' + top.slice(0, 5).map((x, i) => `<div class="${x.me ? 'me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${x.a}<b>${x.n}</b></div>`).join('') +
+      (mi >= 5 ? `<div class="me"><em>${mi + 1}</em><i style="background:${ZL.FACTIONS[top[mi].f].color}"></i>${top[mi].a}<b>${top[mi].n}</b></div>` : '');
   }
   let fr = new Set();
   function mapChanged() { fr = frontier(); if (ready) drawBase(); }

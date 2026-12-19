@@ -544,3 +544,10 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #gpick .gr .bar i{display:block;height:100%;background:linear-gradient(90deg,#c9973f,#fff0c2)}
 #gpick .gr span{font-size:11px;color:#8f887b;font-variant-numeric:tabular-nums}
 #gpick .gr .btn{height:38px;padding:0;font-size:14px}
+#legend #rank{display:grid;gap:5px;margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+#rank .hd{margin-bottom:1px}
+#legend #rank > div:not(.hd){display:flex;align-items:center;gap:7px;color:#c9c1ad}
+#rank em{font-style:normal;width:14px;text-align:center;color:#8f887b;font-weight:700}
+#legend #rank i{width:8px;height:8px;border-radius:50%}
+#rank b{margin-left:auto;padding-left:12px;color:var(--gold2)}
+#rank .me{color:var(--gold2)!important}
