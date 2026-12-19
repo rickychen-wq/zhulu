@@ -21,10 +21,10 @@
     $('#gcount').textContent = `已收集 ${own} / ${G.length}`;
   }
   function detail() {
-    const g = G.find(x => x.id === cur), f = F[g.fac], big = g.star === 5;
+    const g = G.find(x => x.id === cur), f = F[g.fac];
     $('#gdetail').style.setProperty('--frgb', f.rgb);
     $('#gdetail').innerHTML = `
-      <img class="art${big ? '' : ' bust'}${g.own ? '' : ' lock'}" src="${src(g)}" alt="${g.name}" style="${big ? '' : 'left:10px;bottom:-10px;height:520px;border-radius:0;-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)'}">
+      <img class="art${g.own ? '' : ' lock'}" src="${src(g)}" alt="${g.name}">
       <div class="info glass">
         <h2>${g.name}</h2>
         <div class="tt"><span class="stars" style="color:var(--s${g.star})">${stars(g.star)}</span><span>「${g.title}」</span><span class="chip" style="color:${f.color}">${f.full}</span><span class="chip">${ZL.TROOPS[g.troop]}</span></div>

@@ -71,9 +71,7 @@
     const gc = $('#gacha'), rv = gc.querySelector('.reveal'), im = rv.querySelector('img'), nv = rv.querySelector('.nmv'), gl = rv.querySelector('.glow');
     rv.getAnimations({ subtree: true }).forEach(a => a.cancel());
     rv.style.display = 'block'; rv.style.setProperty('--brgb', RC[g.star]); rv.style.setProperty('--bc', `rgb(${RC[g.star]})`);
-    const bust = g.star < 5;
     im.src = `assets/gen/${g.img}.webp`;
-    Object.assign(im.style, bust ? { height: '560px', left: '200px', bottom: '40px', WebkitMask: 'linear-gradient(#000 72%,transparent)', mask: 'linear-gradient(#000 72%,transparent)' } : { height: '760px', left: '180px', bottom: '-60px', WebkitMask: '', mask: '' });
     nv.querySelector('b').textContent = g.name;
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
