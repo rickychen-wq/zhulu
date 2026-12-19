@@ -55,7 +55,7 @@
   $('#mBattle').onclick = () => { location.href = 'index.html#battle'; };
 
   /* ---------- 分頁 ---------- */
-  const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, rec: ZL.Rec };
+  const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, shop: ZL.Shop, rec: ZL.Rec };
   let cur = null;
   function go(p) {
     if (!(p in pages)) p = 'map';
@@ -78,7 +78,7 @@
   function tick() {
     const v = ZL.apply(); if (!v) return;
     ZL.renderRes(); header();
-    [ZL.City, ZL.Army, ZL.Map].forEach(m => m && m.refresh && m.refresh());
+    [ZL.City, ZL.Army, ZL.Map, ZL.Shop].forEach(m => m && m.refresh && m.refresh());
     const g = JSON.stringify(Object.keys(v.gens).map(id => id + R.genLv(v.gens[id].exp)));
     if (g !== gsig) { gsig = g; ZL.Gen.refresh(); }
     const r = v.tokens + ',' + v.pity;

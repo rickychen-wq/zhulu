@@ -12,9 +12,9 @@
   function arrive(r) {
     const el = document.createElement('div');
     el.className = 'rban ' + tone(r);
-    el.innerHTML = `<div class="ink"></div><b>${title(r)}</b><span>${sub(r)}</span><button>查看戰報</button>`;
+    el.innerHTML = `<div class="ink"></div><b>${title(r)}</b><span>${sub(r)}</span>${r.loot ? `<em class="lt">戰利品：銅幣 +${fmt(r.loot.coin)}${Object.entries(r.loot.items || {}).map(([id, n]) => '、' + (R.ITEMS[id] ? R.ITEMS[id].n : id) + ' ×' + n).join('')}</em>` : ''}<div class="bb">${r.log && r.log.length ? '<button data-b="play">觀看戰鬥</button>' : ''}<button data-b="rep">查看戰報</button></div>`;
     $('#stage').appendChild(el);
-    el.querySelector('button').onclick = e => { e.stopPropagation(); ZL.openReports(r._id); el.remove(); };
+    el.querySelectorAll('button').forEach(b => b.onclick = e => { e.stopPropagation(); el.remove(); if (b.dataset.b === 'play') ZL.Battle.play(r); else ZL.openReports(r._id); });
     if (r.win) { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 14; FX.spark(640, 330, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(640, 420, 50, '255,214,140'); }
     else { SFX.drum(); setTimeout(() => SFX.drum(), 220); FX.shake = 8; FX.spark(640, 330, 50, '255,120,100', [3, 10]); }
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 4200);
@@ -50,9 +50,11 @@
       <div class="sides"><div><h5>我軍 <em>折損 ${fmt(lossA)}</em></h5>${r.a.map(u => unitRow(u)).join('')}</div>
       <div class="vs">VS</div>
       <div><h5>${r.foe ? `${R.FAC_NAME[r.foe.f]} · ${r.foe.a} 的` : ''}守軍 <em>折損 ${fmt(lossD)}</em></h5>${r.d.map(u => unitRow(u, true)).join('')}</div></div>
+      ${r.loot ? `<h5>戰利品</h5><div class="loot"><em>銅幣 +${fmt(r.loot.coin)}</em>${Object.entries(r.loot.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="">${R.ITEMS[id] ? R.ITEMS[id].n : id} ×${n}</em>`).join('')}</div>` : ''}
       ${sk ? `<h5>戰法紀錄</h5><ul class="log">${sk}</ul>` : ''}`}
-      <div class="row"><button class="btn ghost" id="rMap">在地圖上查看</button><button class="btn ghost" id="rPlay" disabled>播放戰鬥（下一版）</button></div>`;
+      <div class="row"><button class="btn ghost" id="rMap">在地圖上查看</button><button class="btn gold" id="rPlay" ${r.log && r.log.length ? '' : 'disabled'}>播放戰鬥</button></div>`;
     $('#rMap').onclick = () => { close(); ZL.go('map'); ZL.Map.lookAt(r.tile[0], r.tile[1]); };
+    const pb = $('#rPlay'); if (pb) pb.onclick = () => { ZL.SFX.tap(); ZL.Battle.play(r); };
   }
   function open(id) {
     cur = id || cur || ((N.reports || [])[0] || {})._id || null;

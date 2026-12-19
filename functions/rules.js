@@ -103,8 +103,9 @@
   /** 把玩家狀態推進到 now：資源產出、軍糧消耗、建築完工、部隊回城 */
   R.settle = (p, now, speed) => {
     speed = speed || 1;
-    if (!p.last || now <= p.last) { p.last = Math.max(p.last || 0, now); return p; }
     p.queue = p.queue || [];
+    const finish = t => { for (let i = p.queue.length - 1; i >= 0; i--) { const q = p.queue[i]; if (q.end <= t) { p.bld[q.id] = q.to; p.queue.splice(i, 1); (p.done = p.done || []).push({ id: q.id, to: q.to, t: q.end }); } } };
+    if (!p.last || now <= p.last) { p.last = Math.max(p.last || 0, now); finish(p.last); return p; }
     let t = p.last;
     while (t < now) {
       const nx = p.queue.filter(q => q.end > t && q.end <= now).map(q => q.end).sort((a, b) => a - b)[0] || now;
@@ -114,10 +115,7 @@
         p.res[k] = d >= 0 ? (v >= cap ? v : Math.min(cap, v + d)) : Math.max(0, v + d);
       }
       t = nx;
-      for (let i = p.queue.length - 1; i >= 0; i--) {
-        const q = p.queue[i];
-        if (q.end <= t) { p.bld[q.id] = q.to; p.queue.splice(i, 1); (p.done = p.done || []).push({ id: q.id, to: q.to, t: q.end }); }
-      }
+      finish(t);
     }
     p.done = (p.done || []).slice(-6);
     for (const s of p.squads) if (s.st === 'out' && s.ok && s.back && s.back <= now) { s.st = 'home'; s.m = null; s.back = 0; s.ok = false; }
@@ -287,6 +285,43 @@
     const a = pool(s); return a[Math.floor(rnd() * a.length)];
   };
 
+  /* ================= 道具、商店、每日補給 ================= */
+  R.ITEMS = {
+    spd15: { n: '加速令', d: '建造佇列第一項縮短 15 分鐘', i: 1, min: 15 },
+    spd60: { n: '大加速令', d: '建造佇列第一項縮短 60 分鐘', i: 2, min: 60 },
+    grain: { n: '糧草車', d: '立即獲得糧草 5,000', i: 3, res: '糧', v: 5000 },
+    wood: { n: '木材', d: '立即獲得木材 5,000', i: 4, res: '木', v: 5000 },
+    iron: { n: '鐵礦', d: '立即獲得鐵礦 5,000', i: 5, res: '鐵', v: 5000 },
+    stone: { n: '石料', d: '立即獲得石材 5,000', i: 6, res: '石', v: 5000 },
+    bookS: { n: '兵書', d: '一位武將經驗 +400', i: 7, exp: 400 },
+    bookL: { n: '兵法大全', d: '一位武將經驗 +2,500', i: 8, exp: 2500 }
+  };
+  R.SHOP = [
+    { id: 'token', price: 300, limit: 5 }, { id: 'spd15', price: 150, limit: 10 }, { id: 'spd60', price: 500, limit: 3 },
+    { id: 'grain', price: 250, limit: 5 }, { id: 'wood', price: 250, limit: 5 }, { id: 'iron', price: 250, limit: 5 },
+    { id: 'stone', price: 250, limit: 5 }, { id: 'bookS', price: 200, limit: 10 }, { id: 'bookL', price: 1000, limit: 2 }
+  ];
+  R.DAILY = { tokens: 3, coin: 300, items: { spd15: 1, bookS: 1 } };
+  R.day = now => new Date(now + 8 * HOUR).toISOString().slice(0, 10);
+  R.expFor = lv => 40 * (lv - 1) * (lv - 1);
+  const RES_ITEM = { 糧: 'grain', 木: 'wood', 鐵: 'iron', 石: 'stone' };
+  /** 打贏野地的戰利品 */
+  R.loot = (t, rnd) => {
+    const o = { coin: 15 * t.lv + (t.city ? 120 : 0), items: {} };
+    const add = (id, n) => o.items[id] = (o.items[id] || 0) + n;
+    if (rnd() < 0.35 + t.lv * 0.05) {
+      const x = rnd();
+      if (x < 0.5) add(RES_ITEM[t.res], 1);
+      else if (x < 0.75) add('bookS', 1);
+      else if (x < 0.95) add('spd15', 1);
+      else add(t.lv >= 6 ? 'bookL' : 'bookS', 1);
+    }
+    if (t.city) add('bookL', 1);
+    return o;
+  };
+  const shopDay = (p, now) => { const d = R.day(now); if (!p.shop || p.shop.day !== d) p.shop = { day: d, bought: {} }; return p.shop; };
+  R.shopLeft = (p, now, id) => { const it = R.SHOP.find(x => x.id === id); const sh = (p.shop && p.shop.day === R.day(now)) ? p.shop.bought : {}; return it ? it.limit - (sh[id] || 0) : 0; };
+
   /* ================= 新玩家 ================= */
   R.newPlayer = (uid, alias, fac, home, now) => {
     const g = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']), gens = {};
@@ -294,7 +329,7 @@
     const bld = { palace: 3, farm: 2, lumber: 2, mine: 1, quarry: 1, store: 2, barracks: 2, drill: 2, wall: 1, strat: 0, relay: 1, spy: 0 };
     const tc = 2000 + bld.barracks * 1000;
     const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false }));
-    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, v: R.VERSION };
+    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, v: R.VERSION };
   };
   /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子 */
   R.pickHome = (fac, map, rnd) => {
@@ -429,7 +464,7 @@
     const b = R.battle(A, D, seed, { starveA: p.starve });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
-    let taken = false;
+    let taken = false, loot = null;
     if (b.win) {
       if (ownR && ownR.f === p.fac) { /* 抵達時已變盟友的地，不搶 */ }
       else if (p.land.length < R.landMax(p)) {
@@ -439,14 +474,17 @@
       }
       p.wins = (p.wins || 0) + 1;
       A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 40 * t.lv; });
+      loot = R.loot(t, ctx.rnd);
+      p.coin = (p.coin || 0) + loot.coin; p.bag = p.bag || {};
+      for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
     } else A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 10 * t.lv; });
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
     const name = t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
-    const rep = { t: ctx.now, kind: 'attack', tile: m.to, name, lv: t.lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f } : null, log: b.log, seed, mid: m.id };
+    const rep = { t: ctx.now, kind: 'attack', tile: m.to, name, lv: t.lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f } : null, log: b.log, seed, mid: m.id, loot, city: !!t.city };
     ctx.reports.push({ uid: p.uid, r: rep });
     if (foe && taken) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'lost', by: { a: p.alias, f: p.fac }, log: [] }) });
-    return { win: b.win, taken, name };
+    return { win: b.win, taken, name, loot };
   };
 
   /** 清掉已經回城的行軍 */
@@ -466,6 +504,45 @@
     if (n === 10) p.first10 = false;
     const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = { exp: 0, n: 1 }; return { id, dup: had }; });
     return { res, pity: p.pity, tokens: p.tokens };
+  };
+
+  O.daily = ctx => {
+    const p = needP(ctx), d = R.day(ctx.now);
+    if (p.daily === d) fail('今天的補給已經領過了，明天再來');
+    p.daily = d; p.tokens += R.DAILY.tokens; p.coin = (p.coin || 0) + R.DAILY.coin; p.bag = p.bag || {};
+    for (const id in R.DAILY.items) p.bag[id] = (p.bag[id] || 0) + R.DAILY.items[id];
+    return Object.assign({}, R.DAILY);
+  };
+  O.buy = (ctx, a) => {
+    const p = needP(ctx), it = R.SHOP.find(x => x.id === a.id), n = Math.max(1, Math.min(10, a.n | 0 || 1));
+    if (!it) fail('沒有這個商品');
+    if (R.shopLeft(p, ctx.now, it.id) < n) fail('今天的購買次數用完了');
+    const cost = it.price * n;
+    if ((p.coin || 0) < cost) fail('銅幣不足');
+    p.coin -= cost; const sh = shopDay(p, ctx.now); sh.bought[it.id] = (sh.bought[it.id] || 0) + n;
+    if (it.id === 'token') p.tokens += n; else { p.bag = p.bag || {}; p.bag[it.id] = (p.bag[it.id] || 0) + n; }
+    return { id: it.id, n, coin: p.coin };
+  };
+  O.useItem = (ctx, a) => {
+    const p = needP(ctx), id = a.id, it = R.ITEMS[id], n = Math.max(1, Math.min(99, a.n | 0 || 1));
+    if (!it) fail('沒有這個道具');
+    p.bag = p.bag || {};
+    if ((p.bag[id] || 0) < n) fail(it.n + '不夠');
+    let out = {};
+    if (it.min) {
+      const q = p.queue[0]; if (!q) fail('建造佇列是空的，先去主城升級建築');
+      q.end = Math.max(ctx.now, q.end - Math.round(it.min * 60000 * n / ctx.speed));
+      out = { end: q.end, id: q.id };
+    } else if (it.res) {
+      p.res[it.res] += it.v * n; out = { res: it.res, v: it.v * n };
+    } else if (it.exp) {
+      const g = p.gens[a.g]; if (!g) fail('請選擇一位武將');
+      const before = R.genLv(g.exp); if (before >= 50) fail('已經滿級了');
+      g.exp = (g.exp || 0) + it.exp * n; out = { g: a.g, from: before, to: R.genLv(g.exp) };
+    }
+    p.bag[id] -= n; if (!p.bag[id]) delete p.bag[id];
+    if (it.min) R.settle(p, ctx.now, ctx.speed);
+    return out;
   };
 
   if (typeof module === 'object' && module.exports) module.exports = R;

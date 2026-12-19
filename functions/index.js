@@ -81,6 +81,7 @@ exports.build = onCall(opts, guard((uid, a) => run(uid, 'build', a, {})));
 exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
+for (const op of ['buy', 'daily', 'useItem']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
 exports.march = onCall(opts, guard((uid, a) => run(uid, 'march', a, { map: true, live: true })));
 
 /** 玩家端計時到了會呼叫：結算自己的資源、處理已抵達的部隊 */

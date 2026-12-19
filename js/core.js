@@ -84,6 +84,7 @@
   SFX.boom = () => { if (!audio()) return; const t = ac.currentTime; tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); };
   SFX.drum = () => { if (!audio()) return; const t = ac.currentTime; tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); };
   SFX.chime = (n = 3) => { if (!audio()) return; const t = ac.currentTime; [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)); };
+  SFX.clang = () => { if (!audio()) return; const t = ac.currentTime; noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); };
   SFX.gong = () => { if (!audio()) return; const t = ac.currentTime; [196, 294, 392, 523].forEach((f, i) => tone(t, 'sine', f, f * 0.99, 2.6 - i * 0.4, 0.22 / (i + 1))); tone(t, 'sine', 98, 96, 2.4, 0.35); };
   addEventListener('pointerdown', audio, { once: true });
 
