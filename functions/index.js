@@ -85,6 +85,19 @@ exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
 for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+/** 偵查：要讀目標格主人的資料 */
+exports.scout = onCall(opts, guard((uid, a) => db.runTransaction(async tx => {
+  const now = Date.now();
+  const [ms, ps, mps] = await Promise.all([tx.get(META), tx.get(P(uid)), tx.get(MAP)]);
+  const meta = data(ms) || {}, season = meta.season || DEFAULT_SEASON(now), map = data(mps) || { t: {} }, p = data(ps);
+  if (p) R.settle(p, now, season.speed);
+  const o = map.t[R.key((a.to || [])[0] | 0, (a.to || [])[1] | 0)];
+  const others = {};
+  if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+  const res = R.ops.scout({ now, speed: season.speed, season, uid, p, meta, map, others, rnd: rnd() }, a);
+  tx.set(P(uid), p);
+  return res;
+})));
 exports.rename = onCall(opts, guard((uid, a) => run(uid, 'rename', a, { map: true })));
 exports.say = onCall(opts, guard((uid, a) => run(uid, 'say', a, { chat: true })));
 exports.march = onCall(opts, guard((uid, a) => run(uid, 'march', a, { map: true, live: true })));

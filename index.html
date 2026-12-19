@@ -139,6 +139,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .cont{width:100%;margin-top:10px;height:44px;font-size:15px}
 #aliasRow label{display:block;font-size:13px;color:#b7af9f;margin:4px 0 6px}
 #aliasRow{margin-bottom:6px}
+.fac .emb{width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 14px color-mix(in srgb,var(--c) 45%,transparent))}
 .fac.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,rgba(0,0,0,.3))}
 #goBattle{margin-top:8px}
 #goBattle:disabled{filter:grayscale(1) brightness(.6);cursor:default;box-shadow:none}
@@ -174,9 +175,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
     <div class="step" id="s2">
       <h2>選擇你的國家</h2>
       <p class="hint">每國人數有上限，選定後本季不能更換</p>
-      <button class="fac" data-f="wei" style="--c:var(--wei)"><i>魏</i><div><b>魏國</b><span>雄踞北方，地廣城多，離洛陽最近</span></div><em></em></button>
-      <button class="fac" data-f="shu" style="--c:var(--shu)"><i>蜀</i><div><b>蜀國</b><span>據守西南，山川險要，易守難攻</span></div><em></em></button>
-      <button class="fac" data-f="wu" style="--c:var(--wu)"><i>吳</i><div><b>吳國</b><span>坐擁江東，水鄉富庶，糧草充足</span></div><em></em></button>
+      <button class="fac" data-f="wei" style="--c:var(--wei)"><img class="emb" src="assets/ui/emb-wei.webp" alt="魏"><div><b>魏國</b><span>雄踞北方，地廣城多，離洛陽最近</span></div><em></em></button>
+      <button class="fac" data-f="shu" style="--c:var(--shu)"><img class="emb" src="assets/ui/emb-shu.webp" alt="蜀"><div><b>蜀國</b><span>據守西南，山川險要，易守難攻</span></div><em></em></button>
+      <button class="fac" data-f="wu" style="--c:var(--wu)"><img class="emb" src="assets/ui/emb-wu.webp" alt="吳"><div><b>吳國</b><span>坐擁江東，水鄉富庶，糧草充足</span></div><em></em></button>
       <div id="aliasRow"><label for="alias2">你的化名</label><input id="alias2" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off"></div>
       <p class="err" id="facErr"></p>
       <button class="btn gold" id="goBattle" disabled>出征</button>

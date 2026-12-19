@@ -65,6 +65,7 @@
   function legend() {
     const n = { wei: 0, shu: 0, wu: 0 }; let tot = 0;
     Object.values(N.map.t || {}).forEach(o => { n[o.f]++; tot++; });
+    $('#legend .mini').innerHTML = `<i style="color:var(--wei)">${n.wei}</i><i style="color:var(--shu)">${n.shu}</i><i style="color:var(--wu)">${n.wu}</i>`;
     $('#lgWei').textContent = n.wei; $('#lgShu').textContent = n.shu; $('#lgWu').textContent = n.wu; $('#lgNone').textContent = cells.length - tot;
     // 勢力榜：依佔地數排名
     const by = {};
@@ -90,7 +91,7 @@
     cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     minZ = Math.max(W / MW, H / MH); clampCam();
   });
-  function lookAt(c, r, z) { const [x, y] = center(c, r); cam.x = x + 120 / (z || cam.z); cam.y = y - 60 / (z || cam.z); if (z) cam.z = z; clampCam(); }
+  function lookAt(c, r, z) { const [x, y] = center(c, r); cam.x = x + 40 / (z || cam.z); cam.y = y - 20 / (z || cam.z); if (z) cam.z = z; clampCam(); }
   const toWorld = (sx, sy) => [cam.x + (sx - W / 2) / cam.z, cam.y + (sy - H / 2) / cam.z];
   function pick(wx, wy) {
     let best = null, bd = 1e9;
@@ -172,8 +173,26 @@
     $('#tile').classList.add('on');
   }
   $('#tileX').onclick = () => select(null);
+  $('#lgTog').onclick = () => { ZL.SFX.tap(); $('#legend').classList.toggle('min'); };
   $('#tGo').onclick = () => { if (sel) openDlg(sel); };
-  $('#tSpy').onclick = () => ZL.toast(ZL.view && ZL.view.bld.spy ? '偵查功能下一版開放' : '要先蓋密探所才能偵查');
+  $('#tSpy').onclick = async () => {
+    if (!sel) return;
+    const o = own(sel.k), v = me();
+    if (!o || o.o === N.uid) { const npc = R.npcUnits(sel.lv, !!sel.city); ZL.toast(`守軍：${npc.map(u => u.name).join('、')}，每隊 ${ZL.fmt(npc[0].troops)} 兵`); return; }
+    if (!v.bld.spy) { ZL.toast('要先在主城蓋密探所，才能偵查其他主公'); return; }
+    const b = $('#tSpy'); b.disabled = true; b.textContent = '密探出發…';
+    try {
+      const r = await N.call('scout', { to: [sel.c, sel.r] });
+      ZL.SFX.chime(2);
+      const f = ZL.FACTIONS[r.fac], g = r.lead ? ZL.GENERALS.find(x => x.id === r.lead) : null;
+      $('#tDl').innerHTML = [
+        ['主公', `<span style="color:${f.color}">${f.full} · ${r.alias}</span>`], ['領地', `${r.land} 格`], ['主城府', `Lv${r.palace}`],
+        ['主將', g ? `${g.name}（${'★'.repeat(g.star)}）` : '—'], ['最強部隊', ZL.fmt(r.best)], ['總兵力', `${ZL.fmt(r.troops)}${r.starve ? '（斷糧中！）' : ''}`], ['武將數', r.gens]
+      ].map(([a, x]) => `<dt>${a}</dt><dd>${x}</dd>`).join('');
+      $('#tWhy').textContent = `密探回報（花費糧草 ${R.SCOUT_GRAIN}）`;
+    } catch (e) { ZL.toast(e.message || '偵查失敗'); }
+    b.disabled = false; b.textContent = '偵查';
+  };
 
   /* ---------- 出征視窗 ---------- */
   let dlgT = null, dlgSq = -1;

@@ -559,6 +559,17 @@
     g.up = up + 1;
     return { g: a.g, up: g.up };
   };
+  /** 偵查敵方玩家：要有密探所，花一點糧草 */
+  R.SCOUT_GRAIN = 300;
+  O.scout = (ctx, a) => {
+    const p = needP(ctx), k = R.key(a.to[0] | 0, a.to[1] | 0), o = (ctx.map.t || {})[k];
+    if (!p.bld.spy) fail('要先在主城蓋密探所');
+    if (!o || o.o === p.uid) fail('這裡沒有可以偵查的敵人');
+    const foe = ctx.others[o.o]; if (!foe) fail('找不到這位主公');
+    pay(p, { 糧: R.SCOUT_GRAIN });
+    const pw = foe.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(foe, i), foe.starve) : 0);
+    return { alias: foe.alias, fac: foe.fac, land: foe.land.length, palace: foe.bld.palace, wall: foe.bld.wall, best: Math.max(0, ...pw), squads: pw.filter(Boolean).length, troops: R.troopsOf(foe), gens: Object.keys(foe.gens).length, starve: !!foe.starve, lead: (foe.squads[0] || {}).g ? foe.squads[0].g[0] : null };
+  };
   O.claimQuest = (ctx, a) => {
     const p = needP(ctx), q = R.QUESTS.find(x => x.id === a.id);
     if (!q) fail('沒有這個目標');

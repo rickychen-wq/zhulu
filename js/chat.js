@@ -12,7 +12,7 @@
   }
   function render() {
     const v = ZL.view, f = v ? ZL.FACTIONS[v.fac] : null;
-    $('#chat .hd b').textContent = f ? f.full + '頻道' : '國家頻道';
+    $('#chat .hd b').innerHTML = (v ? `<img class="emb" src="assets/ui/emb-${v.fac}.webp" alt="">` : '') + (f ? f.full + '頻道' : '國家頻道');
     $('#chat .hd b').style.color = f ? f.color : '';
     const ms = N.chat.m || [];
     $('#chat .list').innerHTML = ms.length ? ms.map(m => `<div class="msg${m.u === N.uid ? ' me' : ''}"><div class="who"><b>${esc(m.a)}</b><small>${hm(m.t)}</small></div><p>${esc(m.x)}</p></div>`).join('')

@@ -26,12 +26,12 @@
   <!-- 地圖 -->
   <section class="page" id="pg-map">
     <canvas id="mapcv"></canvas>
-    <div id="legend" class="glass">
-      <div class="hd">天下形勢</div>
+    <div id="legend" class="glass min">
+      <button class="hd" id="lgTog">天下形勢<span class="mini"></span><em>▾</em></button>
       <div id="season"></div>
-      <div><i style="background:var(--wei)"></i>魏國<b id="lgWei">0</b></div>
-      <div><i style="background:var(--shu)"></i>蜀國<b id="lgShu">0</b></div>
-      <div><i style="background:var(--wu)"></i>吳國<b id="lgWu">0</b></div>
+      <div><img class="emb" src="assets/ui/emb-wei.webp" alt="">魏國<b id="lgWei">0</b></div>
+      <div><img class="emb" src="assets/ui/emb-shu.webp" alt="">蜀國<b id="lgShu">0</b></div>
+      <div><img class="emb" src="assets/ui/emb-wu.webp" alt="">吳國<b id="lgWu">0</b></div>
       <div><i style="background:#6b6559"></i>無主<b id="lgNone">0</b></div>
       <div id="rank"></div>
     </div>
@@ -121,7 +121,7 @@
   </section>
 
   <div id="top">
-    <button id="me"><div class="av"></div><div><b id="alias">　</b><span id="meSub">　</span></div></button>
+    <button id="me"><div class="av"><img id="meEmb" alt=""></div><div><b id="alias">　</b><span id="meSub">　</span></div></button>
     <div id="res"></div>
     <button id="chatBtn" class="glass" aria-label="國家頻道"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>頻道<em>0</em></button>
     <button id="rptBtn" class="glass" aria-label="戰報"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7M9 19h4"/></svg>戰報<em>0</em></button>

@@ -33,7 +33,7 @@
     const f = ZL.FACTIONS[v.fac];
     $('#alias').textContent = v.alias;
     $('#meSub').textContent = `${f.full} · 領地 ${v.land.length}/${R.landMax(v)} 格`;
-    const av = $('#me .av'); av.style.borderColor = f.color; av.style.boxShadow = `0 0 14px rgba(${f.rgb},.5)`;
+    const av = $('#me .av'); $('#meEmb').src = `assets/ui/emb-${v.fac}.webp`; av.style.borderColor = f.color; av.style.boxShadow = `0 0 14px rgba(${f.rgb},.5)`;
     const lead = ZL.avatarOf(v); if (lead) av.style.backgroundImage = `url(assets/card/${lead}.webp)`;
     const s = N.season(), left = Math.max(0, Math.ceil((s.end - Date.now()) / 864e5));
     $('#season').innerHTML = `<b>${s.name || '第一季 · 群雄割據'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}${N.isLive() ? '' : ' · 示範模式'}`;

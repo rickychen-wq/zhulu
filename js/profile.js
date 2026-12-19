@@ -24,7 +24,7 @@
       <div class="left">
         <button class="face s${av.star}" data-m="avatar"><img src="assets/card/${av.img}.webp" alt=""><img class="frame" src="assets/frame.webp" alt="" onerror="this.remove()"><span>更換</span></button>
         <h2>${v.alias}</h2>
-        <div class="tag"><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span>帳號 ${N.account || ''}</span>` : '<span>示範模式</span>'}</div>
+        <div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span>帳號 ${N.account || ''}</span>` : '<span>示範模式</span>'}</div>
         <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
       </div>
       <div class="right">

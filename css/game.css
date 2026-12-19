@@ -698,3 +698,17 @@ body.battling #nav,body.battling #top,body.battling #rpt,body.battling .rban{vis
 #guide .tip .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
 #guide .tip .skip{font-size:13px;color:#9c9484}
 #guide .tip .btn{height:40px;padding:0 20px;font-size:14px}
+#legend .emb{width:20px;height:20px;object-fit:contain;margin:-3px 0}
+#prof .tag{align-items:center}
+#prof .tag .emb{width:26px;height:26px;margin-right:-4px}
+#chat .hd b{display:flex;align-items:center;gap:6px}
+#chat .hd .emb{width:28px;height:28px}
+#me .av{position:relative}
+#meEmb{position:absolute;right:-8px;bottom:-8px;width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
+#legend .hd#lgTog{display:flex;align-items:center;gap:8px;text-align:left;width:100%;font:700 13px var(--serif);color:var(--gold2)}
+#lgTog em{margin-left:auto;font-style:normal;font-size:11px;color:#9c9484;transition:transform .2s}
+#lgTog .mini{display:none;gap:8px;font:700 13px var(--sans)}
+#lgTog .mini i{width:auto;height:auto;font-style:normal;background:none}
+#legend.min > :not(.hd){display:none!important}
+#legend.min #lgTog .mini{display:flex}
+#legend.min #lgTog em{transform:rotate(-90deg)}
