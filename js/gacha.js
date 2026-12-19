@@ -72,6 +72,7 @@
     rv.getAnimations({ subtree: true }).forEach(a => a.cancel());
     rv.style.display = 'block'; rv.style.setProperty('--brgb', RC[g.star]); rv.style.setProperty('--bc', `rgb(${RC[g.star]})`);
     im.src = `assets/gen/${g.img}.webp`;
+    { const [fx, fy] = ZL.FOCUS[g.id] || [0.5, 0.2], H = 780, W = H * 2 / 3; Object.assign(im.style, { left: Math.round(460 - fx * W) + 'px', top: Math.round(210 - fy * H) + 'px', bottom: 'auto' }); }
     nv.querySelector('b').textContent = g.name;
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
@@ -112,5 +113,16 @@
   $('#pull1').onclick = () => pull(1);
   $('#pull10').onclick = () => pull(10);
   ui();
-  ZL.Rec = { show(on) { FX.ambient = on ? 0.3 : 0; } };
+  /* 刀戟交擊點：依背景圖 cover 縮放算出在舞台上的位置 */
+  let clash = [300, 200], sparkT = 0;
+  function place() {
+    const v = ZL.V, sc = Math.max(v.VW / 1536, v.VH / 1024);
+    clash = [-v.OX + 0.215 * 1536 * sc, -v.OY + 0.225 * 1024 * sc];
+    Object.assign($('#rays').style, { left: clash[0] + 'px', top: clash[1] + 'px' });
+  }
+  ZL.onResize(place);
+  ZL.Rec = { show(on) {
+    FX.ambient = on ? 0.3 : 0; clearInterval(sparkT);
+    if (on) { place(); sparkT = setInterval(() => { if (!busy) { FX.spark(clash[0], clash[1], 22, '255,214,140', [2, 9], [0.4, 0.9]); if (Math.random() < 0.4) FX.spark(clash[0], clash[1], 10, '255,255,230', [4, 12], [0.2, 0.5]); } }, 1400); }
+  } };
 })();

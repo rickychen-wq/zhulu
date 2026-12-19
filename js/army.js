@@ -22,7 +22,7 @@
       if (!id) return `<button class="slot${pick === i ? ' pick' : ''}" data-s="${i}"><span class="role">${ROLE[i]}</span><span class="add"><em>＋</em>點這裡，再點下方武將</span></button>`;
       const g = byId(id), st = stam(id);
       return `<button class="slot fill s${g.star}${pick === i ? ' pick' : ''}" data-s="${i}">
-        <img src="assets/gen/${g.img}.webp" alt="${g.name}"><span class="role">${ROLE[i]}</span>
+        <img src="assets/card/${g.img}.webp" alt="${g.name}"><span class="role">${ROLE[i]}</span>
         <span class="rm" data-rm="${i}" role="button" aria-label="移出">×</span>
         <span class="bt"><b>${g.name}</b><span>${ZL.FACTIONS[g.fac].full} · ${ZL.TROOPS[g.troop]} · Lv${g.lv}</span>
         <span class="bar"><i style="width:100%"></i></span><span>兵力 ${fmt(tp)} / ${fmt(tp)}　體力 ${st}</span></span></button>`;
