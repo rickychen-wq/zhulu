@@ -12,7 +12,7 @@
     const v = V(), u = R.squadSlots(v);
     $('#sqtabs').innerHTML = v.squads.map((sq, i) => {
       const lead = sq.g[0] ? byId(sq.g[0]).name : null;
-      const st = i >= u ? `校場 Lv${i + 1} 解鎖` : sq.st !== 'home' ? '出征中' : lead ? `主將 ${lead}` : '尚未編成';
+      const st = i >= u ? `校場 Lv${i + 1} 解鎖` : sq.st === 'gar' ? (sq.amb ? '埋伏中' : '駐守中') : sq.st !== 'home' ? '出征中' : lead ? `主將 ${lead}` : '尚未編成';
       return `<button class="glass${i === cur ? ' on' : ''}${sq.st !== 'home' ? ' out' : ''}" data-i="${i}" ${i >= u ? 'disabled' : ''}><b>第${NUM[i]}隊</b><span>${st}</span></button>`;
     }).join('');
   }
@@ -35,9 +35,12 @@
     const rc = R.refillCost(v, cur), out = sq.st !== 'home';
     const m = out && sq.m ? (N.live.m || {})[sq.m] : null;
     let status = '';
-    if (out) {
+    if (sq.st === 'gar') {
+      const now = Date.now(), [c, r] = R.unkey(sq.at), t = R.tile(c, r), nm = t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
+      status = `<div class="out gar ${sq.amb ? 'amb' : ''}"><img src="assets/ui/${sq.amb ? 'ic-amb' : 'ic-gar'}.webp" alt=""><span>${sq.amb ? '埋伏中' : '駐守中'} · ${nm}（${c}, ${r}）${sq.arr > now ? ` · ${ZL.fmtT((sq.arr - now) / 1000)} 後就位` : ''}</span><button class="btn ghost sm" id="aRecall" ${busy ? 'disabled' : ''}>撤回</button><button class="btn ghost sm" id="aLook">地圖</button></div>`;
+    } else if (out) {
       const now = Date.now(), go = m && m.ph === 'go' && now < m.t1;
-      status = `<div class="out">${m ? (go ? `行軍中 · ${ZL.fmtT((m.t1 - now) / 1000)} 後抵達` : m.ph === 'go' ? '交戰中…' : `回城中 · ${ZL.fmtT((m.t2 - now) / 1000)}`) : '出征中'}</div>`;
+      status = `<div class="out">${m ? (go ? `行軍中 · ${ZL.fmtT((m.t1 - now) / 1000)} 後抵達` : m.ph === 'go' ? '交戰中…' : `回城中 · ${ZL.fmtT((m.t2 - now) / 1000)}`) : sq.back > Date.now() ? `回城中 · ${ZL.fmtT((sq.back - Date.now()) / 1000)}` : '出征中'}</div>`;
     }
     const lack = rc.need && (v.res.糧 < rc.糧 || v.res.木 < rc.木);
     $('#sqsum').innerHTML = `<h3>第${NUM[cur]}隊</h3>
@@ -52,6 +55,8 @@
       </div>
       <div class="bonds">${ZL.BONDS.filter(b => b.need.some(n => ids.includes(n))).map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} · ${b.eff}</span>`).join('')}</div>`;
     const rb = $('#aRefill'); if (rb) rb.onclick = refill;
+    const rc2 = $('#aRecall'); if (rc2) rc2.onclick = recall;
+    const lk = $('#aLook'); if (lk) lk.onclick = () => { SFX.tap(); const [c, r] = R.unkey(V().squads[cur].at); ZL.go('map'); ZL.Map.lookAt(c, r); setTimeout(() => ZL.Map.selectTile(c, r), 350); };
   }
   function pool() {
     const own = G.filter(g => g.own).sort((a, b) => b.star - a.star || b.lv - a.lv);
@@ -60,7 +65,7 @@
       return ZL.cardHTML(g, tag ? ' used' : '').replace('</button>', tag ? `<span class="tag">${tag}</span></button>` : '</button>');
     }).join('');
     const out = V().squads[cur].st !== 'home';
-    $('#poolHint').textContent = out ? '這一隊出征中，回城後才能換人' : pick === null ? '點上面的位置，再點武將放進去' : `選一位武將放進「${ROLE[pick]}」`;
+    $('#poolHint').textContent = out ? (V().squads[cur].st === 'gar' ? '這一隊在外駐守，撤回後才能換人' : '這一隊出征中，回城後才能換人') : pick === null ? '點上面的位置，再點武將放進去' : `選一位武將放進「${ROLE[pick]}」`;
   }
   let sig = '';
   const all = () => { if (!V()) return; sig = signature(); tabs(); slots(); summary(); pool(); };
@@ -76,6 +81,12 @@
     const nb = ZL.BONDS.filter(b => b.need.every(n => V().squads[cur].g.includes(n)));
     if (nb.length > before) { const b = nb[nb.length - 1]; ZL.toast(`緣分啟動：${b.name}（${b.eff}）`); SFX.gong(); FX.shake = 6; }
     return true;
+  }
+  async function recall() {
+    busy = true; all();
+    try { const r = await N.call('recall', { i: cur }); SFX.whoosh(0.4); ZL.toast(`第${NUM[cur]}隊撤回，${ZL.fmtT((r.back - Date.now()) / 1000)} 後回到主城`); }
+    catch (e) { ZL.toast(e.message || '撤回失敗'); }
+    busy = false; ZL.apply(); all();
   }
   async function refill() {
     busy = true; all();

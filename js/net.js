@@ -65,13 +65,22 @@
       { u: 'bot9', a: '白帝城下', t: now - 600e3, x: '我先去漢中旁邊卡位' }] }, map: { t: {} }, live: { m: {} }, meta: { season: { id: 's1', name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5, speed: 60, siegeAlways: true }, count: { wei: 0, shu: 0, wu: 0 }, aliases: {} }, reports: [] };
     BOTS.forEach(([alias, fac, n], i) => {
       const ctx = { now, speed: 60, uid: 'bot' + i, p: null, map: db.map, live: db.live, meta: db.meta, rnd };
+      // 示範用的電腦玩家不受國家人數平衡限制
+      const keep = Object.assign({}, db.meta.count); db.meta.count = { wei: 0, shu: 0, wu: 0 };
       R.ops.register(ctx, { alias, fac });
+      keep[fac]++; db.meta.count = keep;
       const bp = ctx.p; let frontier = [bp.home];
       for (let k = 0; k < n * 4 && bp.land.length < n; k++) {
         const f = frontier[Math.floor(rnd() * frontier.length)], nb = R.nbrs(...f);
         const t = nb[Math.floor(rnd() * nb.length)], key = R.key(...t);
         if (db.map.t[key] || R.tile(...t).city) continue;
         db.map.t[key] = { o: bp.uid, f: fac, a: alias }; bp.land.push(key); frontier.push(t);
+      }
+      // 一半的電腦玩家會派兵駐守，其中幾位設了埋伏
+      if (i % 2 === 0 && bp.land.length) {
+        const k = bp.land[Math.floor(rnd() * bp.land.length)], sq = bp.squads[0], amb = i % 4 === 0;
+        sq.st = 'gar'; sq.at = k; sq.amb = amb; sq.arr = now;
+        if (!amb) db.map.t[k].gd = 1;
       }
       db.others[bp.uid] = bp;
     });
@@ -104,6 +113,12 @@
     if (Object.keys(db.live.m).length !== before) { save(); emit('live'); }
   }
   R.ops.demoTokens = ctx => { ctx.p.tokens += 20; return {}; };
+  /** 示範模式：馬上結算賽季（測試用） */
+  N.demoEndSeason = () => {
+    const now = Date.now(), all = Object.assign({ me: db.p }, db.others);
+    R.settleSeason(all, db.map, db.meta, now, R.rng(now % 2147483647));
+    db.live = { m: {} }; save(); sync(); emit('p'); emit('map'); emit('meta'); emit('live');
+  };
 
   /** 新戰報只跳一次：記住最後跳過的時間，重新整理或重新登入都不會再跳舊的；同時好幾份只跳最新那份 */
   N.announce = list => {
@@ -119,7 +134,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march') emit('live'); if (op === 'register') emit('map'); if (op === 'say') emit('chat');
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march') emit('live'); if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat');
     return res;
   };
   /** 時間到了（例如部隊抵達），請伺服器結算 */

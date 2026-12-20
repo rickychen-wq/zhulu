@@ -182,9 +182,11 @@
     rep = r; const my = ++run;
     root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').innerHTML = ''; root.querySelector('.end').classList.remove('on');
     root.querySelectorAll('.bdmg,.bfx,.btag').forEach(x => x.remove());
-    root.querySelector('.side.l .nm span').textContent = ZL.view ? ZL.view.alias : '';
-    root.querySelector('.side.r .nm span').textContent = r.foe ? r.foe.a : r.name;
-    root.querySelector('.side.r .nm b').textContent = r.city ? '城防' : '守軍';
+    const def = r.kind === 'defend', me = ZL.view ? ZL.view.alias : '';
+    root.querySelector('.side.l .nm b').textContent = def ? '來犯' : '我軍';
+    root.querySelector('.side.l .nm span').textContent = def ? r.by.a : me;
+    root.querySelector('.side.r .nm span').textContent = def ? me : r.gar ? r.gar.a : r.foe ? r.foe.a : r.name;
+    root.querySelector('.side.r .nm b').textContent = def ? (r.gar && r.gar.amb ? '我方伏兵' : '我方駐守') : r.gar ? (r.gar.amb ? '伏兵' : '駐守') : r.city ? '城防' : '守軍';
     units = [place(0, r.a), place(1, r.d)];
     hud();
     root.classList.add('on'); document.body.classList.add('battling');
@@ -194,6 +196,15 @@
     SFX.boom(); FX.shake = 10;
     const rd = root.querySelector('.rd');
     await wait(900); if (my !== run) return;
+    if (r.gar && r.gar.amb) {
+      // 埋伏開場：伏兵四起
+      const am = document.createElement('div'); am.className = 'bamb'; am.innerHTML = `<div class="bg"></div><b>伏兵四起</b><span>${def ? '敵軍踏進了你的埋伏' : r.gar.a + ' 在此設下埋伏！'}</span>`;
+      root.appendChild(am); SFX.gong(); setTimeout(() => SFX.boom(), 160 / sp); FX.shake = 18;
+      FX.spark(640, 360, 90, '190,140,255', [4, 14], [0.5, 1.3]);
+      A(am, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2000, easing: 'linear' });
+      A(am.querySelector('b'), [{ transform: 'scale(2.4)', opacity: 0, filter: 'blur(8px)' }, { transform: 'scale(1)', opacity: 1, filter: 'blur(0)', offset: 0.22 }, { transform: 'scale(1.04)' }], { duration: 2000, easing: 'linear' });
+      await wait(2000); am.remove(); if (my !== run) return;
+    }
     let cur = 0;
     for (const e of r.log) {
       if (my !== run) return;
@@ -213,14 +224,16 @@
     // 跳過時直接套最後兵力
     units.forEach((us, s) => us.forEach((x, k) => setHp(x, (s ? rep.d : rep.a)[k].end)));
     const r = rep, end = root.querySelector('.end');
-    const t = r.win ? '大捷' : r.draw ? '僵持' : '敗北';
+    const def = r.kind === 'defend', good = def ? r.dwin : r.win;
+    const t = def ? (r.dwin ? (r.gar.amb ? '伏擊成功' : '守住了') : r.draw ? '僵持' : '失守') : r.win ? '大捷' : r.draw ? '僵持' : (r.gar && r.gar.amb ? '中伏' : '敗北');
     const loot = r.loot ? [`銅幣 +${fmt(r.loot.coin)}`].concat(Object.entries(r.loot.items || {}).map(([id, n]) => `${R.ITEMS[id] ? R.ITEMS[id].n : id} ×${n}`)) : [];
-    end.className = 'end on ' + (r.win ? 'win' : 'lose');
-    end.innerHTML = `<b>${t}</b><span>${r.win ? (r.taken ? '佔領 ' + r.name : '擊敗 ' + r.name + ' 的守軍') : r.draw ? '8 回合未分勝負，部隊撤回' : '部隊敗退回城'}</span>
+    end.className = 'end on ' + (good ? 'win' : 'lose');
+    const desc = def ? (r.dwin ? '敵軍被擊退' + (r.stolen ? '，搶得 ' + Object.entries(r.stolen).map(([k, n]) => k + ' ' + fmt(n)).join('、') : '') : r.draw ? '雙方僵持，敵軍撤退' : '駐守部隊敗退回城') : r.win ? (r.taken ? '佔領 ' + r.name : '擊敗 ' + r.name + ' 的守軍') : r.draw ? '8 回合未分勝負，部隊撤回' : r.chase ? `被伏兵追殺，多折損 ${fmt(r.chase)} 兵` : '部隊敗退回城';
+    end.innerHTML = `<b>${t}</b><span>${desc}</span>
       ${loot.length ? `<div class="loot">${loot.map((x, i) => `<em class="${i ? '' : 'cn'}">${x}</em>`).join('')}</div>` : ''}
       <div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn gold" data-e="close">返回</button></div>`;
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.e === 'again') play(rep); else close(); };
-    if (r.win) { SFX.gong(); FX.spark(640, 300, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(640, 420, 50, '255,214,140'); FX.shake = 12; }
+    if (good) { SFX.gong(); FX.spark(640, 300, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(640, 420, 50, '255,214,140'); FX.shake = 12; }
     else SFX.drum();
   }
   function close() { run++; if (root) root.classList.remove('on'); document.body.classList.remove('battling'); ZL.FX.ambient = 0; }

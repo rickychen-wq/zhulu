@@ -5,6 +5,8 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions, logger } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
+const { getMessaging } = require('firebase-admin/messaging');
 const crypto = require('crypto');
 const R = require('./rules.js');
 
@@ -12,11 +14,43 @@ initializeApp();
 const db = getFirestore();
 setGlobalOptions({ region: 'asia-east1', maxInstances: 10, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), ADMIN = db.doc('world/admin');
 const P = uid => db.doc('players/' + uid);
-const DEFAULT_SEASON = now => ({ id: 's1', name: '第一季 · 群雄割據', start: now, end: now + 28 * 864e5, speed: 20, siegeAlways: true });
+const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: true });
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
 const data = s => (s.exists ? s.data() : null);
+const SITE = 'https://rickychen-wq.github.io/zhulu/';
+const fail = m => { const e = new Error(m); e.user = true; throw e; };
+
+/* ================= 推播通知 ================= */
+/** list：[{ p: 玩家資料, title, body, tag }]，玩家沒開通知就略過 */
+async function push(list) {
+  for (const n of list) {
+    const p = n.p; if (!p || !p.push || !p.push.length || p.pushOff) continue;
+    try {
+      const r = await getMessaging().sendEachForMulticast({
+        tokens: p.push,
+        webpush: { notification: { title: n.title, body: n.body, icon: SITE + 'icon-192.png', badge: SITE + 'icon-192.png', tag: n.tag || 'zhulu' }, fcmOptions: { link: SITE + 'game.html' } }
+      });
+      const bad = p.push.filter((t, i) => !r.responses[i].success && /not-registered|invalid-registration|invalid-argument/.test((r.responses[i].error || {}).code || ''));
+      if (bad.length) await P(p.uid).update({ push: p.push.filter(t => !bad.includes(t)) }).catch(() => {});
+    } catch (e) { logger.warn('push', p.uid, e.message); }
+  }
+}
+const NUM = '一二三四五';
+/** 從戰報產生推播內容 */
+function pushOfReports(reports, players) {
+  return reports.map(({ uid, r }) => {
+    const p = players[uid]; if (!p) return null;
+    if (r.kind === 'attack') {
+      const t = r.win ? '大捷' : r.draw ? '僵持' : r.gar && r.gar.amb ? '中伏' : '敗北';
+      return { p, tag: 'atk', title: `【${t}】${r.name}`, body: r.win ? (r.taken ? `部隊佔領了 ${r.name}` : `擊敗了 ${r.name} 的守軍`) : r.gar && r.gar.amb ? `${r.gar.a} 在這裡設了埋伏，部隊被打爆了` : '部隊敗退回城，點開看戰報' };
+    }
+    if (r.kind === 'defend') return { p, tag: 'def', title: r.dwin ? `【${r.gar.amb ? '伏擊成功' : '守住了'}】${r.name}` : `【失守】${r.name}`, body: `${r.by.a} 來犯，${r.dwin ? '你的部隊把敵軍擊退了' : '你的駐守部隊被打敗了'}` };
+    if (r.kind === 'lost') return { p, tag: 'def', title: `【失守】${r.name}`, body: `你的土地被 ${r.by.a} 攻佔了，快去搶回來！` };
+    return null;
+  }).filter(Boolean);
+}
 
 /** 跑一個玩家操作：讀需要的文件 → 結算 → 執行規則 → 寫回 */
 async function run(uid, op, args, need) {
@@ -25,7 +59,9 @@ async function run(uid, op, args, need) {
     const [ms, ps, mps, ls] = await Promise.all([tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
     const meta = data(ms) || { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {} };
     const season = meta.season || DEFAULT_SEASON(now);
+    if (season.ending) fail('賽季結算中，請稍候一分鐘再試');
     const p = data(ps);
+    if (p && p.ban) fail('這個帳號已被管理員停權');
     if (p) R.settle(p, now, season.speed);
     const CH = need.chat && p ? db.doc('chat/' + p.fac) : null;
     const chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
@@ -35,14 +71,16 @@ async function run(uid, op, args, need) {
     if (need.map) tx.set(MAP, ctx.map);
     if (need.live) tx.set(LIVE, ctx.live);
     if (CH) tx.set(CH, ctx.chat);
-    if (op === 'register' || op === 'rename' || !ms.exists) tx.set(META, ctx.meta);
+    if (op === 'register' || op === 'rename' || !ms.exists) tx.set(META, Object.assign({ season }, ctx.meta));
     return res;
   });
 }
 
 /** 一支部隊抵達目標 */
 async function resolveMarch(id) {
-  return db.runTransaction(async tx => {
+  let notes = [];
+  const res = await db.runTransaction(async tx => {
+    notes = [];
     const now = Date.now();
     const [ls, mps, ms] = await Promise.all([tx.get(LIVE), tx.get(MAP), tx.get(META)]);
     const live = data(ls) || { m: {} }, map = data(mps) || { t: {} }, meta = data(ms) || {};
@@ -63,9 +101,138 @@ async function resolveMarch(id) {
     if (foe) tx.set(P(foe.uid), foe);
     tx.set(MAP, map); tx.set(LIVE, live);
     for (const r of ctx.reports) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r);
+    notes = pushOfReports(ctx.reports, Object.assign({ [p.uid]: p }, others));
     return res;
   });
+  if (notes.length) await push(notes);
+  return res;
 }
+
+/* ================= 賽季結算 ================= */
+async function endSeason(force) {
+  const go = await db.runTransaction(async tx => {
+    const m = data(await tx.get(META)); if (!m || !m.season) return false;
+    const now = Date.now();
+    if (m.season.ending && now - m.season.ending < 10 * 60e3) return false;
+    if (!force && now < m.season.end) return false;
+    m.season.ending = now; tx.set(META, m); return true;
+  });
+  if (!go) return null;
+  try {
+    const [pss, ms, mps] = await Promise.all([db.collection('players').get(), META.get(), MAP.get()]);
+    const meta = data(ms), map = data(mps) || { t: {} }, now = Date.now(), players = {};
+    pss.forEach(d => { const p = d.data(); if (p && p.uid) { R.settle(p, now, meta.season.speed); players[p.uid] = p; } });
+    const sum = R.settleSeason(players, map, meta, now, rnd());
+    const docs = Object.values(players);
+    for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach(p => b.set(P(p.uid), p)); await b.commit(); }
+    await db.batch().set(MAP, map).set(LIVE, { m: {} }).set(META, meta).commit();
+    await push(docs.map(p => ({ p, tag: 'season', title: `【${sum.name}】落幕`, body: `你排名第 ${p.seasonNote.rank} 名，${R.FAC_NAME[sum.winner]}${sum.byLuo ? '佔領洛陽，一統天下' : '勢力最大'}。新賽季開始了！` })));
+    logger.info('season settled', sum.id, sum.players);
+    return sum;
+  } catch (e) {
+    logger.error('endSeason', e);
+    await META.update({ 'season.ending': null }).catch(() => {});
+    throw e;
+  }
+}
+
+/* ================= 管理員 ================= */
+async function isAdmin(uid) { const a = data(await ADMIN.get()) || {}; return (a.uids || []).includes(uid); }
+const ADMIN_OPS = {
+  async overview() {
+    const [pss, ms, mps, ls, us] = await Promise.all([db.collection('players').get(), META.get(), MAP.get(), LIVE.get(), getAuth().listUsers(1000)]);
+    const meta = data(ms) || {}, map = data(mps) || { t: {} }, live = data(ls) || { m: {} }, now = Date.now();
+    const acct = {}; us.users.forEach(u => { acct[u.uid] = { a: (u.email || '').replace(/@zhulu\.game$/, ''), seen: Date.parse(u.metadata.lastRefreshTime || u.metadata.lastSignInTime || 0) || 0, made: Date.parse(u.metadata.creationTime || 0) || 0 }; });
+    const players = [];
+    pss.forEach(d => {
+      const p = d.data(); if (!p || !p.uid) return;
+      R.settle(p, now, (meta.season || {}).speed || 1);
+      const pw = p.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(p, i), p.starve) : 0);
+      players.push({
+        uid: p.uid, acct: (acct[p.uid] || {}).a || '', alias: p.alias, fac: p.fac, land: p.land.length, score: R.seasonScore(p), palace: p.bld.palace,
+        power: Math.max(0, ...pw), troops: R.troopsOf(p), gens: Object.keys(p.gens).length, tokens: p.tokens, coin: p.coin || 0, res: p.res,
+        wins: p.wins || 0, starve: !!p.starve, ban: !!p.ban, push: !!(p.push && p.push.length && !p.pushOff), created: p.created, last: Math.max(p.last || 0, (acct[p.uid] || {}).seen || 0),
+        gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home
+      });
+    });
+    const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
+    const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+  },
+  async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
+  /** 發獎勵：a.uid 為 'all' 時發給所有人 */
+  async give(a) {
+    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} };
+    for (const k of R.RES) if (a.res && a.res[k] > 0) r.res[k] = a.res[k] | 0;
+    for (const id in (a.bag || {})) if (R.ITEMS[id] && a.bag[id] > 0) r.bag[id] = a.bag[id] | 0;
+    if (!r.tokens && !r.coin && !Object.keys(r.res).length && !Object.keys(r.bag).length) fail('沒有要發的東西');
+    const text = String(a.text || '').slice(0, 60) || '管理員發放的獎勵';
+    const uids = a.uid === 'all' ? (await db.collection('players').get()).docs.map(d => d.id) : [a.uid];
+    const got = [];
+    for (const uid of uids) {
+      await db.runTransaction(async tx => {
+        const p = data(await tx.get(P(uid))); if (!p) return;
+        if (r.tokens) p.tokens += r.tokens;
+        if (r.coin) p.coin = (p.coin || 0) + r.coin;
+        for (const k in r.res) p.res[k] = (p.res[k] || 0) + r.res[k];
+        p.bag = p.bag || {}; for (const id in r.bag) p.bag[id] = (p.bag[id] || 0) + r.bag[id];
+        p.gift = { t: Date.now(), text, r };
+        tx.set(P(uid), p); got.push(p);
+      });
+    }
+    await push(got.map(p => ({ p, tag: 'gift', title: '【獎勵】管理員送你禮物', body: text })));
+    return { n: got.length };
+  },
+  async ban(a) { await P(a.uid).update({ ban: !!a.on }); return {}; },
+  /** 刪除玩家（測試帳號）：放掉他的土地、國家人數 -1、名字釋出 */
+  async remove(a) {
+    await db.runTransaction(async tx => {
+      const [ps, ms, mps] = await Promise.all([tx.get(P(a.uid)), tx.get(META), tx.get(MAP)]);
+      const p = data(ps), meta = data(ms) || {}, map = data(mps) || { t: {} };
+      if (p) {
+        for (const k in map.t) if (map.t[k].o === p.uid) delete map.t[k];
+        if (meta.count && meta.count[p.fac] > 0) meta.count[p.fac]--;
+        if (meta.aliases && meta.aliases[p.alias] === p.uid) delete meta.aliases[p.alias];
+        tx.delete(P(a.uid)); tx.set(MAP, map); tx.set(META, meta);
+      }
+    });
+    const rs = await db.collection(`players/${a.uid}/reports`).listDocuments();
+    for (let i = 0; i < rs.length; i += 400) { const b = db.batch(); rs.slice(i, i + 400).forEach(d => b.delete(d)); await b.commit(); }
+    if (a.auth) await getAuth().deleteUser(a.uid).catch(() => {});
+    return {};
+  },
+  /** 公告：顯示在所有玩家畫面上，也發到三國頻道 */
+  async announce(a) {
+    const text = String(a.text || '').trim().slice(0, 120); if (!text) fail('公告內容是空的');
+    const now = Date.now();
+    await META.update({ ann: { t: now, text } });
+    for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const c = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '公告', t: now, x: text, sys: true }]).slice(-60); tx.set(db.doc('chat/' + f), c); });
+    if (a.push) { const ps = await db.collection('players').get(); await push(ps.docs.map(d => ({ p: d.data(), tag: 'ann', title: '【公告】逐鹿', body: text }))); }
+    return {};
+  },
+  async clearAnn() { await META.update({ ann: null }); return {}; },
+  /** 調整賽季設定 */
+  async season(a) {
+    const m = data(await META.get()) || {}, s = m.season || DEFAULT_SEASON(Date.now());
+    if (a.end) { const t = +a.end; if (!(t > Date.now())) fail('結束時間要在未來'); s.end = t; }
+    if (a.name) s.name = String(a.name).slice(0, 20);
+    if (a.speed) s.speed = Math.max(1, Math.min(100, +a.speed));
+    if (a.days) s.days = Math.max(1, Math.min(90, a.days | 0));
+    if (a.siege != null) s.siegeAlways = !!a.siege;
+    await META.update({ season: s });
+    return { season: s };
+  },
+  async endSeason() { const s = await endSeason(true); if (!s) fail('已經在結算中了'); return s; }
+};
+exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB' }, async req => {
+  if (!req.auth) throw new HttpsError('unauthenticated', '請先登入');
+  if (!(await isAdmin(req.auth.uid))) throw new HttpsError('permission-denied', '你不是管理員');
+  const a = req.data || {}, fn = ADMIN_OPS[a.op];
+  if (!fn) throw new HttpsError('invalid-argument', '沒有這個管理功能');
+  try { return await fn(a); }
+  catch (e) { if (e.user) throw new HttpsError('failed-precondition', e.message); logger.error(e); throw new HttpsError('internal', e.message || '伺服器錯誤'); }
+});
+exports.amIAdmin = onCall({ cors: true }, async req => ({ admin: !!(req.auth && await isAdmin(req.auth.uid)) }));
 
 function guard(fn) {
   return async req => {
@@ -84,12 +251,14 @@ exports.build = onCall(opts, guard((uid, a) => run(uid, 'build', a, {})));
 exports.setSquad = onCall(opts, guard((uid, a) => run(uid, 'setSquad', a, {})));
 exports.refill = onCall(opts, guard((uid, a) => run(uid, 'refill', a, {})));
 exports.recruit = onCall(opts, guard((uid, a) => run(uid, 'recruit', a, {})));
-for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar', 'claimDaily']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
+for (const op of ['buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'setAvatar', 'claimDaily', 'setPush']) exports[op] = onCall(opts, guard((uid, a) => run(uid, op, a, {})));
 /** 偵查：要讀目標格主人的資料 */
 exports.scout = onCall(opts, guard((uid, a) => db.runTransaction(async tx => {
   const now = Date.now();
   const [ms, ps, mps] = await Promise.all([tx.get(META), tx.get(P(uid)), tx.get(MAP)]);
   const meta = data(ms) || {}, season = meta.season || DEFAULT_SEASON(now), map = data(mps) || { t: {} }, p = data(ps);
+  if (season.ending) fail('賽季結算中，請稍候一分鐘再試');
+  if (p && p.ban) fail('這個帳號已被管理員停權');
   if (p) R.settle(p, now, season.speed);
   const o = map.t[R.key((a.to || [])[0] | 0, (a.to || [])[1] | 0)];
   const others = {};
@@ -101,6 +270,8 @@ exports.scout = onCall(opts, guard((uid, a) => db.runTransaction(async tx => {
 exports.rename = onCall(opts, guard((uid, a) => run(uid, 'rename', a, { map: true })));
 exports.say = onCall(opts, guard((uid, a) => run(uid, 'say', a, { chat: true })));
 exports.march = onCall(opts, guard((uid, a) => run(uid, 'march', a, { map: true, live: true })));
+exports.garrison = onCall(opts, guard((uid, a) => run(uid, 'garrison', a, { map: true })));
+exports.recall = onCall(opts, guard((uid, a) => run(uid, 'recall', a, { map: true })));
 
 /** 玩家端計時到了會呼叫：結算自己的資源、處理已抵達的部隊 */
 exports.sync = onCall(opts, guard(async uid => {
@@ -112,9 +283,10 @@ exports.sync = onCall(opts, guard(async uid => {
 }));
 R.ops.noop = () => ({});
 
-/** 每分鐘：處理所有已抵達的部隊、清掉已回城的行軍 */
-exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei', region: 'asia-east1' }, async () => {
-  const ls = await LIVE.get(), live = data(ls) || { m: {} }, now = Date.now();
+/** 每分鐘：處理所有已抵達的部隊、清掉已回城的行軍、時間到就結算賽季 */
+exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei', region: 'asia-east1', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+  const [ls, ms] = await Promise.all([LIVE.get(), META.get()]), live = data(ls) || { m: {} }, meta = data(ms) || {}, now = Date.now();
+  if (meta.season && !meta.season.ending && now >= meta.season.end) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now);
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   const stale = Object.values(live.m).some(m => m.ph === 'back' && m.t2 <= now);

@@ -111,6 +111,8 @@
     setInterval(tick, 1000);
     ZL.Guide.maybe();
     away();
+    ZL.Notice.check();
+    ZL.Push.start();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { if (self === top) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 })();

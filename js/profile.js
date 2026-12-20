@@ -5,6 +5,7 @@
   const G = id => ZL.GENERALS.find(g => g.id === id);
   ZL.avatarOf = v => v.avatar || v.squads[0].g[0] || Object.keys(v.gens)[0];
   const toggle = (k, on, a, b) => `<div class="tg" data-k="${k}"><button class="${on ? 'on' : ''}" data-v="1">${a}</button><button class="${on ? '' : 'on'}" data-v="0">${b}</button></div>`;
+  const pushHint = () => ({ demo: '示範模式不能開', install: '先加入主畫面', unsupported: '此瀏覽器不支援', denied: '被手機封鎖了', on: '已開啟', off: '戰報、被攻擊時通知' })[ZL.Push.state()];
   function render() {
     const v = ZL.view; if (!v) return;
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
@@ -36,6 +37,7 @@
           <div><span>戰鬥播放速度</span>${toggle('bspeed', S.bspeed < 3, '正常', '兩倍')}</div>
           <div><span>打完自動播放戰鬥</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
+          <div><span>手機通知<small class="pst">${pushHint()}</small></span>${toggle('push', ZL.Push.state() === 'on', '開', '關')}</div>
         </div>
         <div class="row">
           <button class="btn ghost" data-a="battle">觀看開場戰鬥</button>
@@ -59,6 +61,7 @@
     const tg = e.target.closest('.tg button');
     if (tg) {
       const k = tg.parentNode.dataset.k, on = tg.dataset.v === '1', S = ZL.SET;
+      if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
       if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = on ? 1.6 : 3.2; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;
     }

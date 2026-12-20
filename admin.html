@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>逐鹿 · 管理後台</title>
+<meta name="theme-color" content="#07080c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="逐鹿後台">
+<link rel="manifest" href="manifest-admin.webmanifest">
+<link rel="apple-touch-icon" href="admin-touch.png">
+<link rel="icon" href="admin-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080c;--card:rgba(20,22,30,.72);--line:rgba(233,196,122,.22);--line2:rgba(255,255,255,.07);--gold:#e9c47a;--gold2:#fff0c2;--txt:#efe6d2;--dim:#9c9484;--wei:#4f86e8;--shu:#3fb46f;--wu:#e0503e;--red:#ff8a78;--green:#8ef0b8;--serif:'Noto Serif TC',serif;--sans:'Noto Sans TC',system-ui,sans-serif;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--bg);color:var(--txt);font:15px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(233,196,122,.12),transparent 55%),url(assets/bg-hall.webp) center/cover fixed;background-blend-mode:normal}
+body::before{content:'';position:fixed;inset:0;background:linear-gradient(rgba(7,8,12,.82),rgba(7,8,12,.95));z-index:-1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--txt);background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:11px;font-weight:700;font-size:14px;white-space:nowrap;transition:filter .2s,transform .1s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+.gold{background:linear-gradient(#f3d58d,#c99a4a);color:#2a1a06;box-shadow:0 4px 18px rgba(233,196,122,.25)}
+.ghost{border:1px solid var(--line);color:var(--gold);background:rgba(0,0,0,.25)}
+.danger{border:1px solid rgba(255,120,100,.45);color:var(--red);background:rgba(120,20,10,.2)}
+.card{background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+h2{font:900 20px var(--serif);color:var(--gold2);letter-spacing:.04em}
+h3{font:700 15px var(--serif);color:var(--gold);letter-spacing:.08em;margin-bottom:10px}
+small,.dim{color:var(--dim)}
+.wrap{max-width:1120px;margin:0 auto;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 90px)}
+/* 登入 */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}
+#login .card{width:min(380px,100%);display:grid;gap:12px;text-align:center;padding:26px 22px}
+#login img{width:84px;height:84px;border-radius:20px;margin:0 auto 4px;box-shadow:0 8px 30px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+#login h1{font:900 26px var(--serif);color:var(--gold2);letter-spacing:.12em}
+#login .err{color:var(--red);font-size:13px;min-height:18px}
+/* 頂部 */
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+header img{width:42px;height:42px;border-radius:11px;box-shadow:0 0 0 1px var(--line)}
+header div{flex:1}
+header b{display:block;font:900 19px var(--serif);color:var(--gold2);letter-spacing:.06em}
+header span{font-size:12px;color:var(--dim)}
+header .btn{height:36px;padding:0 12px}
+/* 分頁列 */
+nav{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 12px);display:flex;gap:4px;padding:5px;border-radius:18px;background:rgba(14,16,22,.88);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+nav button{width:68px;height:52px;border-radius:13px;display:grid;place-items:center;align-content:center;gap:2px;font-size:11.5px;color:var(--dim)}
+nav button svg{width:20px;height:20px}
+nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
+.page{display:none;animation:fade .3s ease}.page.on{display:grid;gap:12px}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+/* 總覽 */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{padding:14px}
+.kpi small{display:block;font-size:12px}
+.kpi b{font:900 26px/1.2 var(--serif);color:var(--gold2)}
+.kpi em{font-style:normal;font-size:12px;color:var(--dim);margin-left:4px}
+.facs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fac{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;padding:12px}
+.fac img{width:44px;height:44px;object-fit:contain}
+.fac b{font:900 17px var(--serif)}
+.fac .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.06);margin-top:6px;overflow:hidden}
+.fac .bar i{display:block;height:100%;border-radius:inherit}
+.fac span{font-size:12px;color:var(--dim)}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+.season b.nm{font:900 22px var(--serif);color:var(--gold2)}
+.cd{font:900 30px var(--serif);color:var(--gold);font-variant-numeric:tabular-nums;margin:4px 0}
+.prog{height:8px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#c99a4a,#f3d58d)}
+.cities{display:grid;gap:6px}
+.city{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13.5px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.22)}
+.city .lv{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--gold)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.top5 div{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.top5 em{font:900 15px var(--serif);font-style:normal;color:var(--gold);text-align:center}
+/* 玩家 */
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools input{flex:1;min-width:160px}
+.tools select{width:auto}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.pl{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;padding:12px 14px;text-align:left;transition:border-color .2s,transform .15s}
+.pl:active{transform:scale(.99)}
+.pl:hover{border-color:var(--line)}
+.pl img{width:46px;height:46px;object-fit:contain}
+.pl b{font:700 16px var(--serif);display:block}
+.pl span{font-size:12px;color:var(--dim)}
+.pl .r{text-align:right}
+.pl .r b{font:900 18px var(--serif);color:var(--gold2)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:5px;vertical-align:2px}
+.tag.ban{background:rgba(224,80,62,.2);color:var(--red);border:1px solid rgba(224,80,62,.4)}
+.tag.on{background:rgba(63,180,111,.16);color:var(--green);border:1px solid rgba(63,180,111,.35)}
+.tag.amb{background:rgba(130,90,230,.2);color:#d8c6ff;border:1px solid rgba(170,130,255,.4)}
+/* 底部抽屜 */
+#sheet{position:fixed;inset:0;z-index:40;display:none}
+#sheet.on{display:block}
+#sheet .bk{position:absolute;inset:0;background:rgba(0,0,0,.6);animation:fade .2s}
+#sheet .box{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100%);max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;background:#12141b;border:1px solid var(--line);border-bottom:0;padding:18px 18px calc(var(--sab) + 20px);animation:up .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translate(-50%,40px);opacity:0}}
+#sheet .grab{width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:-6px auto 12px}
+.ph{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;margin-bottom:12px}
+.ph img{width:56px;height:56px;object-fit:contain}
+.ph b{font:900 22px var(--serif);color:var(--gold2)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.grid3 div{padding:9px 10px;border-radius:11px;background:rgba(0,0,0,.25);border:1px solid var(--line2)}
+.grid3 small{display:block;font-size:11px}
+.grid3 b{font:700 15px var(--serif)}
+.give{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.give label{display:grid;gap:4px;font-size:12px;color:var(--dim)}
+.give .full{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row .btn{flex:1}
+.sec{margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
+.hist{display:grid;gap:8px}
+.hist .h{padding:12px}
+.hist .h b{font:700 15px var(--serif);color:var(--gold2)}
+.form{display:grid;gap:10px}
+.form label{display:grid;gap:4px;font-size:12.5px;color:var(--dim)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.sw input{width:auto;transform:scale(1.3)}
+.ann-now{padding:12px;border-radius:12px;background:rgba(233,196,122,.1);border:1px solid var(--line);font-size:14px;color:var(--gold2)}
+#toast{position:fixed;z-index:60;left:50%;top:calc(var(--sat) + 14px);transform:translateX(-50%) translateY(-20px);opacity:0;padding:10px 18px;border-radius:999px;background:rgba(20,22,30,.95);border:1px solid var(--line);color:var(--gold2);font-size:14px;transition:all .3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.empty{padding:30px;text-align:center;color:var(--dim)}
+.loading{display:grid;place-items:center;min-height:50vh;color:var(--dim)}
+.loading i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(233,196,122,.2);border-top-color:var(--gold);animation:spin 1s linear infinite;margin-bottom:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:760px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .two{grid-template-columns:1fr}
+  .facs{grid-template-columns:1fr}
+  .fac{grid-template-columns:40px 1fr}
+  .plist{grid-template-columns:1fr}
+  nav button{width:60px}
+}
+</style>
+</head>
+<body>
+<div id="login" style="display:none">
+  <form class="card" id="lgForm" autocomplete="on">
+    <img src="admin-192.png" alt="">
+    <h1>逐鹿後台</h1>
+    <small>用管理員的遊戲帳號登入</small>
+    <input id="acct" placeholder="帳號" autocomplete="username" autocapitalize="off">
+    <input id="pw" type="password" placeholder="密碼" autocomplete="current-password">
+    <p class="err" id="lgErr"></p>
+    <button class="btn gold" id="lgBtn">登入</button>
+    <a href="game.html" class="dim" style="font-size:13px">回到遊戲</a>
+  </form>
+</div>
+<div id="app" style="display:none">
+  <div class="wrap">
+    <header><img src="admin-192.png" alt=""><div><b>逐鹿 · 管理後台</b><span id="who"></span></div><button class="btn ghost" id="reload">重新整理</button></header>
+    <div id="body"><div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div></div>
+  </div>
+  <nav>
+    <button data-p="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>總覽</button>
+    <button data-p="players"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2 5 5"/></svg>玩家</button>
+    <button data-p="give"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 0 6-1.5S14 5 12 9z"/></svg>發獎勵</button>
+    <button data-p="ann"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4l11 5V5z"/><path d="M15 9a3 3 0 010 6"/><path d="M7 14l1 5h3"/></svg>公告</button>
+    <button data-p="season"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>賽季</button>
+  </nav>
+</div>
+<div id="sheet"><div class="bk"></div><div class="box"></div></div>
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/rules.js"></script>
+<script>
+(function () {
+  const R = window.ZLR, $ = s => document.querySelector(s);
+  const FAC = { wei: ['魏國', '#4f86e8'], shu: ['蜀國', '#3fb46f'], wu: ['吳國', '#e0503e'] };
+  const fmt = n => Math.round(n || 0).toLocaleString('en-US');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const ago = t => { if (!t) return '—'; const s = (Date.now() - t) / 1000; return s < 90 ? '剛剛' : s < 3600 ? Math.floor(s / 60) + ' 分鐘前' : s < 86400 ? Math.floor(s / 3600) + ' 小時前' : Math.floor(s / 86400) + ' 天前'; };
+  const dt = t => { const d = new Date(t + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const dur = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d} 天 ${h} 小時` : h ? `${h} 小時 ${m} 分` : `${m} 分鐘`; };
+  const toInput = t => { const d = new Date(t + 8 * 3600e3); return d.toISOString().slice(0, 16); };
+  const fromInput = v => Date.parse(v + ':00+08:00');
+  let toastT;
+  const toast = m => { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
+
+  /* ---------- 連線（?demo 用假資料看介面） ---------- */
+  const DEMO = /[?&]demo/.test(location.search);
+  let fb = null, D = null, page = 'home', q = '', sort = 'score';
+  async function call(op, args) {
+    if (DEMO) return demoCall(op, args);
+    try { const r = await fb.functions('asia-east1').httpsCallable('admin', { timeout: 120000 })(Object.assign({ op }, args || {})); return r.data; }
+    catch (e) { throw new Error(e.message || '連線失敗'); }
+  }
+  async function load() {
+    try { D = await call('overview'); render(); }
+    catch (e) { $('#body').innerHTML = `<div class="card empty">讀取失敗：${esc(e.message)}</div>`; }
+  }
+
+  /* ---------- 畫面 ---------- */
+  function render() {
+    if (!D) return;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === page));
+    $('#body').innerHTML = `<div class="page on">${({ home, players, give, ann, season })[page]()}</div>`;
+  }
+  function home() {
+    const s = D.meta.season || {}, ps = D.players, c = D.meta.count || {};
+    const day = 864e5, active = ps.filter(p => Date.now() - p.last < day).length;
+    const tot = Math.max(1, (c.wei || 0) + (c.shu || 0) + (c.wu || 0));
+    const nat = { wei: 0, shu: 0, wu: 0 }; ps.forEach(p => nat[p.fac] += p.score);
+    const left = s.end - Date.now(), pct = s.start ? Math.min(100, (Date.now() - s.start) / (s.end - s.start) * 100) : 0;
+    const top = ps.slice().sort((a, b) => b.score - a.score).slice(0, 5);
+    return `
+      <div class="kpis">
+        <div class="card kpi"><small>玩家總數</small><b>${ps.length}</b><em>人</em></div>
+        <div class="card kpi"><small>24 小時內上線</small><b>${active}</b><em>人</em></div>
+        <div class="card kpi"><small>已佔領格數</small><b>${fmt(D.tiles)}</b><em>格</em></div>
+        <div class="card kpi"><small>行軍中</small><b>${D.marches}</b><em>支部隊</em></div>
+      </div>
+      <div class="facs">${['wei', 'shu', 'wu'].map(f => `<div class="card fac"><img src="assets/ui/emb-${f}.webp" alt=""><div><b style="color:${FAC[f][1]}">${FAC[f][0]}</b> <span>${c[f] || 0} 人 · 勢力 ${fmt(nat[f])}</span><div class="bar"><i style="width:${(c[f] || 0) / tot * 100}%;background:${FAC[f][1]}"></i></div></div></div>`).join('')}</div>
+      <div class="two">
+        <div class="card season"><h3>目前賽季</h3><b class="nm">${esc(s.name || '—')}</b>
+          <div class="cd">${s.ending ? '結算中…' : left > 0 ? '剩 ' + dur(left) : '已到期，等待結算'}</div>
+          <div class="prog"><i style="width:${pct}%"></i></div>
+          <small>${s.start ? dt(s.start) : ''} 開始 · ${s.end ? dt(s.end) : ''} 結束 · ${s.speed || 1} 倍速${s.siegeAlways ? ' · 攻城全天開放' : ''}</small>
+          <h3 style="margin-top:14px">勢力榜</h3>
+          <div class="top5">${top.map((p, i) => `<div><em>${i + 1}</em><span><i class="dot" style="background:${FAC[p.fac][1]}"></i>${esc(p.alias)}</span><b>${fmt(p.score)}</b></div>`).join('') || '<p class="dim">還沒有玩家</p>'}</div>
+        </div>
+        <div class="card"><h3>城池歸屬</h3><div class="cities">${D.cities.map(x => `<div class="city"><span class="lv">${['', '縣', '郡', '都'][x.lv]}</span><span>${esc(x.name)}</span><span>${x.f ? `<i class="dot" style="background:${FAC[x.f][1]}"></i>${esc(x.a)}` : '<span class="dim">無主</span>'}</span></div>`).join('')}</div></div>
+      </div>
+      ${D.orphans.length ? `<div class="card"><h3>只有帳號、還沒建角色</h3>${D.orphans.map(o => `<div class="city" style="margin-bottom:6px"><span class="lv">帳號</span><span>${esc(o.acct)}</span><span class="dim">${ago(o.made)}註冊</span></div>`).join('')}</div>` : ''}`;
+  }
+  function players() {
+    const key = q.trim().toLowerCase();
+    let ps = D.players.filter(p => !key || (p.alias + p.acct).toLowerCase().includes(key));
+    const by = { score: (a, b) => b.score - a.score, last: (a, b) => b.last - a.last, power: (a, b) => b.power - a.power, new: (a, b) => b.created - a.created }[sort];
+    ps = ps.sort(by);
+    return `
+      <div class="tools"><input id="q" placeholder="搜尋化名或帳號" value="${esc(q)}"><select id="sort">${[['score', '依勢力'], ['last', '依上線'], ['power', '依戰力'], ['new', '依註冊']].map(([v, n]) => `<option value="${v}" ${v === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="plist">${ps.map(p => `
+        <button class="card pl" data-uid="${p.uid}"><img src="assets/ui/emb-${p.fac}.webp" alt="">
+          <div><b>${esc(p.alias)}${p.ban ? '<span class="tag ban">停權</span>' : ''}${p.push ? '<span class="tag on">通知</span>' : ''}${p.gar.some(g => g.amb) ? '<span class="tag amb">埋伏</span>' : ''}</b><span>${esc(p.acct)} · ${FAC[p.fac][0]} · ${ago(p.last)}</span></div>
+          <div class="r"><b>${fmt(p.score)}</b><span>${p.land} 格</span></div></button>`).join('') || '<div class="card empty">找不到玩家</div>'}</div>`;
+  }
+  const ITEM_OPTS = () => Object.entries(R.ITEMS).map(([k, v]) => `<label>${v.n}<input type="number" min="0" inputmode="numeric" data-bag="${k}" placeholder="0"></label>`).join('');
+  const giveForm = all => `
+    <div class="give">
+      <label>招募令<input type="number" min="0" inputmode="numeric" data-k="tokens" placeholder="0"></label>
+      <label>銅幣<input type="number" min="0" inputmode="numeric" data-k="coin" placeholder="0"></label>
+      ${R.RES.map(k => `<label>${k}<input type="number" min="0" inputmode="numeric" data-res="${k}" placeholder="0"></label>`).join('')}
+      ${ITEM_OPTS()}
+      <label class="full">附上的話（玩家會看到）<input data-k="text" maxlength="60" placeholder="${all ? '例如：感謝大家參加內測！' : '例如：補償你剛剛的 bug'}"></label>
+    </div>`;
+  const readGive = root => {
+    const a = { res: {}, bag: {} };
+    root.querySelectorAll('[data-k]').forEach(i => { a[i.dataset.k] = i.dataset.k === 'text' ? i.value : +i.value || 0; });
+    root.querySelectorAll('[data-res]').forEach(i => { if (+i.value > 0) a.res[i.dataset.res] = +i.value; });
+    root.querySelectorAll('[data-bag]').forEach(i => { if (+i.value > 0) a.bag[i.dataset.bag] = +i.value; });
+    return a;
+  };
+  function give() {
+    return `<div class="card" id="giveAll"><h3>發獎勵給所有玩家</h3><p class="dim" style="font-size:13px;margin:-4px 0 12px">共 ${D.players.length} 位玩家會收到；他們下次打開遊戲會看到領取畫面${D.players.some(p => p.push) ? '，有開通知的人也會收到推播' : ''}。</p>${giveForm(true)}<div class="row"><button class="btn gold" id="giveAllGo">發給所有人</button></div></div>`;
+  }
+  function ann() {
+    const a = D.meta.ann;
+    return `<div class="card"><h3>發布公告</h3>
+      ${a ? `<div class="ann-now">目前公告（${ago(a.t)}）：${esc(a.text)}</div><div class="row"><button class="btn ghost" id="annClear">撤下目前公告</button></div><div class="sec"></div>` : ''}
+      <div class="form"><label>公告內容（最多 120 字）<textarea id="annText" rows="3" maxlength="120" placeholder="例如：今晚 9 點開放攻城，大家準備好！"></textarea></label>
+      <div class="sw"><span>同時推播到大家的手機</span><input type="checkbox" id="annPush" checked></div>
+      <p class="dim" style="font-size:12.5px">公告會出現在遊戲畫面上方，也會貼到三國的頻道裡。</p>
+      <button class="btn gold" id="annGo">發布公告</button></div></div>`;
+  }
+  function season() {
+    const s = D.meta.season || {}, h = (D.meta.history || []).slice().reverse();
+    return `<div class="card"><h3>賽季設定</h3><div class="form">
+        <label>賽季名稱<input id="sName" value="${esc(s.name || '')}" maxlength="20"></label>
+        <label>結束時間（台灣時間）<input id="sEnd" type="datetime-local" value="${s.end ? toInput(s.end) : ''}"></label>
+        <label>遊戲速度（倍數，正式上線建議 1～5）<input id="sSpeed" type="number" min="1" max="100" value="${s.speed || 1}"></label>
+        <label>下一季長度（天）<input id="sDays" type="number" min="1" max="90" value="${s.days || 28}"></label>
+        <div class="sw"><span>攻城全天開放（關掉就只有週三、週六 21:00–21:30）</span><input type="checkbox" id="sSiege" ${s.siegeAlways ? 'checked' : ''}></div>
+        <button class="btn gold" id="sSave">儲存設定</button></div></div>
+      <div class="card"><h3>立刻結算賽季</h3><p class="dim" style="font-size:13px;margin-bottom:12px">馬上計算排名、發獎勵、重置所有人的土地與建築並開始新賽季。武將、道具、招募令、銅幣會保留。<b style="color:var(--red)">這個動作不能復原。</b></p><button class="btn danger" id="sEndNow" style="width:100%">結算本季並開新季</button></div>
+      <div class="card"><h3>歷屆賽季</h3><div class="hist">${h.map(x => `<div class="card h"><b>${esc(x.name)}</b> <span class="dim">· ${dt(x.end)} · ${x.players} 人</span><div style="margin-top:6px;font-size:13.5px">勝利：<span style="color:${FAC[x.winner][1]}">${FAC[x.winner][0]}</span>${x.byLuo ? '（佔領洛陽）' : ''}　冠軍：${x.top[0] ? esc(x.top[0].a) + '（' + fmt(x.top[0].s) + '）' : '—'}</div></div>`).join('') || '<p class="dim">還沒有結算過</p>'}</div></div>`;
+  }
+
+  /* ---------- 玩家詳情 ---------- */
+  function sheet(html) { $('#sheet .box').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('on'); }
+  const closeSheet = () => $('#sheet').classList.remove('on');
+  function playerSheet(uid) {
+    const p = D.players.find(x => x.uid === uid); if (!p) return;
+    sheet(`<div class="ph"><img src="assets/ui/emb-${p.fac}.webp" alt=""><div><b>${esc(p.alias)}</b><div class="dim" style="font-size:13px">帳號 ${esc(p.acct)} · ${FAC[p.fac][0]} · ${ago(p.last)}上線</div></div>${p.ban ? '<span class="tag ban">停權中</span>' : ''}</div>
+      <div class="grid3">
+        <div><small>勢力分數</small><b>${fmt(p.score)}</b></div><div><small>土地</small><b>${p.land} 格</b></div><div><small>主城府</small><b>Lv${p.palace}</b></div>
+        <div><small>最強戰力</small><b>${fmt(p.power)}</b></div><div><small>總兵力</small><b>${fmt(p.troops)}${p.starve ? ' 斷糧' : ''}</b></div><div><small>武將</small><b>${p.gens} 位</b></div>
+        <div><small>招募令</small><b>${fmt(p.tokens)}</b></div><div><small>銅幣</small><b>${fmt(p.coin)}</b></div><div><small>勝場</small><b>${fmt(p.wins)}</b></div>
+        ${R.RES.map(k => `<div><small>${k}</small><b>${fmt(p.res[k])}</b></div>`).join('')}
+        <div><small>駐守／埋伏</small><b>${p.gar.length ? p.gar.map(g => g.amb ? '埋伏' : '駐守').join('、') : '無'}</b></div><div><small>通知</small><b>${p.push ? '已開' : '未開'}</b></div>
+      </div>
+      <h3>發獎勵給他</h3><div id="giveOne">${giveForm(false)}</div>
+      <div class="row"><button class="btn gold" id="giveOneGo">發送</button></div>
+      <div class="sec"><h3>管理</h3><div class="row" style="margin-top:0">
+        <button class="btn ${p.ban ? 'ghost' : 'danger'}" id="banGo">${p.ban ? '解除停權' : '停權'}</button>
+        <button class="btn danger" id="delGo">刪除角色</button></div>
+        <p class="dim" style="font-size:12px;margin-top:8px">刪除角色會放掉他的土地、名字和國家名額（適合刪測試帳號），帳號本身可以選擇一起刪。</p></div>`);
+    $('#giveOneGo').onclick = async e => {
+      const a = readGive($('#giveOne')); a.uid = uid;
+      e.target.disabled = true;
+      try { await call('give', a); toast(`已發給 ${p.alias}`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+    $('#banGo').onclick = async e => {
+      if (!p.ban && !confirm(`停權「${p.alias}」？他將無法進行任何操作。`)) return;
+      e.target.disabled = true;
+      try { await call('ban', { uid, on: !p.ban }); toast(p.ban ? '已解除停權' : '已停權'); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+    $('#delGo').onclick = async e => {
+      if (!confirm(`確定刪除「${p.alias}」的角色？土地、建築、武將都會消失，不能復原。`)) return;
+      const auth = confirm('要連同登入帳號一起刪除嗎？\n按「確定」一起刪，按「取消」只刪角色（他可以重新建角色）。');
+      e.target.disabled = true;
+      try { await call('remove', { uid, auth }); toast('已刪除'); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+  }
+
+  /* ---------- 事件 ---------- */
+  document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; page = b.dataset.p; render(); scrollTo(0, 0); };
+  $('#reload').onclick = () => { $('#body').innerHTML = '<div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div>'; load(); };
+  $('#sheet .bk').onclick = closeSheet;
+  $('#body').addEventListener('input', e => {
+    if (e.target.id === 'q') { q = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#q'); i.focus(); i.setSelectionRange(pos, pos); }
+  });
+  $('#body').addEventListener('change', e => { if (e.target.id === 'sort') { sort = e.target.value; render(); } });
+  $('#body').addEventListener('click', async e => {
+    const pl = e.target.closest('.pl'); if (pl) { playerSheet(pl.dataset.uid); return; }
+    const t = e.target.closest('button'); if (!t) return;
+    const busy = async (fn, ok) => { t.disabled = true; try { await fn(); toast(ok); await load(); } catch (err) { toast(err.message); t.disabled = false; } };
+    if (t.id === 'giveAllGo') {
+      const a = readGive($('#giveAll')); a.uid = 'all';
+      if (!confirm(`確定發給全部 ${D.players.length} 位玩家？`)) return;
+      busy(() => call('give', a), '已發給所有玩家');
+    }
+    if (t.id === 'annGo') { const text = $('#annText').value.trim(); if (!text) { toast('先輸入公告內容'); return; } busy(() => call('announce', { text, push: $('#annPush').checked }), '公告已發布'); }
+    if (t.id === 'annClear') busy(() => call('clearAnn'), '公告已撤下');
+    if (t.id === 'sSave') {
+      const a = { name: $('#sName').value.trim(), speed: +$('#sSpeed').value, days: +$('#sDays').value, siege: $('#sSiege').checked };
+      const end = fromInput($('#sEnd').value); if (end && end !== D.meta.season.end) a.end = end;
+      busy(() => call('season', a), '賽季設定已儲存');
+    }
+    if (t.id === 'sEndNow') {
+      if (!confirm('確定立刻結算本賽季？所有人的土地、建築、資源都會重置，不能復原。')) return;
+      if (prompt('再確認一次：請輸入「結算」兩個字') !== '結算') { toast('已取消'); return; }
+      busy(() => call('endSeason'), '賽季已結算，新賽季開始');
+    }
+  });
+
+  /* ---------- 登入 ---------- */
+  function showApp(name) { $('#login').style.display = 'none'; $('#app').style.display = ''; $('#who').textContent = name; load(); }
+  if (DEMO) { showApp('示範資料 · 不會改到真的遊戲'); return; }
+  fb = firebase.initializeApp(ZL.FIREBASE);
+  fb.auth().onAuthStateChanged(async u => {
+    if (!u) { $('#login').style.display = ''; $('#app').style.display = 'none'; return; }
+    try {
+      const r = await fb.functions('asia-east1').httpsCallable('amIAdmin')({});
+      if (!r.data.admin) { $('#login').style.display = ''; $('#lgErr').textContent = `「${(u.email || '').split('@')[0]}」不是管理員帳號`; await fb.auth().signOut(); return; }
+      showApp('管理員 ' + (u.email || '').split('@')[0]);
+    } catch (e) { $('#login').style.display = ''; $('#lgErr').textContent = '連線失敗：' + e.message; }
+  });
+  $('#lgForm').onsubmit = async e => {
+    e.preventDefault();
+    const acct = $('#acct').value.trim().toLowerCase(), pw = $('#pw').value;
+    if (!acct || !pw) { $('#lgErr').textContent = '請輸入帳號和密碼'; return; }
+    $('#lgBtn').disabled = true; $('#lgErr').textContent = '';
+    try { await fb.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL); await fb.auth().signInWithEmailAndPassword(acct + '@zhulu.game', pw); }
+    catch (err) { $('#lgErr').textContent = /wrong-password|invalid-credential|user-not-found/.test(err.code) ? '帳號或密碼錯誤' : err.message; }
+    $('#lgBtn').disabled = false;
+  };
+
+  /* ---------- 示範資料 ---------- */
+  function demoCall(op) {
+    if (op !== 'overview') return Promise.resolve({});
+    const now = Date.now(), names = [['ricky', '赤壁孤狼', 'shu'], ['amy0214', '曹營夜梟', 'wei'], ['kevin', '江東小霸王', 'wu'], ['jason_c', '鐵騎無名', 'wei'], ['yuting', '錦帆少年', 'wu'], ['bobo', '臥龍門生', 'shu'], ['leo99', '許都狐', 'wei'], ['mia', '赤壁東風', 'wu'], ['test01', '測試帳號', 'shu']];
+    const rnd = R.rng(5);
+    const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
+    players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
+    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
+  }
+})();
+</script>
+</body>
+</html>
