@@ -144,9 +144,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   <form class="card" id="lgForm" autocomplete="on">
     <img src="admin-192.png" alt="">
     <h1>逐鹿後台</h1>
-    <small>用管理員的遊戲帳號登入</small>
-    <input id="acct" placeholder="帳號" autocomplete="username" autocapitalize="off">
-    <input id="pw" type="password" placeholder="密碼" autocomplete="current-password">
+    <small>輸入後台密碼；這支手機登入一次之後就會記住</small>
+    <input id="acct" type="text" autocomplete="username" value="admin" hidden>
+    <input id="pw" type="password" placeholder="後台密碼" autocomplete="current-password">
     <p class="err" id="lgErr"></p>
     <button class="btn gold" id="lgBtn">登入</button>
     <a href="game.html" class="dim" style="font-size:13px">回到遊戲</a>
@@ -154,7 +154,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 </div>
 <div id="app" style="display:none">
   <div class="wrap">
-    <header><img src="admin-192.png" alt=""><div><b>逐鹿 · 管理後台</b><span id="who"></span></div><button class="btn ghost" id="reload">重新整理</button></header>
+    <header><img src="admin-192.png" alt=""><div><b>逐鹿 · 管理後台</b><span id="who"></span></div><button class="btn ghost" id="reload">重新整理</button><button class="btn ghost" id="logout">登出</button></header>
     <div id="body"><div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div></div>
   </div>
   <nav>
@@ -169,7 +169,6 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/rules.js"></script>
@@ -190,11 +189,17 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   /* ---------- 連線（?demo 用假資料看介面） ---------- */
   const DEMO = /[?&]demo/.test(location.search);
   let fb = null, D = null, page = 'home', q = '', sort = 'score';
-  async function call(op, args) {
+  const PWK = 'zl-admin-pw';
+  let PW = ''; try { PW = localStorage.getItem(PWK) || ''; } catch (e) {}
+  async function call(op, args, pw) {
     if (DEMO) return demoCall(op, args);
-    try { const r = await fb.functions('asia-east1').httpsCallable('admin', { timeout: 120000 })(Object.assign({ op }, args || {})); return r.data; }
-    catch (e) { throw new Error(e.message || '連線失敗'); }
+    try { const r = await fb.functions('asia-east1').httpsCallable('admin', { timeout: 120000 })(Object.assign({ op, pw: pw || PW }, args || {})); return r.data; }
+    catch (e) {
+      if (e.code === 'functions/permission-denied' || /permission-denied/.test(e.code || '')) { logout('密碼錯誤或已經更換，請重新登入'); }
+      throw new Error(e.message || '連線失敗');
+    }
   }
+  function logout(msg) { PW = ''; try { localStorage.removeItem(PWK); } catch (e) {} $('#app').style.display = 'none'; $('#login').style.display = ''; $('#lgErr').textContent = msg || ''; }
   async function load() {
     try { D = await call('overview'); render(); }
     catch (e) { $('#body').innerHTML = `<div class="card empty">讀取失敗：${esc(e.message)}</div>`; }
@@ -283,6 +288,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <div class="sw"><span>攻城全天開放（關掉就只有週三、週六 21:00–21:30）</span><input type="checkbox" id="sSiege" ${s.siegeAlways ? 'checked' : ''}></div>
         <button class="btn gold" id="sSave">儲存設定</button></div></div>
       <div class="card"><h3>立刻結算賽季</h3><p class="dim" style="font-size:13px;margin-bottom:12px">馬上計算排名、發獎勵、重置所有人的土地與建築並開始新賽季。武將、道具、招募令、銅幣會保留。<b style="color:var(--red)">這個動作不能復原。</b></p><button class="btn danger" id="sEndNow" style="width:100%">結算本季並開新季</button></div>
+      <div class="card"><h3>更換後台密碼</h3><div class="form"><label>新密碼（至少 6 個字）<input id="newPw" type="password" autocomplete="new-password"></label><button class="btn ghost" id="pwSave">更換密碼</button></div></div>
       <div class="card"><h3>歷屆賽季</h3><div class="hist">${h.map(x => `<div class="card h"><b>${esc(x.name)}</b> <span class="dim">· ${dt(x.end)} · ${x.players} 人</span><div style="margin-top:6px;font-size:13.5px">勝利：<span style="color:${FAC[x.winner][1]}">${FAC[x.winner][0]}</span>${x.byLuo ? '（佔領洛陽）' : ''}　冠軍：${x.top[0] ? esc(x.top[0].a) + '（' + fmt(x.top[0].s) + '）' : '—'}</div></div>`).join('') || '<p class="dim">還沒有結算過</p>'}</div></div>`;
   }
 
@@ -347,6 +353,12 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       const end = fromInput($('#sEnd').value); if (end && end !== D.meta.season.end) a.end = end;
       busy(() => call('season', a), '賽季設定已儲存');
     }
+    if (t.id === 'pwSave') {
+      const np = $('#newPw').value; if (np.length < 6) { toast('新密碼至少 6 個字'); return; }
+      t.disabled = true;
+      try { await call('setPw', { newPw: np }); PW = np; try { localStorage.setItem(PWK, np); } catch (e) {} toast('後台密碼已更換'); $('#newPw').value = ''; } catch (err) { toast(err.message); }
+      t.disabled = false; return;
+    }
     if (t.id === 'sEndNow') {
       if (!confirm('確定立刻結算本賽季？所有人的土地、建築、資源都會重置，不能復原。')) return;
       if (prompt('再確認一次：請輸入「結算」兩個字') !== '結算') { toast('已取消'); return; }
@@ -354,25 +366,24 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     }
   });
 
-  /* ---------- 登入 ---------- */
+  /* ---------- 登入：只要後台密碼，存在這支手機上 ---------- */
   function showApp(name) { $('#login').style.display = 'none'; $('#app').style.display = ''; $('#who').textContent = name; load(); }
+  $('#logout').onclick = () => { if (confirm('登出後台？')) logout(); };
   if (DEMO) { showApp('示範資料 · 不會改到真的遊戲'); return; }
   fb = firebase.initializeApp(ZL.FIREBASE);
-  fb.auth().onAuthStateChanged(async u => {
-    if (!u) { $('#login').style.display = ''; $('#app').style.display = 'none'; return; }
-    try {
-      const r = await fb.functions('asia-east1').httpsCallable('amIAdmin')({});
-      if (!r.data.admin) { $('#login').style.display = ''; $('#lgErr').textContent = `「${(u.email || '').split('@')[0]}」不是管理員帳號`; await fb.auth().signOut(); return; }
-      showApp('管理員 ' + (u.email || '').split('@')[0]);
-    } catch (e) { $('#login').style.display = ''; $('#lgErr').textContent = '連線失敗：' + e.message; }
-  });
+  if (PW) showApp('已登入'); else $('#login').style.display = '';
   $('#lgForm').onsubmit = async e => {
     e.preventDefault();
-    const acct = $('#acct').value.trim().toLowerCase(), pw = $('#pw').value;
-    if (!acct || !pw) { $('#lgErr').textContent = '請輸入帳號和密碼'; return; }
+    const pw = $('#pw').value;
+    if (pw.length < 6) { $('#lgErr').textContent = '密碼至少 6 個字'; return; }
     $('#lgBtn').disabled = true; $('#lgErr').textContent = '';
-    try { await fb.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL); await fb.auth().signInWithEmailAndPassword(acct + '@zhulu.game', pw); }
-    catch (err) { $('#lgErr').textContent = /wrong-password|invalid-credential|user-not-found/.test(err.code) ? '帳號或密碼錯誤' : err.message; }
+    try {
+      const r = await call('ping', {}, pw);
+      PW = pw; try { localStorage.setItem(PWK, pw); } catch (x) {}
+      $('#pw').value = '';
+      showApp(r.firstPw ? '已設定後台密碼' : '已登入');
+      if (r.firstPw) toast('第一次登入：這組密碼已設成後台密碼');
+    } catch (err) { $('#lgErr').textContent = err.message; }
     $('#lgBtn').disabled = false;
   };
 

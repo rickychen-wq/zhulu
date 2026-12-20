@@ -14,7 +14,7 @@ initializeApp();
 const db = getFirestore();
 setGlobalOptions({ region: 'asia-east1', maxInstances: 10, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), ADMIN = db.doc('world/admin');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta');
 const P = uid => db.doc('players/' + uid);
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: true });
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
@@ -136,8 +136,25 @@ async function endSeason(force) {
   }
 }
 
-/* ================= 管理員 ================= */
-async function isAdmin(uid) { const a = data(await ADMIN.get()) || {}; return (a.uids || []).includes(uid); }
+/* ================= 管理員 =================
+ * 後台用一組密碼登入（不用遊戲帳號）。密碼只存雜湊在 admin/config（玩家讀不到），程式碼裡沒有密碼。
+ * 第一次在後台輸入的密碼會成為後台密碼；之後可以在後台「賽季」頁最下面改。 */
+const ADMIN_CFG = db.doc('admin/config');
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+async function checkPw(pw) {
+  pw = String(pw || '');
+  if (pw.length < 6) fail('密碼至少 6 個字');
+  return db.runTransaction(async tx => {
+    const c = data(await tx.get(ADMIN_CFG)), now = Date.now();
+    if (!c || !c.hash) { const salt = crypto.randomBytes(16).toString('hex'); tx.set(ADMIN_CFG, { salt, hash: hashPw(pw, salt), made: now, fails: [] }); return 'new'; }
+    const fails = (c.fails || []).filter(t => now - t < 10 * 60e3);
+    if (fails.length >= 8) fail('密碼錯太多次，10 分鐘後再試');
+    const ok = crypto.timingSafeEqual(Buffer.from(hashPw(pw, c.salt), 'hex'), Buffer.from(c.hash, 'hex'));
+    if (!ok) { tx.update(ADMIN_CFG, { fails: fails.concat([now]) }); return false; }
+    if (fails.length) tx.update(ADMIN_CFG, { fails: [] });
+    return 'ok';
+  });
+}
 const ADMIN_OPS = {
   async overview() {
     const [pss, ms, mps, ls, us] = await Promise.all([db.collection('players').get(), META.get(), MAP.get(), LIVE.get(), getAuth().listUsers(1000)]);
@@ -222,17 +239,30 @@ const ADMIN_OPS = {
     await META.update({ season: s });
     return { season: s };
   },
-  async endSeason() { const s = await endSeason(true); if (!s) fail('已經在結算中了'); return s; }
+  async endSeason() { const s = await endSeason(true); if (!s) fail('已經在結算中了'); return s; },
+  async ping() { return { ok: true }; },
+  async setPw(a) {
+    const pw = String(a.newPw || ''); if (pw.length < 6) fail('新密碼至少 6 個字');
+    const salt = crypto.randomBytes(16).toString('hex');
+    await ADMIN_CFG.set({ salt, hash: hashPw(pw, salt), made: Date.now(), fails: [] });
+    return {};
+  }
 };
 exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB' }, async req => {
-  if (!req.auth) throw new HttpsError('unauthenticated', '請先登入');
-  if (!(await isAdmin(req.auth.uid))) throw new HttpsError('permission-denied', '你不是管理員');
-  const a = req.data || {}, fn = ADMIN_OPS[a.op];
-  if (!fn) throw new HttpsError('invalid-argument', '沒有這個管理功能');
-  try { return await fn(a); }
-  catch (e) { if (e.user) throw new HttpsError('failed-precondition', e.message); logger.error(e); throw new HttpsError('internal', e.message || '伺服器錯誤'); }
+  const a = req.data || {};
+  try {
+    const st = await checkPw(a.pw);
+    if (!st) throw new HttpsError('permission-denied', '後台密碼錯誤');
+    const fn = ADMIN_OPS[a.op];
+    if (!fn) throw new HttpsError('invalid-argument', '沒有這個管理功能');
+    const r = await fn(a);
+    return st === 'new' ? Object.assign({ firstPw: true }, r) : r;
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    if (e.user) throw new HttpsError('failed-precondition', e.message);
+    logger.error(e); throw new HttpsError('internal', e.message || '伺服器錯誤');
+  }
 });
-exports.amIAdmin = onCall({ cors: true }, async req => ({ admin: !!(req.auth && await isAdmin(req.auth.uid)) }));
 
 function guard(fn) {
   return async req => {
