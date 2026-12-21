@@ -325,6 +325,23 @@
   /** 這一格目前生效中的駐守部隊（抵達之後才算） */
   R.garAt = (p, k, now) => p ? p.squads.findIndex(s => s.st === 'gar' && s.at === k && s.arr <= now && s.tr.some(x => x > 0)) : -1;
   R.travelMs = (p, i, k, speed) => R.hd(p.home, R.unkey(k)) * R.marchSecPerHex(p, i) * 1000 / (speed || 1);
+  /** 可以進攻的格子：從自己的領地出發，可以穿過「相連的同國盟友土地」，
+   *  再往外一格就是前線（同國的地可以一起走，不會卡路線） */
+  R.frontier = (p, map) => {
+    const t = (map && map.t) || {}, seen = new Set(), out = new Set();
+    const ally = k => { const o = t[k]; return o && o.f === p.fac; };
+    const q = p.land.concat([R.key(...p.home)]);
+    q.forEach(k => seen.add(k));
+    while (q.length) {
+      const k = q.pop();
+      for (const [x, y] of R.nbrs(...R.unkey(k))) {
+        const kk = R.key(x, y);
+        if (seen.has(kk)) continue;
+        if (ally(kk)) { seen.add(kk); q.push(kk); } else out.add(kk);
+      }
+    }
+    return out;
+  };
   R.odds = (mine, foe) => { const r = mine / Math.max(1, foe); return r > 1.8 ? '壓制' : r > 1.25 ? '優勢' : r > 0.85 ? '勢均力敵' : r > 0.55 ? '劣勢' : '以卵擊石'; };
 
   /* ================= 招募 ================= */
@@ -593,8 +610,7 @@
     if (own && own.f === p.fac) fail('不能攻擊同國的盟友');
     const t = R.tile(...to);
     if (t.city && !R.siegeOpen(ctx.now, ctx.season)) fail('城池只能在攻城時段進攻（週三、週六 21:00–21:30）');
-    const mine = new Set(p.land.concat([R.key(...p.home)]));
-    if (!R.nbrs(...to).some(([x, y]) => mine.has(R.key(x, y)))) fail('只能進攻和你領地相鄰的格子');
+    if (!R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的同國盟友）領地相鄰的格子');
     if (p.land.length >= R.landMax(p)) fail(`土地已達上限 ${R.landMax(p)} 格，先升級主城府`);
     if (Object.values(ctx.live.m || {}).some(m => m.u === p.uid && m.ph === 'go' && m.to[0] === to[0] && m.to[1] === to[1])) fail('已經有部隊在前往這一格');
     const plan = R.marchPlan(p, i, to);

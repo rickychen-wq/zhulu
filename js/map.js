@@ -28,12 +28,7 @@
   /** 偵查結果暫存：{ 格子: { gar, t } } */
   const scouted = {};
   const scoutGar = k => { const x = scouted[k]; return x && Date.now() - x.t < 10 * 60e3 ? x : null; };
-  const frontier = () => {
-    const v = me(); if (!v) return new Set();
-    const mine = new Set(v.land.concat([key(...v.home)])), out = new Set();
-    mine.forEach(k => R.nbrs(...R.unkey(k)).forEach(([x, y]) => { const kk = key(x, y), o = own(kk); if (!mine.has(kk) && !(o && o.f === v.fac)) out.add(kk); }));
-    return out;
-  };
+  const frontier = () => { const v = me(); return v ? R.frontier(v, N.map) : new Set(); };
 
   /* ---------- 靜態底圖：地形、勢力、國界（地圖有變化才重畫） ---------- */
   const base = document.createElement('canvas'); base.width = MW * Q; base.height = MH * Q;
@@ -147,7 +142,7 @@
     if (o && o.f === v.fac) return '同國盟友的土地';
     if (o && o.h) return '敵方主城要等攻城戰開放';
     if (t.city && !R.siegeOpen(Date.now(), N.season())) return '城池只能在攻城時段進攻（週三、週六 21:00）';
-    if (!fr.has(t.k)) return '只能進攻和你領地相鄰的格子';
+    if (!fr.has(t.k)) return '只能進攻和你（或相連的同國盟友）領地相鄰的格子';
     if (v.land.length >= R.landMax(v)) return `土地已達上限 ${R.landMax(v)} 格，先升級主城府`;
     return '';
   }
