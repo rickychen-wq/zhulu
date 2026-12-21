@@ -1,0 +1,28 @@
+# 推上 main 而且後端有改（functions、規則、rules.js）就自動部署到 Firebase
+name: 部署後端
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'js/rules.js', 'firestore.rules', 'firestore.indexes.json', 'firebase.json', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github
+          service_account: zhulu-deploy@zhulu-5768a.iam.gserviceaccount.com
+      - name: 準備
+        run: |
+          cp js/rules.js functions/rules.js
+          cd functions && npm ci
+      - name: 部署
+        run: npx -y firebase-tools@latest deploy --only firestore,functions --project zhulu-5768a --non-interactive --force
