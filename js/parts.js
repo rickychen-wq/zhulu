@@ -13,6 +13,8 @@
   ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0 }, o)); };
   /** 主將的記號：一面小金旗 */
   ZL.ldI = '<i class="ldi"><svg viewBox="0 0 20 20"><path d="M5 2.2v15.6" stroke="#6b430f" stroke-width="2.2" stroke-linecap="round"/><path d="M6 3.200c3.200-1.700 5.700 1.200 10.300-.2l-2.300 4 2.300 4C11.700 12.400 9.200 9.500 6 11.200z" fill="#8d1c12"/></svg></i>';
+  /** 小頭像：臉在正中間的方形圖。整張卡面用 ZL.face */
+  ZL.av = id => `assets/face/${(GI[id] || { img: id }).img}.webp`;
   ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
   /* 守軍、關卡裡的小兵：先看名字，再看地圖上是哪一種營寨，最後看兵種 */
   /* 已經畫好的圖。沒列到的先用舊的，圖到了把名字加進來就好 */
@@ -22,8 +24,9 @@
   ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
   const OLD = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
   ZL.unitImg = u => { if (R.GEN[u.id]) return ZL.face(u.id); const k = ZL.npcKey(u); return ZL.art('npc', k) ? `assets/npc/${k}.webp` : `assets/${OLD[u.tp] || 'npc-bandit'}.webp`; };
+  ZL.unitAv = u => R.GEN[u.id] ? ZL.av(u.id) : ZL.unitImg(u);
   /** 敵軍一位：頭像、兵種、戰法 */
-  ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? ZL.ldI : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
+  ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitAv(u)})">${ZL.tyI(u.tp)}${i === 0 ? ZL.ldI : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
   
   /** 諸侯徽章 */

@@ -14,7 +14,7 @@
   function podium(l, k) {
     return `<div class="pod">${[1, 0, 2].map(i => { const x = l[i]; if (!x) return '<div class="pd nil"></div>'; return `<div class="pd p${i + 1}${x.u === N.uid ? ' me' : ''}" style="--f:${F(x.f).rgb};--d:${i * 0.12}s"><img class="fig" src="${pic(x.g)}" alt=""><div class="st"><em>${i + 1}</em><b>${esc(x.a)}</b><div class="ln"><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${ZL.tit(title(x.u))}</div><strong>${val(x, k)}</strong></div></div>`; }).join('')}</div>`;
   }
-  const row = (x, i, k) => `<div class="rr${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><img class="fc" src="${ZL.face(x.g)}" alt=""><div><b>${esc(x.a)}${ZL.tit(title(x.u))}</b><small><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${k === 'w' ? x.b.map(g => R.GEN[g] ? R.GEN[g].n : '').join('、') : k === 't' ? `戰力 ${ZL.short(x.w)}` : `${x.n} 格土地${x.c ? ` · ${x.c} 座城` : ''}`}</small></div><strong>${val(x, k)}</strong></div>`;
+  const row = (x, i, k) => `<div class="rr${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><img class="fc" src="${ZL.av(x.g)}" alt=""><div><b>${esc(x.a)}${ZL.tit(title(x.u))}</b><small><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${k === 'w' ? x.b.map(g => R.GEN[g] ? R.GEN[g].n : '').join('、') : k === 't' ? `戰力 ${ZL.short(x.w)}` : `${x.n} 格土地${x.c ? ` · ${x.c} 座城` : ''}`}</small></div><strong>${val(x, k)}</strong></div>`;
   function board() {
     const l = R.boardOf(rows(), tab), me = l.findIndex(x => x.u === N.uid);
     return `${podium(l, tab)}<div class="rside"><p class="nt">${NOTE[tab]}</p><div class="rl">${l.slice(3).map((x, i) => row(x, i + 3, tab)).join('') || '<p class="none">第四名以後還沒有人</p>'}</div>${me >= 0 ? `<div class="mine">${row(l[me], me, tab)}</div>` : ''}</div>`;
@@ -22,7 +22,7 @@
   /** 朝堂：三國各四個官位 */
   function court() {
     const l = rows(), by = Object.fromEntries(l.map(x => [x.u, x])), of = (N.meta || {}).of || {}, mine = ZL.view && ZL.view.fac, r = title(N.uid);
-    const seat = (f, i) => { const u = (of[f] || [])[i - 1], x = by[u]; return `<div class="seat${x ? '' : ' nil'}${u === N.uid ? ' me' : ''}">${x ? `<img src="${ZL.face(x.g)}" alt="">` : '<i></i>'}<div>${ZL.tit(i)}<b>${x ? esc(x.a) : '虛位以待'}</b><small>${x ? `戰功 ${fmt(x.m)}` : `戰功 ${R.TITLE_MIN} 以上`}</small></div></div>`; };
+    const seat = (f, i) => { const u = (of[f] || [])[i - 1], x = by[u]; return `<div class="seat${x ? '' : ' nil'}${u === N.uid ? ' me' : ''}">${x ? `<img src="${ZL.av(x.g)}" alt="">` : '<i></i>'}<div>${ZL.tit(i)}<b>${x ? esc(x.a) : '虛位以待'}</b><small>${x ? `戰功 ${fmt(x.m)}` : `戰功 ${R.TITLE_MIN} 以上`}</small></div></div>`; };
     return `<div class="crt">${['wei', 'shu', 'wu'].map(f => { const d = f === mine && R.decree(N.live, f, ZL.now()); return `<section class="${f === mine ? 'on' : ''}" style="--f:${F(f).rgb}"><h4><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${F(f).full}</h4>${[1, 2, 3, 4].map(i => seat(f, i)).join('')}${d ? `<button class="odc" data-at="${d.to.join()}">國家號令：攻打${d.n}<small>${ZL.fmtT((d.e - ZL.now()) / 1000)}</small></button>` : ''}</section>`; }).join('')}</div>
       <p class="nt c">每國本季戰功前四名任官，每 30 分鐘重算，新賽季歸零。大將軍和軍師可以在地圖點一座城發布<b>國家號令</b>：8 小時內同國的人去打，士氣 +${R.DEC.mor}、戰功 ${R.DEC.mr} 倍、城防傷害 +15%，打下來出力的人再拿招募令 ×${R.DEC.tok}。${r ? `你是${R.TITLES[r]}，每天領補給多 ${R.TITLE_COIN[r]} 銅幣。` : `有官職的人每天領補給多 ${R.TITLE_COIN[4]}～${R.TITLE_COIN[1]} 銅幣。`}</p>`;
   }

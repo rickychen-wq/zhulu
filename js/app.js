@@ -26,7 +26,7 @@
   function header() {
     const v = ZL.view; if (!v) return; const f = ZL.FACTIONS[v.fac], lead = ZL.avatarOf(v), av = $('#me .av');
     $('#alias').textContent = v.alias; $('#meSub').textContent = `${f.full} · 領地 ${R.landN(v)}/${R.landMax(v)}`;
-    av.style.borderColor = f.color; if (lead && av._l !== lead) { av._l = lead; av.style.backgroundImage = `url(${ZL.face(lead)})`; }
+    av.style.borderColor = f.color; if (lead && av._l !== lead) { av._l = lead; av.style.backgroundImage = `url(${ZL.av(lead)})`; }
   }
 
   /* ---------- 戰報 ---------- */

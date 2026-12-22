@@ -19,7 +19,7 @@
         <div class="cols2">
           <div class="me">
             <h4>你的戰績</h4>
-            <div class="rk"><b>${n.rank}</b><span>/ ${n.of} 名</span></div>
+            <div class="rkn"><b>${n.rank}</b><span>/ ${n.of} 名</span></div>
             <p>賽季分數 ${fmt(n.score)}${n.won ? ` · <span style="color:${mine.color}">勝利國</span>` : ''}</p>
             <h4>獲得獎勵</h4>
             <div class="rw">${rw(n.reward)}${n.nation ? rw(n.nation) : ''}</div>

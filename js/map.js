@@ -279,7 +279,7 @@
   const sqRows = v => v.squads.slice(0, Math.min(5, R.squadSlots(v) + 1)).map((s, i) => {
     const lead = s.g[0], tr = s.tr.reduce((a, x) => a + x, 0), locked = i >= R.squadSlots(v);
     const st = locked ? `校場 Lv${i + 1} 開放` : !lead ? '還沒編成' : s.st === 'gar' ? (s.amb ? '埋伏中' : '駐守中') : s.st !== 'home' ? '出征中' : s.tr[0] <= 0 ? '主將沒有兵' : R.costOf(s.g) > R.costMax(v) ? '統御超過上限' : '';
-    return `<button class="sq${i === dlgSq ? ' on' : ''}" data-i="${i}" ${st ? 'disabled' : ''}>${lead ? `<img src="${ZL.face(lead)}" alt="">` : '<span class="em">＋</span>'}<b>第${NUM[i]}隊${lead ? ' ' + R.GEN[lead].n : ''}</b><span>${st || `${short(tr)} 兵 · ${s.fm ? R.FORMS[s.fm].n : '無陣形'}`}</span></button>`;
+    return `<button class="sq${i === dlgSq ? ' on' : ''}" data-i="${i}" ${st ? 'disabled' : ''}>${lead ? `<img src="${ZL.av(lead)}" alt="">` : '<span class="em">＋</span>'}<b>第${NUM[i]}隊${lead ? ' ' + R.GEN[lead].n : ''}</b><span>${st || `${short(tr)} 兵 · ${s.fm ? R.FORMS[s.fm].n : '無陣形'}`}</span></button>`;
   }).join('');
   const OC = { 壓制: '#8ef0b8', 優勢: '#c5f08e', 勢均力敵: '#f0d98e', 劣勢: '#f0a98e', 以卵擊石: '#ff7b6b', 未知: '#b9b0d8' };
   /** 勝算：有軍機處就推演，沒有就用戰力粗估 */
@@ -333,9 +333,9 @@
   function marchList() {
     const now = ZL.now(), ms = Object.values(N.live.m || {}).filter(m => m.u === N.uid && now < m.t2).sort((a, b2) => a.t0 - b2.t0);
     const inc = ZL.Alarm ? ZL.Alarm.list() : [];
-    ZL.setHTML($('#marches'), ZL.Siege.cards() + inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${R.isAI(m.u) ? ZL.lordI(m.u, 'big') : `<img src="${ZL.face(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
+    ZL.setHTML($('#marches'), ZL.Siege.cards() + inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${R.isAI(m.u) ? ZL.lordI(m.u, 'big') : `<img src="${ZL.av(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
       const t = byKey[key(...m.to)], go = m.ph === 'go' && now < m.t1, p = go ? (now - m.t0) / (m.t1 - m.t0) : m.ph === 'go' ? 1 : (now - m.t1) / (m.t2 - m.t1), left = ((go ? m.t1 : m.t2) - now) / 1000;
-      return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.face(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go && m.ra ? `集結 ${tName(t)}　${(R.rallyOf(N.live, m.ra) || { n: 1 }).n} 隊一起到` : go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
+      return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.av(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go && m.ra ? `集結 ${tName(t)}　${(R.rallyOf(N.live, m.ra) || { n: 1 }).n} 隊一起到` : go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
     }).join(''));
   }
   $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; SFX.tap(); if (b2.dataset.ra) { rally(b2.dataset.ra); return; } if (b2.dataset.od) { const c = b2.dataset.od.split(',').map(Number); lookAt(...c, 1.2); select(byKey[key(...c)]); return; } const k = b2.dataset.k; lookAt(...R.unkey(k)); if (b2.classList.contains('foe')) defend(byKey[k]); };
@@ -416,12 +416,12 @@
     cx.restore();
   }
   function ring(x, y, col, t) { const p = (t % 1.6) / 1.6; cx.strokeStyle = col + (1 - p) * 0.8 + ')'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 10 + p * 22, 0, 7); cx.stroke(); }
-  const HD = {}; const head = id => { if (!R.GEN[id]) return null; if (!HD[id]) { const i = HD[id] = new Image(); i.onload = () => { i.ok = true; }; i.src = ZL.face(id); } return HD[id].ok ? HD[id] : null; };
+  const HD = {}; const head = id => { if (!R.GEN[id]) return null; if (!HD[id]) { const i = HD[id] = new Image(); i.onload = () => { i.ok = true; }; i.src = ZL.av(id); } return HD[id].ok ? HD[id] : null; };
   /** 行軍的部隊：帶隊武將的頭像，下面一個國家色的尖角 */
   function flag(x, y, col, id) {
     const im = head(id), cy = y - 23, r = 12.5; cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y + 1, 9, 4, 0, 0, 7); cx.fill();
     cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - 7, cy + 9); cx.lineTo(x, y); cx.lineTo(x + 7, cy + 9); cx.closePath(); cx.fill(); cx.beginPath(); cx.arc(x, cy, r + 2.2, 0, 7); cx.fill();
-    cx.fillStyle = '#191b25'; cx.beginPath(); cx.arc(x, cy, r, 0, 7); cx.fill(); if (im) { const w = r * 2.7, h = w * im.height / im.width; cx.save(); cx.clip(); cx.drawImage(im, x - w / 2, cy - h * 0.27, w, h); cx.restore(); }
+    cx.fillStyle = '#191b25'; cx.beginPath(); cx.arc(x, cy, r, 0, 7); cx.fill(); if (im) { cx.save(); cx.clip(); cx.drawImage(im, x - r, cy - r, r * 2, r * 2); cx.restore(); }
     cx.strokeStyle = '#f3dca0'; cx.lineWidth = 1.3; cx.beginPath(); cx.arc(x, cy, r, 0, 7); cx.stroke();
   }
   function cityIcon(c, t) {

@@ -14,11 +14,14 @@
     const top = R.trialTop(V());
     ZL.setHTML($('#tchap'), R.CHAPS.map((c, i) => { const got = R.TRIALS.slice(i * 10, i * 10 + 10).reduce((a, s) => a + stars(s.n), 0); return `<button data-c="${i}" class="${i === ch ? 'on' : ''}" ${top < i * 10 ? 'disabled' : ''}>${c.n.split(' · ')[1]}<small>${top < i * 10 ? `第 ${i * 10} 關後` : `★ ${got}/30`}</small></button>`; }).join('') + `<button data-c="${AV}" class="as${ch === AV ? ' on' : ''}" ${top < R.AS.open ? 'disabled' : ''}>修羅場<small>${top < R.AS.open ? `第 ${R.AS.open} 關後` : `第 ${asMe().n + 1} 層`}</small></button>`);
   }
-  /** 修羅場：左邊是塔，右邊是本週排行 */
+  /** 修羅場：左邊是塔，固定看得到五層，最下面是現在要打的；打贏了那一層就掉下去。右邊是本週排行 */
+  let asAt = null, asDrop = 0;
   function tower() {
-    const m = asMe(), n = m.n + 1, wk = WK(), fl = []; for (let f = n + 3; f >= Math.max(1, n - 2); f--) fl.push(f); const l = R.asRank(N.as && N.as.wk === wk ? N.as : null), mi = l.findIndex(x => x.u === N.uid), last = N.as && N.as.last, claim = last && last.s[N.uid] && m.cl !== last.wk;
-    const left = Math.max(0, Date.parse(wk + 'T00:00:00+08:00') + 7 * 864e5 - ZL.now()), row = (x, i) => `<div class="rk${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i><b>${ZL.esc(x.a)}</b><span class="tm">${(x.g || []).filter(Boolean).slice(0, 1).map(id => `<img src="${ZL.face(id)}" alt="">`).join('')}</span><strong>${x.n}<small>層</small></strong></div>`;
-    ZL.setHTML($('#tpath'), `<div class="asw"><div class="tw">${fl.map(f => { const S = R.asuraS(wk, f), u = S.E[0]; return `<div class="fl${f === n ? ' now' : f < n ? ' done' : ''}${S.boss ? ' boss' : ''}"><em>${f}</em><img src="${ZL.face(u.id)}" alt=""><span><b>${S.name}</b><small>${f < n ? '已通過' : `Lv${S.lv}${S.lim ? ' · ' + R.trialLim(S, V()) : ''}`}</small></span></div>`; }).join('')}</div>
+    const m = asMe(), n = m.n + 1, wk = WK(), fl = [4, 3, 2, 1, 0].map(k => n + k), l = R.asRank(N.as && N.as.wk === wk ? N.as : null), mi = l.findIndex(x => x.u === N.uid), last = N.as && N.as.last, claim = last && last.s[N.uid] && m.cl !== last.wk;
+    if (asAt && asAt.wk === wk && n > asAt.n) { asDrop = Date.now() + 1200; setTimeout(() => SFX.drum(), 420); } asAt = { wk, n }; const drop = Date.now() < asDrop;
+    const floor = (f, i, gone) => { const S = R.asuraS(wk, f), u = S.E[0]; return `<div class="asf${gone ? ' gone' : f === n ? ' now' : ''}${S.boss ? ' boss' : ''}" style="--i:${i}"><em>${f}</em><img src="${ZL.av(u.id)}" alt=""><span><b>${S.name}</b><small>${gone ? '已通過' : `Lv${S.lv}${S.lim ? ' · ' + R.trialLim(S, V()).replace('統御上限 ', '統御 ≤ ').replace('不能帶五星武將', '禁五星').replace(/只能帶(.+)的武將/, '限$1') : ''}`}</small></span></div>`; };
+    const left = Math.max(0, Date.parse(wk + 'T00:00:00+08:00') + 7 * 864e5 - ZL.now()), row = (x, i) => `<div class="rk${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i><b>${ZL.esc(x.a)}</b><span class="tm">${(x.g || []).filter(Boolean).slice(0, 1).map(id => `<img src="${ZL.av(id)}" alt="">`).join('')}</span><strong>${x.n}<small>層</small></strong></div>`;
+    ZL.setHTML($('#tpath'), `<div class="asw"><div class="tw${drop ? ' drop' : ''}">${fl.map((f, i) => floor(f, 4 - i)).join('')}${drop && n > 1 ? floor(n - 1, 0, 1) : ''}</div>
       <div class="asr"><h5>本週排行<small>${Math.floor(left / 864e5) ? Math.floor(left / 864e5) + ' 天後' : ZL.fmtT(left / 1000) + ' 後'}換新塔</small></h5>${claim ? `<button class="btn gold sm" data-a="asclaim">領上週第 ${last.s[N.uid]} 名的獎勵</button>` : ''}<div class="scy">${l.length ? l.slice(0, 20).map(row).join('') + (mi >= 20 ? row(l[mi], mi) : '') : '<p class="none">這週還沒有人上榜，你可以當第一個</p>'}</div></div></div>`);
   }
   function path() {

@@ -4,7 +4,7 @@
   const S = { fire: '一塊敵地停產 4 小時，駐軍折損 12%。雨天不能用，東風更準', lure: '把那塊地的駐軍騙回家，連埋伏也會走', borrow: '從對方倉庫借走一批資源，每種最多 1,500', feint: '派一支假部隊過去，對方會收到敵襲預警', shadow: '下一次攻打別人，對方不會收到預警。行軍慢 30%', empty: '2 小時內，偵查你的人會看到重兵把守' }; for (const k in S) R.PLOTS[k].s = S[k];
   /** 一張錦囊卡。o＝{ n 張數, btn 可以點, off 變暗, foot 底下那一行 } */
   const card = (id, o) => { const P = R.PLOTS[id], T = o.btn ? 'button' : 'div'; return `<${T} class="pcx${o.off ? ' off' : ''}" ${o.btn ? `data-c="${id}"` : ''}><div class="im" style="background-image:url(assets/plot/${id}.webp)">${o.n ? `<em>×${o.n}</em>` : ''}<b class="br">${P.n}</b></div><p>${P.s}</p>${o.foot || ''}</${T}>`; };
-  const adv = () => { const v = V(), g = R.advisor(v); return `<div class="advr"><img src="${ZL.face(g)}" alt=""><span>軍師 <b>${R.GEN[g].n}</b>　智力 ${R.wit(v)}</span><button class="btn ghost sm" data-adv="1">換軍師</button></div>`; };
+  const adv = () => { const v = V(), g = R.advisor(v); return `<div class="advr"><img src="${ZL.av(g)}" alt=""><span>軍師 <b>${R.GEN[g].n}</b>　智力 ${R.wit(v)}</span><button class="btn ghost sm" data-adv="1">換軍師</button></div>`; };
   function chooseAdv(back) {
     const v = V(), gs = Object.keys(v.gens).map(g => [g, (() => { const p = Object.assign({}, v, { adv: g }); return R.wit(p); })()]).sort((a, b) => b[1] - a[1]).slice(0, 24);
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>誰來當軍師？<small>智力越高，用計越容易成功，也越不容易中計</small></h3><div class="ggrid">${gs.map(([g, w]) => ZL.cardOf(g, { tag: '智 ' + w })).join('')}</div>`, e => { const c = e.target.closest('.card'); if (c) N.call('setAdv', { g: c.dataset.id }).then(() => { SFX.chime(3); ZL.apply(); back(); }).catch(er => ZL.toast(er.message)); });
