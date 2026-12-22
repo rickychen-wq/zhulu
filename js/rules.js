@@ -317,6 +317,8 @@
   };
   /** 一場仗的環境：地形、天氣、日夜 */
   R.field = (t, now) => { const w = R.wxAt(now); return { terr: t.city ? '城池' : t.terr, wx: w.id, night: w.night }; };
+  /** 沙盤推演：軍機處等級決定出征前能先模擬幾場 */
+  R.simN = p => (p.bld.strat || 0) ? Math.min(200, 20 + 20 * p.bld.strat) : 0;
   /** 出征距離越遠，抵達時士氣越低 */
   R.marchMorale = dist => Math.max(64, 100 - Math.max(0, dist - 4) * 2);
 
@@ -756,7 +758,7 @@
   };
 
   /** 戰鬥過程壓成一個字串存（Firestore 不會幫每個欄位建索引，省空間也比較快） */
-  R.packBattle = (b, form, fd) => JSON.stringify({ log: b.log, stat: b.stat, fac: b.fac, mor: b.mor, why: b.why, rounds: b.rounds, form, terr: fd.terr, wx: fd.wx, wx2: b.wx, night: fd.night });
+  R.packBattle = (b, form, fd) => JSON.stringify({ log: b.log, stat: b.stat, fac: b.fac, mor: b.mor, why: b.why, rounds: b.rounds, form, terr: fd.terr, wx: fd.wx, wx2: b.wx, night: !!fd.night, mor0: b.mor0 });
   R.unpackBattle = rep => { try { return typeof rep.bt === 'string' ? JSON.parse(rep.bt) : null; } catch (e) { return null; } };
 
   /** 清掉已經回城的行軍、已經養好傷的守軍 */
@@ -891,7 +893,7 @@
     // 每一場都有一點經驗，第一次通關給很多
     const exp = b.win ? (old ? 20 : 120) + n * (old ? 6 : 40) : 10 + n * 2;
     g.forEach(id => { if (id) p.gens[id].exp = (p.gens[id].exp || 0) + exp; });
-    return { n, win: b.win, draw: b.draw, star, old, got, exp, seed, rounds: b.rounds, a: b.a, d: b.d, fm: a.fm || null };
+    return { n, win: b.win, draw: b.draw, star, old, got, exp, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
   };
 
   O.claimDaily = (ctx, a) => {

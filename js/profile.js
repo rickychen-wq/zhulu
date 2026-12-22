@@ -10,14 +10,14 @@
     const v = ZL.view; if (!v) return;
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
     const power = Math.max(0, ...v.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(v, i), v.starve) : 0));
-    const days = Math.max(1, Math.ceil((Date.now() - (v.created || Date.now())) / 864e5));
-    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['招募次數', fmt(v.pulls || 0)], ['征戰天數', `${days} 天`]];
+    const days = Math.max(1, Math.ceil((ZL.now() - (v.created || ZL.now())) / 864e5));
+    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['百戰試煉', `第 ${R.trialTop(v)} 關`], ['征戰天數', `${days} 天`]];
     const box = $('#prof .box');
     if (mode === 'avatar') {
       const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);
-      box.innerHTML = `<button class="x" aria-label="關閉">×</button><h3>更換頭像<small>選一位已擁有的武將；之後還會開放專屬頭像</small></h3>
+      box.innerHTML = `<button class="x" aria-label="關閉">×</button>
         <div class="avs">${own.map(g => `<button class="av s${g.star}${g.id === av.id ? ' on' : ''}" data-av="${g.id}"><img src="assets/card/${g.img}.webp" alt=""><span>${g.name}</span></button>`).join('')}</div>
-        <div class="row"><button class="btn ghost" data-m="main">返回</button></div>`;
+        `;
       return;
     }
     const cost = (v.renamed || 0) ? R.RENAME_COST : 0;
@@ -37,6 +37,7 @@
           <div><span>戰鬥播放速度</span>${toggle('bspeed', S.bspeed < 3, '正常', '兩倍')}</div>
           <div><span>打完自動播放戰鬥</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
+          <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>手機通知<small class="pst">${pushHint()}</small></span>${toggle('push', ZL.Push.state() === 'on', '開', '關')}</div>
         </div>
         <div class="row">
@@ -62,6 +63,7 @@
     if (tg) {
       const k = tg.parentNode.dataset.k, on = tg.dataset.v === '1', S = ZL.SET;
       if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
+      if (k === 'font') { S.font = tg.dataset.v; ZL.saveSet(); ZL.fit(); SFX.tap(); render(); return; }
       if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = on ? 1.6 : 3.2; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;
     }
@@ -76,7 +78,7 @@
     e.preventDefault(); if (busy) return;
     const al = $('#rnIn').value.trim(); if (!al) return;
     busy = true; render();
-    try { await N.call('rename', { alias: al }); SFX.gong(); ZL.toast(`化名改為「${al}」`); FX.spark(640, 300, 60, '255,214,140', [3, 12]); }
+    try { await N.call('rename', { alias: al }); SFX.gong(); ZL.toast(`化名改為「${al}」`); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]); }
     catch (err) { ZL.toast(err.message || '改名失敗'); }
     busy = false; ZL.apply(); render();
   });

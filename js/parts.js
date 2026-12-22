@@ -1,0 +1,89 @@
+/* 共用元件：武將卡、敵軍小卡、環境標籤、獎勵、陣形／戰法挑選視窗、戰後分析 */
+(function () {
+  const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net;
+  const GI = ZL.GI = {}; ZL.GENERALS.forEach(g => { GI[g.id] = g; });
+  const F = ZL.FACTIONS;
+  ZL.tyI = tp => `<span class="tyi">${ZL.SVG[tp]}</span>`;
+  /** 武將卡：o＝{ lv, up, own, cls, tag } */
+  ZL.cardHTML = (id, o) => {
+    o = o || {}; const g = GI[id], G = R.GEN[id];
+    return `<button class="card s${G.s}${o.own === false ? ' lock' : ''}${o.cls ? ' ' + o.cls : ''}" data-id="${id}" style="--fc:${F[G.f].color}"><img src="assets/card/${g.img}.webp" alt="${G.n}" loading="lazy" decoding="async">
+      <span class="cs">${G.cost}</span><span class="tp">${ZL.SVG[G.tp]}</span><span class="nm">${G.n}</span><span class="lv">${o.own === false ? '未獲得' : 'Lv' + (o.lv || 1)}</span>${o.up ? `<span class="up">${'◆'.repeat(o.up)}</span>` : ''}${o.tag ? `<span class="tag">${o.tag}</span>` : ''}</button>`;
+  };
+  ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0 }, o)); };
+  ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
+  /* 守軍、關卡裡的小兵：先用現有的三張圖 */
+  const NPC = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
+  ZL.unitImg = u => R.GEN[u.id] ? ZL.face(u.id) : `assets/${NPC[u.tp] || 'npc-bandit'}.webp`;
+  /** 敵軍一位：頭像、兵種、戰法 */
+  ZL.unitChip = (u, i) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? '<span class="ldr">主</span>' : ''}</div><b>${u.name}</b><small>Lv${u.lv} · ${ZL.short(u.troops)}</small><div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
+  ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
+  ZL.tpI = '<i class="tpi">法</i>';
+  /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */
+  ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '']
+    .concat(Object.entries(r.res || {}).map(([k, n]) => `<em>${ZL.ri(k, 'sm')}${fmt(n)}</em>`), Object.entries(r.bag || r.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="${R.ITEMS[id] ? R.ITEMS[id].n : ''}">×${n}</em>`),
+      r.form ? [`<em>${ZL.formI(r.form)}${R.FORMS[r.form].n}</em>`] : [], r.tac ? [`<em>${ZL.tacI(r.tac)}${R.TAC[r.tac].n}</em>`] : []).join('');
+  /** 戰法說明卡 */
+  ZL.tacCard = (id, lv, o) => {
+    o = o || {}; const t = R.TAC[id];
+    return `<${o.tag || 'div'} class="tcard${o.cls ? ' ' + o.cls : ''}" ${o.attr || ''}>${ZL.tacI(id, { lv, c: 'lgx' })}<div class="h">${t.n}<small>${R.tacHead(id)}</small></div>${o.btn || ''}<p>${R.tacText(id, lv)}${o.extra || ''}</p></${o.tag || 'div'}>`;
+  };
+  /* 點任何戰法圓章都看得到說明 */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-tip]'); if (!t) return; e.stopPropagation(); e.preventDefault();
+    const [id, lv] = t.dataset.tip.split(':'); SFX.tap(); open(`<button class="x">×</button><h3>${R.TAC[id].n}<small>${{ S: 'S 級', A: 'A 級', B: 'B 級' }[R.TAC[id].q]}</small></h3><div class="scy">${ZL.tacCard(id, +lv || 1)}<p class="hint2" style="margin-top:10px">${statusHelp(id)}</p></div>`);
+  }, true);
+  /** 說明裡提到的狀態，順便解釋 */
+  const statusHelp = id => [...new Set(R.TAC[id].fx.flatMap(f => [f.k === 'st' ? f.s : null, f.xif && f.xif.st, f.k === 'det' ? 'burn' : null]).filter(Boolean))].map(s => `<b class="au">${R.ST[s].n}</b>：${R.ST[s].d}`).join('<br>');
+
+  /* ---------- 共用挑選視窗 ---------- */
+  const el = $('#pick'); let on = null;
+  const open = ZL.pickOpen = (html, h) => { el.querySelector('.box').innerHTML = html; on = h || null; el.classList.add('on'); };
+  const close = ZL.pickClose = () => { el.classList.remove('on'); on = null; };
+  el.addEventListener('click', e => { if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; } if (on) on(e); });
+  const FORM_AT = { yulin: 3, yanxing: 6, changshe: 9, heyi: 12 };
+  /** 選陣形 */
+  ZL.pickForm = (cur, cb, foe) => {
+    const have = ZL.view.forms;
+    open(`<button class="x" aria-label="關閉">×</button><h3>陣形<small>每種剋兩種、被兩種剋。剋到：我方傷害 +5%、對方傷害 -10%</small></h3><div class="fgrid">${R.FORM_IDS.map(f => {
+      const o = R.FORMS[f], ok = have.includes(f), vs = foe ? R.formVs(f, foe) : 0;
+      return `<button class="fcard${f === cur ? ' on' : ''}${ok ? '' : ' lock'}" data-f="${f}">${ZL.formI(f)}<b>${o.n}</b><span class="w">${ok ? (foe ? (vs > 0 ? '<span class="good">剋制敵陣</span>' : vs < 0 ? '<span class="bad">被敵陣剋制</span>' : '和敵陣互不相剋') : o.why) : `試煉第 ${FORM_AT[f]} 關解鎖`}</span><ul><li class="good">＋ ${o.up}</li><li class="bad">－ ${o.dn}</li><li class="dim">剋 ${o.beat.map(b => R.FORMS[b].n).join('、')}</li></ul></button>`;
+    }).join('')}</div>`, e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.classList.contains('lock')) { ZL.toast(`通過百戰試煉第 ${FORM_AT[b.dataset.f]} 關就會學會`); return; } SFX.drum(); close(); cb(b.dataset.f); });
+  };
+  /** 幫武將選戰法（第 i 格） */
+  ZL.pickTac = (gid, i, cb) => {
+    const v = ZL.view, g = v.gens[gid]; if (!g) return;
+    const lv = R.genLv(g.exp); if (lv < R.TAC_SLOT_LV[i]) { ZL.toast(`${R.GEN[gid].n} Lv${R.TAC_SLOT_LV[i]} 才會開啟這個戰法欄（現在 Lv${lv}）`); return; }
+    const cur = g.t[i], Q = { S: 0, A: 1, B: 2 }, ids = Object.keys(v.tac).sort((a, b) => Q[R.TAC[a].q] - Q[R.TAC[b].q] || v.tac[b] - v.tac[a]);
+    open(`<button class="x" aria-label="關閉">×</button><h3>${R.GEN[gid].n} · 第 ${i + 2} 個戰法<small>同一個戰法同時只能一位武將用</small>${cur ? '<button class="btn ghost sm" data-off="1" style="margin-left:10px">卸下</button>' : ''}</h3>
+      ${ids.length ? `<div class="tgrid">${ids.map(t => { const o = R.tacOwner(v, t); return ZL.tacCard(t, v.tac[t], { tag: 'button', cls: t === cur ? 'on' : '', attr: `data-t="${t}"`, extra: o ? ` <span class="who">（${o === gid ? '自己裝著' : R.GEN[o].n + '裝著'}）</span>` : '' }); }).join('')}</div>` : '<p class="none">還沒有學會任何戰法。<br>到「武將」把重複的武將拿來「傳承」，或通過百戰試煉就會學到。</p>'}`,
+      e => { const b = e.target.closest('[data-t]'), off = e.target.closest('[data-off]'); if (!b && !off) return; const t = off ? null : b.dataset.t; N.call('equip', { g: gid, i, t }).then(() => { t ? SFX.gong() : SFX.tap(); close(); ZL.apply(); cb && cb(); }).catch(er => ZL.toast(er.message)); });
+  };
+
+  /* ---------- 戰後分析 ---------- */
+  const FN = { troop: '兵種相剋', form: '陣形', terr: '地形', wx: '天氣與日夜', morale: '士氣與糧草', ctl: '恐懼與水淹', crit: '會心' };
+  /** b＝戰鬥結果（含 a、d、stat、fac、form…），me＝我是哪一邊。回傳一句話：為什麼贏／輸 */
+  ZL.verdict = (b, me) => {
+    const foe = 1 - me, mine = me ? b.d : b.a, them = me ? b.a : b.d, won = !b.draw && (me ? !b.win : b.win), out = [];
+    const net = Object.keys(FN).filter(k => k !== 'crit').map(k => [k, ((b.fac[me] || {})[k] || 0) - ((b.fac[foe] || {})[k] || 0)]).sort((x, y) => won ? y[1] - x[1] : x[1] - y[1]);
+    const tot = b.stat.flat().reduce((a, x) => a + x.d, 0) || 1, [k, n] = net[0], big = Math.abs(n) > tot * 0.025 && (won ? n > 0 : n < 0);
+    const fm = b.form || [], fa = fm[me] && R.FORMS[fm[me]].n, fb = fm[foe] && R.FORMS[fm[foe]].n;
+    const say = { troop: won ? '兵種剋到對方' : '兵種被對方剋住，換成剋他的兵種', form: won ? `${fa || '陣形'}發揮作用${R.formVs(fm[me], fm[foe]) > 0 ? `，剋住了對方的${fb}` : ''}` : R.formVs(fm[me], fm[foe]) < 0 ? `你的${fa}被對方的${fb}剋住了` : `對方的${fb || '陣形'}比較占便宜`, terr: won ? `${b.terr}對你有利` : `${b.terr}對對方有利`, wx: won ? '天氣站在你這邊' : '天氣對你不利，換個時間再打', morale: won ? '對方士氣低落，越打越沒力' : '你的士氣掉太快，傷害一直打折', ctl: won ? '對方被恐懼和水淹拖住' : '你被恐懼和水淹拖住，帶清除或洞察' };
+    if (b.why === 'lead') out.push(won ? `第 ${b.rounds} 回合擊倒敵方主將 ${them[0].name}` : `主將 ${mine[0].name} 在第 ${b.rounds} 回合倒下。把最硬的人放主將，或用魚鱗陣保護他`);
+    else if (b.why === 'morale') out.push(won ? `第 ${b.rounds} 回合打崩對方士氣，全軍潰逃` : '士氣先崩了。帶會加士氣的指揮戰法，或不要讓副將太早倒下');
+    else out.push('8 回合分不出勝負。需要更多傷害：破甲、增傷、持續傷害，或是打士氣');
+    if (big) out.push(say[k] + `（${won ? '多' : '少'}了 ${fmt(Math.abs(n))} 傷害的差距）`);
+    return out.join('；') + '。';
+  };
+  ZL.factorHTML = (b, me) => {
+    const foe = 1 - me, ks = Object.keys(FN).filter(k => (b.fac[me] || {})[k] || (b.fac[foe] || {})[k]);
+    return `<h6>影響勝負的因素</h6>${ks.map(k => { const x = (b.fac[me] || {})[k] || 0, y = (b.fac[foe] || {})[k] || 0, n = x - y; return `<div class="f"><span>${FN[k]}</span><b class="${n > 0 ? 'good' : n < 0 ? 'bad' : ''}">${n > 0 ? '+' : ''}${fmt(n)}</b></div>`; }).join('') || '<p class="dim">雙方條件差不多</p>'}`;
+  };
+  const COL = { atk: '#b9ad93', act: '#e0703f', chase: '#4aa3e0', cmd: '#e3b04a', pas: '#56b581' };
+  const nm = id => id === 'atk' ? '普通攻擊' : (R.TAC[id] || { n: id }).n;
+  /** 每位武將的傷害統計 */
+  ZL.dmgHTML = (us, st, title) => {
+    const mx = Math.max(1, ...st.map(s => s.d + s.h));
+    return `<h6>${title}</h6>${us.map((u, i) => { const s = st[i], by = Object.entries(s.by).sort((a, b) => b[1] - a[1]); return `<div class="dg"><b>${u.name}</b><span class="bar">${by.map(([k, v]) => `<i style="width:${(v / mx * 100).toFixed(1)}%;background:${k[0] === '+' ? '#7fe0a8' : COL[k === 'atk' ? 'atk' : (R.TAC[k] || {}).t] || '#999'}"></i>`).join('')}</span><em>${ZL.short(s.d)}</em></div><div class="dim" style="font-size:12.5px;margin:-1px 0 3px 59px;line-height:1.3">${by.slice(0, 3).map(([k, v]) => `${k[0] === '+' ? nm(k.slice(1)) + ' 治療' : nm(k)} ${ZL.short(v)}`).join('　')}</div>`; }).join('')}`;
+  };
+})();

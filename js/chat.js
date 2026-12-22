@@ -8,7 +8,7 @@
   const hm = t => { const d = new Date(t + 8 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
   function badge() {
     const n = (N.chat.m || []).filter(m => m.t > seen() && m.u !== N.uid).length, b = $('#chatBtn em');
-    b.textContent = n > 9 ? '9+' : n; b.style.display = n && !open ? '' : 'none';
+    b.textContent = n && !open ? (n > 9 ? '9+' : n) : '';
   }
   function render() {
     const v = ZL.view, f = v ? ZL.FACTIONS[v.fac] : null;
@@ -21,7 +21,7 @@
   }
   function toggle(on) {
     open = on; $('#chat').classList.toggle('on', on);
-    if (on) { render(); try { localStorage.setItem(key(), Date.now()); } catch (e) {} }
+    if (on) { render(); try { localStorage.setItem(key(), ZL.now()); } catch (e) {} }
     badge();
   }
   $('#chatBtn').onclick = e => { e.stopPropagation(); SFX.tap(); toggle(!open); };
@@ -36,6 +36,6 @@
   };
   // 快捷訊息
   $('#chat .quick').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#chatIn').value = b.textContent; $('#chatIn').focus(); };
-  N.on(w => { if (w === 'chat' || w === 'ready') { if (open) { render(); try { localStorage.setItem(key(), Date.now()); } catch (e) {} } badge(); } });
+  N.on(w => { if (w === 'chat' || w === 'ready') { if (open) { render(); try { localStorage.setItem(key(), ZL.now()); } catch (e) {} } badge(); } });
   ZL.Chat = { toggle };
 })();

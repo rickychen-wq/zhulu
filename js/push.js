@@ -48,13 +48,13 @@
   function card() {
     if (P.state() !== 'off' || Notification.permission !== 'default' || !P.standalone()) return;
     let last = 0; try { last = +localStorage.getItem(KEY) || 0; } catch (e) {}
-    if (Date.now() - last < 3 * 864e5) return;
+    if (ZL.now() - last < 3 * 864e5) return;
     const el = document.createElement('div'); el.id = 'pushCard'; el.className = 'glass';
-    el.innerHTML = `<img src="assets/ui/ic-gar.webp" alt=""><div><b>開啟戰報通知</b><span>部隊抵達、土地被攻擊、中了埋伏時，第一時間通知你</span></div><button class="btn gold" data-a="on">開啟通知</button><button class="x" data-a="no" aria-label="之後再說">×</button>`;
+    el.innerHTML = `<img src="assets/ui/ic-gar.webp" alt=""><div><b>開啟戰報通知</b><span>部隊抵達、土地被攻擊時，第一時間通知你</span></div><button class="btn gold" data-a="on">開啟通知</button><button class="x" data-a="no" aria-label="之後再說">×</button>`;
     $('#stage').appendChild(el);
     el.onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return;
-      try { localStorage.setItem(KEY, Date.now()); } catch (x) {}
+      try { localStorage.setItem(KEY, ZL.now()); } catch (x) {}
       SFX.tap();
       if (b.dataset.a === 'on') { b.disabled = true; b.textContent = '請在跳出的視窗按「允許」'; await P.enable(); }
       el.classList.add('out'); setTimeout(() => el.remove(), 400);

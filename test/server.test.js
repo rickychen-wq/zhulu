@@ -8,7 +8,7 @@ const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a }
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
 const D = k => F.docs.get(k);
 (async () => {
-  assert.deepEqual(await fn.act({ auth: null, data: { op: 'ping' } }), { ok: 1 }, '保溫不用登入');
+  assert.equal((await fn.act({ auth: null, data: { op: 'ping' } })).ok, 1, '保溫不用登入');
   await assert.rejects(act(null, 'build', { id: 'farm' }), /請先登入/);
   await assert.rejects(act('u1', 'constructor', {}), /沒有這個操作/);
   await assert.rejects(act('u1', 'resolve', {}), /沒有這個操作/);   // 內部操作不能從外面呼叫
@@ -33,6 +33,10 @@ const D = k => F.docs.get(k);
   const r1 = await act('u1', 'daily'); assert.ok(r1.p.rev > 0 && r1.p.tokens === D('players/u1').tokens);
   const m0 = D('world/map').rev; await act('u1', 'refill', { i: 0 }).catch(() => {}); assert.equal(D('world/map').rev, m0, '不相關的操作不會寫地圖');
   F.resetStats(); await act('u1', 'buy', { id: 'spd15', n: 1 }); assert.ok(F.stats().reads <= 2 && F.stats().writes === 1, '簡單操作最多 1 讀 1 寫：' + JSON.stringify(F.stats()));
+
+  /* ---------- 批次：前面成功的算數，失敗的停下來 ---------- */
+  { const c0 = D('players/u1').coin, r = await act('u1', 'batch', { list: [{ op: 'buy', a: { id: 'bookS', n: 1 } }, { op: 'buy', a: { id: 'nope' } }, { op: 'buy', a: { id: 'bookS', n: 1 } }] });
+    assert.equal(r.err.i, 1); assert.equal(D('players/u1').coin, c0 - 200); await assert.rejects(act('u1', 'batch', { list: [{ op: 'march', a: {} }] }), /沒有這個操作/); }
 
   /* ---------- 招募、傳承、裝戰法 ---------- */
   const u1 = () => D('players/u1');

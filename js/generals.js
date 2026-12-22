@@ -1,72 +1,100 @@
-/* 武將：收藏列表與詳情 */
+/* 武將：收藏、加點、戰法、突破與傳承；戰法庫 */
 (function () {
-  const { $ } = ZL;
-  const G = ZL.GENERALS, F = ZL.FACTIONS;
-  const src = g => `assets/gen/${g.img}.webp`, card = g => `assets/card/${g.img}.webp`;
-  const stars = n => '★'.repeat(n);
-  let filter = 'all', cur = G[0].id;
+  const { $, fmt, SFX, FX, GI } = ZL, R = window.ZLR, N = ZL.Net, F = ZL.FACTIONS, ids = Object.keys(R.GEN);
+  let mode = 'gen', filter = 'all', cur = null, tab = 'st', edit = null, tcur = null, tf = 'all';
+  const V = () => ZL.view;
+  const call = (op, a, ok) => N.call(op, a).then(r => { ZL.apply(); ok && ok(r); all(); ZL.renderRes(); }).catch(e => ZL.toast(e.message || '操作失敗'));
+  const burst = (n = 60) => { const [x, y] = ZL.stagePos($('#gdetail')); FX.spark(x, y, n, '255,214,140', [4, 14], [0.5, 1.2]); };
 
-  ZL.cardHTML = (g, extra = '') =>
-    `<button class="card s${g.star}${g.own ? '' : ' lock'}${extra}" data-id="${g.id}" style="--fc:${F[g.fac].color}">
-      <img src="${card(g)}" alt="${g.name}" loading="lazy" decoding="async">
-      <span class="st">${stars(g.star)}</span><span class="fc">${F[g.fac].name}</span>
-      <span class="nm">${g.name}</span><span class="lv">${g.own ? 'Lv' + g.lv : '未獲得'}</span>
-    </button>`;
-
-  function list() {
-    const rows = G.filter(g => filter === 'all' || g.fac === filter)
-      .sort((a, b) => (b.own - a.own) || (b.star - a.star));
-    $('#glist').innerHTML = rows.map(g => ZL.cardHTML(g, g.id === cur ? ' sel' : '')).join('');
-    const own = G.filter(g => g.own).length;
-    $('#gcount').textContent = `已收集 ${own} / ${G.length}`;
+  /* ---------- 左邊：清單 ---------- */
+  function bar() {
+    const v = V(), b = (k, n, on) => `<button data-f="${k}" class="${on ? 'on' : ''}">${n}</button>`;
+    ZL.setHTML($('#gfilter'), mode === 'gen'
+      ? [['all', '全部'], ['wei', '魏'], ['shu', '蜀'], ['wu', '吳'], ['qun', '群']].map(([k, n]) => b(k, n, filter === k)).join('') + `<span class="sp">${Object.keys(v.gens).length}/${ids.length}</span><button class="sw" data-m="tac">戰法庫</button>`
+      : [['all', '全部'], ['act', '主動'], ['chase', '追擊'], ['cmd', '指揮'], ['pas', '被動']].map(([k, n]) => b(k, n, tf === k)).join('') + `<span class="sp">${Object.keys(v.tac).length}/${R.LEARN.length}</span><button class="sw" data-m="gen">武將</button>`);
   }
-  /* 讓臉固定落在詳情區左側 (180, 150)，資訊卡就不會擋到臉 */
-  function artPos(g) {
-    const [fx, fy] = ZL.FOCUS[g.id] || [0.5, 0.2], H = 660, W = H * 2 / 3;
-    return `height:${H}px;left:${Math.round(185 - fx * W)}px;top:${Math.round(150 - fy * H)}px;bottom:auto`;
+  function list() {
+    const v = V(), el = $('#glist'); el.classList.toggle('tl', mode === 'tac');
+    if (mode === 'gen') {
+      const lv = id => v.gens[id] ? R.genLv(v.gens[id].exp) : 0, rows = ids.filter(id => filter === 'all' || R.GEN[id].f === filter).sort((a, b) => !!v.gens[b] - !!v.gens[a] || R.GEN[b].s - R.GEN[a].s || lv(b) - lv(a));
+      if (!cur) cur = v.squads[0].g[0] || rows[0];
+      ZL.setHTML(el, rows.map(id => ZL.cardOf(id, { cls: id === cur ? 'sel' : '' })).join(''));
+    } else {
+      const Q = { S: 0, A: 1, B: 2 }, rows = R.LEARN.filter(t => tf === 'all' || R.TAC[t].t === tf).sort((a, b) => !!v.tac[b] - !!v.tac[a] || Q[R.TAC[a].q] - Q[R.TAC[b].q] || (v.tac[b] || 0) - (v.tac[a] || 0));
+      if (!tcur) tcur = rows[0];
+      ZL.setHTML(el, rows.map(t => { const own = v.tac[t], o = own && R.tacOwner(v, t); return `<button class="tci${t === tcur ? ' sel' : ''}${own ? '' : ' off'}" data-t="${t}">${ZL.tacI(t, { lv: own, c: own ? '' : 'off' })}<b>${R.TAC[t].n}</b><span>${own ? (o ? R.GEN[o].n + '裝著' : '閒置中') : '還沒學會'}</span></button>`; }).join(''));
+    }
+  }
+
+  /* ---------- 右邊：武將詳情 ---------- */
+  function art(id) {
+    const d = $('#gdetail'), h = d.clientHeight || 360, w = parseFloat(getComputedStyle(d).width) || 460, box = Math.min(w * 0.44, 300), [fx, fy] = ZL.FOCUS[id] || [0.5, 0.2], H = h * 1.32, W = H * 2 / 3;
+    return `height:${H.toFixed(0)}px;left:${Math.round(Math.max(98, box * 0.47) - fx * W)}px;top:${Math.round(h * 0.3 - fy * H)}px`;
+  }
+  const SN = ['武力', '智力', '統率', '速度'], SK = ['atk', 'int', 'def', 'spd'], ST_D = ['兵刃傷害', '計策傷害、治療、護盾', '減少受到的傷害', '決定誰先出手'];
+  function stTab(id, g) {
+    const lv = R.genLv(g.exp), mx = R.ptsOf(lv), pt = edit || g.pt, left = mx - pt.reduce((a, b) => a + b, 0), a = R.expFor(lv), b = R.expFor(lv + 1), bag = V().bag || {}, dirty = edit && edit.some((x, i) => x !== g.pt[i]), wash = edit && edit.some((x, i) => x < g.pt[i]);
+    const base = R.mkUnit(id, { lv, up: g.up, pt: [0, 0, 0, 0], troops: 1 }, 0), now = R.mkUnit(id, { lv, up: g.up, pt, troops: 1 }, 0), top = Math.max(200, ...SK.map(k => now[k]));
+    return `<div class="ptb"><span><b class="au" style="font-size:16px">Lv${lv}</b>${lv >= R.LV_MAX ? ' 滿級' : `　經驗 ${fmt((g.exp || 0) - a)} / ${fmt(b - a)}`}</span>${['bookS', 'bookL'].filter(k => bag[k] && lv < R.LV_MAX).map(k => `<button class="btn ghost sm" data-book="${k}" style="margin-left:${k === 'bookS' ? 'auto' : '0'}"><img class="rimg" src="assets/item/${k}.webp" alt="">×${bag[k]}</button>`).join('')}</div>
+      <div class="pg"><i style="width:${lv >= R.LV_MAX ? 100 : (((g.exp || 0) - a) / (b - a) * 100).toFixed(1)}%"></i></div>
+      ${SN.map((n, i) => `<div class="stat" title="${ST_D[i]}"><span>${n}</span><div class="b"><i style="width:${base[SK[i]] / top * 100}%"></i><u style="left:${base[SK[i]] / top * 100}%;width:${(now[SK[i]] - base[SK[i]]) / top * 100}%"></u></div><em>${Math.round(now[SK[i]])}</em><div class="pm"><button data-pt="${i},-1" ${pt[i] ? '' : 'disabled'}>－</button><b>${pt[i] || ''}</b><button data-pt="${i},1" ${left > 0 ? '' : 'disabled'}>＋</button></div></div>`).join('')}
+      <div class="ptb"><span>${mx ? `可用屬性點 <b>${left}</b> / ${mx}` : 'Lv5 開始有屬性點'}<br><span class="dim">每升 5 級得 10 點　政治 ${R.GEN[id].pol}</span></span>${mx ? `${dirty ? `<button class="btn ghost sm" data-a="undo">還原</button><button class="btn gold sm" data-a="save" style="margin-left:0">確定${wash ? ` <i class="coin"></i>${R.RESET_COIN}` : ''}</button>` : left > 0 ? '<button class="btn ghost sm" data-a="auto">推薦加點</button>' : ''}` : ''}</div>`;
+  }
+  function tacTab(id, g) {
+    const v = V(), lv = R.genLv(g.exp), il = g.il || 1, gi = R.innate(id), cost = il < R.TAC_MAX ? R.tacUpCost(gi, il) : 0, busy = v.squads.some(s => s.st !== 'home' && s.g.includes(id));
+    return `<div class="ptb"><span>${ZL.tpI}戰法點 <b class="au">${fmt(v.tp || 0)}</b></span>${busy ? '<span class="bad" style="margin-left:auto">出征中，回城才能換戰法</span>' : ''}</div>
+      ${ZL.tacCard(gi, il, { btn: cost ? `<button class="btn ${v.tp >= cost ? 'gold' : 'ghost'} sm" data-inn="1" ${v.tp >= cost ? '' : 'disabled'}>升級 ${ZL.tpI}${cost}</button>` : '<span class="good">滿級</span>' })}
+      ${[0, 1].map(i => { const t = (g.t || [])[i]; return lv < R.TAC_SLOT_LV[i] ? `<div class="tcard">${ZL.tacI(null, { lock: 'Lv' + R.TAC_SLOT_LV[i] })}<div class="h dim">第 ${i + 2} 個戰法<small>武將 Lv${R.TAC_SLOT_LV[i]} 開啟</small></div><p class="dim">讓他多出戰、去試煉練等，或用兵書</p></div>`
+        : t ? ZL.tacCard(t, v.tac[t] || 1, { btn: `<button class="btn ghost sm" data-eq="${i}">更換</button>` }) : `<button class="tcard" data-eq="${i}">${ZL.tacI(null)}<div class="h">裝上戰法<small>第 ${i + 2} 格</small></div><p class="dim">從戰法庫選一個來搭配</p></button>`; }).join('')}`;
+  }
+  function upTab(id, g) {
+    const v = V(), up = g.up || 0, so = R.soulsOf(g), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t];
+    return `<div class="blk"><h5><img class="rimg" src="assets/ui/ic-soul.webp" alt="">將魂 ${so}<small class="dim" style="font:500 12.5px var(--sans)">重複招募到${R.GEN[id].n}就會得到</small></h5><p>將魂只能二選一：用來突破變強，或拿去傳承學戰法。</p></div>
+      <div class="blk"><h5>突破 <span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${up < R.UP_MAX && so >= need ? 'gold' : 'ghost'} sm" data-a="up" ${up >= R.UP_MAX || so < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '滿階' : `突破（${need} 魂）`}</button></h5><p>目前 ${up} 階，全屬性 +${Math.round(up * R.UP_K * 100)}%${up < R.UP_MAX ? `；下一階 +${Math.round((up + 1) * R.UP_K * 100)}%` : ''}</p></div>
+      ${ZL.tacCard(t, has || 1, { btn: `<button class="btn ${so ? (has ? 'ghost' : 'gold') : 'ghost'} sm" data-a="inh" ${so ? '' : 'disabled'}>${has ? `換 ${ZL.tpI}${R.TAC_PTS[T.q]}` : '傳承（1 魂）'}</button>`, extra: `<br><span class="dim">${has ? '已經學會，再傳承會換成戰法點' : `拆掉 1 個將魂，學會「${T.n}」，任何武將都能裝`}</span>` })}
+      ${so > 1 && has ? `<button class="btn ghost sm" data-a="inhall">全部換掉：${so} 個將魂 → ${ZL.tpI}${so * R.TAC_PTS[T.q]}</button>` : ''}`;
   }
   function detail() {
-    const g = G.find(x => x.id === cur), f = F[g.fac];
-    $('#gdetail').style.setProperty('--frgb', f.rgb);
-    $('#gdetail').innerHTML = `
-      <img class="art${g.own ? '' : ' lock'}" src="${src(g)}" alt="${g.name}" style="${artPos(g)}">
-      <div class="info glass">
-        <h2>${g.name}</h2>
-        <div class="tt"><span class="stars" style="color:var(--s${g.star})">${stars(g.star)}</span><span>「${g.title}」</span><span class="chip" style="color:${f.color}">${f.full}</span><span class="chip">${ZL.TROOPS[g.troop]}</span></div>
-        ${Object.entries(g.st).map(([k, v]) => `<div class="stat"><span>${k}</span><i><b style="width:${v}%"></b></i><em>${v}</em></div>`).join('')}
-        <div class="skill"><b>${g.skill.name}</b><small>${g.skill.type}</small><p>${g.skill.text}</p></div>
-        ${g.bond.length ? `<div class="bond">${g.bond.map(b => `<span>緣分 · ${b}</span>`).join('')}</div>` : ''}
-        ${g.own ? growth(g) : '<p class="lockmsg">尚未獲得，可從「招募」取得</p>'}
-      </div>`;
+    const v = V(), d = $('#gdetail');
+    if (mode === 'tac') return tacDetail();
+    const id = cur, G = R.GEN[id], g = v.gens[id], f = F[G.f], bonds = ZL.BONDS.filter(b => b.need.includes(id));
+    d.style.setProperty('--frgb', f.rgb);
+    d.innerHTML = `<img class="art${g ? '' : ' lock'}" src="assets/gen/${GI[id].img}.webp" alt="${G.n}" style="${art(id)}"><div class="shade"></div>
+      <div class="cap"><h2>${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> 「${GI[id].title}」<br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div></div>
+      <div class="info">${g ? `<div class="tabs">${[['st', '屬性'], ['tac', '戰法'], ['up', '突破']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="con">${tab === 'st' ? stTab(id, g) + (bonds.length ? `<div class="bonds">${bonds.map(b => `<span class="${b.need.every(n => v.gens[n]) ? 'on' : ''}">${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}（${b.eff}）</span>`).join('')}</div>` : '') : tab === 'tac' ? tacTab(id, g) : upTab(id, g)}</div>`
+        : `<div class="con">${SN.map((n, i) => `<div class="stat" style="grid-template-columns:32px 1fr 42px"><span>${n}</span><div class="b"><i style="width:${G.st[i]}%"></i></div><em>${G.st[i]}</em></div>`).join('')}${ZL.tacCard(R.innate(id), 1)}<p class="hint2">還沒獲得，可以從「招募」取得</p><div class="bonds">${bonds.map(b => `<span>${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}</span>`).join('')}</div></div>`}</div>`;
   }
-  function growth(g) {
-    const R = window.ZLR, v = ZL.view, pg = v && v.gens[g.id]; if (!pg) return '';
-    const lv = R.genLv(pg.exp), a = R.expFor(lv), b = R.expFor(lv + 1), up = pg.up || 0, souls = R.soulsOf(pg), need = R.UP_COST[up];
-    return `<div class="grow">
-      <div class="xp"><span>Lv${lv}</span><i><b style="width:${lv >= 50 ? 100 : ((pg.exp || 0) - a) / (b - a) * 100}%"></b></i><small>${lv >= 50 ? '滿級' : `${ZL.fmt((pg.exp || 0) - a)} / ${ZL.fmt(b - a)}`}</small></div>
-      <div class="up"><div><span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><small>突破 ${up} 階 · 全屬性 +${up * 5}%　<img class="rimg sm" src="assets/ui/ic-soul.webp" alt="">將魂 ${souls}${up < R.UP_MAX ? ` / ${need}` : ''}</small></div>
-      <button class="btn ${up < R.UP_MAX && souls >= need ? 'gold' : 'ghost'}" id="gUp" ${up >= R.UP_MAX || souls < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '已滿階' : '突破'}</button></div>
-      <p class="hint">兵書在「行囊」使用，可以提升等級</p></div>`;
+  function tacDetail() {
+    const v = V(), t = tcur, T = R.TAC[t], lv = v.tac[t] || 0, own = lv && R.tacOwner(v, t), cost = lv && lv < R.TAC_MAX ? R.tacUpCost(t, lv) : 0, d = $('#gdetail');
+    d.style.setProperty('--frgb', { act: '196,80,47', chase: '47,127,184', cmd: '185,138,44', pas: '61,143,99' }[T.t]);
+    d.innerHTML = `<div class="info" style="left:0;padding:14px 18px"><div style="display:flex;align-items:center;gap:14px">${ZL.tacI(t, { c: 'lg', lv: lv || 0 })}<div><h2 style="font:900 25px/1.2 var(--serif);color:var(--gold2)">${T.n}</h2><span class="dim" style="font-size:13.5px">${T.q} 級 · ${R.tacHead(t)}</span></div><span style="margin-left:auto;font-size:13.5px">${ZL.tpI}戰法點 <b class="au">${fmt(v.tp || 0)}</b></span></div>
+      <div class="con"><div class="blk"><h5>${lv ? `目前 Lv${lv}` : 'Lv1 效果'}</h5><p style="color:#e6dcc4;font-size:14px">${R.tacText(t, lv || 1)}</p></div>
+      ${lv && lv < R.TAC_MAX ? `<div class="blk"><h5>Lv${lv + 1}</h5><p>${R.tacText(t, lv + 1)}</p></div>` : !lv ? `<div class="blk"><h5>滿級效果</h5><p>${R.tacText(t, 10)}</p></div>` : ''}
+      <div class="blk"><h5>怎麼學</h5><p>${(T.from || []).length ? '傳承重複的' + T.from.map(g => R.GEN[g].n).join('、') + '（在他的「突破」頁）' : ''}${R.TRIALS.filter(s => s.rw && s.rw.tac === t).map(s => `${(T.from || []).length ? '；' : ''}通過試煉第 ${s.n} 關「${s.name}」`).join('')}</p></div></div>
+      ${lv ? `<div style="display:flex;gap:9px;align-items:center"><span class="dim" style="font-size:13px">${own ? `${R.GEN[own].n}裝著` : '目前沒有人裝'}</span><button class="btn ghost sm" data-a="reset" style="margin-left:auto" ${lv > 1 ? '' : 'disabled'}>重置退 ${Math.floor(R.tacSpent(t, lv) * 0.8)} 點</button><button class="btn gold" data-a="tup" ${cost && v.tp >= cost ? '' : 'disabled'}>${cost ? `升級 ${ZL.tpI}${cost}` : '滿級'}</button></div>` : ''}</div>`;
   }
-  $('#gdetail').addEventListener('click', async e => {
-    const b = e.target.closest('#gUp'); if (!b || b.disabled) return;
-    b.disabled = true; b.textContent = '突破中…';
-    try {
-      const r = await ZL.Net.call('awaken', { g: cur });
-      ZL.SFX.gong(); ZL.FX.shake = 10; ZL.FX.spark(820, 360, 120, '255,214,140', [5, 16], [0.6, 1.3]); ZL.FX.rise(820, 520, 60, '255,214,140');
-      ZL.toast(`突破成功！第 ${r.up} 階，全屬性 +${r.up * 5}%`);
-    } catch (err) { ZL.toast(err.message || '突破失敗'); }
-    ZL.apply(); detail();
+
+  /* ---------- 操作 ---------- */
+  $('#gfilter').onclick = e => { const m = e.target.closest('[data-m]'), b = e.target.closest('[data-f]'); if (m) { mode = m.dataset.m; SFX.whoosh(0.25); all(); return; } if (b) { if (mode === 'gen') filter = b.dataset.f; else { tf = b.dataset.f; tcur = null; } SFX.tap(); all(); } };
+  $('#glist').onclick = e => { const c = e.target.closest('[data-id]'), t = e.target.closest('[data-t]'); if (c) { cur = c.dataset.id; edit = null; } else if (t) tcur = t.dataset.t; else return; SFX.tap(); list(); detail(); };
+  $('#gdetail').addEventListener('click', e => {
+    const v = V(), g = v.gens[cur], b = e.target.closest('button'); if (!b || b.disabled) return; const D = b.dataset;
+    if (D.tab) { tab = D.tab; edit = null; SFX.tap(); detail(); return; }
+    if (D.pt) { const [i, s] = D.pt.split(',').map(Number), left = R.ptsOf(R.genLv(g.exp)) - (edit || g.pt).reduce((a, x) => a + x, 0); edit = (edit || g.pt).slice(); edit[i] += s > 0 ? Math.min(5, left) : -Math.min(5, edit[i]); SFX.tap(); detail(); return; }
+    if (D.book) { call('useItem', { id: D.book, g: cur, n: 1 }, r => { if (r.to > r.from) { SFX.gong(); burst(80); ZL.toast(`${R.GEN[cur].n} 升到 Lv${r.to}！`); } else SFX.chime(2); }); return; }
+    if (D.inn) { call('tacUp', { g: cur }, r => { SFX.gong(); burst(); ZL.toast(`「${R.TAC[r.id].n}」升到 Lv${r.lv}`); }); return; }
+    if (D.eq) { SFX.tap(); ZL.pickTac(cur, +D.eq, () => { burst(40); detail(); }); return; }
+    const A = D.a;
+    if (A === 'undo') { edit = null; detail(); } else if (A === 'auto') { const mx = R.ptsOf(R.genLv(g.exp)), left = mx - g.pt.reduce((a, x) => a + x, 0), s = R.GEN[cur].st, m = s[1] > s[0] ? 1 : 0; edit = g.pt.slice(); edit[m] += Math.round(left * 0.7 / 5) * 5; edit[2] += left - Math.round(left * 0.7 / 5) * 5; SFX.tap(); detail(); }
+    else if (A === 'save') { const pt = edit; edit = null; call('addPt', { g: cur, pt }, () => { SFX.chime(3); burst(40); }); }
+    else if (A === 'up') call('awaken', { g: cur }, r => { SFX.gong(); FX.shake = 10; burst(120); ZL.toast(`突破成功！第 ${r.up} 階，全屬性 +${Math.round(r.up * R.UP_K * 100)}%`); });
+    else if (A === 'inh' || A === 'inhall') call('inherit', { g: cur, n: A === 'inhall' ? R.soulsOf(g) : 1 }, r => { if (r.fresh) { SFX.gong(); FX.shake = 8; burst(110); ZL.toast(`學會新戰法「${R.TAC[r.t].n}」！到戰法頁幫武將裝上`); } else { SFX.chime(3); ZL.toast(`得到 ${r.tp} 戰法點`); } });
+    else if (A === 'tup') call('tacUp', { t: tcur }, r => { SFX.gong(); burst(); ZL.toast(`「${R.TAC[r.id].n}」升到 Lv${r.lv}`); });
+    else if (A === 'reset') call('tacReset', { t: tcur }, r => { SFX.tap(); ZL.toast(`重置完成，退回 ${r.back} 戰法點`); });
   });
-  $('#gfilter').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    filter = b.dataset.f; ZL.SFX.tap();
-    $('#gfilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); list();
-  };
-  $('#glist').onclick = e => {
-    const c = e.target.closest('.card'); if (!c) return;
-    cur = c.dataset.id; ZL.SFX.tap();
-    $('#glist').querySelectorAll('.card').forEach(x => x.classList.toggle('sel', x === c)); detail();
-  };
-  ZL.Gen = { show(on) { if (on) { list(); detail(); } }, refresh() { list(); detail(); } };
+  let sig = '';
+  const signature = () => { const v = V(); return JSON.stringify([mode, filter, tf, cur, tab, tcur, v.gens, v.tac, v.tp, v.squads.map(s => s.g.join() + s.st), (v.bag || {}).bookS, (v.bag || {}).bookL]); };
+  const all = () => { if (!V()) return; bar(); list(); detail(); sig = signature(); };
+  ZL.Gen = { show(on) { if (on) all(); else edit = null; }, refresh() { if (signature() !== sig) all(); }, open(id, t) { cur = id; mode = 'gen'; tab = t || tab; edit = null; if (ZL.page === 'gen') all(); else ZL.go('gen'); }, openTac(t) { tcur = t; mode = 'tac'; if (ZL.page === 'gen') all(); else ZL.go('gen'); } };
+  ZL.onResize(() => { if (ZL.page === 'gen' && V()) detail(); });
 })();

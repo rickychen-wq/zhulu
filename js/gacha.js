@@ -1,15 +1,22 @@
 /* 招募：機率、保底、開獎演出 */
 (function () {
   const { $, A, FX, SFX } = ZL;
-  const P = ZL.PLAYER, G = ZL.GENERALS;
+  const P = ZL.PLAYER, G = ZL.GENERALS.map(g => Object.assign({}, g, { star: window.ZLR.GEN[g.id].s }));
+  const spark = (x, y, ...a) => FX.spark(...ZL.sc(x, y), ...a), rise = (x, y, ...a) => FX.rise(...ZL.sc(x, y), ...a);
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   const pool = s => G.filter(g => g.star === s);
   let busy = false, bn = window.ZLR.BANNERS[0];
   try { bn = window.ZLR.BANNERS.find(b => b.id === localStorage.getItem('zl-pool')) || bn; } catch (e) {}
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function ui() {
-    $('#tokN').textContent = P.tokens; $('#pityN').textContent = 50 - P.pity;
-    $('#pityBar').style.width = (P.pity / 50 * 100) + '%';
+    const R = window.ZLR, v = ZL.view; if (!v) return; const names = bn.feat.map(id => R.GEN[id].n), left = R.PITY - v.pity;
+    ZL.setHTML($('#recbox'), `<div class="pools">${R.BANNERS.map(b => `<button data-b="${b.id}" class="${b.id === bn.id ? 'on' : ''}">${b.name}</button>`).join('')}</div>
+      <p class="sub">五星出現時，${names.join('、')}各佔 25%。重複的武將會變成將魂，可以突破，或傳承學戰法。</p>
+      <div class="odds"><div><span style="color:var(--s5)">★★★★★</span><b>2%</b></div><div><span style="color:var(--s4)">★★★★</span><b>10%</b></div><div><span style="color:var(--s3)">★★★</span><b>88%</b></div></div>
+      <div class="pity">再 <b class="au">${left}</b> 抽必出五星<div class="pg"><i style="width:${v.pity / R.PITY * 100}%"></i></div></div>
+      <div class="have"><span>持有招募令</span><b><img class="rimg" src="assets/item/token.webp" alt=""> ${v.tokens}</b></div>
+      <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small>招募令 ×1</small></button><button class="btn gold" data-n="10">招募 10 次<small>招募令 ×10</small></button></div>
+      <p class="note">${v.first10 ? '第一次十連必出五星' : '十連必出四星以上'}</p>`);
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const tap = () => new Promise(r => { const g = $('#gacha'); const h = () => { g.removeEventListener('click', h); SFX.tap(); r(); }; setTimeout(() => g.addEventListener('click', h), 350); });
@@ -25,9 +32,9 @@
     try { out = await ZL.Net.call('recruit', { n, b: bn.id }); }
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
-    P.tokens = out.tokens; P.pity = out.pity; ui();
+    ZL.apply(); ui(); ZL.renderRes();
     const top = Math.max(...res.map(g => g.star));
-    const gc = $('#gacha'); gc.style.display = 'block'; $('#nav').style.opacity = 0; $('#top').style.opacity = 0;
+    const gc = $('#gacha'); gc.style.display = 'block'; 
     const bk = gc.querySelector('.bk'), seal = gc.querySelector('.seal'), beam = gc.querySelector('.beam'), tn = gc.querySelector('.tapnext');
     tn.style.display = 'none';
     A(bk, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
@@ -40,7 +47,7 @@
     for (const s of tease) {
       seal.style.setProperty('--bc', `rgb(${RC[s]})`);
       A(seal, [{ transform: 'rotate(0)' }, { transform: 'rotate(-6deg) scale(1.04)' }, { transform: 'rotate(6deg) scale(1.06)' }, { transform: 'rotate(0) scale(1)' }], { duration: 380, easing: 'ease-in-out' });
-      SFX.chime(s - 1); FX.spark(640, 360, 26 + s * 10, RC[s], [3, 10]); FX.shake = s * 3;
+      SFX.chime(s - 1); spark(640, 360, 26 + s * 10, RC[s], [3, 10]); FX.shake = s * 3;
       await wait(s === 5 ? 700 : 520);
     }
     // 光柱爆開
@@ -48,17 +55,17 @@
     A(beam, [{ opacity: 0, transform: 'scaleX(.2)' }, { opacity: 1, transform: 'scaleX(1)' }, { opacity: 0, transform: 'scaleX(2.2)' }], { duration: 900 });
     A(seal, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 320 });
     top === 5 ? SFX.boom() : SFX.whoosh(0.5); FX.shake = top === 5 ? 26 : 12;
-    FX.spark(640, 360, top === 5 ? 160 : 70, RC[top], [6, 22], [0.6, 1.4]); FX.rise(640, 500, top === 5 ? 80 : 30, RC[top]);
+    spark(640, 360, top === 5 ? 160 : 70, RC[top], [6, 22], [0.6, 1.4]); rise(640, 500, top === 5 ? 80 : 30, RC[top]);
     await wait(450);
     // 五星與四星逐一揭曉
     const big = n === 1 ? res : res.filter(g => g.star === 5);
     for (const g of big) { await reveal(g); }
     if (n > 1) await grid(res);
-    ZL.apply(); ZL.Gen.refresh && ZL.Gen.refresh(); ZL.renderRes();
+    ZL.apply(); ZL.renderRes();
     A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await wait(300);
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
     gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
-    $('#nav').style.opacity = ''; $('#top').style.opacity = ''; busy = false;
+    busy = false; ui();
   }
 
   async function reveal(g) {
@@ -70,13 +77,13 @@
     nv.querySelector('b').textContent = g.name;
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
-    nv.querySelector('small').textContent = g.dup ? '已擁有，轉為將魂 ×1（之後用來升星）' : '新武將加入麾下！';
+    nv.querySelector('small').textContent = g.dup ? '已擁有，變成 1 個將魂' : `新武將！自帶戰法「${window.ZLR.TAC['g_' + g.id].n}」`;
     A(gl, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 });
     A(im, [{ opacity: 0, transform: 'translateX(-160px) scale(1.08)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 700 });
     SFX.whoosh(0.5);
     await wait(380);
     A(nv, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-    if (g.star === 5) { SFX.gong(); FX.shake = 14; FX.spark(900, 260, 90, RC[5], [5, 18], [0.6, 1.4]); }
+    if (g.star === 5) { SFX.gong(); FX.shake = 14; spark(900, 260, 90, RC[5], [5, 18], [0.6, 1.4]); }
     await wait(300);
     const em = nv.querySelector('em');
     for (let i = 0; i < g.star; i++) { em.textContent = '★'.repeat(i + 1); SFX.chime(1); await wait(120); }
@@ -89,7 +96,7 @@
 
   async function grid(res) {
     const gc = $('#gacha'), gr = gc.querySelector('.grid10');
-    gr.innerHTML = res.map(g => `<div class="fl s${g.star}"><div class="in"><div class="bk2"></div>${ZL.cardHTML(Object.assign({}, g, { own: true, lv: g.dup ? g.lv : 1 }))}</div></div>`).join('');
+    gr.innerHTML = res.map(g => `<div class="fl s${g.star}"><div class="in"><div class="bk2"></div>${ZL.cardHTML(g.id, { lv: ZL.view.gens[g.id] ? window.ZLR.genLv(ZL.view.gens[g.id].exp) : 1, tag: '' })}</div></div>`).join('');
     gr.style.display = 'grid';
     const cards = [...gr.children];
     // 卡背依序落下，稀有的卡背會先發光
@@ -100,10 +107,10 @@
     SFX.chime(3);
     await wait(500);
     for (let i = 0; i < cards.length; i++) {
-      const g = res[i], col = i % 5, row = Math.floor(i / 5), x = 640 + (col - 2) * 166, y = 360 + (row - 0.5) * 216;
+      const g = res[i], col = i % 5, row = Math.floor(i / 5), x = 640 + (col - 2) * 206, y = 360 + (row - 0.5) * 276;
       cards[i].classList.add('open');
-      if (g.star === 5) { SFX.boom(); setTimeout(() => SFX.gong(), 120); FX.shake = 14; FX.spark(x, y, 90, RC[5], [4, 16], [0.6, 1.3]); FX.rise(x, y + 60, 30, RC[5]); }
-      else if (g.star === 4) { SFX.chime(3); FX.spark(x, y, 40, RC[4], [3, 12]); }
+      if (g.star === 5) { SFX.boom(); setTimeout(() => SFX.gong(), 120); FX.shake = 14; spark(x, y, 90, RC[5], [4, 16], [0.6, 1.3]); rise(x, y + 60, 30, RC[5]); }
+      else if (g.star === 4) { SFX.chime(3); spark(x, y, 40, RC[4], [3, 12]); }
       else SFX.tap();
       await wait(g.star === 5 ? 520 : g.star === 4 ? 260 : 150);
     }
@@ -112,34 +119,19 @@
     gc.querySelector('.tapnext').style.display = 'none';
   }
 
-  $('#pull1').onclick = () => pull(1);
-  $('#pull10').onclick = () => pull(10);
-  /* 刀戟交擊點：依背景圖 cover 縮放算出在舞台上的位置 */
+  $('#recbox').addEventListener('click', e => {
+    const n = e.target.closest('[data-n]'), b = e.target.closest('[data-b]'); if (n) { pull(+n.dataset.n); return; }
+    if (!b || busy) return; bn = window.ZLR.BANNERS.find(x => x.id === b.dataset.b); try { localStorage.setItem('zl-pool', bn.id); } catch (er) {}
+    SFX.whoosh(0.4); setPool(); ui(); FX.spark(clash[0], clash[1], 60, '255,214,140', [3, 14]); $('#pg-rec .bg').animate([{ opacity: 0.2, filter: 'brightness(2)' }, { opacity: 1 }], { duration: 500 });
+  });
+  /* 刀戟交擊點：依背景圖 cover 縮放算出位置 */
   let clash = [300, 200], sparkT = 0;
-  function place() {
-    const v = ZL.V, sc = Math.max(v.VW / 1536, v.VH / 1024);
-    clash = [-v.OX + bn.clash[0] * 1536 * sc, -v.OY + bn.clash[1] * 1024 * sc];
-    Object.assign($('#rays').style, { left: clash[0] + 'px', top: clash[1] + 'px' });
-  }
+  function place() { const v = ZL.V, sc = Math.max(v.VW / 1536, v.VH / 1024); clash = [bn.clash[0] * 1536 * sc, bn.clash[1] * 1024 * sc]; Object.assign($('#rays').style, { left: clash[0] + 'px', top: clash[1] + 'px' }); }
   ZL.onResize(place);
-  function setPool() {
-    const G = window.ZLR.GEN, names = bn.feat.map(id => G[id].n);
-    document.querySelectorAll('#recbox .pools button').forEach(b => b.classList.toggle('on', b.dataset.b === bn.id));
-    $('#pg-rec .bg').style.backgroundImage = `url(assets/${bn.img}.webp)`;
-    $('#banner .ttl').textContent = bn.name;
-    $('#banner .sub2').textContent = '限時名將 · ' + names.join(' ');
-    $('#recSub').textContent = `本期提升：${names.join('、')}（五星出現時各佔 25%）`;
-    place();
-  }
-  $('#recbox .pools').onclick = e => {
-    const b = e.target.closest('button'); if (!b || busy) return;
-    bn = window.ZLR.BANNERS.find(x => x.id === b.dataset.b); try { localStorage.setItem('zl-pool', bn.id); } catch (er) {}
-    SFX.whoosh(0.4); setPool(); FX.spark(clash[0], clash[1], 60, '255,214,140', [3, 14]);
-    const bg = $('#pg-rec .bg'); bg.animate([{ opacity: 0.2, filter: 'brightness(2)' }, { opacity: 1 }], { duration: 500 });
-  };
+  function setPool() { $('#pg-rec .bg').style.backgroundImage = `url(assets/${bn.img}.webp)`; $('#banner .ttl').textContent = bn.name; $('#banner .sub2').textContent = '限時名將 ' + bn.feat.map(id => window.ZLR.GEN[id].n).join(' '); place(); }
   setPool();
-  ZL.Rec = { ui, show(on) {
-    FX.ambient = on ? 0.3 : 0; clearInterval(sparkT);
-    if (on) { place(); sparkT = setInterval(() => { if (!busy) { FX.spark(clash[0], clash[1], 22, '255,214,140', [2, 9], [0.4, 0.9]); if (Math.random() < 0.4) FX.spark(clash[0], clash[1], 10, '255,255,230', [4, 12], [0.2, 0.5]); } }, 1400); }
+  ZL.Rec = { ui, refresh: () => { if (!busy) ui(); }, show(on) {
+    FX.ambient = on ? 0.2 : 0; clearInterval(sparkT); if (!on) return; place(); ui();
+    sparkT = setInterval(() => { if (!busy && !document.hidden) FX.spark(clash[0], clash[1], 20, '255,214,140', [2, 9], [0.4, 0.9]); }, 1600);
   } };
 })();

@@ -89,8 +89,8 @@ function check(meta, p, uid) {
   if (((meta || {}).season || {}).ending) fail('賽季結算中，請稍候一分鐘再試');
   if (p && p.ban) fail('這個帳號已被管理員停權');
 }
-async function run(uid, op, args) {
-  const need = NEED[op], cached = need.meta ? null : await metaNow();
+async function run(uid, op, args, list) {
+  const need = list ? {} : NEED[op], cached = need.meta ? null : await metaNow();
   if (cached) check(cached, null, uid);
   return db.runTransaction(async tx => {
     const now = Date.now();
@@ -103,8 +103,12 @@ async function run(uid, op, args) {
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
     const CH = need.chat && p ? db.doc('chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, rnd: rnd(), reports: [] };
-    const out = R.ops[op](ctx, args), res = { out };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, rnd: rnd(), reports: [] }, res = { now };
+    if (list) {
+      // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
+      res.outs = [];
+      for (let i = 0; i < list.length; i++) { const keep = JSON.stringify(ctx.p); try { res.outs.push(R.ops[list[i].op](ctx, list[i].a || {})); } catch (e) { ctx.p = JSON.parse(keep); if (!e.user) logger.error(list[i].op, e); res.err = { i, msg: e.user ? e.message : '伺服器忙碌，請再試一次' }; break; } }
+    } else res.out = R.ops[op](ctx, args);
     if (ctx.p) { tx.set(P(uid), bump(ctx.p)); res.p = ctx.p; }
     if (map && JSON.stringify(map.t) !== t0) { tx.set(MAP, bump(map)); res.mapRev = map.rev; }
     if (live) { tx.set(LIVE, bump(live)); res.live = live; }
@@ -324,11 +328,13 @@ exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB' }, as
 /** 玩家的唯一入口：{ op, a } → { out, p, live, mapRev } */
 exports.act = onCall({ cors: true }, async req => {
   const { op, a } = req.data || {};
-  if (op === 'ping') return { ok: 1 };           // 保溫用，不碰資料庫
+  if (op === 'ping') return { ok: 1, now: Date.now() };           // 保溫、校正時鐘用，不碰資料庫
   if (!req.auth) throw new HttpsError('unauthenticated', '請先登入');
   try {
     if (op === 'sync') return await syncMine(req.auth.uid);
-    if (!Object.prototype.hasOwnProperty.call(NEED, op)) fail('沒有這個操作');
+    const has = x => Object.prototype.hasOwnProperty.call(NEED, x);
+    if (op === 'batch') { const list = ((a || {}).list || []).slice(0, 20); if (!list.length || !list.every(x => x && has(x.op) && !Object.keys(NEED[x.op]).length)) fail('沒有這個操作'); return await run(req.auth.uid, op, {}, list); }
+    if (!has(op)) fail('沒有這個操作');
     return await run(req.auth.uid, op, a || {});
   } catch (e) {
     if (e.user) throw new HttpsError('failed-precondition', e.message);

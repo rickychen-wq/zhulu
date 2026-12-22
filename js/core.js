@@ -1,77 +1,88 @@
-/* 共用：縮放、特效粒子、音效、提示 */
+/* 共用：舞台大小、特效粒子、音效、提示、圖示 */
 (function () {
   const $ = s => document.querySelector(s);
   const R = (a, b) => a + Math.random() * (b - a);
   ZL.$ = $; ZL.R = R;
 
-  /* ---------- 縮放：遊戲內容固定 1280×720，背景延伸到整個螢幕 ---------- */
-  const stage = $('#stage'), V = ZL.V = { s: 1, OX: 0, OY: 0, VW: 1280, VH: 720 };
-  const hooks = [];
+  /* 玩家設定（存在這支手機） */
+  const SET = ZL.SET = Object.assign({ sound: true, fx: 'high', bspeed: 1.6, autoplay: false, font: 'm' }, (() => { try { return JSON.parse(localStorage.getItem('zl-set') || '{}'); } catch (e) { return {}; } })());
+  ZL.saveSet = () => { try { localStorage.setItem('zl-set', JSON.stringify(SET)); } catch (e) {} if (ZL.SFX) ZL.SFX.muted = !SET.sound; };
+
+  /* ---------- 舞台：填滿整個螢幕 ----------
+   * 手機上虛擬高度 440（16 號字實際約 14px，看得清楚），大螢幕最多 600。
+   * 戰鬥、抽卡這種「電影場景」另外有一個 1280×720 的 .scene，置中縮放、背景延伸到全螢幕。 */
+  const stage = $('#stage'), V = ZL.V = { s: 1, VW: 952, VH: 440, sl: 0, sr: 0, st: 0, sb: 0, sk: 0.6, sx: 0, sy: 0 };
+  const hooks = [], probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(probe);
   ZL.onResize = f => { hooks.push(f); f(V); };
-  let rotDismissed = false;
-  function fit() {
-    const s = Math.min(innerWidth / 1280, innerHeight / 720);
-    V.s = s; V.VW = innerWidth / s; V.VH = innerHeight / s;
-    V.OX = Math.max(0, (V.VW - 1280) / 2); V.OY = Math.max(0, (V.VH - 720) / 2);
-    stage.style.transform = `translate(-50%,-50%) scale(${s})`;
-    stage.style.setProperty('--ox', V.OX + 'px'); stage.style.setProperty('--oy', V.OY + 'px');
-    V.k = Math.min(1.5, s * (devicePixelRatio || 1));
-    $('#rotate').classList.toggle('on', innerHeight > innerWidth && !rotDismissed);
+  let rotDismissed = false, lastSig = '';
+  function fit(force) {
+    const a = document.activeElement; if (!force && a && /INPUT|TEXTAREA/.test(a.tagName)) return;   // 鍵盤彈出時不要重排
+    const iw = innerWidth, ih = innerHeight; if (!iw || !ih) return;
+    const cs = getComputedStyle(probe), pad = ['Left', 'Right', 'Top', 'Bottom'].map(k => parseFloat(cs['padding' + k]) || 0);
+    const sig = [iw, ih, pad, SET.font, devicePixelRatio].join(); if (!force && sig === lastSig) return; lastSig = sig;
+    const vh = Math.max(440, Math.min(600, ih * 0.72)) * ({ s: 1.08, m: 1, l: 0.92 }[SET.font] || 1);
+    let s = ih / vh; if (iw / s < 860) s = iw / 860;
+    V.s = s; V.VW = iw / s; V.VH = ih / s; [V.sl, V.sr, V.st, V.sb] = pad.map(x => x / s);
+    V.sk = Math.min(V.VW / 1280, V.VH / 720); V.sx = (V.VW - 1280 * V.sk) / 2; V.sy = (V.VH - 720 * V.sk) / 2;
+    V.k = Math.min(2, Math.max(1, s * (devicePixelRatio || 1)));
+    Object.assign(stage.style, { width: V.VW + 'px', height: V.VH + 'px', transform: `scale(${s})` });
+    const P = { sl: V.sl, sr: V.sr, st: V.st, sb: Math.min(V.sb, 16), sx: V.sx, sy: V.sy, ox: V.sx / V.sk, oy: V.sy / V.sk };
+    for (const k in P) stage.style.setProperty('--' + k, P[k].toFixed(2) + 'px'); stage.style.setProperty('--sk', V.sk);
+    stage.classList.toggle('tall', V.VH > 520); stage.classList.toggle('wide', V.VW > 1080);
+    const rt = $('#rotate'); if (rt) rt.classList.toggle('on', ih > iw && !rotDismissed);
     hooks.forEach(f => f(V));
   }
-  addEventListener('resize', fit);
-  $('#rotGo').onclick = () => { rotDismissed = true; fit(); };
-  ZL.fit = fit;
+  // iPhone 轉向之後要等一下尺寸才會對，所以多量幾次
+  const refit = () => { fit(); [60, 160, 350, 700, 1200].forEach(t => setTimeout(fit, t)); };
+  addEventListener('resize', refit); addEventListener('orientationchange', refit); addEventListener('pageshow', refit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+  document.addEventListener('focusout', () => setTimeout(refit, 80));
+  if ($('#rotGo')) $('#rotGo').onclick = () => { rotDismissed = true; fit(true); };
+  ZL.fit = () => fit(true);
+  /** 場景座標（1280×720）→ 舞台座標 */
+  ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
+  /** 元素中心在舞台上的位置 */
+  ZL.stagePos = el => { const r = el.getBoundingClientRect(); return [(r.left + r.width / 2) / V.s, (r.top + r.height / 2) / V.s]; };
+  ZL.mid = () => [V.VW / 2, V.VH / 2];
 
-  /* ---------- 特效畫布 ---------- */
+  /* ---------- 特效畫布：沒有粒子就完全停下來，不耗電 ---------- */
   const cv = $('#fx'), cx = cv.getContext('2d');
-  hooks.push(v => {
-    Object.assign(cv.style, { left: -v.OX + 'px', top: -v.OY + 'px', width: v.VW + 'px', height: v.VH + 'px' });
-    cv.width = Math.round(v.VW * v.k); cv.height = Math.round(v.VH * v.k);
-    cx.setTransform(v.k, 0, 0, v.k, v.k * v.OX, v.k * v.OY);
-  });
+  hooks.push(v => { cv.style.width = v.VW + 'px'; cv.style.height = v.VH + 'px'; const k = Math.min(1.5, v.k); cv.width = Math.round(v.VW * k); cv.height = Math.round(v.VH * k); cx.setTransform(k, 0, 0, k, 0, 0); });
   const parts = [];
-  /* 玩家設定（存在這支手機） */
-  const SET = ZL.SET = Object.assign({ sound: true, fx: 'high', bspeed: 1.6, autoplay: false }, (() => { try { return JSON.parse(localStorage.getItem('zl-set') || '{}'); } catch (e) { return {}; } })());
-  ZL.saveSet = () => { try { localStorage.setItem('zl-set', JSON.stringify(SET)); } catch (e) {} if (ZL.SFX) ZL.SFX.muted = !SET.sound; };
-  const FX = ZL.FX = { ambient: 0, shake: 0 };
+  const FX = ZL.FX = {}; let amb = 0, shake = 0, on = false, last = 0;
+  const wake = () => { if (!on && !document.hidden) { on = true; last = performance.now(); requestAnimationFrame(frame); } };
+  Object.defineProperty(FX, 'ambient', { get: () => amb, set: v => { amb = v; if (v) wake(); } });
+  Object.defineProperty(FX, 'shake', { get: () => shake, set: v => { shake = v; if (v) wake(); } });
   const q = () => SET.fx === 'low' ? 0.35 : 1;
   FX.spark = (x, y, n, col, sp = [3, 12], life = [0.4, 1], g = 0.12) => {
     n = Math.round(n * q());
-    for (let i = 0; i < n; i++) {
-      const a = R(0, Math.PI * 2), s = R(sp[0], sp[1]);
-      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: R(life[0], life[1]), r: R(1, 2.6), col, g, drag: 0.93, k: 's' });
-    }
+    for (let i = 0; i < n; i++) { const a = R(0, Math.PI * 2), s = R(sp[0], sp[1]) * 0.8; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: R(life[0], life[1]), r: R(0.9, 2.2), col, g, drag: 0.93, k: 's' }); }
+    wake();
   };
-  FX.ember = (x, y, col) => parts.push({ x, y, vx: R(-0.3, 0.3), vy: R(-1.3, -0.4), t: 0, life: R(2.5, 6), r: R(1, 2.6), col: col || (Math.random() < 0.8 ? '255,186,104' : '150,240,200'), g: -0.004, drag: 0.996, k: 'e' });
-  FX.rise = (x, y, n, col) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) parts.push({ x: x + R(-120, 120), y: y + R(-20, 60), vx: R(-0.4, 0.4), vy: R(-6, -2), t: 0, life: R(0.8, 1.8), r: R(1.2, 3), col, g: -0.02, drag: 0.985, k: 'e' }); };
+  FX.ember = (x, y, col) => { parts.push({ x, y, vx: R(-0.3, 0.3), vy: R(-1.1, -0.35), t: 0, life: R(2.5, 6), r: R(0.8, 2.1), col: col || (Math.random() < 0.8 ? '255,186,104' : '150,240,200'), g: -0.004, drag: 0.996, k: 'e' }); wake(); };
+  FX.rise = (x, y, n, col, w = 90) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) parts.push({ x: x + R(-w, w), y: y + R(-14, 44), vx: R(-0.4, 0.4), vy: R(-5, -1.6), t: 0, life: R(0.8, 1.8), r: R(1, 2.5), col, g: -0.02, drag: 0.985, k: 'e' }); wake(); };
+  /** 從四周往中心收束（蓄力） */
+  FX.gather = (x, y, n, col, rad = 150) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) { const a = R(0, 7), d = R(rad * 0.5, rad), l = R(0.35, 0.7); parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d / (l * 60), vy: -Math.sin(a) * d / (l * 60), t: 0, life: l, r: R(1, 2.4), col, g: 0, drag: 1, k: 's', inv: 1 }); } wake(); };
   FX.clear = () => { parts.length = 0; };
-  let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000), f = dt * 60; last = now;
-    cx.clearRect(-V.OX - 2, -V.OY - 2, V.VW + 4, V.VH + 4);
-    if (FX.ambient && Math.random() < FX.ambient * q() * V.VW / 1280) FX.ember(R(-V.OX, 1280 + V.OX), R(620, 740 + V.OY));
+    cx.clearRect(0, 0, V.VW + 2, V.VH + 2);
+    if (amb && Math.random() < amb * q()) FX.ember(R(0, V.VW), R(V.VH * 0.86, V.VH + 12));
     cx.globalCompositeOperation = 'lighter';
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.t += dt;
-      const a = 1 - p.t / p.life; if (a <= 0) { parts.splice(i, 1); continue; }
-      const px = p.x, py = p.y;
+      let a = 1 - p.t / p.life; if (a <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } if (p.inv) a = 1 - a;
       p.vx *= Math.pow(p.drag, f); p.vy = p.vy * Math.pow(p.drag, f) + p.g * f; p.x += p.vx * f; p.y += p.vy * f;
-      if (p.k === 's') {
-        cx.strokeStyle = `rgba(${p.col},${a})`; cx.lineWidth = p.r; cx.lineCap = 'round';
-        cx.beginPath(); cx.moveTo(px - p.vx * 1.5, py - p.vy * 1.5); cx.lineTo(p.x, p.y); cx.stroke();
-      } else {
-        const fl = a * (0.6 + 0.4 * Math.sin(p.t * 6 + p.x));
-        cx.fillStyle = `rgba(${p.col},${0.15 * fl})`; cx.beginPath(); cx.arc(p.x, p.y, p.r * 4, 0, 7); cx.fill();
-        cx.fillStyle = `rgba(${p.col},${0.9 * fl})`; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill();
-      }
+      if (p.k === 's') { cx.strokeStyle = `rgba(${p.col},${a})`; cx.lineWidth = p.r; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x - p.vx * 2.4, p.y - p.vy * 2.4); cx.lineTo(p.x, p.y); cx.stroke(); }
+      else { const fl = a * (0.6 + 0.4 * Math.sin(p.t * 6 + p.x)); cx.fillStyle = `rgba(${p.col},${0.15 * fl})`; cx.beginPath(); cx.arc(p.x, p.y, p.r * 4, 0, 7); cx.fill(); cx.fillStyle = `rgba(${p.col},${0.9 * fl})`; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
     }
     cx.globalCompositeOperation = 'source-over';
-    if (FX.shake > 0.3) { stage.style.translate = `${R(-FX.shake, FX.shake) * V.s}px ${R(-FX.shake, FX.shake) * V.s}px`; FX.shake *= Math.pow(0.86, f); }
-    else if (FX.shake) { FX.shake = 0; stage.style.translate = ''; }
-    requestAnimationFrame(frame);
+    if (shake > 0.3) { stage.style.translate = `${R(-shake, shake) * 0.7}px ${R(-shake, shake) * 0.7}px`; shake *= Math.pow(0.86, f); } else if (shake) { shake = 0; stage.style.translate = ''; }
+    if (parts.length || amb || shake) requestAnimationFrame(frame); else on = false;
   }
-  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { parts.length = 0; } else if (amb) { on = false; wake(); } });
 
   /* ---------- 音效（即時合成） ---------- */
   let ac = null, nb = null; const SFX = ZL.SFX = { muted: !SET.sound };
@@ -80,22 +91,48 @@
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
     return ac && !SFX.muted;
   }
-  SFX.unlock = audio;
   const env = (g, t, a, p, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
-  const noise = (t, d, ty, f0, f1, p) => { const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = ty; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ac.createGain(); env(g, t, 0.01, p, d); n.connect(f).connect(g).connect(ac.destination); n.start(t); n.stop(t + d + 0.1); };
+  const noise = (t, d, ty, f0, f1, p, qv) => { const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = ty; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); if (qv) f.Q.value = qv; const g = ac.createGain(); env(g, t, 0.01, p, d); n.connect(f).connect(g).connect(ac.destination); n.start(t, Math.random()); n.stop(t + d + 0.1); };
   const tone = (t, ty, f0, f1, d, p) => { const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ac.createGain(); env(g, t, 0.005, p, d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.1); };
-  SFX.tap = () => { if (!audio()) return; const t = ac.currentTime; tone(t, 'sine', 900, 600, 0.08, 0.08); };
-  SFX.whoosh = (d = 0.45) => { if (!audio()) return; noise(ac.currentTime, d, 'bandpass', 300, 3200, 0.45); };
-  SFX.boom = () => { if (!audio()) return; const t = ac.currentTime; tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); };
-  SFX.drum = () => { if (!audio()) return; const t = ac.currentTime; tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); };
-  SFX.chime = (n = 3) => { if (!audio()) return; const t = ac.currentTime; [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)); };
-  SFX.clang = () => { if (!audio()) return; const t = ac.currentTime; noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); };
-  SFX.gong = () => { if (!audio()) return; const t = ac.currentTime; [196, 294, 392, 523].forEach((f, i) => tone(t, 'sine', f, f * 0.99, 2.6 - i * 0.4, 0.22 / (i + 1))); tone(t, 'sine', 98, 96, 2.4, 0.35); };
+  const S = (n, f) => { SFX[n] = (...a) => { if (audio()) f(ac.currentTime, ...a); }; };
+  SFX.unlock = audio;
+  S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
+  S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));
+  S('boom', t => { tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); });
+  S('drum', t => { tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); });
+  S('chime', (t, n = 3) => [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)));
+  S('clang', t => { noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); });
+  S('gong', t => { [196, 294, 392, 523].forEach((f, i) => tone(t, 'sine', f, f * 0.99, 2.6 - i * 0.4, 0.22 / (i + 1))); tone(t, 'sine', 98, 96, 2.4, 0.35); });
+  S('fire', t => { noise(t, 0.7, 'bandpass', 500, 1400, 0.4, 0.7); noise(t + 0.05, 0.5, 'highpass', 2600, 5200, 0.1); });
+  S('thunder', t => { noise(t, 0.06, 'highpass', 5000, 3000, 0.6); noise(t + 0.04, 0.9, 'lowpass', 1400, 90, 0.7); tone(t + 0.02, 'sawtooth', 220, 40, 0.3, 0.14); });
+  S('water', t => { noise(t, 0.9, 'lowpass', 300, 1600, 0.5); noise(t + 0.15, 0.6, 'bandpass', 900, 500, 0.2); });
+  S('arrow', t => { noise(t, 0.16, 'bandpass', 2200, 5200, 0.22, 2); });
+  S('heal', t => [660, 880, 1100].forEach((f, i) => tone(t + i * 0.07, 'sine', f, f * 1.02, 0.6, 0.08)));
+  S('ctl', t => { tone(t, 'sawtooth', 420, 90, 0.35, 0.09); tone(t, 'sine', 210, 70, 0.4, 0.2); });
+  S('bad', t => { tone(t, 'triangle', 330, 180, 0.35, 0.14); tone(t + 0.12, 'triangle', 247, 130, 0.5, 0.14); });
   addEventListener('pointerdown', audio, { once: true });
 
-  /* ---------- 提示 ---------- */
+  /* ---------- 提示與動畫 ---------- */
   let tt = 0;
-  ZL.toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2000); };
+  ZL.toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), Math.max(1900, msg.length * 110)); };
   ZL.A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o));
   ZL.fmt = n => Math.round(n).toLocaleString('en-US');
+  ZL.short = n => { n = Math.round(n); const a = Math.abs(n); return a >= 1e5 ? (n / 1e4).toFixed(a >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : ZL.fmt(n); };
+  ZL.fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  ZL.esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  ZL.NUM = '一二三四五';
+
+  /* ---------- 圖示 ---------- */
+  const svg = (d, o) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${o || 1.8}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  ZL.SVG = {
+    cav: svg('<path d="M5 20c0-6 2-8 5-10l-1-4 5 2c4 1 6 4 6 7l-4 1-2-2c-2 2-2 4-2 6"/><path d="M12 10h.01"/>'), inf: svg('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 7v10M8.5 11h7"/>'), arc: svg('<path d="M6 4c9 1 13 6 13 14"/><path d="M6 4l13 14M4 20L15 9M15 9h-4M15 9v4"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'), rain: svg('<path d="M7 14a4 4 0 0 1 .6-8A5 5 0 0 1 17 7.5a3.3 3.3 0 0 1 0 6.5z"/><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3"/>'),
+    fog: svg('<path d="M4 8h12M7 12h13M4 16h11M18 16h2M19 8h1"/>'), east: svg('<path d="M3 9h11a2.5 2.5 0 1 0-2.4-3.2M3 13h15a2.7 2.7 0 1 1-2.6 3.5M3 17h7a2 2 0 1 1-1.9 2.6"/>'), snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2"/>'),
+    moon: svg('<path d="M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lock: svg('<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'), eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'), swords: svg('<path d="M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3"/>'), sand: svg('<path d="M4 6h16v12H4z"/><path d="M4 12c3-3 5 2 8-1s5 1 8-1M9 6v3M15 15v3"/>')
+  };
+  /** 戰法圓章：一個字，顏色代表類型，外圈代表品階 */
+  ZL.tacI = (id, o) => { const t = window.ZLR.TAC[id]; o = o || {}; return t ? `<i class="ti t-${t.t} q-${t.q}${o.c ? ' ' + o.c : ''}" ${o.a || ''}><b>${t.ic}</b>${o.lv ? `<em>${o.lv}</em>` : ''}</i>` : `<i class="ti none ${o.c || ''}" ${o.a || ''}><b>${o.lock ? '' : '＋'}</b>${o.lock ? `<em class="lk">${o.lock}</em>` : ''}</i>`; };
+  /** 陣形圖：六種站位 */
+  const FP = { fengshi: [[12, 4], [8, 10], [16, 10], [4, 16], [12, 16], [20, 16]], heyi: [[2, 5], [6, 9], [10, 13], [14, 13], [18, 9], [22, 5]], fangyuan: [[7, 5], [17, 5], [3, 11.5], [21, 11.5], [7, 18], [17, 18], [12, 11.5]], yulin: [[12, 4], [8, 9], [16, 9], [4, 14], [12, 14], [20, 14], [8, 19], [16, 19]], yanxing: [[4, 18], [8, 14.5], [12, 11], [16, 7.5], [20, 4]], changshe: [[3, 6], [8, 9], [12, 13], [8, 17], [14, 19], [20, 17]] };
+  ZL.formI = (f, c) => f && FP[f] ? `<svg class="fi ${c || ''}" viewBox="0 0 24 23">${FP[f].map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${(f === 'fangyuan' ? i === 6 : i === 0) ? 2.7 : 1.9}"/>`).join('')}</svg>` : `<svg class="fi none ${c || ''}" viewBox="0 0 24 23"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6"/></svg>`;
 })();
