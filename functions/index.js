@@ -508,12 +508,14 @@ exports.act = onCall({ cors: true }, async req => {
     logger.error(op, e); throw new HttpsError('internal', '伺服器忙碌，請再試一次');
   }
 });
-const ACT_URL = 'https://asia-east1-zhulu-5768a.cloudfunctions.net/act';
-const warm = () => process.env.ZL_TEST ? null : fetch(ACT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"data":{"op":"ping"}}', signal: AbortSignal.timeout(8000) }).then(r => r.text()).catch(e => logger.warn('warm', e.message));
+/* 省用量：每分鐘只醒來看一眼有沒有部隊抵達（讀兩份資料，不到 0.1 秒）。
+ * 諸侯行動、普查、排行這些重的工作看時段：晚上五點到半夜和假日白天每分鐘，平日白天每 5 分鐘，半夜宵禁每 15 分鐘；維護中沒有人玩，最快也是每 5 分鐘。
+ * 不再每分鐘戳 act 保溫：玩家打開遊戲時自己會先叫醒伺服器（net.js 的 post('ping')）。 */
+const paceOf = (now, shut) => { const d = new Date(now + 8 * 3600e3), h = d.getUTCHours(), off = [0, 6].includes(d.getUTCDay()); return process.env.ZL_TEST ? 1 : h < 7 ? 15 : h >= 17 || off ? (shut ? 5 : 1) : shut ? 15 : 5; };
 
 /** 每分鐘：處理所有已抵達的部隊、清掉已回城的行軍、時間到就結算賽季 */
 exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei', region: 'asia-east1', timeoutSeconds: 300, memory: '512MiB', cpu: 0.5, concurrency: 1, maxInstances: 1 }, async () => {      // 每分鐘都要跑，規格減半就省一半
-  await Promise.all([warm(), beat()]);
+  await beat();
 });
 async function beat() {
   const [ls, ms] = await Promise.all([LIVE.get(), META.get()]), live = data(ls) || { m: {} }, meta = data(ms) || {}, now = Date.now();
@@ -529,10 +531,11 @@ async function beat() {
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   const stale = Object.values(live.m).some(m => m.ph === 'back' && m.t2 <= now) || Object.values(live.sg || {}).some(x => x.e <= now) || Object.values(live.ra || {}).some(x => x.t + 5 * 60e3 < now) || Object.values(live.ct || {}).some(x => now - x.t > R.CITY_REST);
   if (stale) await db.runTransaction(async tx => { const s = await tx.get(LIVE), l = data(s) || { m: {} }; R.ops.cleanLive({ now: Date.now(), live: l }); tx.set(LIVE, bump(l)); });
+  const min = Math.floor(now / 60e3);
+  if (min % paceOf(now, !!(meta.gate && meta.gate.on)) && !R.rallies(live, null, now).length) return;      // 還沒輪到：這一分鐘就到這裡
   try { await lords(meta, now, live); } catch (e) { logger.error('lords', e); }
   try { await rankUp(now); } catch (e) { logger.error('rank', e); }
   // 每日戰局換題（剛過 00:00 的第一分鐘），收著的通知每 10 分鐘看一次能不能送了
-  const min = Math.floor(now / 60e3);
   try { const today = R.day(now); if (dayDone !== today) { const seed = await daySeed(today); await db.runTransaction(async tx => { const x = await dayOf(tx, today, seed); if (x.team) { tx.set(DAY, bump(x.doc)); tx.set(DAYX, { day: today, team: x.team }); } }); dayDone = today; } } catch (e) { logger.error('daily', e); }
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { logger.error('held', e); } }
 }
