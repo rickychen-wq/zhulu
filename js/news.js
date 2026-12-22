@@ -1,10 +1,11 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.4';
+  const { $, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.5';
   const own5 = () => Object.keys(R.GEN).filter(id => R.GEN[id].s === 5 && ZL.view.gens[id]);
   const lvl = () => ZL.view.bld.palace || 0;
   /* img：圖（kind：full＝滿版插畫、obj＝去背物件）　t：標題　d：一句話　lock：還沒開放時顯示的條件　go：點了去哪裡 */
   const LIST = [
+    { img: 'assets/splash/caocao.webp', kind: 'full', t: '群英榜與官職', d: '功業、戰力、戰功、試煉四個榜。每國戰功前四名任官，大將軍和軍師可以發布國家號令，帶全國一起打同一座城。', b: '看我第幾名', go: () => ZL.Rank.open() },
     { img: 'assets/ui/news-map.webp', kind: 'full', t: '天下大地圖', d: '2,490 格土地、49 座城。黃河長江只有渡口能過，秦嶺要走關隘，部隊會照著路走。還有村落、古戰場、古寺等你去搶。', b: '看天下', go: () => { ZL.go('map'); setTimeout(() => ZL.Map.lookAt(33, 23, 0.34), 80); } },
     { img: 'assets/ui/news-city.webp', kind: 'full', t: '看得到的主城', d: '十二棟建築都放進城裡了。點一下鏡頭就拉近，晚上會點燈。閒著的武將可以派去當內政官：諸葛亮管農田，產量多七成。', b: '回主城', go: () => ZL.go('city') },
     { img: 'assets/splash/guanyu.webp', kind: 'full', t: '修羅場', d: '每週一座新塔，全服打一樣的敵人，一層比一層強，沒有盡頭。每天只能輸 5 次，看誰爬得最高。試煉第二章以後也變難了。', lock: () => !R.asOpen(ZL.view) && `試煉打過第 ${R.AS.open} 關開放`, b: '去爬塔', go: () => ZL.Trial.asura() },

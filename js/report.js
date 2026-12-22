@@ -24,6 +24,7 @@
   const extra = r => {
     if (r.find && r.kind === 'attack') return r.find === 'v' ? '佔下村落，鄉親送來招募令' : r.find === 'g' ? '在古戰場挖出一件兵器' : '古寺在手，出征士氣 +3';
     if (r.kind === 'raid' || r.kind === 'raided') { const x = resTxt(r.stolen); return !r.win ? '' : x ? `${r.kind === 'raid' ? '搶到' : '損失'} ${x}` : r.kind === 'raid' ? '他的倉庫幾乎是空的，沒搶到什麼' : '倉庫沒有多餘的資源，沒被搶走東西'; }
+    if (r.od && r.win && r.kind === 'attack') return `國家號令：這一場的戰功 ${R.DEC.mr} 倍`;
     if (!r.stolen && !r.chase) return '';
     const ch = r.chase ? (r.kind === 'defend' ? `敵軍被追殺 ${fmt(r.chase)} 兵，` : `被追殺 ${fmt(r.chase)} 兵，`) : '';
     return r.kind === 'defend' ? `伏擊戰果：${ch}搶得 ${resTxt(r.stolen)}` : `中伏損失：${ch}被搶走 ${resTxt(r.stolen)}`;

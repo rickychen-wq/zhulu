@@ -178,6 +178,8 @@
   /** 放大縮小停下來之後，用新的大小重畫一次疊層，字才會清楚 */
   function settle() { clearTimeout(setT); setT = setTimeout(() => { if (L && Math.abs(cam.z / L.z - 1) > 0.01) redo(); }, 130); }
   function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); settle(); kick(); }
+  $('#legend').addEventListener('click', e => { if (e.target.closest('[data-rank]')) { SFX.tap(); popClose(); ZL.Rank.open(); } });
+  $('#zRank').onclick = () => { SFX.tap(); ZL.Rank.open(); };
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
   /* ---------- 左上角：天氣、天下形勢 ---------- */
@@ -189,7 +191,7 @@
     if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `<h4>天氣預報（每 3 小時換一次）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
     if ($('#legend').classList.contains('on')) {
       const s = N.season(), left = Math.max(0, Math.ceil((s.end - now) / 864e5)), top = Object.values(by).sort((a, b2) => b2.n - a.n), tot = Object.values(n).reduce((a, x) => a + x, 0);
-      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div><h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
+      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><button class="btn gold sm" data-rank="1" style="float:right;margin-top:-4px">群英榜</button><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div><h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
     }
   }
   function popClose() { $('#wxbox').classList.remove('on'); $('#legend').classList.remove('on'); }
@@ -257,6 +259,7 @@
       }
       openDlg(t); return;
     }
+    if (b.dataset.a === 'dec') { b.disabled = true; N.call('decree', { to: [t.c, t.r] }).then(r => { SFX.gong(); setTimeout(() => SFX.drum(), 220); setTimeout(() => SFX.drum(), 420); FX.shake = 10; const [x, y] = ZL.mid(); FX.spark(x, y, 110, '255,190,110', [5, 18]); ZL.toast(`國家號令：全軍攻打${r.n}！同國的人都收到通知了`); ZL.apply(); marchList(); select(t, true); }).catch(er => { ZL.toast(er.message); select(t, true); }); return; }
     if (b.dataset.a === 'plot') { SFX.tap(); ZL.Plot.target(t, o && o.h ? `${o.a}的主城` : ' ' + tName(t) + ' '); return; }
     if (!me().bld.spy) { ZL.toast('要先在主城蓋「密探所」，才能偵查其他主公'); return; }
     b.disabled = true; b.textContent = '密探出發…';
@@ -283,7 +286,7 @@
   function oddsOf(v, t, A, foe) {
     if (!foe) return { t: '未知' };
     const n = R.simN(v), word = R.odds(R.power(A, v.starve), R.power(foe.units)); if (!n || !foe.exact) return { t: word };
-    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) - (v.starve ? 15 : 0), 100], starveA: v.starve };
+    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) + (t.city && R.decreeAt(N.live, v.fac, t.k, ZL.now()) ? R.DEC.mor : 0) - (v.starve ? 15 : 0), 100], starveA: v.starve };
     const sk = JSON.stringify([t.k, A.map(u => [u.id, u.troops, Math.round(u.atk + u.int + u.def + u.spd), u.tac]), foe.units.map(u => u.troops), o, n]); if (sk !== simK) { simK = sk; simV = R.simulate(A, foe.units, o, n, 777); } return { t: word, s: simV };
   }
   function renderDlg() {
@@ -335,7 +338,7 @@
       return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.face(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go && m.ra ? `集結 ${tName(t)}　${(R.rallyOf(N.live, m.ra) || { n: 1 }).n} 隊一起到` : go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
     }).join(''));
   }
-  $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; SFX.tap(); if (b2.dataset.ra) { rally(b2.dataset.ra); return; } const k = b2.dataset.k; lookAt(...R.unkey(k)); if (b2.classList.contains('foe')) defend(byKey[k]); };
+  $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; SFX.tap(); if (b2.dataset.ra) { rally(b2.dataset.ra); return; } if (b2.dataset.od) { const c = b2.dataset.od.split(',').map(Number); lookAt(...c, 1.2); select(byKey[key(...c)]); return; } const k = b2.dataset.k; lookAt(...R.unkey(k)); if (b2.classList.contains('foe')) defend(byKey[k]); };
   /** 點集結卡片：還沒加入就開視窗選隊伍，已經加入就看那個地方 */
   function rally(id) { const x = R.rallyOf(N.live, id); if (!x) return; const t = byKey[x.k]; lookAt(...x.to, 1.2); if (me().squads.some((s, i) => i < R.squadSlots(me()) && s.st === 'home' && s.g[0] && s.tr[0] > 0 && R.costOf(s.g) <= R.costMax(me()))) openDlg(t); else { select(t); if (!ZL.Siege.joined(x)) ZL.toast('部隊都在外面，等有隊伍回來再加入'); } }
   /** 有人打過來：是土地就開駐守視窗，是主城就看城裡 */
@@ -344,7 +347,7 @@
   /* ---------- 繪製：需要的時候才畫 ---------- */
   { const go = () => { ready = true; mapChanged('map'); }; over.onload = go; if (over.complete && over.naturalWidth) go(); }
   /** 多久重畫一次（毫秒）；0＝不用畫。只有別人的部隊在走，一秒兩次就夠，手機才不會燙 */
-  const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length ? 500 : 0; };
+  const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length || R.decree(N.live, (me() || {}).fac, w) ? 500 : 0; };
   function kick() { dirty = true; if (!raf && active) { clearTimeout(tmr); tmr = 0; raf = requestAnimationFrame(loop); } }
   function loop(now) {
     raf = 0; if (!active || !ready || document.hidden) return;
@@ -381,16 +384,27 @@
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
       flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
     }
+    const od = R.decree(N.live, (me() || {}).fac, wall); if (od) decreeMark(od, t);
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
     const s2 = dlgT || sel; if (s2 && !s2.no) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
     cx.restore(); mini.draw();
+  }
+  const SWD = new Path2D('M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3'), EMB = {};
+  const emb = f => { if (!EMB[f]) { const i = EMB[f] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/ui/emb-${f}.webp`; } return EMB[f]; };
+  /** 國家號令的目標：直立的大軍旗、往外擴的光圈 */
+  function decreeMark(d, t) {
+    const [px, py] = center(...d.to), f = me().fac, c = ZL.FACTIONS[f], z = Math.min(1.7, Math.max(0.85, 1.1 / cam.z)), w = Math.sin(t * 3.4) * 2.4, im = emb(f);
+    for (const o of [0, 0.5]) { const p = (t / 2.2 + o) % 1; cx.strokeStyle = `rgba(255,120,80,${(1 - p) * 0.9})`; cx.lineWidth = 3.4; cx.beginPath(); cx.ellipse(px, py + 6, 24 + p * 44, 10 + p * 18, 0, 0, 7); cx.stroke(); }
+    cx.save(); cx.translate(px - 20 * z, py - 10); cx.scale(z, z); cx.strokeStyle = '#ffe7a8'; cx.lineWidth = 3; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, 8); cx.lineTo(0, -72); cx.stroke(); cx.beginPath(); cx.moveTo(-2, -69); cx.lineTo(33, -69); cx.stroke();
+    cx.beginPath(); cx.moveTo(2, -67); cx.lineTo(31, -67); cx.quadraticCurveTo(33 + w, -44, 31 + w, -20); cx.lineTo(16.5 + w, -27); cx.lineTo(2 + w * 0.5, -20); cx.closePath(); const g = cx.createLinearGradient(0, -67, 0, -20); g.addColorStop(0, c.color); g.addColorStop(1, '#1a0f0c'); cx.fillStyle = g; cx.fill(); cx.strokeStyle = '#ffdf9a'; cx.lineWidth = 1.6; cx.stroke();
+    if (im.ok) cx.drawImage(im, 4 + w * 0.4, -62, 25, 25); cx.restore();
   }
   /** 集結點：地上的光圈、大旗和倒數 */
   function rallyMark(x, wall, t) {
     const [px, py] = center(...x.to), c = ZL.FACTIONS[x.f], z = Math.min(1.5, Math.max(0.8, 1 / cam.z)), p = (t % 1.4) / 1.4;
     cx.strokeStyle = `rgba(255,214,120,${1 - p})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(px, py + 6, 22 + p * 30, 9 + p * 12, 0, 0, 7); cx.stroke(); cx.strokeStyle = 'rgba(255,214,120,.9)'; cx.beginPath(); cx.ellipse(px, py + 6, 24, 10, 0, 0, 7); cx.stroke();
     cx.save(); cx.translate(px, py - 14); cx.scale(z, z); cx.strokeStyle = '#ffe7a8'; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(0, 6); cx.lineTo(0, -48); cx.stroke(); const w = Math.sin(t * 5) * 3; cx.fillStyle = c.color; cx.beginPath(); cx.moveTo(0, -48); cx.quadraticCurveTo(17, -53 + w, 36, -46 + w); cx.lineTo(36, -25 + w); cx.quadraticCurveTo(17, -31 + w, 0, -25); cx.closePath(); cx.fill(); cx.strokeStyle = 'rgba(255,235,180,.9)'; cx.lineWidth = 1.2; cx.stroke();
-    cx.fillStyle = '#fff'; cx.font = '900 15px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('集', 18, -37 + w * 0.7);
+    cx.save(); cx.translate(18 - 8.5, -37 + w * 0.7 - 8.5); cx.scale(17 / 24, 17 / 24); cx.strokeStyle = '#fff'; cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.stroke(SWD); cx.restore(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
     const s = `${x.n} 隊　${fmtT((x.t - wall) / 1000)}`; cx.font = '700 12px "Noto Sans TC",sans-serif'; const tw = cx.measureText(s).width + 14; cx.fillStyle = 'rgba(8,7,10,.86)'; cx.beginPath(); cx.roundRect(-tw / 2, 12, tw, 19, 6); cx.fill(); cx.fillStyle = '#ffe7a8'; cx.fillText(s, 0, 22); cx.restore();
   }
   function garIcon(x, y, n, w, a, t, glow) {

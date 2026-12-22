@@ -13,12 +13,20 @@
   /* ---------- 格子卡片上的城防 ---------- */
   function cityHTML(t) {
     const lv = t.city.lv, mx = R.CITY_HP[lv], st = R.cityState(N.live, t.k, now()), hp = st ? st.hp : mx, open = R.siegeOpen(now(), N.season(), lv), top = st ? Object.values(st.d).sort((a, b) => b.n - a.n).slice(0, 3) : [];
-    return `<div class="cty"><div class="h"><b>城防</b><span>${hp} / ${mx}</span>${open ? '<em class="good">可以攻城</em>' : `<em>${when(R.siegeNext(now(), lv))} 開打</em>`}</div><div class="cbar"><i style="width:${hp / mx * 100}%"></i></div>${top.length ? `<div class="ct3">${top.map(x => `<span style="--c:${F(x.f).color}">${ZL.esc(x.a)}<b>${x.n}</b></span>`).join('')}</div>` : ''}<p>打贏一場削一截，至少要 ${Math.ceil(1 / R.CITY_CAP[lv])} 場才會破。最後一擊的國家拿到城，出力的人都分獎勵</p></div>`;
+    return `<div class="cty"><div class="h"><b>城防</b><span>${hp} / ${mx}</span>${open ? '<em class="good">可以攻城</em>' : `<em>${when(R.siegeNext(now(), lv))} 開打</em>`}</div><div class="cbar"><i style="width:${hp / mx * 100}%"></i></div>${top.length ? `<div class="ct3">${top.map(x => `<span style="--c:${F(x.f).color}">${ZL.esc(x.a)}<b>${x.n}</b></span>`).join('')}</div>` : ''}<p>打贏一場削一截，至少要 ${Math.ceil(1 / R.CITY_CAP[lv])} 場才會破。最後一擊的國家拿到城，出力的人都分獎勵</p></div>${decHTML(t)}`;
+  }
+  /** 國家號令：這座城是目標就說明加成；自己有權下令就給按鈕 */
+  function decHTML(t) {
+    const v = me(); if (!v) return ''; const d = R.decreeAt(N.live, v.fac, t.k, now());
+    if (d) return `<div class="odb"><b>國家號令</b><span>${ZL.tit(d.r)}${ZL.esc(d.a)}　剩 ${fmtT((d.e - now()) / 1000)}</span><p>士氣 +${R.DEC.mor}、戰功 ${R.DEC.mr} 倍、城防傷害 +15%，打下來每人招募令 ×${R.DEC.tok}</p></div>`;
+    const r = R.titleOf(N.meta, N.uid); if (!r || r > R.DEC.who) return ''; const no = R.decreeNo(N.meta, N.live, N.map, v, t, now());
+    return `<button class="btn ghost odx" data-a="dec" ${no ? 'disabled' : ''}>${FLAG}${no || '發布國家號令：全軍攻打這裡'}</button>`;
   }
 
   /* ---------- 地圖左邊的集結卡片 ---------- */
   function cards() {
-    return mine().slice(0, 3).map(x => `<button class="mc ra${joined(x) ? ' in' : ''}" data-ra="${x.id}"><i class="rf" style="--c:${F(x.f).color}">${FLAG}</i><div><div class="h"><b>集結 ${x.nm}</b><span>${fmtT((x.t - now()) / 1000)}</span></div><div class="s">${ZL.esc(x.a)} · ${x.n} 隊${x.n > 1 ? ` · 士氣 +${bonus(x.n)}` : ''}</div></div><em>${joined(x) ? '已加入' : '加入'}</em></button>`).join('');
+    const v = me(), d = v && R.decree(N.live, v.fac, now());
+    return (d ? `<button class="mc ra od" data-od="${d.to.join()}"><i class="rf" style="--c:${F(v.fac).color}"><img src="assets/ui/emb-${v.fac}.webp" alt=""></i><div><div class="h"><b>攻打${d.n}</b><span>${fmtT((d.e - now()) / 1000)}</span></div><div class="s">國家號令 · 戰功 ${R.DEC.mr} 倍</div></div><em>前往</em></button>` : '') + mine().slice(0, 3).map(x => `<button class="mc ra${joined(x) ? ' in' : ''}" data-ra="${x.id}"><i class="rf" style="--c:${F(x.f).color}">${FLAG}</i><div><div class="h"><b>集結 ${x.nm}</b><span>${fmtT((x.t - now()) / 1000)}</span></div><div class="s">${ZL.esc(x.a)} · ${x.n} 隊${x.n > 1 ? ` · 士氣 +${bonus(x.n)}` : ''}</div></div><em>${joined(x) ? '已加入' : '加入'}</em></button>`).join('');
   }
   /** 出征視窗最上面：單獨出征／發起集結／加入集結 */
   function modeHTML(t, d) {

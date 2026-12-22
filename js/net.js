@@ -67,6 +67,11 @@
     if (asOn) return; asOn = true;
     N.fb().firestore().doc('world/asura').onSnapshot(s => { const d = R.asRoll(s.exists ? s.data() : null, R.week(ZL.now())); if (!N.as || N.as.wk !== d.wk || rev(d) >= rev(N.as)) { N.as = d; emit('as'); } }, e => { asOn = false; console.warn(e); });
   };
+  /** 群英榜：打開才讀一次 */
+  N.rank = async () => {
+    if (N.mode !== 'live') { const all = Object.assign({ me: db.p }, db.others); db.meta.of = R.officersOf(all, Date.now()); save(); sync(); return R.rankDoc(all, Date.now(), true); }
+    const s = await N.fb().firestore().doc('world/rank').get(); if (!s.exists) throw new Error('no rank'); return s.data();
+  };
   async function post(op, a) {
     N.fb(); const t0 = Date.now();
     try {
@@ -237,7 +242,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally') emit('live'); if (op === 'rally') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); }
     return res;
   };
   let syncing = false;

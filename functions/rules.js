@@ -1001,8 +1001,9 @@
     const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, now), dist = R.way(p.home, m.to);
     if (raid) { fd.terr = '城池'; if (gs) D.forEach(u => { u.def *= 1 + foe.bld.wall * R.WALL_DEF * (1 + R.ofc(foe, 'wall')); }); }
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
+    const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min(m.ra ? 120 : 110, (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
@@ -1024,7 +1025,7 @@
         loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {}, xt: 5 }; const gb = R.gearDrop({ lv: Math.min(9, foe.bld.palace), terr: t.terr, night: fd.night, raid: 1 }, ctx.rnd); if (gb) loot.gear = [gb];
         R.tally(p, 'raid'); mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
       } else {
-        if (t.city) { siege = R.cityStrike(ctx, { p, foe, k, t, rn, left: s.tr.reduce((x, y) => x + y, 0) }); taken = siege.fall; }
+        if (t.city) { siege = R.cityStrike(ctx, { p, foe, k, t, rn, od, left: s.tr.reduce((x, y) => x + y, 0) }); taken = siege.fall; }
         else if (R.landN(p) < R.landMax(p)) {
           if (foe) foe.land = foe.land.filter(x => x !== k);
           map[k] = { o: p.uid, f: p.fac, a: p.alias };
@@ -1038,6 +1039,7 @@
       }
       p.wins = (p.wins || 0) + 1; R.dqAdd(p, now, 'win');
       A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill'))); });
+      if (od) mr *= R.DEC.mr;
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
       p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
@@ -1059,7 +1061,7 @@
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
     const gar = gs ? { amb, a: foe.alias, f: foe.fac, home: raid } : null, by = { a: p.alias, f: p.fac, u: p.uid }, q = R.lordQuote ? R.lordQuote(p, foe, b, ctx.rnd) : null;
-    const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, ruse, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q, siege, rn: m.ra ? rn : 0, find: find || null };
+    const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, ruse, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q, siege, rn: m.ra ? rn : 0, od: od ? 1 : 0, find: find || null };
     // 有真人參與的大事才寫進「天下大事」
     if (!(p.ai && foe && foe.ai)) { if (raid && b.win) R.worldLog(ctx, { k: 'raid', f: p.fac, a: p.alias, b: foe.alias, at: m.to }); else if (amb && !b.win && !b.draw) R.worldLog(ctx, { k: 'amb', f: foe.fac, a: foe.alias, b: p.alias, c: name, at: m.to }); }
     ctx.reports.push({ uid: p.uid, r: rep });
@@ -1077,6 +1079,7 @@
     for (const k in (ctx.live.ct || {})) if (ctx.now - ctx.live.ct[k].t > R.CITY_REST) { delete ctx.live.ct[k]; n++; }
     for (const id in (ctx.live.ra || {})) if (ctx.live.ra[id].t + 5 * 60e3 < ctx.now) { delete ctx.live.ra[id]; n++; }
     for (const k in (ctx.live.sg || {})) if (ctx.live.sg[k].e <= ctx.now) { delete ctx.live.sg[k]; n++; }
+    for (const f in (ctx.live.od || {})) if (ctx.live.od[f].e <= ctx.now) { delete ctx.live.od[f]; n++; }
     for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
 
   O.recruit = (ctx, a) => {
@@ -1102,7 +1105,7 @@
     if (!x) fail('請輸入內容');
     if (p.lastSay && ctx.now - p.lastSay < 3000) fail('發言太快了，等一下再說');
     p.lastSay = ctx.now;
-    const c = ctx.chat; c.m = (c.m || []).concat([{ u: p.uid, a: p.alias, t: ctx.now, x }]).slice(-60);
+    const c = ctx.chat; c.m = (c.m || []).concat([Object.assign({ u: p.uid, a: p.alias, t: ctx.now, x }, R.titleOf(ctx.meta, p.uid) ? { r: R.titleOf(ctx.meta, p.uid) } : null)]).slice(-60);
     return {};
   };
   O.awaken = (ctx, a) => {
@@ -1279,7 +1282,8 @@
     p.daily = d; p.tokens += R.DAILY.tokens; p.coin = (p.coin || 0) + R.DAILY.coin; p.bag = p.bag || {};
     for (const id in R.DAILY.items) p.bag[id] = (p.bag[id] || 0) + R.DAILY.items[id];
     const pay = R.salary(ctx.map, p); if (pay.n) { p.coin += pay.coin; p.res.糧 = Math.max(p.res.糧, Math.min(R.cap(p), p.res.糧 + pay.糧)); }
-    return Object.assign({ pay }, R.DAILY);
+    const ti = R.titleOf(ctx.meta, p.uid); if (ti) p.coin += R.TITLE_COIN[ti];
+    return Object.assign({ pay, ti }, R.DAILY);
   };
   O.buy = (ctx, a) => {
     const p = needP(ctx), it = R.SHOP.find(x => x.id === a.id), n = Math.max(1, Math.min(10, a.n | 0 || 1));

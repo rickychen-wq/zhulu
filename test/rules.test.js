@@ -160,4 +160,15 @@ for (let i = 0; i < 40; i++) {
   c({ b: 'store', g: 'zhugeliang' }); assert.equal(R.prod(p).糧, a0, '同一人只能管一棟'); assert.ok(R.cap(p) > cap && !p.of.farm); c({ b: 'palace', g: 'zhugeliang' }); assert.ok(R.bldSec('farm', 3, p) < t0); c({ b: 'relay', g: 'zhugeliang' }); assert.ok(R.marchSecPerHex(p, 0) < ms);
   c({ i: 1, g: ['zhugeliang', null, null] }, 'setSquad'); assert.deepEqual(p.of, {}, '編進部隊就自動卸任');
 }
+/* ---------- 群英榜、官職、國家號令 ---------- */
+{
+  const now = Date.now(), mk = (u, f, mt) => Object.assign(R.newPlayer(u, u, f, [9, 34], now), { mt, seen: now }), all = { a: mk('a', 'shu', 900), b: mk('b', 'shu', 300), c: mk('c', 'shu', 100), d: mk('d', 'shu', 10), e: mk('e', 'wei', 500) };
+  const of = R.officersOf(all, now), meta = { of }; assert.deepEqual(of, { wei: ['e'], shu: ['a', 'b', 'c'], wu: [] }); assert.equal(R.titleOf(meta, 'b'), 2); assert.equal(R.titleOf(meta, 'd'), 0);
+  const doc = R.rankDoc(all, now); assert.equal(doc.l.length, 5); assert.ok(doc.l.every(x => x.w > 0 && x.a && x.g)); assert.equal(R.boardOf(doc.l, 'm')[0].u, 'a');
+  const C = R.CITIES.find(c => c.lv === 1), C2 = R.CITIES.filter(c => c.lv === 1)[1], live = { m: {} }, ctx = (u, t) => ({ now: t || now, speed: 1, season: { siegeAlways: true }, uid: u, p: all[u], map: { t: {} }, live, meta, chat: { m: [] }, others: {}, rnd: R.rng(1), reports: [], notes: [] });
+  assert.throws(() => R.ops.decree(ctx('c'), { to: [C.c, C.r] }), /大將軍和軍師/); assert.throws(() => R.ops.decree(ctx('a'), { to: [0, 0] }), /城池/);
+  const x = ctx('a'); R.ops.decree(x, { to: [C.c, C.r] }); assert.equal(live.od.shu.k, R.key(C.c, C.r)); assert.equal(x.notes[0].k, 'decree'); assert.ok(/大將軍 a 下令/.test(x.chat.m[0].x)); assert.ok(R.decreeAt(live, 'shu', R.key(C.c, C.r), now) && !R.decreeAt(live, 'wei', R.key(C.c, C.r), now));
+  assert.throws(() => R.ops.decree(ctx('b'), { to: [C2.c, C2.r] }), /分鐘後才能改/); R.ops.decree(ctx('b', now + 3 * 3600e3), { to: [C2.c, C2.r] }); assert.equal(live.od.shu.r, 2); R.ops.cleanLive({ now: now + 20 * 3600e3, live }); assert.ok(!live.od.shu, '時間到自動撤掉');
+  const say = ctx('a'); R.ops.say(say, { text: '衝' }); assert.equal(say.chat.m[0].r, 1); const p0 = all.a.coin, dd = ctx('a'); dd.live = live; const r = R.ops.daily(dd); assert.equal(r.ti, 1); assert.ok(all.a.coin - p0 >= R.TITLE_COIN[1]);
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

@@ -17,7 +17,7 @@
     $('#chat').classList.toggle('world', tab === 'world'); document.querySelectorAll('#chat .ctab button').forEach(b => b.classList.toggle('on', b.dataset.c === tab));
     if (tab === 'world') { $('#chat .list').innerHTML = ZL.Siege.logHTML(); $('#chat .list').scrollTop = 0; return; }
     const ms = N.chat.m || [];
-    $('#chat .list').innerHTML = ms.length ? ms.map(m => `<div class="msg${m.u === N.uid ? ' me' : ''}${m.sys ? ' sys' : ''}"><div class="who"><b>${esc(m.a)}</b><small>${hm(m.t)}</small></div><p>${esc(m.x)}</p></div>`).join('')
+    $('#chat .list').innerHTML = ms.length ? ms.map(m => `<div class="msg${m.u === N.uid ? ' me' : ''}${m.sys ? ' sys' : ''}"><div class="who"><b>${esc(m.a)}${ZL.tit(m.r)}</b><small>${hm(m.t)}</small></div><p>${esc(m.x)}</p></div>`).join('')
       : '<p class="none">還沒有人說話。約同國的人一起打城吧！</p>';
     const l = $('#chat .list'); l.scrollTop = l.scrollHeight;
   }
