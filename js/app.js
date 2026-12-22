@@ -25,7 +25,7 @@
   $('#res').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; ZL.SFX.tap(); const k = b.dataset.k, v = ZL.view; if (k === '$') { go('shop'); return; } const [val, cap, ph] = P.res[k]; ZL.toast(`${k} ${fmt(val)} / ${fmt(cap)}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產 ${fmt(ph + R.upkeep(v))}，兵吃 ${fmt(R.upkeep(v))}）` : ''}`); };
   function header() {
     const v = ZL.view; if (!v) return; const f = ZL.FACTIONS[v.fac], lead = ZL.avatarOf(v), av = $('#me .av');
-    $('#alias').textContent = v.alias; $('#meSub').textContent = `${f.full} · 領地 ${v.land.length}/${R.landMax(v)}`;
+    $('#alias').textContent = v.alias; $('#meSub').textContent = `${f.full} · 領地 ${R.landN(v)}/${R.landMax(v)}`;
     av.style.borderColor = f.color; if (lead && av._l !== lead) { av._l = lead; av.style.backgroundImage = `url(${ZL.face(lead)})`; }
   }
 

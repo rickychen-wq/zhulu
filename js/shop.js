@@ -14,6 +14,7 @@
     const rw = [['token', R.DAILY.tokens], ['coin', R.DAILY.coin]].concat(Object.entries(R.DAILY.items));
     $('#daily').innerHTML = `<div class="hd"><b>每日補給</b><span>${done ? `${ZL.fmtT(left)} 後可再領` : '每天 00:00 重置'}</span></div>
       <div class="rw4">${rw.map(([id, n]) => `<div><img src="${icon(id)}" alt=""><em>${id === 'coin' ? fmt(n) : '×' + n}</em></div>`).join('')}</div>
+      ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : `<div class="sal no"><b>國家俸祿</b><span>同國的人打下城池，每天都能多領</span></div>`; })()}
       <button class="btn gold" id="dGet" ${done || busy ? 'disabled' : ''}>${done ? '今天已領取' : '領取'}</button>`;
     const b = $('#dGet'); if (b) b.onclick = claim;
   }

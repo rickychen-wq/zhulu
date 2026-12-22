@@ -31,8 +31,8 @@
     return fb;
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
-  const MAPOP = { march: 1, garrison: 1, recall: 1 };
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet', 'setAdv', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
+  const MAPOP = { march: 1, garrison: 1, recall: 1, rally: 1, daily: 1 };      // 會用到地圖的操作，一次只送一個
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {
@@ -154,12 +154,13 @@
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
     if (op === 'dayPlay' || op === 'dayClaim') demoDay();
-    if ((op === 'march' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
+    if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
     db.reports = db.reports.slice(0, 30);
+    if (ctx.wlog) { R.addLog(db.meta, ctx.wlog); setTimeout(() => emit('meta'), 0); }
     save(); sync();
     return { res, fresh: ctx.reports.filter(x => x.uid === 'me').map(x => x.r) };
   }
@@ -169,9 +170,18 @@
     const S = db.meta.season, p = db.others[m.u]; if (!p) { delete db.live.m[m.id]; return; }
     const all = Object.assign({ me: db.p }, db.others), o = db.map.t[R.key(...m.to)]; R.settle(p, now, S.speed); if (o && all[o.o]) R.settle(all[o.o], now, S.speed);
     const ctx = { now, speed: S.speed, season: S, uid: m.u, p, map: db.map, live: db.live, meta: db.meta, others: all, rnd: R.rng((now + m.t0) % 2147483647), reports: [] };
-    R.ops.resolve(ctx, { id: m.id }); const mine = ctx.reports.filter(x => x.uid === 'me').map(x => x.r);
+    R.ops.resolve(ctx, { id: m.id }); const mine = ctx.reports.filter(x => x.uid === 'me').map(x => x.r); if (ctx.wlog) { R.addLog(db.meta, ctx.wlog); setTimeout(() => emit('meta'), 0); }
     mine.forEach(r => { r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(r); }); db.reports = db.reports.slice(0, 30);
     save(); sync(); emit('p'); emit('map'); emit('live'); if (mine.length) { emit('reports'); N.announce(mine); }
+  }
+  /** 有人集結：同國的諸侯過幾秒會跟上 */
+  function demoRally(now) {
+    const S = db.meta.season;
+    for (const ra of R.rallies(db.live, null, now)) {
+      if (now - ra.t0 < 2500 || !R.rallyWantsAI(ra, now) || Math.random() > 0.3) continue; const l = Object.values(db.others).filter(p => p.ai && p.fac === ra.f && !ra.us[p.uid]), p = l[Math.floor(Math.random() * l.length)]; if (!p) continue;
+      R.settle(p, now, S.speed); const ctx = { now, speed: S.speed, season: S, uid: p.uid, p, map: db.map, live: db.live, meta: db.meta, others: {}, rnd: R.rng((now * 3) % 2147483647), reports: [], notes: [] };
+      if (R.aiRally(ctx, ra)) { if (ctx.say && db.p && ctx.say.f === db.p.fac) { db.chat.m = db.chat.m.concat([ctx.say.m]).slice(-60); emit('chat'); } save(); sync(); emit('live'); }
+    }
   }
   /** 輪到哪位諸侯就讓他行動（一次最多一位，不會卡畫面） */
   function demoLords(now) {
@@ -188,7 +198,7 @@
       const { fresh } = demoRun('resolve', { id: m.id });
       emit('p'); emit('map'); emit('live'); emit('reports'); N.announce(fresh);
     }
-    if (db.p) demoLords(now);
+    if (db.p) { demoRally(now); demoLords(now); }
     const before = Object.keys(db.live.m).length;
     R.ops.cleanLive({ now, live: db.live });
     if (Object.keys(db.live.m).length !== before) { save(); emit('live'); }
@@ -216,7 +226,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot') emit('live'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally') emit('live'); if (op === 'rally') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
     return res;
   };
   let syncing = false;

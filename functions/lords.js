@@ -57,10 +57,12 @@
     atk: ['我去拿 {a} 的 {t}，有沒有人要一起？', '{a} 那邊防守很鬆，我先上了。', '往 {t} 出發，幫我看一下家。'],
     lost: ['{a} 搶了我的 {t}，誰幫我討回來？', '{t} 丟了。{a}，我記住了。', '小心 {a}，他往我們這邊推過來了。'],
     raid: ['我去 {a} 家裡搬點糧食，等我好消息。', '{a} 的主城離我們很近，我先去探探路。'],
-    city: ['我在打 {t}，守軍受傷了，誰來接力？', '{t} 還剩一口氣，快來！']
+    city: ['我在打 {t}，守軍受傷了，誰來接力？', '{t} 還剩一口氣，快來！'],
+    join: ['{a} 的集結我跟了，{t} 見。', '算我一個，{t} 城下會合。', '{t} 是吧？我的人已經出發了。'],
+    call: ['我要打 {t}，按地圖左邊的「加入」就能跟上！', '集結打 {t}！人越多越好打，誰要來？', '{t} 今天一定要拿下來，跟我走！']
   };
-  const say = (ctx, ev, o) => {
-    const f = ctx.p.fac, l = ctx.live.say = ctx.live.say || {}; if (l[f] && ctx.now - l[f] < 40 * MIN) return;
+  const say = R.lordSay = (ctx, ev, o, must) => {
+    const f = ctx.p.fac, l = ctx.live.say = ctx.live.say || {}; if (!must && l[f] && ctx.now - l[f] < (ev === 'join' ? 2 : 40) * MIN) return;
     const c = SAY[ev]; l[f] = ctx.now; ctx.say = { f, m: { u: ctx.p.uid, a: ctx.p.alias, t: ctx.now, x: c[Math.floor(ctx.rnd() * c.length)].replace('{a}', o.a || '').replace('{t}', o.t || ''), ai: 1 } };
   };
 
@@ -182,11 +184,11 @@
   /** 挑一個目標：在可行的格子裡選「價值 × 勝率」最高的 */
   function pickTarget(ctx, i, B) {
     const p = ctx.p, T = R.LORD_TY[p.ai.ty], map = ctx.map, live = ctx.live, now = ctx.now, U = R.squadUnits(p, i), pw = R.power(U), s = p.squads[i], out = [], days = ctx.season ? (now - ctx.season.start) / 864e5 : 0;
-    const full = p.land.length >= Math.min(R.landMax(p) - 1, 8 + p.ai.k * 4 + Math.floor(days)), going = new Set(Object.values(live.m || {}).filter(m => m.ph === 'go').map(m => R.key(...m.to))), foes = p.foes || {}, war = !R.curfew(now + 12 * MIN);
+    const full = R.landN(p) >= Math.min(R.landMax(p) - 1, 8 + p.ai.k * 4 + Math.floor(days)), going = new Set(Object.values(live.m || {}).filter(m => m.ph === 'go').map(m => R.key(...m.to))), foes = p.foes || {}, war = !R.curfew(now + 12 * MIN);
     for (const k of R.frontier(p, map)) {
       if (going.has(k)) continue; const c = R.unkey(k), t = R.tile(...c), own = map.t[k]; if (own && (own.f === p.fac || own.h)) continue;
       if (R.hd(p.home, c) > 11) continue;
-      if (!own) { if (full && !t.city) continue; if (t.city && (!R.siegeOpen(now, ctx.season) || ctx.rnd() < 0.6)) continue; if (!t.city && nearAlly(map, c, p)) continue; out.push({ k, c, t, v: t.city ? 9 + t.city.lv * 3 : t.lv, g: R.guardNow(R.guard(t), live, k, now) }); continue; }
+      if (!own) { if (full && !t.city) continue; if (t.city && (!R.siegeOpen(now, ctx.season, t.city.lv) || ctx.rnd() < 0.6)) continue; if (!t.city && nearAlly(map, c, p)) continue; out.push({ k, c, t, v: t.city ? 9 + t.city.lv * 3 : t.lv, g: R.guardNow(R.guard(t), live, k, now) }); continue; }
       if (!war || ctx.rnd() > T.atk + (foes[own.o] ? 0.7 : 0)) continue;
       const f = foes[own.o]; out.push({ k, c, t, own, v: t.lv * 1.2 + (f ? 4 + f.n * 2 + (f.k === k ? 6 : 0) : 0), g: R.guard(t, true, Math.round(B.pal * 0.6)), gd: own.gd });
     }
@@ -219,9 +221,12 @@
     // 守太久或殘兵：撤回來補
     p.squads.forEach((s, i) => { if (s.st === 'gar' && s.arr <= now && (sum(i) < cap(i) * 0.5 || now - s.arr > (A.ty === 'wall' ? 6 : 3) * HOUR)) run('recall', { i }); });
     const ready = p.squads.map((s, i) => i).filter(i => i < slots && p.squads[i].st === 'home' && p.squads[i].g[0] && p.squads[i].tr[0] > 0 && sum(i) >= cap(i) * 0.7);
+    // 有人在集結就先跟；沒有的話偶爾自己號召一次
+    const ra = R.rallies(ctx.live, p.fac, now).find(x => R.rallyWantsAI(x, now) && !x.us[p.uid]);
+    if (ra ? R.aiRally(ctx, ra) : A.k > 1 && ctx.rnd() < 0.35 && R.aiCall(ctx, ready)) out.push({ ra: 1 });
     let gar = p.squads.filter(s => s.st === 'gar').length, moves = 0; const keep = A.ty === 'mad' || A.ty === 'thief' ? 0 : 1;
     for (const i of ready.reverse()) {
-      if (moves >= 2) break;
+      if (moves >= 2) break; if (p.squads[i].st !== 'home') continue;
       if (gar < slots - 1 && gar < 3 && ctx.rnd() < T.gar) {
         // 守邊境：旁邊有敵國土地的地，優先守被人盯上的那一塊
         const hot = new Set(Object.values(p.foes || {}).map(f => f.k)), c = p.land.filter(k => !p.squads.some(s => s.st === 'gar' && s.at === k) && R.nbrs(...R.unkey(k)).some(([x, y]) => { const o = ctx.map.t[R.key(x, y)]; return o && o.f !== p.fac; }))

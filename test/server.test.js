@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -96,6 +96,20 @@ const D = k => F.docs.get(k);
   /* ---------- 錦囊 ---------- */
   if (!R.curfew(Date.now())) { const q = u1(); q.pl = { n: { borrow: 2, feint: 1, empty: 1 }, t: Date.now(), k: 0 }; const hk2 = R.key(...D('players/u2').home); D('players/u2').res = { 糧: 30000, 木: 30000, 鐵: 30000, 石: 30000 }; delete map()[hk2].np; await act('u1', 'plot', { c: 'empty' }); assert.ok(u1().em > Date.now()); const n0 = [...F.docs.keys()].filter(k => k.startsWith('players/u2/reports/')).length, r = await act('u1', 'plot', { c: 'borrow', to: R.unkey(hk2) }); assert.equal([...F.docs.keys()].filter(k => k.startsWith('players/u2/reports/')).length, n0 + 1, '對方也會收到一份'); if (r.out.ok) assert.ok(D('players/u2').res.糧 < 30000);
     const ft = await act('u1', 'plot', { c: 'feint', to: R.unkey(hk2) }); const fk = Object.values(ft.live.m).find(x => x.fake); D('world/live').m[fk.id].t1 = Date.now() - 1; await act('u2', 'sync'); assert.ok(!D('world/live').m[fk.id], '假部隊到了就消失'); await assert.rejects(act('u1', 'plot', { c: 'fire', to: [1, 1] }), /沒有「火攻」/); }
+  /* ---------- 攻城與集結 ---------- */
+  { const now = Date.now(), C = R.CITIES.find(c => c.lv === 1), ck = R.key(C.c, C.r), nb = R.nbrs(C.c, C.r).filter(x => !R.tile(...x).city), put = (uid, f, a, x) => { const kk = R.key(...x), o = map()[kk]; if (o && !o.h) { const w = D('players/' + o.o); if (w) w.land = w.land.filter(y => y !== kk); } map()[kk] = { o: uid, f, a }; D('players/' + uid).land.push(kk); }, free = nb.filter(x => !(map()[R.key(...x)] || {}).h);
+    { const o = map()[ck]; if (o) { const w = D('players/' + o.o); if (w) w.land = w.land.filter(y => y !== ck); delete map()[ck]; } }
+    put('u1', 'wei', 'ADMIN', free[0]); put('u2', 'shu', '玉米', free[1]); for (const u of ['u1', 'u2']) { const q = D('players/' + u); q.res.糧 = 1e7; for (const g in q.gens) q.gens[g].exp = 9e5; q.squads.forEach((x, i) => { if (i < 2) { x.st = 'home'; x.m = null; if (!x.g[0]) x.g = Object.keys(q.gens).filter(g => !q.squads[0].g.includes(g)).slice(0, 3).concat([null, null, null]).slice(0, 3); x.tr = [40000, 40000, 40000]; } }); }
+    D('world/live').ra = {}; D('world/live').ct = {}; D('players/u1').push = ['tok']; F.sent.length = 0; const chat0 = (D('chat/wei') || { m: [] }).m.length;
+    const rl = await act('u1', 'rally', { to: [C.c, C.r], i: 0, min: 5 }); assert.ok(rl.out.id && rl.live.ra[rl.out.id].n === 1); assert.ok(D('chat/wei').m.length === chat0 + 1 && D('chat/wei').m.at(-1).sys, '國家頻道有集結訊息');
+    await assert.rejects(act('u2', 'march', { i: 0, ra: rl.out.id }), /自己國家/);
+    ais().filter(q => q.fac === 'wei').forEach(q => { q.res.糧 = 1e6; q.squads.forEach((x, i) => { if (i < R.squadSlots(q) && x.g[0]) { x.st = 'home'; x.m = null; x.tr = x.g.map(g => g ? R.troopCap(q) : 0); } }); });
+    await fn.tick(); const RA = D('world/live').ra[rl.out.id]; assert.ok(RA.ai >= 1 && RA.n >= 2, '諸侯會響應集結');
+    // u2 先打一場，再把城防調到快破，讓集結打出最後一擊
+    const m2 = await act('u2', 'march', { i: 0, to: [C.c, C.r] }); D('world/live').m[m2.out.id].t1 = Date.now() - 1; await act('u2', 'sync'); const ct = D('world/live').ct[ck]; assert.ok(ct && ct.d.u2 && ct.d.u2.n > 0, '有記貢獻'); const coin2 = D('players/u2').coin; ct.hp = 5;
+    const mine = Object.values(D('world/live').m).find(m => m.u === 'u1' && m.ra); mine.t1 = Date.now() - 1; await act('u1', 'sync'); assert.equal(map()[ck].o, 'u1', '破城換旗'); assert.ok(!D('world/live').ct[ck]);
+    assert.ok(D('players/u2').coin > coin2, '別國有出力也分得到'); assert.equal(D('world/meta').log.at(-1).k, 'fall'); const rp = u => [...F.docs.keys()].filter(k => k.startsWith(`players/${u}/reports/`)).map(k => D(k)).filter(r => r.kind === 'fall'); assert.equal(rp('u1').length, 1); assert.equal(rp('u2').length, 1); assert.ok(rp('u2')[0].pc > 0 && !rp('u2')[0].win);
+    u1().daily = null; const c0 = u1().coin, dl = await act('u1', 'daily'); assert.ok(dl.out.pay.n >= 1 && u1().coin >= c0 + R.DAILY.coin + 60, '國家俸祿'); await assert.rejects(act('u1', 'batch', { list: [{ op: 'daily' }] }), /沒有這個操作/); }
   /* ---------- 每日戰局 ---------- */
   { const C = R.dayMake(R.day(Date.now())); let g; const rn = R.rng(3); do { g = C.pool.slice().sort(() => rn() - .5).slice(0, 3); } while (R.costOf(g) > C.lim);
     const t = { g, tac: [C.tac.slice(0, 2), C.tac.slice(2, 4), C.tac.slice(4, 6)], fm: 'fangyuan' }, d1 = await act('u1', 'dayPlay', t); assert.ok(d1.out.v >= 0 && d1.out.rs.length === 7 && d1.out.left === 4 && d1.day.s.u1.v === d1.out.v);

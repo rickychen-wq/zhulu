@@ -296,7 +296,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <label>結束時間（台灣時間）<input id="sEnd" type="datetime-local" value="${s.end ? toInput(s.end) : ''}"></label>
         <label>遊戲速度（倍數，正式上線建議 1～5）<input id="sSpeed" type="number" min="1" max="100" value="${s.speed || 1}"></label>
         <label>下一季長度（天）<input id="sDays" type="number" min="1" max="90" value="${s.days || 28}"></label>
-        <div class="sw"><span>攻城全天開放（關掉就只有週三、週六 21:00–21:30）</span><input type="checkbox" id="sSiege" ${s.siegeAlways ? 'checked' : ''}></div>
+        <div class="sw"><span>攻城全天開放（關掉：縣城每天 17–22 點、郡城週三五六日 20–22 點、洛陽週六 20:30–22 點）</span><input type="checkbox" id="sSiege" ${s.siegeAlways ? 'checked' : ''}></div>
         <div class="sw"><span>上課日模式（上課時段通知先收著、諸侯不找真人麻煩；放寒假就關掉）</span><input type="checkbox" id="sCls" ${s.cls === false ? '' : 'checked'}></div>
         <button class="btn gold" id="sSave">儲存設定</button></div></div>
       <div class="card"><h3>立刻結算賽季</h3><p class="dim" style="font-size:13px;margin-bottom:12px">馬上計算排名、發獎勵、重置所有人的土地與建築並開始新賽季。武將、道具、招募令、銅幣會保留。<b style="color:var(--red)">這個動作不能復原。</b></p><button class="btn danger" id="sEndNow" style="width:100%">結算本季並開新季</button></div>

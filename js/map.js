@@ -121,9 +121,10 @@
     if (o && o.o === N.uid) return o.h ? '這是你的主城' : '這是你的領地';
     if (o && o.f === v.fac) return '同國盟友的土地';
     if (o) { const no = R.whyNot(v, N.map, t.k, ZL.now(), N.season()); if (no) return no; if (o.h) return ''; }
-    if (t.city && !R.siegeOpen(ZL.now(), N.season())) return '城池只能在攻城時段打（週三、週六 21:00）';
+    if (ZL.Siege.at(t.k)) return '';          // 有人在集結，不用挨著也能加入
     if (!fr.has(t.k)) return '只能打和你（或相連的同國盟友）領地相鄰的格子';
-    if (v.land.length >= R.landMax(v)) return `土地已達上限 ${R.landMax(v)} 格，先升級主城府`;
+    if (t.city) { const lv = t.city.lv; return R.siegeOpen(ZL.now(), N.season(), lv) || R.siegeOpen(ZL.now() + 20 * 60e3, N.season(), lv) ? '' : `${t.city.name}的攻城時段：${R.SIEGE[lv].t}`; }
+    if (R.landN(v) >= R.landMax(v)) return `土地已達上限 ${R.landMax(v)} 格，先升級主城府`;
     return '';
   }
   /** 這一格的守軍（扣掉還沒養好的傷） */
@@ -146,8 +147,9 @@
       else if (sc && sc.gar) mid = scoutHTML(sc);
       else { const g = guardOf(t); mid = `<div class="gd"><div class="h">${g.name}${g.hurt ? `<small class="good">已受傷 ${Math.round(g.hurt * 100)}%，${fmtT((g.rest - ZL.now()) / 1000)} 後補滿</small>` : `<small>${g.form ? R.FORMS[g.form].n : ''}</small>`}${g.form ? ZL.formI(g.form) : ''}</div><div class="us">${g.units.map((u, i) => ZL.unitChip(u, i)).join('')}</div><p>${g.tip}</p></div>`; }
     }
-    const L = o && R.lordOf(o.o); if (L && !mine) mid = lordHTML(L, o) + mid;
-    const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !(o.f === v.fac), plot = spy && R.plotN(v) > 0;
+    if (t.city) mid = ZL.Siege.cityHTML(t) + (o && o.f === v.fac ? '' : mid);
+    const L = o && R.lordOf(o.o); if (L && !mine) mid = lordHTML(L, o) + mid; const RAL = ZL.Siege.at(t.k);
+    const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [RAL ? '加入集結' : o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !(o.f === v.fac), plot = spy && R.plotN(v) > 0;
     ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? 'city-' + t.city.lv : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
       <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? ['', '縣城', '郡城', '天下之中'][t.city.lv] + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
       <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span>${o && o.h ? '' : `<span>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</span>`}<span>${dist} 格</span></div>
@@ -177,9 +179,10 @@
 
   /* ---------- 出征／駐守視窗 ---------- */
   let dlgT = null, dlgSq = -1, dlgMode = 'atk', dlgAmb = false, simK = '', simV = null;
+  const D = { ra: null, mk: false, min: 5 };      // 集結：ra＝要加入哪一個、mk＝要自己發起、min＝幾分鐘後抵達
   function closeDlg() { $('#mdlg').classList.remove('on'); dlgT = null; $('#mdlg')._h = ''; }
   function openDlg(t, mode) {
-    dlgT = t; dlgMode = mode || 'atk'; const v = me(); if (dlgMode === 'gar' && dlgAmb && v.squads.some(s => s.st === 'gar' && s.amb)) dlgAmb = false;
+    dlgT = t; dlgMode = mode || 'atk'; const v = me(), RAL = dlgMode === 'atk' ? ZL.Siege.at(t.k) : null; D.ra = RAL ? RAL.id : null; D.mk = false; if (dlgMode === 'gar' && dlgAmb && v.squads.some(s => s.st === 'gar' && s.amb)) dlgAmb = false;
     const okS = v.squads.map((s, i) => i < R.squadSlots(v) && s.st === 'home' && s.g[0] && s.tr[0] > 0 && R.costOf(s.g) <= R.costMax(v)); if (!okS[dlgSq]) dlgSq = okS.indexOf(true);
     $('#tile').classList.remove('on'); renderDlg(); $('#mdlg').classList.add('on'); SFX.whoosh(0.3); kick();
   }
@@ -210,25 +213,29 @@
         const o = own(t.k), raid = !!(o && o.h), sc = scoutGar(t.k), g = o && (o.gd || raid) ? (sc && sc.gar && sc.gar.units ? { units: sc.gar.units.map(u => u.st ? { id: u.id, name: u.n, tp: u.tp, troops: u.tr, max: u.tr, atk: u.st[0], int: u.st[1], def: u.st[2], spd: u.st[3], dmg: u.dmg, lv: u.lv, slot: u.slot, tac: u.tac.map(x => ({ id: x[0], lv: x[1] })) } : R.mkUnit(u.id, { lv: u.lv, troops: u.tr }, u.slot)), form: sc.gar.form, name: sc.gar.name || (raid ? '守城部隊' : '駐軍'), exact: sc.gar.deep } : null) : Object.assign(guardOf(t), { exact: true });
         const od = oddsOf(v, t, A, g), vs = g ? R.formVs(s.fm, g.form) : 0, tr = g ? A.reduce((a, u) => a + (C2[u.tp] === g.units[0].tp ? 1 : C2[g.units[0].tp] === u.tp ? -1 : 0), 0) : 0; can = !lack;
         if (raid) fd.terr = '城池'; const ter = R.TERR[fd.terr], S = od.s, rev = o && R.grudge(v, o.o, ZL.now()), np = o && (own(key(...v.home)) || {}).np > ZL.now();
-        plan = `<div class="odd">${S ? `<div class="big" style="color:${S.win >= 0.7 ? '#8ef0b8' : S.win >= 0.45 ? '#f0d98e' : '#ff9a80'}">${Math.round(S.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${S.win * 100}%;background:#58c98a"></i><i style="width:${S.draw * 100}%;background:#8d94a8"></i><i style="width:${S.lose * 100}%;background:#d8553f"></i></div><span>推演 ${S.n} 場 · 平均剩 ${Math.round(S.keep * 100)}% 兵${S.draw > 0.25 ? ' · 常常打不完' : ''}</span>` : `<div class="big" style="color:${OC[od.t]};font-size:23px">${od.t}</div><span>${g ? `我軍 ${fmt(R.power(A, v.starve))}　對方 ${fmt(R.power(g.units))}` : '不知道駐軍是誰'}</span><span>${g && !R.simN(v) ? '蓋「軍機處」可以推演勝率' : g && !g.exact ? '密探所 Lv3 可以推演勝率' : '先偵查再出兵'}</span>`}</div>
-          <div class="fxs">${g ? `<span class="${tr > 0 ? 'g' : tr < 0 ? 'b' : ''}">${tr > 0 ? '兵種剋制' : tr < 0 ? '兵種被剋' : '兵種持平'}</span><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${!s.fm ? '我方無陣形' : !g.form ? '對方無陣形' : vs > 0 ? '陣形剋制' : vs < 0 ? '陣形被剋' : '陣形持平'}</span>` : ''}<span>${ter}</span><span>${R.WX[fd.wx].n}：${R.WX[fd.wx].d}</span>${fd.night ? '<span class="g">夜襲 +5%</span>' : ''}${pl.dist > 4 ? `<span class="b">遠征士氣 ${R.marchMorale(pl.dist)}</span>` : ''}${v.starve ? '<span class="b">斷糧 傷害 -30%</span>' : ''}${rev ? '<span class="g">復仇 士氣 +10</span>' : ''}</div>${np ? '<p class="warn">主動攻打其他主公，你自己的新手保護會立刻結束</p>' : ''}
+        const RAL = D.ra && R.rallyOf(N.live, D.ra); if (D.ra && !(RAL && RAL.t > ZL.now())) D.ra = null;
+        const late = D.ra && ZL.now() + pl.sec * 1000 / N.speed() > RAL.t; if (late) can = false; if (!D.ra && !D.mk && t.city && !R.siegeOpen(ZL.now(), N.season(), t.city.lv)) can = false;
+        plan = `${ZL.Siege.modeHTML(t, D)}${late ? `<p class="warn">這一隊走過去要 ${fmtT(pl.sec / N.speed())}，趕不上這次集結。換近一點或快一點的隊伍</p>` : ''}<div class="odd">${S ? `<div class="big" style="color:${S.win >= 0.7 ? '#8ef0b8' : S.win >= 0.45 ? '#f0d98e' : '#ff9a80'}">${Math.round(S.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${S.win * 100}%;background:#58c98a"></i><i style="width:${S.draw * 100}%;background:#8d94a8"></i><i style="width:${S.lose * 100}%;background:#d8553f"></i></div><span>推演 ${S.n} 場 · 平均剩 ${Math.round(S.keep * 100)}% 兵${S.draw > 0.25 ? ' · 常常打不完' : ''}</span>` : `<div class="big" style="color:${OC[od.t]};font-size:23px">${od.t}</div><span>${g ? `我軍 ${fmt(R.power(A, v.starve))}　對方 ${fmt(R.power(g.units))}` : '不知道駐軍是誰'}</span><span>${g && !R.simN(v) ? '蓋「軍機處」可以推演勝率' : g && !g.exact ? '密探所 Lv3 可以推演勝率' : '先偵查再出兵'}</span>`}</div>
+          <div class="fxs">${g ? `<span class="${tr > 0 ? 'g' : tr < 0 ? 'b' : ''}">${tr > 0 ? '兵種剋制' : tr < 0 ? '兵種被剋' : '兵種持平'}</span><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${!s.fm ? '我方無陣形' : !g.form ? '對方無陣形' : vs > 0 ? '陣形剋制' : vs < 0 ? '陣形被剋' : '陣形持平'}</span>` : ''}<span>${ter}</span><span>${R.WX[fd.wx].n}：${R.WX[fd.wx].d}</span>${fd.night ? '<span class="g">夜襲 +5%</span>' : ''}${D.ra || D.mk ? `<span class="g">集結 不怕遠${RAL && RAL.n ? `，士氣 +${ZL.Siege.bonus(RAL.n + 1)}` : ''}</span>` : pl.dist > 4 ? `<span class="b">遠征士氣 ${R.marchMorale(pl.dist)}</span>` : ''}${v.starve ? '<span class="b">斷糧 傷害 -30%</span>' : ''}${rev ? '<span class="g">復仇 士氣 +10</span>' : ''}</div>${np ? '<p class="warn">主動攻打其他主公，你自己的新手保護會立刻結束</p>' : ''}
           <div class="fxs" style="margin-top:8px;align-items:center">${s.g.filter(Boolean).map(id => { const u = A.find(x => x.id === id); return `<span style="display:inline-flex;gap:5px;align-items:center;padding:3px 9px 3px 5px">${u.tac.map(x => ZL.tacI(x.id, { c: 'sm', a: `data-tip="${x.id}:${x.lv}"` })).join('')}${R.GEN[id].n}</span>`; }).join('')}<button class="btn ghost sm" data-a="army">調整部隊</button></div>
           ${g ? `<div class="gd" style="margin-top:9px"><div class="h">${g.name}<small>${g.form ? R.FORMS[g.form].n : '沒有陣形'}</small>${g.form ? ZL.formI(g.form) : ''}</div><div class="us">${g.units.map((u, i) => ZL.unitChip(u, i)).join('')}</div></div>` : ''}${raid ? '<p class="hint2" style="margin-top:7px">對方會先收到敵襲預警，可能把部隊叫回家。先偵查，或趁他部隊在外面的時候打</p>' : o ? '<p class="hint2" style="margin-top:7px">對方會先收到敵襲預警。敵國的每一格都可能藏著埋伏</p>' : ''}`;
       }
-      foot = `<span class="c">${ZL.ri('糧', 'sm')}<b class="${lack ? 'no' : ''}">${fmt(pl.grain)}</b>／${short(v.res.糧)}　單程 <b>${fmtT(goSec(t, pl, gar))}</b>（${pl.dist} 格）${lack ? '<span class="bad">　糧草不夠</span>' : ''}</span>`;
+      foot = `<span class="c">${ZL.ri('糧', 'sm')}<b class="${lack ? 'no' : ''}">${fmt(pl.grain)}</b>／${short(v.res.糧)}　${D.ra && !gar ? `<b>${R.hm(R.rallyOf(N.live, D.ra).t)}</b> 一起抵達` : D.mk && !gar ? `約 <b>${fmtT(Math.max(D.min * R.rallyUnit(N.season()) / 1000, goSec(t, pl, gar)))}</b> 後抵達` : `單程 <b>${fmtT(goSec(t, pl, gar))}</b>`}（${pl.dist} 格）${lack ? '<span class="bad">　糧草不夠</span>' : ''}</span>`;
     }
-    ZL.setHTML($('#mdlg'), `<button class="x" aria-label="關閉">×</button><div class="hd"><h3>${gar ? (dlgAmb ? '設下埋伏' : '派兵駐守') : own(t.k) && own(t.k).h ? '劫掠' : t.city ? '攻城' : '出征'}　${own(t.k) && own(t.k).h ? ZL.esc(own(t.k).a) + ' 的主城' : tName(t)}<small>(${t.c}, ${t.r})</small></h3></div><div class="sqs">${sqRows(v)}</div><div class="plan">${plan}</div><div class="go">${foot}<button class="btn ${gar ? 'gold' : 'red'}" data-a="ok" ${can ? '' : 'disabled'}>${gar ? (dlgAmb ? '設下埋伏' : '派兵駐守') : own(t.k) && own(t.k).h ? '出兵劫掠' : '出征'}</button></div>`);
+    ZL.setHTML($('#mdlg'), `<button class="x" aria-label="關閉">×</button><div class="hd"><h3>${gar ? (dlgAmb ? '設下埋伏' : '派兵駐守') : own(t.k) && own(t.k).h ? '劫掠' : t.city ? '攻城' : '出征'}　${own(t.k) && own(t.k).h ? ZL.esc(own(t.k).a) + ' 的主城' : tName(t)}<small>(${t.c}, ${t.r})</small></h3></div><div class="sqs">${sqRows(v)}</div><div class="plan">${plan}</div><div class="go">${foot}<button class="btn ${gar ? 'gold' : 'red'}" data-a="ok" ${can ? '' : 'disabled'}>${gar ? (dlgAmb ? '設下埋伏' : '派兵駐守') : D.ra ? '加入集結' : D.mk ? '發起集結' : own(t.k) && own(t.k).h ? '出兵劫掠' : '出征'}</button></div>`);
   }
   /** 打其他主公有最短行軍時間（對方要有時間反應） */
   const goSec = (t, pl, gar) => { const o = own(t.k), s = pl.sec / N.speed(); return gar || !o ? s : Math.max(s, R.warnMs(R.isAI(o.o), !!o.h, N.season()) / 1000); };
   const C2 = { cav: 'inf', inf: 'arc', arc: 'cav' };
   $('#mdlg').addEventListener('click', e => {
     if (e.target.closest('.x')) { SFX.tap(); closeDlg(); $('#quest').style.display = ''; $('#zoom').style.display = ''; sel = null; kick(); return; }
+    const rm = e.target.closest('[data-rm]'), mn = e.target.closest('[data-min]'); if (rm) { const x = ZL.Siege.at(dlgT.k), m = rm.dataset.rm; D.ra = m === 'join' && x ? x.id : null; D.mk = m === 'new'; SFX.tap(); renderDlg(); return; } if (mn) { D.min = +mn.dataset.min; SFX.tap(); renderDlg(); return; }
     const sq = e.target.closest('.sq'), gm = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
     if (sq && !sq.disabled) { dlgSq = +sq.dataset.i; SFX.tap(); renderDlg(); return; } if (gm) { dlgAmb = gm.dataset.m === 'amb'; SFX.tap(); renderDlg(); return; }
     if (!a || a.disabled) return; const t = dlgT, i = dlgSq;
     if (a.dataset.a === 'army') { SFX.tap(); ZL.Army.open(i); return; }
     if (dlgMode === 'gar') N.call('garrison', { i, to: [t.c, t.r], amb: dlgAmb }).then(r => { SFX.drum(); FX.shake = 4; ZL.toast(`第${NUM[i]}隊前往${dlgAmb ? '埋伏' : '駐守'}，${fmtT((r.arr - ZL.now()) / 1000)} 後就位`); closeDlg(); ZL.apply(); select(t, true); }).catch(er => ZL.toast(er.message || '派兵失敗'));
+    else if (D.mk || D.ra) { const mk = D.mk; N.call(mk ? 'rally' : 'march', mk ? { i, to: [t.c, t.r], min: D.min } : { i, ra: D.ra }).then(r => { SFX.gong(); setTimeout(() => SFX.drum(), 200); FX.shake = 8; FX.spark(...ZL.mid(), 60, '255,214,140', [4, 15]); ZL.toast(mk ? `號令發出！${R.hm(r.t1)} 一起打到${tName(t)}，頻道已經通知大家` : `第${NUM[i]}隊加入集結，${R.hm(r.t1)} 和大家一起到`); closeDlg(); select(null); ZL.apply(); marchList(); }).catch(er => ZL.toast(er.message || '集結失敗')); }
     else N.call('march', { i, to: [t.c, t.r] }).then(r => { SFX.drum(); setTimeout(() => SFX.whoosh(0.6), 120); FX.shake = 6; ZL.toast(`第${NUM[i]}隊出發！${fmtT((r.t1 - ZL.now()) / 1000)} 後抵達`); closeDlg(); select(null); ZL.apply(); marchList(); }).catch(er => ZL.toast(er.message || '出征失敗'));
   });
 
@@ -236,19 +243,21 @@
   function marchList() {
     const now = ZL.now(), ms = Object.values(N.live.m || {}).filter(m => m.u === N.uid && now < m.t2).sort((a, b2) => a.t0 - b2.t0);
     const inc = ZL.Alarm ? ZL.Alarm.list() : [];
-    ZL.setHTML($('#marches'), inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${R.isAI(m.u) ? ZL.lordI(m.u, 'big') : `<img src="${ZL.face(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
+    ZL.setHTML($('#marches'), ZL.Siege.cards() + inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${R.isAI(m.u) ? ZL.lordI(m.u, 'big') : `<img src="${ZL.face(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
       const t = byKey[key(...m.to)], go = m.ph === 'go' && now < m.t1, p = go ? (now - m.t0) / (m.t1 - m.t0) : m.ph === 'go' ? 1 : (now - m.t1) / (m.t2 - m.t1), left = ((go ? m.t1 : m.t2) - now) / 1000;
-      return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.face(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
+      return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.face(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go && m.ra ? `集結 ${tName(t)}　${(R.rallyOf(N.live, m.ra) || { n: 1 }).n} 隊一起到` : go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
     }).join(''));
   }
-  $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; SFX.tap(); const k = b2.dataset.k; lookAt(...R.unkey(k)); if (b2.classList.contains('foe')) defend(byKey[k]); };
+  $('#marches').onclick = e => { const b2 = e.target.closest('.mc'); if (!b2) return; SFX.tap(); if (b2.dataset.ra) { rally(b2.dataset.ra); return; } const k = b2.dataset.k; lookAt(...R.unkey(k)); if (b2.classList.contains('foe')) defend(byKey[k]); };
+  /** 點集結卡片：還沒加入就開視窗選隊伍，已經加入就看那個地方 */
+  function rally(id) { const x = R.rallyOf(N.live, id); if (!x) return; const t = byKey[x.k]; lookAt(...x.to, 1.2); if (me().squads.some((s, i) => i < R.squadSlots(me()) && s.st === 'home' && s.g[0] && s.tr[0] > 0 && R.costOf(s.g) <= R.costMax(me()))) openDlg(t); else { select(t); if (!ZL.Siege.joined(x)) ZL.toast('部隊都在外面，等有隊伍回來再加入'); } }
   /** 有人打過來：是土地就開駐守視窗，是主城就看城裡 */
   function defend(t) { select(t); const v = me(), o = own(t.k); if (o && o.o === N.uid && !o.h && myGar(t.k) < 0 && v.squads.some((s, i) => i < R.squadSlots(v) && s.st === 'home' && s.g[0] && s.tr[0] > 0)) openDlg(t, 'gar'); }
 
   /* ---------- 繪製：需要的時候才畫 ---------- */
   img.onload = () => { ready = true; mapChanged('map'); };
   /** 多久重畫一次（毫秒）；0＝不用畫。只有別人的部隊在走，一秒兩次就夠，手機才不會燙 */
-  const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o ? 500 : 0; };
+  const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length ? 500 : 0; };
   function kick() { dirty = true; if (!raf && active) { clearTimeout(tmr); tmr = 0; raf = requestAnimationFrame(loop); } }
   function loop(now) {
     raf = 0; if (!active || !ready || document.hidden) return;
@@ -283,8 +292,17 @@
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
       flag(sx + (ex - sx) * p, sy + (ey - sy) * p, ZL.FACTIONS[m.f].color, (R.GEN[m.lead] || { n: '軍' }).n[0]);
     }
+    for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
     const s2 = dlgT || sel; if (s2) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
     cx.restore();
+  }
+  /** 集結點：地上的光圈、大旗和倒數 */
+  function rallyMark(x, wall, t) {
+    const [px, py] = center(...x.to), c = ZL.FACTIONS[x.f], z = Math.min(1.5, Math.max(0.8, 1 / cam.z)), p = (t % 1.4) / 1.4;
+    cx.strokeStyle = `rgba(255,214,120,${1 - p})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(px, py + 6, 22 + p * 30, 9 + p * 12, 0, 0, 7); cx.stroke(); cx.strokeStyle = 'rgba(255,214,120,.9)'; cx.beginPath(); cx.ellipse(px, py + 6, 24, 10, 0, 0, 7); cx.stroke();
+    cx.save(); cx.translate(px, py - 14); cx.scale(z, z); cx.strokeStyle = '#ffe7a8'; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(0, 6); cx.lineTo(0, -48); cx.stroke(); const w = Math.sin(t * 5) * 3; cx.fillStyle = c.color; cx.beginPath(); cx.moveTo(0, -48); cx.quadraticCurveTo(17, -53 + w, 36, -46 + w); cx.lineTo(36, -25 + w); cx.quadraticCurveTo(17, -31 + w, 0, -25); cx.closePath(); cx.fill(); cx.strokeStyle = 'rgba(255,235,180,.9)'; cx.lineWidth = 1.2; cx.stroke();
+    cx.fillStyle = '#fff'; cx.font = '900 15px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('集', 18, -37 + w * 0.7);
+    const s = `${x.n} 隊　${fmtT((x.t - wall) / 1000)}`; cx.font = '700 12px "Noto Sans TC",sans-serif'; const tw = cx.measureText(s).width + 14; cx.fillStyle = 'rgba(8,7,10,.86)'; cx.beginPath(); cx.roundRect(-tw / 2, 12, tw, 19, 6); cx.fill(); cx.fillStyle = '#ffe7a8'; cx.fillText(s, 0, 22); cx.restore();
   }
   function garIcon(x, y, n, w, a, t, glow) {
     const i = spr[n];
@@ -310,6 +328,8 @@
     const h = sprite('city-' + c.lv, x, y, w);
     if (!h) { const s2 = [0, 11, 15, 21][c.lv], col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2'; cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath(); cx.rect(x - s2, y - s2 * 0.75, s2 * 2, s2 * 1.5); cx.fill(); cx.stroke(); }
     plate(x, y + w * 0.3, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : f ? '#fff' : '#efe4c9');
+    // 被打過的城：名字下面有一條城防
+    const st = R.cityState(N.live, key(c.c, c.r), ZL.now()); if (st) { const q = st.hp / R.CITY_HP[c.lv], bw = w * 0.8, by = y - w * 0.5 - 7; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = q > 0.6 ? '#7fd6a2' : q > 0.3 ? '#f0c45a' : '#ff6a4d'; cx.fillRect(x - bw / 2, by, bw * q, 4); }
   }
   function plate(x, y, text, size, color) {
     const fs = size / cam.z * Math.min(1.3, Math.max(0.85, cam.z));
@@ -344,8 +364,8 @@
     show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); if (ready) drawBase(); kick(); },
     refresh() {
       hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render();
-      const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from]);
-      if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); }
+      const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
+      if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
     },
     screenOf: (c, r) => { const [x, y] = center(c, r); return [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2]; },
     mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
