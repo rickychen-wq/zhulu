@@ -163,23 +163,8 @@ ZL.BUILDINGS = [
 
 /* 部隊：每隊 3 個位置（主將、副將、副將） */
 ZL.SQUADS = [['guanyu', 'zhangfei', 'liubei'], ['zhaoyun', 'zhugeliang', null], [null, null, null], [null, null, null], [null, null, null]];
-ZL.BONDS = [
-  { name: '桃園結義', need: ['liubei', 'guanyu', 'zhangfei'], eff: '全屬性 +10%' },
-  { name: '三顧茅廬', need: ['liubei', 'zhugeliang'], eff: '智力 +12%' },
-  { name: '五子良將', need: ['zhangliao', 'yujin', 'yuejin'], eff: '統率 +10%' },
-  { name: '魏之霸業', need: ['caocao', 'simayi'], eff: '傷害 +8%' },
-  { name: '吳國君臣', need: ['sunquan', 'zhouyu'], eff: '速度 +10' },
-  { name: '江東雙璧', need: ['sunce', 'zhouyu'], eff: '傷害 +10%' },
-  { name: '虎衛', need: ['dianwei', 'xuchu'], eff: '統率 +12%' },
-  { name: '江東都督', need: ['luxun', 'lumeng'], eff: '智力 +12%' },
-  { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], eff: '智力 +10%' },
-  { name: '父子', need: ['guanyu', 'guanping'], eff: '全屬性 +8%' },
-  { name: '弓腰姬', need: ['liubei', 'sunshangxiang'], eff: '速度 +10' },
-  { name: '河北雙雄', need: ['yanliang', 'wenchou'], eff: '傷害 +10%' },
-  { name: '臥龍伉儷', need: ['zhugeliang', 'huangyueying'], eff: '智力 +12%' },
-  { name: '虎子', need: ['guanping', 'guanxing'], eff: '全屬性 +6%' },
-  { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], eff: '全屬性 +10%' }
-];
+/* 羈絆：直接用規則那一份，才不會兩邊不一樣 */
+ZL.BONDS = ((window.ZLR || {}).BONDS || []).map(b => ({ name: b.name, need: b.need, eff: [['all', '全屬性'], ['int', '智力'], ['def', '統率'], ['dmg', '傷害']].filter(x => b[x[0]]).map(x => `${x[1]} +${Math.round(b[x[0]] * 100)}%`).concat(b.spd ? [`速度 +${b.spd}`] : []).join('、') }));
 ZL.RIMG = { 糧: 'res-grain', 木: 'res-wood', 鐵: 'res-iron', 石: 'res-stone' };
 ZL.ri = (k, cls) => `<img class="rimg ${cls || ''}" src="assets/ui/${ZL.RIMG[k]}.webp" alt="${k}">`;
 ZL.RCOL = { 糧: '#e9c47a', 木: '#9bc57a', 鐵: '#a9b8c9', 石: '#c9b49a' };

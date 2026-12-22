@@ -13,7 +13,7 @@
     const el = $('#quest'), stl = S.end && S.pick ? '' : `<button class="stl${ZL.Story.need() ? ' hot' : ''}" id="qStory"><b>主線</b><span>${S.end ? '選一位五星武將' : `第${NCH[S.i]}章 ${S.C.n}`}</span><em>${S.end ? '領取' : S.ready ? '入局' : `${S.goals.filter(g => g.ok).length}/${S.goals.length}`} ›</em></button>`, wire = () => { const b = $('#qStory'); if (b) b.onclick = () => { SFX.tap(); ZL.Story.open(); }; };
     if (!x) { el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk" id="qAll">每日 ${DQ.filter(s => s.done).length}/${DQ.length} ›</button></div><div class="nm">${S.ready ? `第${NCH[S.i]}局「${S.C.q}」在等你` : '目標全部完成！每日任務記得回來領'}</div>`; wire(); $('#qAll').onclick = () => { SFX.tap(); tab = 'daily'; list(); }; return; }
     const ready = x.cur >= x.q.need;
-    const dq = R.dqState(v, ZL.now()), dr = dq.filter(s => !s.done && s.cur >= s.q.need).length;
+    const dq = R.dqState(v, ZL.now()), dr = cnt(dq) + cnt(bqs(v));
     el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk${dr ? ' hot' : ''}" id="qAll">每日 ${dq.filter(s => s.done).length}/${dq.length} · 全部 ›</button></div>
       <div class="nm">${x.q.n}</div>
       <div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div>
@@ -23,11 +23,21 @@
     const o = $('#qGo'); if (o) o.onclick = () => { SFX.tap(); ZL.go(GO[x.q.id] || 'map'); };
     $('#qAll').onclick = () => { SFX.tap(); list(); };
   }
+  const cnt = l => l.filter(x => !x.done && x.cur >= x.q.need).length;
+  const bqs = v => R.BQ.map((q, i) => ({ q, b: ZL.BONDS[i], done: !!(v.quests || {})[q.id], cur: q.cur(v) }));
+  const tabs = tip => { const v = ZL.view; return `<div class="tabs">${[['new', '新手目標', cnt(R.questState(v))], ['daily', '每日任務', cnt(R.dqState(v, ZL.now()))], ['bond', '羈絆', cnt(bqs(v))]].map(([k, n, c]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}${c ? `<i>${c}</i>` : ''}</button>`).join('')}<small>${tip}</small></div>`; };
+  /** 羈絆圖鑑：湊齊就能領一次獎；編在同一隊還有加成 */
+  function bonds() {
+    const v = ZL.view, l = bqs(v), k = x => x.done ? 2 : x.cur >= x.q.need ? 0 : 1, n = l.filter(x => x.cur >= x.q.need).length;
+    $('#qlist .box').innerHTML = `<button class="x" aria-label="關閉">×</button>${tabs(`湊齊 ${n}/${l.length} 組。編在同一隊就有加成`)}
+      <div class="ql bnd">${l.map((x, i) => [x, i]).sort((a, b) => k(a[0]) - k(b[0]) || b[0].cur / b[0].q.need - a[0].cur / a[0].q.need || a[1] - b[1]).map(([x]) => { const st = k(x); return `<div class="bq${st === 0 ? ' ready' : st === 2 ? ' done' : ''}"><div class="fs">${x.b.need.map(id => `<span class="s${R.GEN[id].s}${v.gens[id] ? '' : ' no'}"><img src="${ZL.av(id)}" alt=""><small>${R.GEN[id].n}</small></span>`).join('')}</div><div class="tx"><b class="br">${x.b.name}</b><em>${x.b.eff}</em>${st === 0 ? `<button class="btn gold sm" data-q="${x.q.id}" ${busy ? 'disabled' : ''}>領取</button>` : st === 2 ? '<span class="ok">已領取</span>' : `<span class="rw">${rw(x.q.r)}</span>`}</div></div>`; }).join('')}</div>`;
+    $('#qlist').classList.add('on'); ZL.fades();
+  }
   function list() {
+    if (tab === 'bond') return bonds();
     const v = ZL.view, daily = tab === 'daily', st = daily ? R.dqState(v, ZL.now()) : R.questState(v);
-    const dn = R.dqState(v, ZL.now()).filter(x => !x.done && x.cur >= x.q.need).length, nn = R.questState(v).filter(x => !x.done && x.cur >= x.q.need).length;
     $('#qlist .box').innerHTML = `<button class="x" aria-label="關閉">×</button>
-      <div class="tabs"><button data-t="new" class="${daily ? '' : 'on'}">新手目標${nn ? `<i>${nn}</i>` : ''}</button><button data-t="daily" class="${daily ? 'on' : ''}">每日任務${dn ? `<i>${dn}</i>` : ''}</button><small>${daily ? '每天 00:00 重置' : '完成目標領獎勵，一路變強'}</small></div>
+      ${tabs(daily ? '每天 00:00 重置' : '完成目標領獎勵，一路變強')}
       <div class="ql">${st.map((x, i) => [x, i]).sort((a, b) => { const k = x => x.done ? 2 : x.cur >= x.q.need ? 0 : 1; return k(a[0]) - k(b[0]) || a[1] - b[1]; }).map(([x]) => {
         const ready = !x.done && x.cur >= x.q.need;
         return `<div class="qi${x.done ? ' done' : ready ? ' ready' : ''}"><div><b>${x.q.n}</b> <small>${x.cur}/${x.q.need}</small><div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div><span class="rw" style="margin-top:4px">${rw(x.q.r)}</span></div>
@@ -51,6 +61,7 @@
     const g = e.target.closest('[data-go]'); if (g) { SFX.tap(); $('#qlist').classList.remove('on'); ZL.go(GO[g.dataset.go] || DGO[g.dataset.go] || 'map'); }
   });
   ZL.Quest = {
+    open(t) { tab = t || 'new'; list(); },
     refresh(force) {
       const v = ZL.view; if (!v) return;
       const s = JSON.stringify([busy, R.questState(v).map(x => x.cur + (x.done ? 'd' : '')), R.dqState(v, ZL.now()).map(x => x.cur + (x.done ? 'd' : '')), v.story]);

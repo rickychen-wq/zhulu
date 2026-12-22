@@ -352,18 +352,30 @@
     { name: '三顧茅廬', need: ['liubei', 'zhugeliang'], int: 0.12 },
     { name: '五子良將', need: ['zhangliao', 'yujin', 'yuejin'], def: 0.1 },
     { name: '魏之霸業', need: ['caocao', 'simayi'], dmg: 0.08 },
-    { name: '吳國君臣', need: ['sunquan', 'zhouyu'], spd: 10 },
+    { name: '江東君臣', need: ['sunquan', 'zhouyu'], spd: 10 },
     { name: '江東雙璧', need: ['sunce', 'zhouyu'], dmg: 0.1 },
     { name: '虎衛', need: ['dianwei', 'xuchu'], def: 0.12 },
     { name: '江東都督', need: ['luxun', 'lumeng'], int: 0.12 },
     { name: '臥龍傳人', need: ['zhugeliang', 'jiangwei'], int: 0.1 },
     { name: '父子', need: ['guanyu', 'guanping'], all: 0.08 },
-    { name: '弓腰姬', need: ['liubei', 'sunshangxiang'], spd: 10 },
+    { name: '孫劉聯姻', need: ['liubei', 'sunshangxiang'], spd: 10 },
     { name: '河北雙雄', need: ['yanliang', 'wenchou'], dmg: 0.1 },
     { name: '臥龍伉儷', need: ['zhugeliang', 'huangyueying'], int: 0.12 },
     { name: '虎子', need: ['guanping', 'guanxing'], all: 0.06 },
-    { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], all: 0.1 }
+    { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], all: 0.1 },
+    { name: '西涼鐵騎', need: ['machao', 'madai', 'pangde'], dmg: 0.1 },
+    { name: '四世三公', need: ['yuanshao', 'yanliang', 'wenchou'], def: 0.08 },
+    { name: '連環計', need: ['diaochan', 'lubu', 'dongzhuo'], dmg: 0.08 },
+    { name: '長沙雙將', need: ['huangzhong', 'weiyan'], dmg: 0.08 },
+    { name: '忠肝義膽', need: ['guanyu', 'zhoucang'], def: 0.08 },
+    { name: '曹氏宗親', need: ['caocao', 'caoren', 'xiahoudun'], def: 0.1 },
+    { name: '冰釋前嫌', need: ['ganning', 'lingtong'], spd: 10 },
+    { name: '巾幗英雄', need: ['sunshangxiang', 'huangyueying', 'diaochan'], int: 0.12 },
+    { name: '漢室餘暉', need: ['jiangwei', 'liaohua'], def: 0.08 },
+    { name: '江表虎臣', need: ['chengpu', 'huanggai', 'zhoutai'], def: 0.1 }
   ];
+  /** 羈絆圖鑑：湊齊就領一次獎（五星每位 3 張招募令、四星 2、三星 1）。只能往後加，順序不能動 */
+  R.BQ = R.BONDS.map((b, i) => ({ id: 'b_' + i, n: b.name, need: b.need.length, cur: p => b.need.filter(id => p.gens[id]).length, r: { tp: b.need.length * 10 } }));
   /* 統御值：一隊三位武將加起來不能超過上限，所以沒辦法三位五星隨便塞 */
   const COST = { guanyu: 7, lubu: 7, zhugeliang: 7, caocao: 7, simayi: 7, zhouyu: 7, liubei: 6, sunquan: 6, sunce: 6, machao: 6, guojia: 6, sunshangxiang: 6,
     zhangliao: 5, zhaoyun: 5, zhangfei: 5, luxun: 5, jiangwei: 5, dianwei: 5, lumeng: 5, xuchu: 5, huangzhong: 5, taishici: 5,
@@ -841,6 +853,7 @@
     if (!p.gens[g]) fail('你還沒有這位武將'); if (p.squads.some(s => s.g.includes(g))) fail('他編在部隊裡，先換下來才能管內政');
     for (const k in p.of) if (p.of[k] === g) delete p.of[k]; p.of[b] = g; return { b, g, x: Math.round(R.ofc(p, b) * 100) };
   };
+  R.BQ.forEach((q, i) => { q.r.tokens = R.BONDS[i].need.reduce((a, id) => a + R.GEN[id].s - 2, 0); });
   /** 被編進部隊的武將，自動卸下內政官 */
   const offDuty = p => { if (p.of) for (const k in p.of) if (p.squads.some(s => s.g.includes(p.of[k]))) delete p.of[k]; };
   O.setSquad = (ctx, a) => {
@@ -1246,7 +1259,7 @@
     return { id: st.q.id, r: st.q.r };
   };
   O.claimQuest = (ctx, a) => {
-    const p = needP(ctx), q = R.QUESTS.find(x => x.id === a.id);
+    const p = needP(ctx), q = R.QUESTS.find(x => x.id === a.id) || R.BQ.find(x => x.id === a.id);
     if (!q) fail('沒有這個目標');
     p.quests = p.quests || {};
     if (p.quests[q.id]) fail('這個目標的獎勵已經領過了');

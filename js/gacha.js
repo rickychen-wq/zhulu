@@ -33,7 +33,7 @@
       await ZL.Net.call('demoTokens'); ZL.apply(); ui(); ZL.renderRes(); ZL.toast('示範模式：送你 20 張招募令'); return;
     }
     busy = true; fast = false; wakes = [];
-    let out;
+    let out; const BQ = window.ZLR.BQ, full = q => q.cur(ZL.view) >= q.need, had = BQ.filter(full);
     try { out = await ZL.Net.call('recruit', { n, b: bn.id }); }
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
@@ -66,6 +66,7 @@
     const big = n === 1 ? res : res.filter(g => g.star === 5);
     for (const g of big) { if (g.star === 5 && ZL.Burst.has(g.id)) await ZL.Burst(g.id, { note: g.dup ? '已經有了，將魂 +1' : '新武將加入！' }); else await reveal(g); }
     if (n > 1) await grid(res);
+    for (const q of BQ) if (!had.includes(q) && full(q)) await bondUp(q);
     ZL.apply(); ZL.renderRes();
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300));
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
@@ -97,6 +98,18 @@
     gc.querySelector('.tapnext').style.display = 'none';
     A(rv, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await new Promise(r => setTimeout(r, 220));
     rv.style.display = 'none'; rv.getAnimations().forEach(a => a.cancel());
+  }
+
+  /** 這次抽卡剛好湊齊一組羈絆：頭像靠攏、名稱落下 */
+  async function bondUp(q) {
+    const b = ZL.BONDS[+q.id.slice(2)], gc = $('#gacha'), el = document.createElement('div'), n = b.need.length;
+    gc.querySelector('.grid10').style.display = 'none'; el.className = 'bup';
+    el.innerHTML = `<div class="hs">${b.need.map(id => `<img class="s${window.ZLR.GEN[id].s}" src="${ZL.av(id)}" alt="">`).join('')}</div><b class="br">${b.name}</b><p>湊齊羈絆！編在同一隊 ${b.eff}</p>`;
+    gc.querySelector('.scene').appendChild(el); const im = el.querySelectorAll('img');
+    im.forEach((m, i) => { const d = (i - (n - 1) / 2) || 0; A(m, [{ opacity: 0, transform: `translateX(${d * 420}px) scale(.7)` }, { opacity: 1, transform: `translateX(${d * 40}px) scale(1)`, offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.5,0,.8,1)' }); });
+    A(el.querySelector('b'), [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, delay: 560, easing: 'ease-in', fill: 'both' }); A(el.querySelector('p'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 900, fill: 'both' });
+    if (fast) finishAll(); else { SFX.whoosh(0.4); await wait(540); SFX.boom(); FX.shake = 14; spark(640, 270, 120, '255,214,140', [5, 18], [0.6, 1.3]); await wait(320); SFX.gong(); rise(640, 460, 40, '255,214,140'); await wait(300); }
+    gc.querySelector('.tapnext').style.display = 'block'; await tap(); gc.querySelector('.tapnext').style.display = 'none'; el.remove(); ZL.toast(`到「目標 · 羈絆」領${b.name}的獎勵`);
   }
 
   async function grid(res) {
