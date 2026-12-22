@@ -58,7 +58,7 @@
   function dots() {
     const v = ZL.view, now = ZL.now(); if (!v) return;
     const on = {
-      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need),
+      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need(),
       city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)),
       gen: Object.keys(v.gens).some(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && v.squads.some(s => s.g.includes(id)); }),
       shop: v.daily !== R.day(now), rec: v.tokens >= 10, trial: ZL.Day.need()

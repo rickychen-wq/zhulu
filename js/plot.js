@@ -40,7 +40,7 @@
   O.plot = (ctx, a) => {
     const p = ctx.p; if (!p) fail('還沒建立角色'); const id = a.c, now = ctx.now, P = R.PLOTS[id], to = a.to ? [a.to[0] | 0, a.to[1] | 0] : null, k = to ? R.key(...to) : null, no = R.plotNo(p, ctx.map, id, k, now, ctx.season); if (no) fail(no);
     const own = k && ctx.map.t[k], foe = own ? ctx.others[own.o] : null; if (P.to !== 'me' && !foe) fail('找不到這位主公');
-    if (--p.pl.n[id] <= 0) delete p.pl.n[id]; R.dqAdd(p, now, 'plot');
+    if (--p.pl.n[id] <= 0) delete p.pl.n[id]; R.dqAdd(p, now, 'plot'); R.tally(p, 'plot');
     if (id === 'shadow') { p.sh = 1; return { ok: true, id }; } if (id === 'empty') { p.em = now + 2 * HOUR; return { ok: true, id, until: p.em }; }
     const T = R.tile(...to), name = own.h ? `${own.a}的主城` : R.tileName(T), mine = ctx.map.t[R.key(...p.home)]; if (mine && mine.np) delete mine.np;
     if (id === 'feint') {

@@ -78,7 +78,7 @@
     while (D.got < R.DAY_TIER.length && D.v >= R.DAY_TIER[D.got][0]) got.push(R.DAY_TIER[D.got++][1]);
     if (!D.ref && D.v > doc.ref) { D.ref = 1; got.push(R.DAY_REF); }
     if (first && D.st % 7 === 0) got.push({ tokens: 3, bag: { bookL: 1 } }); else if (first && D.st % 3 === 0) got.push({ tokens: 1 });
-    got.forEach(x => R.giveReward(p, x)); p.dl = D; if (first) R.dqAdd(p, ctx.now, 'day');
+    got.forEach(x => R.giveReward(p, x)); p.dl = D; R.tally(p, 'day'); if (first) R.dqAdd(p, ctx.now, 'day');
     const l = R.dayRank(doc);
     return { v: r.v, rs: r.rs, best, left: R.DAY.tries - D.n, rank: l.findIndex(x => x.u === p.uid) + 1, of: l.length, ref: doc.ref, beat: r.v > doc.ref, got, st: D.st, win: r.show.win, draw: r.show.draw, rounds: r.show.rounds, a: r.show.a, d: r.show.d, bt: R.packBattle(r.show, r.opt.form, { terr: C.terr, wx: C.wx, night: C.night }) };
   };

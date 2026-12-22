@@ -34,7 +34,7 @@
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
       const p = POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = px(side, i), pl = document.createElement('div');
-      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
+      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
       el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(pl.style, { left: x + W / 2 - 108 + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
       pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : '<i>主</i>'}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);

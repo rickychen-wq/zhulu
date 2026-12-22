@@ -5,7 +5,8 @@
   const lvl = () => ZL.view.bld.palace || 0;
   /* ic：圖示　t：標題　d：一句話　lock：還沒開放時顯示的條件　go：點了去哪裡 */
   const LIST = [
-    { ic: () => ZL.SVG.trial || ZL.SVG.sun, img: 'assets/fx-sl-crimson.webp', t: '戰鬥重做', d: '三個武將一起打：戰法、六種陣形、士氣、天氣、地形。同樣的兵，排法不同就能以少打多。', b: '去試煉練手', go: () => ZL.go('trial') },
+    { img: 'assets/fx-sl-violet.webp', t: '主線 執棋人', d: '有人半夜在你的帳篷裡放了一副棋盤。八章故事、八局規則都不一樣的棋，下完自選一位五星。', b: () => R.storyOf(ZL.view).end ? '重看故事' : '開始第' + '一二三四五六七八'[R.storyOf(ZL.view).i] + '章', go: () => ZL.Story.open() },
+    { img: 'assets/fx-sl-crimson.webp', t: '戰鬥重做', d: '三個武將一起打：戰法、六種陣形、士氣、天氣、地形。同樣的兵，排法不同就能以少打多。', b: '去試煉練手', go: () => ZL.go('trial') },
     { img: 'assets/fx-sl-gold.webp', t: '次元突破', d: '抽到五星會把整個畫面打碎。12 位五星武將的招牌戰法，也各有自己的大招特效。', b: () => own5().length ? '看我的五星登場' : '去招募', go: () => { const a = own5(); if (a.length) { const id = a[Math.floor(Math.random() * a.length)]; ZL.Burst(id, { note: '招牌戰法' }); } else ZL.go('rec'); } },
     { img: 'assets/fx-ink.webp', t: '15 位諸侯', d: '地圖上多了會自己發展的對手。他們會搶你的地，會記仇，也各有弱點，留言和戰報看得出個性。', b: '看地圖', go: () => ZL.go('map') },
     { img: 'assets/fx-cut.webp', t: '劫掠與反擊', d: '可以殺進敵人主城搶資源。被打之前會看到倒數，來得及回防；被打之後戰報上可以直接反擊。', lock: () => lvl() < 4 && '主城府 Lv4 開放劫掠', b: '找目標', go: () => ZL.go('map') },

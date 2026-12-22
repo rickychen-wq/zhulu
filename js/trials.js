@@ -3,6 +3,7 @@
   const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view, NC = ['一', '二', '三', '四'];
   const POS = [[8, 26], [27, 16], [46, 28], [66, 16], [89, 27], [89, 65], [68, 73], [48, 60], [28, 73], [9, 63]];
   let ch = 0, sel = 0, g = [null, null, null], fm = null, pick = null, sim = null, busy = false, wide = false;
+  let ST = null; const CUR = () => ST || R.TRIALS[sel - 1], head = S => ST ? `第${ZL.Story.NC[S.n - 1]}局　${S.name}` : `第 ${S.n} 關　${S.name}`;      // ST＝正在下的主線棋局
   const fails = n => { try { return +(JSON.parse(localStorage.getItem('zl-tf-' + N.uid) || '{}')[n] || 0); } catch (e) { return 0; } };
   const setFail = (n, v) => { try { const o = JSON.parse(localStorage.getItem('zl-tf-' + N.uid) || '{}'); o[n] = v; localStorage.setItem('zl-tf-' + N.uid, JSON.stringify(o)); } catch (e) {} };
   const stars = n => (V().trial.s || {})[n] || 0, st3 = n => `<span class="st3">${[1, 2, 3].map(i => n >= i ? '<u>★</u>' : '★').join('')}</span>`;
@@ -30,16 +31,16 @@
   }
 
   /* ---------- 配將 ---------- */
-  const foeSlot = (u, i) => `<div class="slot fill ${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.TROOPS[u.tp]}</span><span>${ZL.short(u.troops)}</span></span></span></div>`;
+  const foeSlot = (u, i) => `<div class="slot fill ${/^影/.test(u.name) ? 'shade ' : ''}${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.TROOPS[u.tp]}</span><span>${ZL.short(u.troops)}</span></span></span></div>`;
   function prep() {
-    const S = R.TRIALS[sel - 1], v = V(), c = R.costOf(g), mx = R.trialCost(S, v), ban = R.trialBan(v, S, g), E = R.trialFoes(S), vs = R.formVs(fm, S.form), sn = R.simN(v);
+    const S = CUR(), v = V(), c = R.costOf(g), mx = R.trialCost(S, v), ban = R.trialBan(v, S, g), E = R.trialFoes(S), vs = R.formVs(fm, S.form), sn = R.simN(v);
     const l = S.lim || {}, okG = id => { const G = R.GEN[id]; return !(l.tp && G.tp !== l.tp) && !(l.star && G.s > l.star) && !(l.fac && G.f !== v.fac); };
     const own = Object.keys(v.gens).filter(okG).sort((a, b) => R.GEN[b].s - R.GEN[a].s || (v.gens[b].exp || 0) - (v.gens[a].exp || 0));
-    ZL.setHTML($('#tprep'), `<div class="in"><div class="hd"><button class="bk2" data-a="back" aria-label="返回">‹</button><h3>第 ${S.n} 關　${S.name}</h3>${envOf(S)}</div>
+    ZL.setHTML($('#tprep'), `<div class="in"><div class="hd"><button class="bk2" data-a="back" aria-label="返回">‹</button><h3>${head(S)}</h3>${envOf(S)}${ST ? `<p class="qrule">${S.rule}</p>` : ''}</div>
       <div class="duel"><div class="side"><h5>我軍 每人 ${fmt(S.tr)} 兵<span class="dim">不會損兵</span></h5><div class="tms" id="tMine">${g.map((id, i) => ZL.slotHTML(v, id, i, { pick: pick === i, rm: true })).join('')}</div></div><div class="vs">VS</div>
       <div class="side f"><h5>敵軍 Lv${S.lv} · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}${ZL.formI(S.form)}</h5><div class="tms" style="grid-template-columns:repeat(${E.length},1fr)">${E.map(foeSlot).join('')}</div></div></div>
       <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}${S.form && fm ? `<div class="fxs"><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${vs > 0 ? '剋制敵陣' : vs < 0 ? '被敵陣剋制' : '陣形互不相剋'}</span></div>` : ''}${ZL.costHTML(c, mx)}
-        ${sim ? `<div class="odd" style="margin:0"><div class="big" style="color:${oc(sim.win)}">${Math.round(sim.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${sim.win * 100}%;background:#58c98a"></i><i style="width:${sim.draw * 100}%;background:#8d94a8"></i><i style="width:${sim.lose * 100}%;background:#d8553f"></i></div><span>推演 ${sim.n} 場 · 剩 ${Math.round(sim.keep * 100)}% 兵${sim.win < 0.5 ? `<br>${sim.draw > 0.3 ? '常常打不完，傷害不夠' : sim.whyLose.morale > sim.whyLose.lead ? '多半是士氣先崩' : '多半是主將先倒'}` : ''}</span></div>` : ''}
+        ${sim ? `<div class="odd" style="margin:0"><div class="big" style="color:${oc(sim.win)}">${Math.round(sim.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${sim.win * 100}%;background:#58c98a"></i><i style="width:${sim.draw * 100}%;background:#8d94a8"></i><i style="width:${sim.lose * 100}%;background:#d8553f"></i></div><span>推演 ${sim.n} 場${S.survive ? ' · 守住也算贏' : ` · 剩 ${Math.round(sim.keep * 100)}% 兵`}${sim.win < 0.5 ? `<br>${sim.draw > 0.3 ? '常常打不完，傷害不夠' : sim.whyLose.morale > sim.whyLose.lead ? '多半是士氣先崩' : '多半是主將先倒'}` : ''}</span></div>` : ''}
         <button class="btn ghost" data-a="sim" ${ban ? 'disabled' : ''}>${ZL.SVG.sand.replace('<svg', '<svg width="19" height="19"')}${sn ? `沙盤推演 ${sn} 場` : '沙盤推演'}</button>
         ${ban ? `<p class="warn">${ban}</p>` : ''}<label style="display:flex;gap:7px;align-items:center;font-size:13px;color:var(--dim);margin-top:auto"><input type="checkbox" id="tSkip" ${ZL.SET.tskip ? 'checked' : ''} style="width:17px;height:17px;accent-color:#e9c47a">跳過動畫，直接看結果</label>
         <button class="btn red" data-a="go" style="margin-top:0" ${ban || busy ? 'disabled' : ''}>${busy ? '交戰中' : '開戰'}</button></div>
@@ -47,30 +48,32 @@
   }
   const oc = w => w >= 0.7 ? '#7fe6a8' : w >= 0.45 ? '#f3d27a' : w >= 0.2 ? '#ffab7d' : '#ff7f6b';
   function openPrep() {
-    const v = V(), S = R.TRIALS[sel - 1];
+    const v = V(), S = CUR();
     let o = null; try { o = JSON.parse(localStorage.getItem('zl-tl-' + N.uid) || 'null'); } catch (e) {}
     if (!g[0]) { const base = o && o.g.every(id => !id || v.gens[id]) ? o : { g: v.squads[0].g.slice(), fm: v.squads[0].fm }; g = base.g; fm = v.forms.includes(base.fm) ? base.fm : 'fangyuan'; }
+    if (S.ban) g = g.map(id => S.ban.includes(id) ? null : id);
     if (S.lim) g = g.map(id => id && !R.trialBan(v, Object.assign({}, S, { lim: Object.assign({}, S.lim, { cost: 99 }) }), [id]) ? id : null);
     pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3);
   }
-  const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; };
+  const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; };
   const keep = () => { try { localStorage.setItem('zl-tl-' + N.uid, JSON.stringify({ g, fm })); } catch (e) {} };
 
   /* ---------- 開戰與結果 ---------- */
   async function fight() {
     if (busy) return; busy = true; keep(); prep(); SFX.drum();
-    const S = R.TRIALS[sel - 1]; let r;
-    try { r = await N.call('trial', { n: sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
-    busy = false; ZL.apply(); setFail(sel, r.win ? 0 : fails(sel) + 1);
-    const b = Object.assign({ kind: 'trial', name: S.name, title: `第 ${S.n} 關 ${S.name}` }, r);
-    if (!ZL.SET.tskip) await ZL.Battle.play(b, { silent: true });
+    const S = CUR(), story = ST; let r;
+    try { r = await N.call(story ? 'story' : 'trial', { n: sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
+    busy = false; ZL.apply(); if (!story) setFail(sel, r.win ? 0 : fails(sel) + 1);
+    const b = Object.assign({ kind: 'trial', name: S.name, title: head(S) }, r);
+    if (!ZL.SET.tskip) await ZL.Battle.play(Object.assign({}, b, story ? { win: r.real } : null), { silent: true });
+    if (story && r.win) { closePrep(); ZL.renderRes(); await ZL.Story.win(S, r); return; }
     result(S, b);
   }
   function result(S, b) {
     document.querySelectorAll('.res').forEach(x => x.remove());
-    const x = Object.assign({}, b, R.unpackBattle(b)), el = document.createElement('div'), last = S.n >= R.TRIALS.length; el.className = 'res ' + (b.win ? 'win' : 'lose');
-    const got = {}; b.got.forEach(r => { for (const k in r) if (k === 'bag') { got.bag = got.bag || {}; for (const i in r.bag) got.bag[i] = (got.bag[i] || 0) + r.bag[i]; } else if (typeof r[k] === 'number') got[k] = (got[k] || 0) + r[k]; else got[k] = r[k]; });
-    el.innerHTML = `<div class="bx glass"><h2 class="br">${b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
+    const x = Object.assign({}, b, R.unpackBattle(b)), el = document.createElement('div'), story = ST, last = story || S.n >= R.TRIALS.length; el.className = 'res ' + (b.win ? 'win' : 'lose');
+    b.got = b.got || []; const got = {}; b.got.forEach(r => { for (const k in r) if (k === 'bag') { got.bag = got.bag || {}; for (const i in r.bag) got.bag[i] = (got.bag[i] || 0) + r.bag[i]; } else if (typeof r[k] === 'number') got[k] = (got[k] || 0) + r[k]; else got[k] = r[k]; });
+    el.innerHTML = `<div class="bx glass"><h2 class="br">${story ? '落敗' : b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${story ? `<p class="xsay">？？？：「${ZL.Story.lose(S.n - 1)}」</p>` : ''}${b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
       ${b.got.length ? `<div class="rw">${ZL.rw(got)}</div>` : ''}<p class="dim" style="font-size:13px;margin-top:3px">出戰武將經驗 +${b.exp}${b.win && b.star < 3 ? `　·　三星條件：${R.trialGoal(S)[b.star]}` : ''}</p>
       <div class="an"><p class="why">${ZL.verdict(x, 0)}</p><div class="ana" style="margin-top:9px"><div>${ZL.dmgHTML(b.a, x.stat[0], '我軍傷害')}</div><div>${ZL.factorHTML(x, 0)}</div></div></div>
       <div class="row"><button class="btn ghost" data-r="replay">看戰鬥</button><button class="btn ghost" data-r="adj">調整隊伍</button>${b.win && !last ? '<button class="btn ghost" data-r="again">再打一次</button><button class="btn gold" data-r="next">下一關</button>' : '<button class="btn gold" data-r="again">再戰</button>'}</div></div>`;
@@ -91,14 +94,14 @@
     const c = e.target.closest('#tPool .card'); if (c) { const id = c.dataset.id, j = g.indexOf(id); if (j >= 0) { if (pick !== null && pick !== j) [g[j], g[pick]] = [g[pick], g[j]]; else g[j] = null; pick = null; } else { const i = pick !== null ? pick : g.indexOf(null); if (i < 0) { ZL.toast('先點一個位置再換人'); return; } g[i] = id; pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; } sim = null; SFX.chime(2); prep(); return; }
     const s = e.target.closest('#tMine .slot'); if (s) { const i = +s.dataset.s; if (pick !== null && pick !== i && g[pick] && g[i]) { [g[pick], g[i]] = [g[i], g[pick]]; pick = null; sim = null; SFX.chime(2); } else pick = pick === i ? null : i; SFX.tap(); prep(); return; }
     const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
-    if (a.dataset.a === 'back') { SFX.tap(); closePrep(); }
-    else if (a.dataset.a === 'form') { SFX.tap(); ZL.pickForm(fm, f => { fm = f; sim = null; prep(); }, R.TRIALS[sel - 1].form); }
-    else if (a.dataset.a === 'sim') { const v = V(), S = R.TRIALS[sel - 1], n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), R.trialOpt(S, fm), n, (Math.random() * 1e9) | 0); SFX.chime(2); prep(); }
+    if (a.dataset.a === 'back') { SFX.tap(); const st = ST; closePrep(); if (st) ZL.Story.open(); }
+    else if (a.dataset.a === 'form') { SFX.tap(); ZL.pickForm(fm, f => { fm = f; sim = null; prep(); }, CUR().form); }
+    else if (a.dataset.a === 'sim') { const v = V(), S = CUR(), n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), R.trialOpt(S, fm), n, (Math.random() * 1e9) | 0); if (S.survive) { sim.win += sim.draw; sim.draw = 0; } SFX.chime(2); prep(); }
     else if (a.dataset.a === 'go') fight();
   });
   $('#tprep').addEventListener('change', e => { if (e.target.id === 'tSkip') { ZL.SET.tskip = e.target.checked; ZL.saveSet(); $('#tprep')._h = ''; } });
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([ch, sel, v.trial.s, v.fac]); };
   const all = () => { if (!V()) return; if (!sel) { sel = Math.min(R.TRIALS.length, R.trialTop(V()) + 1); ch = Math.floor((sel - 1) / 10); } sig = signature(); chaps(); path(); detail(); };
-  ZL.Trial = { show(on) { if (on) { N.watchDay(); all(); ZL.Day.card(); } else { closePrep(); ZL.Day.close(); } }, refresh() { if (signature() !== sig) all(); ZL.Day.card(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); } };
+  ZL.Trial = { show(on) { if (on) { N.watchDay(); all(); ZL.Day.card(); } else { closePrep(); ZL.Day.close(); } }, refresh() { if (signature() !== sig) all(); ZL.Day.card(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); }, story(S) { ZL.go('trial'); ST = S; openPrep(); } };
 })();

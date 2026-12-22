@@ -532,6 +532,11 @@
     { id: 'col40', n: '收集 40 位武將', need: 40, cur: p => Object.keys(p.gens).length, r: { tokens: 20, bag: { bookL: 3 } } },
     { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 20, tp: 120 } },
     { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 40, tp: 200 } },
+    { id: 'day1', n: '打一次每日戰局', need: 1, cur: p => p.dl || (p.ct || {}).day ? 1 : 0, r: { tp: 20, coin: 200 } },
+    { id: 'plot1', n: '用一次錦囊（軍機處會給）', need: 1, cur: p => (p.ct || {}).plot || 0, r: { plot: 1, coin: 200 } },
+    { id: 'raid1', n: '成功劫掠一次敵國主城', need: 1, cur: p => (p.ct || {}).raid || 0, r: { xt: 15, coin: 400 } },
+    { id: 'rally1', n: '發起或加入一次集結', need: 1, cur: p => (p.ct || {}).rally || 0, r: { tokens: 5 } },
+    { id: 'city1', n: '出力攻破一座城池', need: 1, cur: p => (p.ct || {}).city || 0, r: { tokens: 10, bp: 10 } },
     { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
   ];
   /* 每日任務：每天 00:00（台灣時間）重置 */
@@ -759,7 +764,7 @@
     pay(p, { 糧: plan.grain });
     ctx.live.m = ctx.live.m || {};
     const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
-    if (ra) { m.ra = ra.id; ra.n++; const u = ra.us[p.uid] = ra.us[p.uid] || { a: p.alias, n: 0 }; u.n++; if (p.ai) { u.ai = 1; if (u.n === 1) ra.ai = (ra.ai || 0) + 1; } }
+    if (ra) { R.tally(p, 'rally'); m.ra = ra.id; ra.n++; const u = ra.us[p.uid] = ra.us[p.uid] || { a: p.alias, n: 0 }; u.n++; if (p.ai) { u.ai = 1; if (u.n === 1) ra.ai = (ra.ai || 0) + 1; } }
     if (own) {
       m.v = own.o; if (raid) { m.raid = 1; const d = R.day(ctx.now); p.rd = { d, n: R.raidsOut(p, ctx.now) + 1 }; }
       const mine = ctx.map.t[R.key(...p.home)]; if (mine && mine.np) delete mine.np;            // 主動攻擊別人，自己的新手保護就結束
@@ -868,7 +873,7 @@
         const d = R.day(now); foe.rb = foe.rb && foe.rb.d === d ? { d, n: foe.rb.n + 1 } : { d, n: 1 };
         ownR.rs = foe.rb.n >= R.RAID_DAY ? now + (31 * HOUR - ((now + 8 * HOUR) % (24 * HOUR))) : now + R.RAID_SAFE;    // 搶滿三次就保護到隔天早上 07:00
         loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {}, xt: 5 }; const gb = R.gearDrop({ lv: Math.min(9, foe.bld.palace), terr: t.terr, night: fd.night, raid: 1 }, ctx.rnd); if (gb) loot.gear = [gb];
-        mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
+        R.tally(p, 'raid'); mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
       } else {
         if (t.city) { siege = R.cityStrike(ctx, { p, foe, k, t, rn, left: s.tr.reduce((x, y) => x + y, 0) }); taken = siege.fall; }
         else if (R.landN(p) < R.landMax(p)) {
@@ -1137,6 +1142,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'lords', 'daily']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

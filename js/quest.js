@@ -2,22 +2,23 @@
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net;
   const DGO = { d_march: 'map', d_win: 'map', d_build: 'city', d_pull: 'rec', d_refill: 'army', d_trial: 'trial' };
-  const GO = { daily1: 'shop', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map', col10: 'rec', col20: 'rec', col30: 'rec', col40: 'rec', tac1: 'gen', equip1: 'gen', tacup5: 'gen', form6: 'trial', trial1: 'trial', trial5: 'trial', trial10: 'trial', trial20: 'trial', trial30: 'trial', trial40: 'trial' };
+  const GO = { daily1: 'shop', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map', col10: 'rec', col20: 'rec', col30: 'rec', col40: 'rec', day1: 'trial', plot1: 'map', raid1: 'map', rally1: 'map', city1: 'map', tac1: 'gen', equip1: 'gen', tacup5: 'gen', form6: 'trial', trial1: 'trial', trial5: 'trial', trial10: 'trial', trial20: 'trial', trial30: 'trial', trial40: 'trial' };
   let busy = false, sig = '', tab = 'new';
   const rw = ZL.rw;
-  function pick(st) { return st.find(x => !x.done && x.cur >= x.q.need) || st.find(x => !x.done) || null; }
+  /** 先顯示能領的，再來是主線這一章的目標，最後才是其他目標 */
+  function pick(st) { const s = R.storyOf(ZL.view), ids = s.goals.map(x => x.q.id); return st.find(x => !x.done && x.cur >= x.q.need) || st.find(x => ids.includes(x.q.id) && !x.done) || (s.ready ? null : st.find(x => !x.done)) || null; }
   function card() {
     const v = ZL.view; if (!v) return;
-    const st = R.questState(v), x = pick(st), done = st.filter(s => s.done).length;
-    const el = $('#quest');
-    if (!x) { el.innerHTML = `<div class="hd"><b>目標</b><button class="lk" id="qAll">每日任務 ›</button></div><div class="nm">目標全部完成！每日任務記得回來領</div>`; $('#qAll').onclick = () => { SFX.tap(); tab = 'daily'; list(); }; return; }
+    const st = R.questState(v), x = pick(st), done = st.filter(s => s.done).length, S = R.storyOf(v), DQ = R.dqState(v, ZL.now()), NCH = '一二三四五六七八';
+    const el = $('#quest'), stl = S.end && S.pick ? '' : `<button class="stl${ZL.Story.need() ? ' hot' : ''}" id="qStory"><b>主線</b><span>${S.end ? '選一位五星武將' : `第${NCH[S.i]}章 ${S.C.n}`}</span><em>${S.end ? '領取' : S.ready ? '入局' : `${S.goals.filter(g => g.ok).length}/${S.goals.length}`} ›</em></button>`, wire = () => { const b = $('#qStory'); if (b) b.onclick = () => { SFX.tap(); ZL.Story.open(); }; };
+    if (!x) { el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk" id="qAll">每日 ${DQ.filter(s => s.done).length}/${DQ.length} ›</button></div><div class="nm">${S.ready ? `第${NCH[S.i]}局「${S.C.q}」在等你` : '目標全部完成！每日任務記得回來領'}</div>`; wire(); $('#qAll').onclick = () => { SFX.tap(); tab = 'daily'; list(); }; return; }
     const ready = x.cur >= x.q.need;
     const dq = R.dqState(v, ZL.now()), dr = dq.filter(s => !s.done && s.cur >= s.q.need).length;
-    el.innerHTML = `<div class="hd"><b>目標</b><button class="lk${dr ? ' hot' : ''}" id="qAll">每日 ${dq.filter(s => s.done).length}/${dq.length} · 全部 ›</button></div>
+    el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk${dr ? ' hot' : ''}" id="qAll">每日 ${dq.filter(s => s.done).length}/${dq.length} · 全部 ›</button></div>
       <div class="nm">${x.q.n}</div>
       <div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div>
       <div class="ft"><span class="rw">${rw(x.q.r)}</span>${ready ? `<button class="btn gold" id="qGet" ${busy ? 'disabled' : ''}>領取</button>` : `<span class="n">${x.cur}/${x.q.need}</span><button class="btn ghost" id="qGo">前往</button>`}</div>`;
-    el.classList.toggle('ready', ready);
+    el.classList.toggle('ready', ready); wire();
     const g = $('#qGet'); if (g) g.onclick = () => claim(x.q.id, g);
     const o = $('#qGo'); if (o) o.onclick = () => { SFX.tap(); ZL.go(GO[x.q.id] || 'map'); };
     $('#qAll').onclick = () => { SFX.tap(); list(); };
@@ -52,7 +53,7 @@
   ZL.Quest = {
     refresh(force) {
       const v = ZL.view; if (!v) return;
-      const s = JSON.stringify([busy, R.questState(v).map(x => x.cur + (x.done ? 'd' : '')), R.dqState(v, ZL.now()).map(x => x.cur + (x.done ? 'd' : ''))]);
+      const s = JSON.stringify([busy, R.questState(v).map(x => x.cur + (x.done ? 'd' : '')), R.dqState(v, ZL.now()).map(x => x.cur + (x.done ? 'd' : '')), v.story]);
       if (force || s !== sig) { sig = s; card(); }
     }
   };

@@ -27,7 +27,7 @@
     tip.querySelector('.nx').onclick = () => { SFX.tap(); i++; if (i >= STEPS.length) done(); else show(); };
     tip.querySelector('.skip').onclick = () => { SFX.tap(); done(); };
   }
-  function done() { $('#guide').classList.remove('on'); try { localStorage.setItem(key(), '1'); } catch (e) {} ZL.SFX.chime(4); }
+  function done() { $('#guide').classList.remove('on'); try { localStorage.setItem(key(), '1'); } catch (e) {} ZL.SFX.chime(4); setTimeout(() => ZL.Story.first(), 700); }
   ZL.Guide = {
     maybe() { let seen = false; try { seen = !!localStorage.getItem(key()); } catch (e) {} if (!seen && ZL.view && !ZL.view.land.length) setTimeout(() => { i = 0; show(); }, 900); },
     start() { i = 0; show(); }

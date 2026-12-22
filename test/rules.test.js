@@ -91,6 +91,17 @@ for (let i = 0; i < 40; i++) {
   run(a, { c: 'shadow' }); a.land.push('12,5'); map.t['12,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [15, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(Object.values(live.m)[0].hid && !a.sh);
   b.pl = { n: { empty: 1 }, t: now, k: 0 }; run(b, { c: 'empty' }); b.squads.forEach(q => { q.st = 'out'; }); a.bld.spy = 1; const sc = R.ops.scout({ now, p: a, map, others: { b } }, { to: [15, 5] }); assert.ok(sc.gar && sc.gar.troops > 5000 && sc.out === 0, '空城計：偵查看到重兵');
 }
+/* ---------- 主線：八局棋 ---------- */
+{
+  const now = Date.now(); assert.equal(R.STORY.length, 8); for (const C of R.STORY) for (const g of C.goals) assert.ok(R.QUESTS.some(q => q.id === g), g); assert.equal(new Set(R.STORY.flatMap(c => c.goals)).size, R.STORY.flatMap(c => c.goals).length, '目標不重複');
+  for (const lv of [1, 12, 35, 50]) { const p = R.newPlayer('s', '主公', 'shu', [3, 3], now); if (lv > 1) { ids.slice(0, 30).forEach(id => { p.gens[id] = R.newGen(); }); p.bld.palace = 12; } for (const g in p.gens) p.gens[g].exp = R.expFor(lv);
+    for (let i = 0; i < 8; i++) { const S = R.storyStage(p, i); assert.ok(S.E.length === 3 && S.E.every((u, j) => u.slot === j && u.troops > 0 && Number.isFinite(u.atk) && u.tac.every(t => R.TAC[t.id])), `第 ${i + 1} 局 Lv${lv}`); const E = R.trialFoes(S); E[0].tac.push(1); assert.ok(S.E[0].tac.length !== E[0].tac.length); } }
+  const p = R.newPlayer('s', '主公', 'shu', [3, 3], now), c = (a, op) => R.ops[op || 'story']({ now, speed: 1, season: {}, uid: 's', p, map: { t: {} }, live: { m: {} }, meta: {}, others: {}, rnd: R.rng(77 + (p.story ? p.story.n : 0)), reports: [] }, a);
+  assert.throws(() => c({ g: Object.keys(p.gens) }), /先完成這一章的目標/); assert.throws(() => c({ g: 'lubu' }, 'storyPick'), /先把八局棋下完/); p.quests = {}; R.QUESTS.forEach(q => { p.quests[q.id] = true; }); p.bld.palace = 15; ids.forEach(id => { p.gens[id] = p.gens[id] || R.newGen(); });
+  const g0 = Object.keys(p.gens).slice(0, 3), l = c({ g: g0, fm: 'fangyuan' }); assert.ok(l.a.length === 3 && l.bt.length > 50 && typeof l.win === 'boolean'); if (!l.win) assert.equal(p.story.try, 1);
+  p.story = { n: 4, try: 0 }; const ace = R.storyAces(p, 1)[0]; assert.throws(() => c({ g: [ace, ...g0.filter(x => x !== ace).slice(0, 2)] }), /在對面，這一局不能用他/);
+  p.story = { n: 6, try: 0 }; assert.equal(R.storyStage(p, 6).survive, 1); p.story = { n: 8, try: 0 }; assert.ok(R.storyOf(p).end); assert.throws(() => c({ g: 'zhangfei' }, 'storyPick'), /請選一位五星/); const k = p.gens.lubu.n; assert.equal(c({ g: 'lubu' }, 'storyPick').dup, true); assert.equal(p.gens.lubu.n, k + 1); assert.throws(() => c({ g: 'caocao' }, 'storyPick'), /已經選過/);
+}
 /* ---------- 維護中：諸侯不打登不進來的人 ---------- */
 {
   const now = Date.parse('2026-12-26T15:00:00+08:00'), S = { speed: 20, siegeAlways: true, start: now - 9 * 864e5, cls: false }, map = { t: {} }, P = {}, h = P.h = R.newPlayer('h', '同學', 'shu', [12, 8], now); h.seen = now; Object.assign(h.bld, { palace: 12, barracks: 12 }); for (const g in h.gens) h.gens[g].exp = R.expFor(25); map.t['12,8'] = { o: 'h', f: 'shu', a: '同學', h: 1 }; for (const [x, y] of R.nbrs(12, 8).filter(x => !R.tile(...x).city)) { h.land.push(R.key(x, y)); map.t[R.key(x, y)] = { o: 'h', f: 'shu', a: '同學' }; }

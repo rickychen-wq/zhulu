@@ -37,7 +37,7 @@
       const w = pl(y.u); if (!w) continue; const q = Math.max(0.08, y.n / tot) * (y.f === p.fac ? 1 : 0.5), got = {};      // 幫別國打掉的也有一半獎勵
       for (const r in pool) got[r] = Math.max(1, Math.round(pool[r] * q));
       if (y.pc >= 15 && y.f === p.fac) { const g = R.gearDrop({ lv: t.lv, terr: t.terr, city: lv }, ctx.rnd); if (g) got.gear = [g]; }
-      const mr = got.mr; delete got.mr; R.giveReward(w, got); got.mr = R.addMerit(w, mr); ctx.touched.add(y.u);
+      const mr = got.mr; delete got.mr; R.tally(w, 'city'); R.giveReward(w, got); got.mr = R.addMerit(w, mr); ctx.touched.add(y.u);
       ctx.reports.push({ uid: y.u, r: { t: now, kind: 'fall', tile: [t.c, t.r], name: t.city.name, lv: t.lv, clv: lv, win: y.f === p.fac, city: true, f: p.fac, a: p.alias, u: p.uid, top: top.slice(0, 6), pc: y.pc, got, old: foe ? { a: foe.alias, f: foe.fac } : null } });
     }
     R.worldLog(ctx, { k: 'fall', c: t.city.name, lv, f: p.fac, a: p.alias, o: foe ? foe.fac : null, at: [t.c, t.r], top: top.slice(0, 4).map(y => [y.a, y.f, y.pc]) });

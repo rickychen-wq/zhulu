@@ -102,6 +102,7 @@
   const EM = R.TRIAL_EM = [1.37, 0.94, 1.21, 1.13, 1.15, 1.25, 1.25, 1.3, 1.25, 0.86, 1.26, 1.2, 1.28, 0.99, 0.91, 0.99, 0.91, 1.18, 1.26, 1.07, 1.02, 1.12, 1.12, 1.05, 1.28, 1.1, 0.94, 1.17, 0.81, 1.05, 0.99, 1.1, 1.28, 1.07, 0.85, 1.1, 0.93, 1.23, 0.95, 0.99];
   R.TRIALS = ST.map((s, i) => Object.assign({ n: i + 1, ch: Math.floor(i / 10), lv: LV[i], tl: Math.max(1, Math.min(10, Math.round(LV[i] / 5))), tr: Math.round((3000 + i * 210) / 100) * 100, form: null }, s));
   R.trialFoes = S => {
+    if (S.E) return S.E.map(u => Object.assign({}, u, { tac: u.tac.slice() }));      // 主線棋局：敵軍已經擺好了
     const ids = S.e.filter(u => u.id).map(u => u.id), bond = R.bondFx(ids), base = S.tr * EM[S.n - 1], pts = R.ptsOf(S.lv);
     return S.e.map((u, j) => {
       const troops = Math.round(base * (u.x || 1) / 10) * 10, tac = u.tac.slice(0, S.lv < 15 && !S.boss ? 1 : 2).map(t => [t, S.tl]);
@@ -120,6 +121,7 @@
     const ids = g.filter(Boolean); if (!g[0]) return '還沒選主將';
     if (new Set(ids).size !== ids.length) return '同一位武將不能放兩次';
     if (ids.some(id => !p.gens[id])) return '你還沒有這位武將';
+    const bn = S.ban && ids.find(id => S.ban.includes(id)); if (bn) return `${R.GEN[bn].n} 在對面，這一局不能用他`;
     const l = S.lim || {}, c = R.costOf(g), mx = R.trialCost(S, p); if (c > mx) return `統御 ${c} 超過上限 ${mx}`;
     for (const id of ids) { const x = R.GEN[id]; if (l.tp && x.tp !== l.tp) return `這一關只能帶${TPN[l.tp]}`; if (l.star && x.s > l.star) return '這一關不能帶五星武將'; if (l.fac && x.f !== p.fac) return `這一關只能帶${R.FAC_NAME[p.fac]}的武將`; }
     return '';
