@@ -174,6 +174,7 @@
   R.LORD_HIT = { gap: 50 * MIN, day: 4, gapG: 25 * MIN, dayG: 7 };
   function canHit(ctx, uid, B, pw) {
     if (R.isAI(uid)) return ctx.rnd() < 0.35;
+    const gt = (ctx.meta || {}).gate; if (gt && gt.on && !(gt.allow || []).includes(uid)) return false;      // 維護中：登不進來的人不會被打
     const u = B.u[uid], p = ctx.p; if (!u || ctx.now - u.seen > 24 * HOUR || !R.lordHours(ctx.now, ctx.season)) return false;
     const g = R.grudge(p, uid, ctx.now); if (!g && pw && u.pw < pw * 0.6) return false;      // 不欺負比自己弱很多的人
     const L = R.LORD_HIT, l = ((ctx.live.hit || {})[uid] || []).filter(t => ctx.now - t < 24 * HOUR), cap = g ? L.dayG : clamp(Math.floor(u.land / 3), 0, L.day);

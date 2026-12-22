@@ -91,6 +91,13 @@ for (let i = 0; i < 40; i++) {
   run(a, { c: 'shadow' }); a.land.push('12,5'); map.t['12,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [15, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(Object.values(live.m)[0].hid && !a.sh);
   b.pl = { n: { empty: 1 }, t: now, k: 0 }; run(b, { c: 'empty' }); b.squads.forEach(q => { q.st = 'out'; }); a.bld.spy = 1; const sc = R.ops.scout({ now, p: a, map, others: { b } }, { to: [15, 5] }); assert.ok(sc.gar && sc.gar.troops > 5000 && sc.out === 0, '空城計：偵查看到重兵');
 }
+/* ---------- 維護中：諸侯不打登不進來的人 ---------- */
+{
+  const now = Date.parse('2026-12-26T15:00:00+08:00'), S = { speed: 20, siegeAlways: true, start: now - 9 * 864e5, cls: false }, map = { t: {} }, P = {}, h = P.h = R.newPlayer('h', '同學', 'shu', [12, 8], now); h.seen = now; Object.assign(h.bld, { palace: 12, barracks: 12 }); for (const g in h.gens) h.gens[g].exp = R.expFor(25); map.t['12,8'] = { o: 'h', f: 'shu', a: '同學', h: 1 }; for (const [x, y] of R.nbrs(12, 8).filter(x => !R.tile(...x).city)) { h.land.push(R.key(x, y)); map.t[R.key(x, y)] = { o: 'h', f: 'shu', a: '同學' }; }
+  const go = gate => { let n = 0; for (let i = 0; i < 40; i++) { const mp = JSON.parse(JSON.stringify(map)), rnd = R.rng(100 + i), L = R.newLord(R.LORDS.find(l => l.id === 'gongsunzan'), mp, now, rnd, R.benchOf({ h }, now, S)); delete mp.t[R.key(...L.home)]; for (const k of L.land) delete mp.t[k]; const spot = R.nbrs(12, 8).flatMap(x => R.nbrs(...x)).find(x => !mp.t[R.key(...x)] && !R.tile(...x).city); L.home = spot; L.land = []; mp.t[R.key(...spot)] = { o: L.uid, f: 'wei', a: L.alias, h: 1 }; L.res.糧 = 1e6;
+    const live = { m: {} }, c = { now, speed: 20, season: S, uid: L.uid, p: L, map: mp, live, meta: { gate }, others: P, rnd, reports: [], notes: [], bench: R.benchOf({ h }, now, S) }; R.aiTurn(c); n += Object.values(live.m).filter(m => m.v === 'h').length; } return n; };
+  assert.ok(go(null) > 0, '平常會打'); assert.equal(go({ on: true, allow: ['x'] }), 0, '維護中不打名單外的人'); assert.ok(go({ on: true, allow: ['h'] }) > 0, '名單內的照打');
+}
 /* ---------- 城防、集結、破城分獎勵 ---------- */
 {
   const at = x => Date.parse(x + '+08:00'), S = { speed: 20, siegeAlways: false, start: at('2026-12-20T00:00:00') }, so = (x, l) => R.siegeOpen(at(x), S, l);
