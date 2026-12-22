@@ -109,11 +109,11 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 #splash .title{display:block;width:620px;height:359px;filter:drop-shadow(0 0 22px rgba(233,196,122,.35))}
 #splash.go .tw{animation:brush 1.7s .7s cubic-bezier(.6,.1,.3,1) forwards}
 @keyframes brush{0%{width:0;opacity:1}100%{width:640px;opacity:1}}
-#splash .sub{position:absolute;left:0;right:0;top:66%;text-align:center;font:700 18px var(--serif);letter-spacing:.6em;color:var(--gold);opacity:0;padding-left:.6em}
+#splash .sub{position:absolute;left:0;right:0;top:66%;text-align:center;font:700 24px var(--serif);letter-spacing:.6em;color:var(--gold);opacity:0;padding-left:.6em}
 #splash.go .sub{animation:fade 1s 2.2s forwards}
-#splash .tap{position:absolute;left:0;right:0;bottom:64px;text-align:center;font-size:15px;color:#d8ceb6;opacity:0}
+#splash .tap{position:absolute;left:0;right:0;bottom:56px;text-align:center;font-size:24px;color:#d8ceb6;opacity:0}
 #splash.ready .tap{animation:pulse 2.2s ease-in-out infinite}
-#splash .load{position:absolute;left:0;right:0;bottom:64px;text-align:center;font-size:14px;color:#8d867a}
+#splash .load{position:absolute;left:0;right:0;bottom:56px;text-align:center;font-size:22px;color:#8d867a}
 @keyframes fade{to{opacity:1}}
 @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
 </style>
@@ -131,23 +131,10 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 @keyframes kb{from{transform:scale(1.12)}to{transform:scale(1)}}
 #login .shade{position:absolute;inset:calc(-1 * var(--oy)) calc(-1 * var(--ox));background:linear-gradient(90deg,rgba(4,5,9,.3),rgba(4,5,9,.18) calc(var(--ox) + 300px),rgba(4,5,9,.28) calc(var(--ox) + 600px),rgba(4,5,9,.8) calc(var(--ox) + 960px),rgba(4,5,9,.88))}
 #login .logo{position:absolute;left:70px;top:58px;width:300px;filter:drop-shadow(0 0 22px rgba(233,196,122,.3)) drop-shadow(0 4px 12px #000)}
-#login .tag{position:absolute;left:78px;top:240px;font:700 15px var(--serif);letter-spacing:.42em;color:var(--gold)}
-#login .season{position:absolute;left:78px;bottom:92px;max-width:420px}
-#login .season b{display:block;font:900 22px var(--serif);color:var(--gold2);margin-bottom:6px}
-#login .season span{font-size:14px;color:#cfc6b2}
-#panel{position:absolute;right:64px;top:50%;width:440px;transform:translateY(-50%);padding:28px 32px 18px}
-#panel h2{font:900 26px/1.2 var(--serif);color:var(--gold2);margin-bottom:6px}
-#panel .hint{font-size:14px;color:#b8b0a0;margin-bottom:22px}
-#panel label{display:block;font-size:13px;color:#d9cfb8;margin-bottom:8px}
-.fld{width:100%;height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--paper);font:500 16px var(--sans);margin-bottom:12px;-webkit-user-select:text;user-select:text}
-.fld::placeholder{color:#7f786c}
-.reg{display:none}#panel.signup .reg{display:block}
-#panel .reg .note{margin:-6px 0 12px}
-.err{min-height:20px;font-size:13px;color:#ffb3a3;margin:-4px 0 6px}
-.swap{display:block;width:100%;margin-top:12px;font-size:14px;color:var(--gold);padding:8px}
-.links{display:flex;justify-content:center;gap:10px;font-size:13px;color:#8f887b}
-.links button{color:#b9b1a0;padding:6px 4px}
-#panel .note{font-size:13px;color:#8f887b;margin-bottom:20px}
+#login .tag{position:absolute;left:78px;top:240px;font:700 21px var(--serif);letter-spacing:.42em;color:var(--gold)}
+#login .season{position:absolute;left:78px;bottom:70px;max-width:470px}
+#login .season b{display:block;font:900 30px var(--serif);color:var(--gold2);margin-bottom:6px}
+#login .season span{font-size:22px;line-height:1.45;color:#cfc6b2}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:14px;font:700 17px var(--sans);transition:transform .15s,box-shadow .2s,filter .2s}
 .btn:active{transform:scale(.97)}
 .gold{background:linear-gradient(180deg,#f6dc9b,#c9973f);color:#1b1307;box-shadow:0 8px 26px rgba(233,180,90,.35),inset 0 1px 0 rgba(255,255,255,.6)}
@@ -156,64 +143,13 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 .gdot{width:20px;height:20px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0)}
 .step{display:none}.step.on{display:block;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
-.fac{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.28);margin-bottom:10px;transition:border-color .2s,background .2s,transform .2s}
-.fac:hover{transform:translateX(-3px)}
-.fac i{width:56px;height:56px;border-radius:12px;display:grid;place-items:center;font:900 30px var(--serif);font-style:normal;color:#fff;background:var(--c);box-shadow:0 0 22px color-mix(in srgb,var(--c) 55%,transparent)}
-.fac b{display:block;font:700 17px var(--serif)}
-.fac span{display:block;font-size:13px;color:#b7af9f}
-.fac em{font-style:normal;font-size:13px;color:#cfc6b2}
-.cont{width:100%;margin-top:10px;height:44px;font-size:15px}
-#aliasRow label{display:block;font-size:13px;color:#b7af9f;margin:4px 0 6px}
-#aliasRow{margin-bottom:6px}
-.fac .emb{width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 14px color-mix(in srgb,var(--c) 45%,transparent))}
-.fac.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,rgba(0,0,0,.3))}
-#goBattle{margin-top:8px}
-.fac.lock{cursor:not-allowed;filter:grayscale(.85) brightness(.55);transform:none!important}
-.fac.lock em{color:#e0a080}
-.fac.lock em::before{content:'';display:inline-block;width:11px;height:12px;margin-right:5px;vertical-align:-1px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M2 5V3.5a3.5 3.5 0 0 1 7 0V5h1v7H1V5zm1.6 0h3.8V3.5a1.9 1.9 0 0 0-3.8 0z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M2 5V3.5a3.5 3.5 0 0 1 7 0V5h1v7H1V5zm1.6 0h3.8V3.5a1.9 1.9 0 0 0-3.8 0z'/%3E%3C/svg%3E") center/contain no-repeat}
-#facTip{font-size:12.5px;color:#b7af9f;margin:-2px 0 10px;line-height:1.5}
-#goBattle:disabled{filter:grayscale(1) brightness(.6);cursor:default;box-shadow:none}
-.demo{position:absolute;right:70px;bottom:22px;font-size:13px;color:#8c8577}
+.demo{display:none}
 </style>
 <section id="login" class="scene">
   <div class="bg"></div><div class="shade"></div>
   <img class="logo" src="assets/title.webp" alt="逐鹿">
   <div class="tag">三國 · 地盤戰略</div>
   <div class="season"><b>第一季　群雄割據</b><span>四週一季，賽季結束時佔領洛陽的國家，就是天下之主。</span></div>
-  <div id="panel" class="glass">
-    <div class="step on" id="s1">
-      <h2 id="lgTitle">登入逐鹿</h2>
-      <p class="hint" id="lgHint">歡迎回來，主公</p>
-      <form id="lgForm" autocomplete="on">
-        <label for="acct">帳號</label>
-        <input id="acct" class="fld" maxlength="20" placeholder="英文或數字" autocomplete="username" autocapitalize="off">
-        <label for="pw">密碼</label>
-        <input id="pw" class="fld" type="password" maxlength="32" placeholder="至少 6 個字" autocomplete="current-password">
-        <div class="reg">
-          <label for="pw2">確認密碼</label>
-          <input id="pw2" class="fld" type="password" maxlength="32" placeholder="再輸入一次" autocomplete="new-password">
-          <label for="alias">你的化名</label>
-          <input id="alias" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off">
-          <p class="note">敵國只會看到化名，季末揭面時才公開真身</p>
-        </div>
-        <p class="err" id="lgErr"></p>
-        <button class="btn gold" id="btnLogin" type="submit">登入</button>
-      </form>
-      <button class="swap" id="lgSwap">還沒有帳號？立即註冊</button>
-      <div class="links"><button id="btnSkip">看戰鬥演出</button><span>·</span><button id="btnGame">先玩示範模式</button></div>
-    </div>
-    <div class="step" id="s2">
-      <h2>選擇你的國家</h2>
-      <p class="hint">每國人數有上限，選定後本季不能更換</p>
-      <p id="facTip"></p>
-      <button class="fac" data-f="wei" style="--c:var(--wei)"><img class="emb" src="assets/ui/emb-wei.webp" alt="魏"><div><b>魏國</b><span>雄踞北方，地廣城多，離洛陽最近</span></div><em></em></button>
-      <button class="fac" data-f="shu" style="--c:var(--shu)"><img class="emb" src="assets/ui/emb-shu.webp" alt="蜀"><div><b>蜀國</b><span>據守西南，山川險要，易守難攻</span></div><em></em></button>
-      <button class="fac" data-f="wu" style="--c:var(--wu)"><img class="emb" src="assets/ui/emb-wu.webp" alt="吳"><div><b>吳國</b><span>坐擁江東，水鄉富庶，糧草充足</span></div><em></em></button>
-      <div id="aliasRow"><label for="alias2">你的化名</label><input id="alias2" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off"></div>
-      <p class="err" id="facErr"></p>
-      <button class="btn gold" id="goBattle" disabled>出征</button>
-    </div>
-  </div>
   <div class="demo">第一季內測中 · 時間加速 20 倍</div>
 </section>
 
@@ -351,6 +287,59 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 </div></div></div>
 
 
+<style>
+#lgWrap{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:flex-end;padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));pointer-events:none}
+body.at-login #lgWrap{display:flex}
+#panel{pointer-events:auto;width:min(380px,100%);max-height:100%;overflow-y:auto;scrollbar-width:none;padding:18px 22px 12px;background:linear-gradient(170deg,rgba(29,32,44,.94),rgba(12,14,21,.96));-webkit-backdrop-filter:none;backdrop-filter:none}
+#panel.signup{width:min(560px,100%)}#panel.signup .links{display:none}#panel.two{width:min(780px,100%)}
+#panel h2{font:900 23px/1.2 var(--serif);color:var(--gold2)}#panel .hint{font-size:14px;color:#beb5a3;margin:2px 0 12px}
+#panel .fs{display:grid;gap:9px 14px}#panel.signup .fs{grid-template-columns:1fr 1fr}
+#panel label{display:block;font-size:14px;color:#d9cfb8;margin-bottom:4px}
+.fld{width:100%;height:43px;padding:0 13px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--paper);font:500 16px var(--sans);-webkit-user-select:text;user-select:text}.fld::placeholder{color:#857d70}
+.reg{display:none}#panel.signup .reg{display:block}
+#panel .note{font-size:13px;color:#a59c8a;margin-top:7px}.err{min-height:20px;font-size:14px;color:#ffb3a3;margin:5px 0 3px}
+#panel .btn{height:46px;font-size:16px;margin-top:0}#panel .cont{margin-top:9px}
+.swap{display:block;width:100%;margin-top:7px;font-size:14px;color:var(--gold);padding:7px}
+.links{display:flex;justify-content:center;gap:10px;font-size:14px;color:#8f887b}.links button{color:#c2b9a7;padding:6px 4px}
+.facs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.fac{display:grid;justify-items:center;gap:4px;text-align:center;padding:10px 10px 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.1);background:rgba(0,0,0,.32);transition:border-color .2s,background .2s}
+.fac .emb{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 0 12px color-mix(in srgb,var(--c) 45%,transparent))}.fac b{font:900 19px var(--serif)}.fac span{font-size:13.5px;line-height:1.4;color:#c2b9a7}.fac em{font-style:normal;font-size:13.5px;color:#e4dac3}
+.fac.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,rgba(0,0,0,.3));box-shadow:0 0 20px color-mix(in srgb,var(--c) 35%,transparent)}.fac.lock{cursor:not-allowed;filter:grayscale(.85) brightness(.6)}.fac.lock em{color:#e8ab8c}
+#facTip{font-size:13.5px;color:#beb5a3;line-height:1.45}#aliasRow{display:flex;align-items:center;gap:10px}#aliasRow label{margin:0;flex:none}
+.s2go{display:grid;grid-template-columns:1fr 220px;gap:10px;align-items:center}#panel .btn:disabled{filter:grayscale(1) brightness(.6);box-shadow:none}
+@media (max-width:640px){.facs{grid-template-columns:1fr}.fac{grid-template-columns:48px 1fr auto;text-align:left;justify-items:start;align-items:center}.fac .emb{width:46px;height:46px;grid-row:1/3}.fac em{grid-row:1/3;grid-column:3}.s2go{grid-template-columns:1fr}#panel.signup .fs{grid-template-columns:1fr}}
+</style>
+<div id="lgWrap"><div id="panel" class="glass">
+  <div class="step on" id="s1">
+    <h2 id="lgTitle">登入逐鹿</h2>
+    <p class="hint" id="lgHint">歡迎回來，主公</p>
+    <form id="lgForm" autocomplete="on">
+      <div class="fs">
+        <div><label for="acct">帳號</label><input id="acct" class="fld" maxlength="20" placeholder="英文或數字" autocomplete="username" autocapitalize="off"></div>
+        <div><label for="pw">密碼</label><input id="pw" class="fld" type="password" maxlength="32" placeholder="至少 6 個字" autocomplete="current-password"></div>
+        <div class="reg"><label for="pw2">確認密碼</label><input id="pw2" class="fld" type="password" maxlength="32" placeholder="再輸入一次" autocomplete="new-password"></div>
+        <div class="reg"><label for="alias">你的化名</label><input id="alias" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off"></div>
+      </div>
+      <p class="note reg">敵國只看得到化名，季末揭面時才公開真身</p>
+      <p class="err" id="lgErr"></p>
+      <button class="btn gold" id="btnLogin" type="submit">登入</button>
+    </form>
+    <button class="swap" id="lgSwap">還沒有帳號？立即註冊</button>
+    <div class="links"><button id="btnSkip">看戰鬥演出</button><span>·</span><button id="btnGame">先玩示範模式</button></div>
+  </div>
+  <div class="step" id="s2">
+    <h2>選擇你的國家</h2>
+    <p id="facTip"></p>
+    <div class="facs">
+      <button class="fac" data-f="wei" style="--c:var(--wei)"><img class="emb" src="assets/ui/emb-wei.webp" alt="魏"><b>魏國</b><span>雄踞北方，地廣城多，離洛陽最近</span><em></em></button>
+      <button class="fac" data-f="shu" style="--c:var(--shu)"><img class="emb" src="assets/ui/emb-shu.webp" alt="蜀"><b>蜀國</b><span>據守西南，山川險要，易守難攻</span><em></em></button>
+      <button class="fac" data-f="wu" style="--c:var(--wu)"><img class="emb" src="assets/ui/emb-wu.webp" alt="吳"><b>吳國</b><span>坐擁江東，水鄉富庶，糧草充足</span><em></em></button>
+    </div>
+    <p class="err" id="facErr"></p>
+    <div class="s2go"><div id="aliasRow"><label for="alias2">化名</label><input id="alias2" class="fld" maxlength="8" placeholder="2 到 8 個字" autocomplete="off"></div><button class="btn gold" id="goBattle" disabled>出征</button></div>
+  </div>
+</div></div>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -376,7 +365,8 @@ function fit() {
   cv.width = Math.round(VW * k); cv.height = Math.round(VH * k); cx.setTransform(k, 0, 0, k, k * OX, k * OY);
   $('#rotate').classList.toggle('on', innerHeight > innerWidth && !rotDismissed && !$('#install').classList.contains('on'));
 }
-addEventListener('resize', fit);
+const refit = () => { const a = document.activeElement; if (a && a.tagName === 'INPUT') return; fit(); [80, 250, 600, 1100].forEach(t => setTimeout(fit, t)); };
+addEventListener('resize', refit); addEventListener('orientationchange', refit);
 $('#rotGo').onclick = () => { rotDismissed = true; fit(); };
 
 /* ---------- 加入主畫面 ---------- */
@@ -626,7 +616,7 @@ requestAnimationFrame(frame);
 const A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o));
 let run = 0;
 const sleep = (ms, id) => new Promise((ok, no) => setTimeout(() => (id === run ? ok() : no('stop')), ms));
-function show(id) { document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id)); }
+function show(id) { document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id)); document.body.classList.toggle('at-login', id === 'login'); }
 function flash(a = 0.9, d = 260) { A($('#flash'), [{ opacity: a }, { opacity: 0 }], { duration: d, easing: 'ease-out' }); }
 function dmg(x, y, txt, crit) {
   const d = document.createElement('div'); d.className = 'dmg' + (crit ? ' crit' : ''); d.textContent = txt;
@@ -690,7 +680,7 @@ $('#lgSwap').onclick = () => {
   $('#lgSwap').textContent = signup ? '已經有帳號？回到登入' : '還沒有帳號？立即註冊';
 };
 async function toFaction() {
-  sfx.drum(); show('login'); $('#s1').classList.remove('on'); $('#s2').classList.add('on');
+  sfx.drum(); show('login'); $('#s1').classList.remove('on'); $('#s2').classList.add('on'); $('#panel').classList.remove('signup'); $('#panel').classList.add('two');
   let al = ''; try { al = localStorage.getItem('zl-alias') || ''; } catch (x) {}
   $('#alias2').value = al; $('#aliasRow').style.display = al ? 'none' : '';
   try {
@@ -746,7 +736,7 @@ $('#goBattle').onclick = async () => {
   if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; $('#aliasRow').style.display = ''; return; }
   busyBtn(btn, true, '建立角色中…');
   try {
-    await FB.functions('asia-east1').httpsCallable('register', { timeout: 30000 })({ alias: al, fac: faction });
+    await FB.functions('asia-east1').httpsCallable('act', { timeout: 30000 })({ op: 'register', a: { alias: al, fac: faction } });
     try { localStorage.setItem('zl-alias', al); } catch (x) {}
     sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250);
   } catch (x) {

@@ -34,7 +34,7 @@
         <h4>設定</h4>
         <div class="set">
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
-          <div><span>戰鬥播放速度</span>${toggle('bspeed', S.bspeed < 3, '正常', '兩倍')}</div>
+          <div><span>戰鬥播放速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [2.8, '×2'], [5, '×3']].map(([k, n]) => `<button class="${Math.abs(S.bspeed - k) < 0.7 ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>打完自動播放戰鬥</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
           <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
@@ -64,7 +64,7 @@
       const k = tg.parentNode.dataset.k, on = tg.dataset.v === '1', S = ZL.SET;
       if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
       if (k === 'font') { S.font = tg.dataset.v; ZL.saveSet(); ZL.fit(); SFX.tap(); render(); return; }
-      if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = on ? 1.6 : 3.2; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
+      if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;
     }
     const a = e.target.closest('[data-a]'); if (!a) return;

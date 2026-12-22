@@ -16,7 +16,7 @@
   const NPC = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
   ZL.unitImg = u => R.GEN[u.id] ? ZL.face(u.id) : `assets/${NPC[u.tp] || 'npc-bandit'}.webp`;
   /** 敵軍一位：頭像、兵種、戰法 */
-  ZL.unitChip = (u, i) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? '<span class="ldr">主</span>' : ''}</div><b>${u.name}</b><small>Lv${u.lv} · ${ZL.short(u.troops)}</small><div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
+  ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? '<span class="ldr">主</span>' : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
   ZL.tpI = '<i class="tpi">法</i>';
   /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */

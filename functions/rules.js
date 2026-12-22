@@ -300,7 +300,7 @@
     const nm = owned ? ['屯田校尉', '屯田兵', '屯田兵'] : ['頭目', '精兵', '精兵'];
     return {
       key, form: L >= 5 ? N.form : null, name: owned ? '屯田兵' : N.n, tip: N.tip,
-      units: [0, 1, 2].map(j => ({ id: 'npc' + j, k: key, name: owned ? nm[j] : N.n + nm[j], tp: N.tp[j], troops: tr, max: tr, atk: key === 'yao' ? st * 0.7 : st, int: key === 'yao' ? st * 1.1 : st * 0.7, def: st * (key === 'dao' ? 1.1 : key === 'gong' ? 0.9 : 1), spd: st * (key === 'qi' ? 1.05 : 0.8), dmg: 0, lv: L, slot: j, tac: j < n ? [{ id: N.tac[j], lv: tl }] : [] }))
+      units: [0, 1, 2].map(j => ({ id: 'npc' + j, k: key, name: nm[j], tp: N.tp[j], troops: tr, max: tr, atk: key === 'yao' ? st * 0.7 : st, int: key === 'yao' ? st * 1.1 : st * 0.7, def: st * (key === 'dao' ? 1.1 : key === 'gong' ? 0.9 : 1), spd: st * (key === 'qi' ? 1.05 : 0.8), dmg: 0, lv: L, slot: j, tac: j < n ? [{ id: N.tac[j], lv: tl }] : [] }))
     };
   };
 
@@ -317,6 +317,8 @@
   };
   /** 一場仗的環境：地形、天氣、日夜 */
   R.field = (t, now) => { const w = R.wxAt(now); return { terr: t.city ? '城池' : t.terr, wx: w.id, night: w.night }; };
+  /** 沙盤推演：軍機處等級決定出征前能先模擬幾場 */
+  R.simN = p => (p.bld.strat || 0) ? Math.min(200, 20 + 20 * p.bld.strat) : 0;
   /** 出征距離越遠，抵達時士氣越低 */
   R.marchMorale = dist => Math.max(64, 100 - Math.max(0, dist - 4) * 2);
 
@@ -325,9 +327,10 @@
     const s = p.squads[i], slow = Math.max(...s.g.filter(Boolean).map(id => R.TROOP_SPEED[R.GEN[id].tp]));
     return Math.round(90 * slow / (1 + p.bld.relay * 0.05));
   };
-  R.marchPlan = (p, i, to) => {
-    const s = p.squads[i], dist = R.hd(p.home, to), troops = s.tr.reduce((a, b) => a + b, 0);
-    return { dist, troops, grain: Math.ceil(troops * dist * R.MARCH_GRAIN), sec: dist * R.marchSecPerHex(p, i) };
+  /** now：下雪天行軍慢 20% */
+  R.marchPlan = (p, i, to, now) => {
+    const s = p.squads[i], dist = R.hd(p.home, to), troops = s.tr.reduce((a, b) => a + b, 0), snow = !!now && R.wxAt(now).id === 'snow';
+    return { dist, troops, snow, grain: Math.ceil(troops * dist * R.MARCH_GRAIN), sec: dist * R.marchSecPerHex(p, i) * (snow ? 1.2 : 1) };
   };
   /* ================= 駐守與埋伏 ================= */
   R.AMB_MAX = 1;        // 同時只能有一隊埋伏
@@ -648,7 +651,7 @@
     if (!R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的同國盟友）領地相鄰的格子');
     if (p.land.length >= R.landMax(p)) fail(`土地已達上限 ${R.landMax(p)} 格，先升級主城府`);
     if (Object.values(ctx.live.m || {}).some(m => m.u === p.uid && m.ph === 'go' && m.to[0] === to[0] && m.to[1] === to[1])) fail('已經有部隊在前往這一格');
-    const plan = R.marchPlan(p, i, to);
+    const plan = R.marchPlan(p, i, to, ctx.now);
     pay(p, { 糧: plan.grain });
     const id = (ctx.now.toString(36) + Math.floor(ctx.rnd() * 1e6).toString(36));
     const t1 = ctx.now + Math.round(plan.sec * 1000 / ctx.speed), t2 = t1 + Math.round(plan.sec * 1000 / ctx.speed);
@@ -680,7 +683,7 @@
     if (!p.land.includes(k)) fail('只能駐守自己的土地（主城不用駐守）');
     if (p.squads.some(o => o.st === 'gar' && o.at === k)) fail('這一格已經有部隊駐守了');
     if (amb && p.squads.filter(o => o.st === 'gar' && o.amb).length >= R.AMB_MAX) fail(`同時只能有 ${R.AMB_MAX} 隊埋伏，先撤回原本的埋伏`);
-    const plan = R.marchPlan(p, i, to);
+    const plan = R.marchPlan(p, i, to, ctx.now);
     pay(p, { 糧: plan.grain });
     s.st = 'gar'; s.at = k; s.amb = amb; s.m = null; s.back = 0; s.ok = false;
     s.arr = ctx.now + Math.round(plan.sec * 1000 / ctx.speed);
@@ -756,7 +759,7 @@
   };
 
   /** 戰鬥過程壓成一個字串存（Firestore 不會幫每個欄位建索引，省空間也比較快） */
-  R.packBattle = (b, form, fd) => JSON.stringify({ log: b.log, stat: b.stat, fac: b.fac, mor: b.mor, why: b.why, rounds: b.rounds, form, terr: fd.terr, wx: fd.wx, wx2: b.wx, night: fd.night });
+  R.packBattle = (b, form, fd) => JSON.stringify({ log: b.log, stat: b.stat, fac: b.fac, mor: b.mor, why: b.why, rounds: b.rounds, form, terr: fd.terr, wx: fd.wx, wx2: b.wx, night: !!fd.night, mor0: b.mor0 });
   R.unpackBattle = rep => { try { return typeof rep.bt === 'string' ? JSON.parse(rep.bt) : null; } catch (e) { return null; } };
 
   /** 清掉已經回城的行軍、已經養好傷的守軍 */
@@ -891,7 +894,7 @@
     // 每一場都有一點經驗，第一次通關給很多
     const exp = b.win ? (old ? 20 : 120) + n * (old ? 6 : 40) : 10 + n * 2;
     g.forEach(id => { if (id) p.gens[id].exp = (p.gens[id].exp || 0) + exp; });
-    return { n, win: b.win, draw: b.draw, star, old, got, exp, seed, rounds: b.rounds, a: b.a, d: b.d, fm: a.fm || null };
+    return { n, win: b.win, draw: b.draw, star, old, got, exp, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
   };
 
   O.claimDaily = (ctx, a) => {

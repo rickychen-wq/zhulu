@@ -11,7 +11,7 @@
     const v = V(), b = (k, n, on) => `<button data-f="${k}" class="${on ? 'on' : ''}">${n}</button>`;
     ZL.setHTML($('#gfilter'), mode === 'gen'
       ? [['all', '全部'], ['wei', '魏'], ['shu', '蜀'], ['wu', '吳'], ['qun', '群']].map(([k, n]) => b(k, n, filter === k)).join('') + `<span class="sp">${Object.keys(v.gens).length}/${ids.length}</span><button class="sw" data-m="tac">戰法庫</button>`
-      : [['all', '全部'], ['act', '主動'], ['chase', '追擊'], ['cmd', '指揮'], ['pas', '被動']].map(([k, n]) => b(k, n, tf === k)).join('') + `<span class="sp">${Object.keys(v.tac).length}/${R.LEARN.length}</span><button class="sw" data-m="gen">武將</button>`);
+      : [['all', '全部'], ['act', '主動'], ['chase', '追擊'], ['cmd', '指揮'], ['pas', '被動']].map(([k, n]) => b(k, n, tf === k)).join('') + '<button class="sw" data-m="gen" style="margin-left:auto">武將</button>');
   }
   function list() {
     const v = V(), el = $('#glist'); el.classList.toggle('tl', mode === 'tac');

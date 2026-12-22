@@ -303,6 +303,7 @@
 
     /* ---------- 開戰 ---------- */
     if (opt.amb) { mor[0] = Math.max(10, mor[0] - 20); alive(1).forEach(u => { u.st.first = { n: 1, v: 0, t: 0 }; u.mods.push({ s: 'dmg', v: 0.15, n: 1, key: 'amb', c: 1, t: 0 }); }); }
+    const mor0 = mor.map(Math.round);
     const order0 = all.slice().sort((a, b) => b.spd - a.spd);
     for (const kind of ['cmd', 'pas', 'act', 'chase']) for (const u of order0) for (const tac of u.tac) {
       if (tac.t.t !== kind || !tac.w.start) continue;
@@ -330,7 +331,7 @@
     const res = s => X[s].map(u => ({ id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }));
     const rs = s => X[s].map(u => { const by = {}; for (const k in u.S.by) by[k] = Math.round(u.S.by[k]); return { d: Math.round(u.S.d), tk: Math.round(u.S.tk), h: Math.round(u.S.h), c: u.S.c, by }; });
     const fr = o => { const q = {}; for (const k in o) { const v = Math.round(o[k]); if (v) q[k] = v; } return q; };
-    return { win, draw, why: ended ? ended.why : 'time', rounds, log: L || [], a: res(0), d: res(1), stat: [rs(0), rs(1)], fac: [fr(fac[0]), fr(fac[1])], mor: mor.map(Math.round), wx };
+    return { win, draw, why: ended ? ended.why : 'time', rounds, log: L || [], a: res(0), d: res(1), stat: [rs(0), rs(1)], fac: [fr(fac[0]), fr(fac[1])], mor: mor.map(Math.round), mor0, wx };
   };
 
   /** 同樣的條件打 n 場，回傳勝率（配將模擬器、出征前的勝算） */

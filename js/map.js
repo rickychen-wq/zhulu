@@ -146,8 +146,8 @@
     const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [t.city ? '攻城' : '出征', 'gold'], spy = o && !mine && !(o.f === v.fac);
     ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? 'city-' + t.city.lv : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
       <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? ['', '縣城', '郡城', '天下之中'][t.city.lv] + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
-      <dl class="kv"><dt>主人</dt><dd style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '無人（賽季勝利條件）' : '無主之地'}</dd><dt>產出</dt><dd>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</dd><dt>距離主城</dt><dd>${dist} 格</dd><dt>地形</dt><dd>${t.city ? '城池' : t.terr}</dd></dl>
-      <p class="hint2" style="margin-bottom:7px">${R.TERR[t.city ? '城池' : t.terr]}</p>${mid}${w && !mine ? `<p class="why">${w}</p>` : ''}</div>
+      <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span><span>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</span><span>${dist} 格</span></div>
+      <p class="hint2" style="margin-bottom:6px">${R.TERR[t.city ? '城池' : t.terr]}</p>${mid}${w && !mine ? `<p class="why">${w}</p>` : ''}</div>
       ${mine && o.h ? '' : `<div class="row" style="${spy ? '' : 'grid-template-columns:1fr'}"><button class="btn ${btn[1]}" data-a="go" ${w ? 'disabled' : ''}>${btn[0]}</button>${spy ? `<button class="btn ghost" data-a="spy">偵查 ${ZL.ri('糧', 'sm')}${R.SCOUT_GRAIN}</button>` : ''}</div>`}`);
     el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none';
   }
@@ -193,7 +193,7 @@
     const t = dlgT, v = me(); if (!t || !v) return; const gar = dlgMode === 'gar', fd = R.field(t, ZL.now());
     let plan = '<p class="none">沒有可以派出的部隊。到「部隊」編成武將、補滿兵力再來。</p>', can = false, foot = '';
     if (dlgSq >= 0) {
-      const A = R.squadUnits(v, dlgSq), pl = R.marchPlan(v, dlgSq, [t.c, t.r]), lack = v.res.糧 < pl.grain, s = v.squads[dlgSq];
+      const A = R.squadUnits(v, dlgSq), pl = R.marchPlan(v, dlgSq, [t.c, t.r], ZL.now()), lack = v.res.糧 < pl.grain, s = v.squads[dlgSq];
       if (gar) {
         const has = v.squads.some(q => q.st === 'gar' && q.amb); can = !lack && !(dlgAmb && has);
         plan = `<div class="gmode"><button data-m="gar" class="${dlgAmb ? '' : 'on'}"><img src="assets/ui/ic-gar.webp" alt=""><b>駐守</b><span>明著守，嚇阻敵人</span></button><button data-m="amb" class="amb ${dlgAmb ? 'on' : ''}"><img src="assets/ui/ic-amb.webp" alt=""><b>埋伏</b><span>${has ? '已有一隊埋伏' : '敵人偵查不到'}</span></button></div>
@@ -206,7 +206,7 @@
         plan = `<div class="odd">${S ? `<div class="big" style="color:${S.win >= 0.7 ? '#8ef0b8' : S.win >= 0.45 ? '#f0d98e' : '#ff9a80'}">${Math.round(S.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${S.win * 100}%;background:#58c98a"></i><i style="width:${S.draw * 100}%;background:#8d94a8"></i><i style="width:${S.lose * 100}%;background:#d8553f"></i></div><span>推演 ${S.n} 場 · 平均剩 ${Math.round(S.keep * 100)}% 兵${S.draw > 0.25 ? ' · 常常打不完' : ''}</span>` : `<div class="big" style="color:${OC[od.t]};font-size:23px">${od.t}</div><span>${g ? `我軍 ${fmt(R.power(A, v.starve))}　對方 ${fmt(R.power(g.units))}` : '不知道駐軍是誰'}</span><span>${g && !R.simN(v) ? '蓋「軍機處」可以推演勝率' : g && !g.exact ? '密探所 Lv3 可以推演勝率' : '先偵查再出兵'}</span>`}</div>
           <div class="fxs">${g ? `<span class="${tr > 0 ? 'g' : tr < 0 ? 'b' : ''}">${tr > 0 ? '兵種剋制' : tr < 0 ? '兵種被剋' : '兵種持平'}</span><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${!s.fm ? '我方無陣形' : !g.form ? '對方無陣形' : vs > 0 ? '陣形剋制' : vs < 0 ? '陣形被剋' : '陣形持平'}</span>` : ''}<span>${ter}</span><span>${R.WX[fd.wx].n}：${R.WX[fd.wx].d}</span>${fd.night ? '<span class="g">夜襲 +5%</span>' : ''}${pl.dist > 4 ? `<span class="b">遠征士氣 ${R.marchMorale(pl.dist)}</span>` : ''}${v.starve ? '<span class="b">斷糧 傷害 -30%</span>' : ''}</div>
           <div class="fxs" style="margin-top:8px;align-items:center">${s.g.filter(Boolean).map(id => { const u = A.find(x => x.id === id); return `<span style="display:inline-flex;gap:5px;align-items:center;padding:3px 9px 3px 5px">${u.tac.map(x => ZL.tacI(x.id, { c: 'sm', a: `data-tip="${x.id}:${x.lv}"` })).join('')}${R.GEN[id].n}</span>`; }).join('')}<button class="btn ghost sm" data-a="army">調整部隊</button></div>
-          ${o ? '<p class="hint2" style="margin-top:7px">敵國土地：看不到的埋伏可能藏在任何一格</p>' : ''}`;
+          ${g ? `<div class="gd" style="margin-top:9px"><div class="h">${g.name}<small>${g.form ? R.FORMS[g.form].n : '沒有陣形'}</small>${g.form ? ZL.formI(g.form) : ''}</div><div class="us">${g.units.map((u, i) => ZL.unitChip(u, i)).join('')}</div></div>` : ''}${o ? '<p class="hint2" style="margin-top:7px">敵國土地：看不到的埋伏可能藏在任何一格</p>' : ''}`;
       }
       foot = `<span class="c">${ZL.ri('糧', 'sm')}<b class="${lack ? 'no' : ''}">${fmt(pl.grain)}</b>／${short(v.res.糧)}　單程 <b>${fmtT(pl.sec / N.speed())}</b>（${pl.dist} 格）${lack ? '<span class="bad">　糧草不夠</span>' : ''}</span>`;
     }

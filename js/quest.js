@@ -27,7 +27,7 @@
     const dn = R.dqState(v, ZL.now()).filter(x => !x.done && x.cur >= x.q.need).length, nn = R.questState(v).filter(x => !x.done && x.cur >= x.q.need).length;
     $('#qlist .box').innerHTML = `<button class="x" aria-label="關閉">×</button>
       <div class="tabs"><button data-t="new" class="${daily ? '' : 'on'}">新手目標${nn ? `<i>${nn}</i>` : ''}</button><button data-t="daily" class="${daily ? 'on' : ''}">每日任務${dn ? `<i>${dn}</i>` : ''}</button><small>${daily ? '每天 00:00 重置' : '完成目標領獎勵，一路變強'}</small></div>
-      <div class="ql">${st.map(x => {
+      <div class="ql">${st.map((x, i) => [x, i]).sort((a, b) => { const k = x => x.done ? 2 : x.cur >= x.q.need ? 0 : 1; return k(a[0]) - k(b[0]) || a[1] - b[1]; }).map(([x]) => {
         const ready = !x.done && x.cur >= x.q.need;
         return `<div class="qi${x.done ? ' done' : ready ? ' ready' : ''}"><div><b>${x.q.n}</b> <small>${x.cur}/${x.q.need}</small><div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div><span class="rw" style="margin-top:4px">${rw(x.q.r)}</span></div>
           ${x.done ? '<span class="ok">已領取</span>' : ready ? `<button class="btn gold" data-q="${x.q.id}" ${busy ? 'disabled' : ''}>領取</button>` : (GO[x.q.id] || DGO[x.q.id]) ? `<button class="btn ghost" data-go="${x.q.id}">前往</button>` : '<span class="ok" style="color:#8f887b">進行中</span>'}</div>`;
