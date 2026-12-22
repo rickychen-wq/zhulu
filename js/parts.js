@@ -74,6 +74,15 @@
       e => { const go = e.target.closest('[data-go]'); if (go) { SFX.tap(); close(); ZL.go(go.dataset.go); return; } const b = e.target.closest('[data-t]'), off = e.target.closest('[data-off]'); if (!b && !off) return; const t = off ? null : b.dataset.t; N.call('equip', { g: gid, i, t }).then(() => { t ? SFX.gong() : SFX.tap(); close(); ZL.apply(); cb && cb(); }).catch(er => ZL.toast(er.message)); });
   };
 
+  /* ---------- 陣前單挑 ---------- */
+  /** 叫陣開關：誰對誰、勝算多少。A、D 是兩邊的單位（D 不知道就給 null） */
+  ZL.duelHTML = (A, D) => {
+    const on = !!ZL.SET.duel, q = D && R.duelOdds(A, D), P = R.DUEL, pc = q && Math.round(q.p * 100);
+    return `<button class="dlb${on ? ' on' : ''}" data-a="duel"><i class="tk"></i><b>叫陣</b>${q ? `<span class="dlw"><img src="${ZL.av(q.a.id)}" alt="">${q.a.name}<u>對</u><img src="${ZL.unitAv(q.d)}" alt="">${q.d.name}</span><em class="${!q.yes || pc >= 60 ? 'g' : pc < 40 ? 'b' : ''}">${q.yes ? `勝算 ${pc}%` : '不敢應戰'}</em>` : '<span class="dlw">不知道誰會應戰</span>'}</button>${on ? `<p class="hint2 dlh">${q && !q.yes ? `他看到${q.a.name}就不出來了，對方士氣 -${P.no}` : `贏了士氣 +${P.win}、前 ${P.n} 回合傷害 +${P.dmg * 100}%；輸了折損 ${P.cut * 100}% 的兵、士氣 -${P.lose}`}</p>` : ''}`;
+  };
+  /** 一場戰鬥裡單挑的結果（沒有單挑就是空字串） */
+  ZL.duelText = b => { const e = (b.log || []).find(x => x.k === 'duel'); if (!e) return ''; const a = b.a[e.a[1]].name, d = b.d[e.d].name; return e.v === 0 ? `${a}叫陣，${d}不敢應戰` : `陣前單挑，${a} ${e.n} 合${e.v === 1 ? '擊敗' : '敗給'}${d}`; };
+
   /* ---------- 戰後分析 ---------- */
   const FN = { troop: '兵種相剋', form: '陣形', terr: '地形', wx: '天氣與日夜', morale: '士氣與糧草', ctl: '恐懼與水淹', crit: '會心' };
   /** b＝戰鬥結果（含 a、d、stat、fac、form…），me＝我是哪一邊。回傳一句話：為什麼贏／輸 */
@@ -86,6 +95,7 @@
     if (b.why === 'lead') out.push(won ? `第 ${b.rounds} 回合擊倒敵方主將 ${them[0].name}` : `主將 ${mine[0].name} 在第 ${b.rounds} 回合倒下。把最硬的人放主將，或用魚鱗陣保護他`);
     else if (b.why === 'morale') out.push(won ? `第 ${b.rounds} 回合打崩對方士氣，全軍潰逃` : '士氣先崩了。帶會加士氣的指揮戰法，或不要讓副將太早倒下');
     else if (b.duel) out.push(`打滿 8 回合，${won ? '你' : '對方'}剩的兵比較多`); else out.push('8 回合分不出勝負。需要更多傷害：破甲、增傷、持續傷害，或是打士氣');
+    { const u = ZL.duelText(b); if (u) out.unshift(u); }
     if (big) out.push(say[k] + `（${won ? '多' : '少'}了 ${fmt(Math.abs(n))} 傷害的差距）`);
     return out.join('；') + '。';
   };

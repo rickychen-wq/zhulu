@@ -932,7 +932,7 @@
     if (own && R.curfew(t1)) fail('部隊抵達時已經宵禁了，早上 07:00 再出發');
     pay(p, { 糧: plan.grain });
     ctx.live.m = ctx.live.m || {};
-    const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
+    const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops }; if (a.dl) m.dl = 1;
     if (ra) { R.tally(p, 'rally'); m.ra = ra.id; ra.n++; const u = ra.us[p.uid] = ra.us[p.uid] || { a: p.alias, n: 0 }; u.n++; if (p.ai) { u.ai = 1; if (u.n === 1) ra.ai = (ra.ai || 0) + 1; } }
     if (own) {
       m.v = own.o; if (raid) { m.raid = 1; const d = R.day(ctx.now); p.rd = { d, n: R.raidsOut(p, ctx.now) + 1 }; }
@@ -1023,7 +1023,8 @@
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: m.dl, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    { const e = b.log.find(x => x.k === 'duel'); if (e && e.v === 1) R.tally(p, 'duel'); else if (e && e.v === 2 && gs) R.tally(foe, 'duel'); }
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });

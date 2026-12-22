@@ -263,4 +263,15 @@ for (let i = 0; i < 40; i++) {
     const [r1, a1, d1] = go(3000, 60), [r2, a2, d2] = go(60, 3000), [r3, , d3] = go(60, 3000, 1); assert.ok(r1.win && !a1.lose && !d1.def); assert.ok(!r2.win && a2.lose === 1 && d2.def === 1 && !d2.amb); assert.ok(!r3.win && d3.amb === 1 && !d3.def); }
   const q = R.newPlayer('g', '對手', 'wei', R.pickHome('wei', { t: {} }, () => .4), now); R.tally(q, 'seen'); assert.equal(R.FAME.seen10.cur(q), 1);
 }
+/* ---------- 陣前單挑 ---------- */
+{
+  const mk = (id, i, lv, tr) => R.mkUnit(id, { lv, up: 1, pt: [0, 30, 30, 30], troops: tr || 9000, t: [] }, i), T = (ids, lv) => ids.map((id, i) => mk(id, i, lv || 30)), F = ['fangyuan', 'fangyuan'], du = b => b.log.find(e => e.k === 'duel'), A = T(['zhaoyun', 'zhugeliang', 'liubei']), D = T(['zhangliao', 'simayi', 'caocao']);
+  // 不叫陣就跟以前一模一樣；叫陣才有單挑，而且同一個種子結果一樣
+  assert.ok(!du(R.battle(A, D, 5, { form: F }))); const o = R.duelOdds(A, D); assert.deepEqual([o.a.id, o.d.id, o.yes], ['zhaoyun', 'zhangliao', true]); let w = 0; for (let s = 1; s <= 300; s++) { const b = R.battle(A, D, s, { form: F, duel: 1 }), e = du(b); assert.deepEqual(e, du(R.battle(A, D, s, { form: F, duel: 1 }))); assert.ok(e.v === 1 || e.v === 2); if (e.v === 1) w++; const side = e.v === 1 ? 1 : 0, hit = e.t.find(x => x[2] === 'd'); assert.ok(hit[0] === side && Math.abs(hit[3] - 1620) < 3); assert.deepEqual(e.t.filter(x => x[2] === 'm').map(x => [x[0], x[3]]), [[side, -15], [1 - side, 10]]); } assert.ok(Math.abs(w / 300 - o.p) < .1, `勝率 ${w / 300} 對 ${o.p}`);
+  // 差太多對方不出來（士氣 -6）；受不了激的人一定應戰；頭目不單挑；中了埋伏沒機會
+  const no = du(R.battle(T(['lubu', 'diaochan', 'zhangjiao']), T(['liubei', 'huatuo', 'zhugeliang']), 3, { form: F, duel: 1 })); assert.equal(no.v, 0); assert.deepEqual(no.t, [[1, -1, 'm', -6]]); assert.ok(du(R.battle(T(['guanyu', 'liubei', 'zhugeliang'], 45), T(['zhangfei', 'liaohua', 'zhoucang'], 5), 3, { form: F, duel: 1 })).v > 0); assert.ok(!du(R.battle(A, D, 3, { form: F, duel: 1, amb: true }))); const B = T(['lubu']); B[0].pw = 9000; assert.ok(!du(R.battle(A, B, 3, { form: F, duel: 1 }))); assert.equal(R.duelOdds(A, B), null);
+  assert.ok(R.duelP(100, 100) === .5 && R.duelP(200, 100) === .92 && R.duelP(50, 100) === .08); assert.ok(R.DUEL_PROUD.every(i => R.GEN[i]));
+  // 士氣見底也不會因為單挑直接潰逃
+  const low = R.battle(A, D, 9, { form: F, duel: 1, morale: [12, 12] }); assert.ok(du(low).t.filter(x => x[2] === 'm' && x[3] < 0).every(x => x[3] >= -2)); const sim = R.simulate(A, D, { form: F, duel: 1 }, 60, 4); assert.ok(sim.win + sim.draw + sim.lose > .999);
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

@@ -1,14 +1,14 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.0';
+  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.1';
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
     { img: 'assets/splash/lubu.webp', p: '50% 12%', t: '全服討伐', d: '每晚七點打頭目', go: () => { ZL.go('map'); ZL.Boss.open(); } },
+    { img: 'assets/ui/news-duel.webp', t: '單挑', d: '出戰前叫陣', go: () => { if (R.arOpen(ZL.view)) ZL.Trial.arena(); else { ZL.go('trial'); ZL.toast(`試煉打過第 ${R.AR.open} 關開放演武場`); } } },
     { img: 'assets/ui/news-pact.webp', t: '外交', d: '兩國聯手打最強', go: () => { ZL.go('map'); ZL.Rank.open('pact'); } },
     { img: 'assets/ui/news-fame.webp', t: '名號', d: '36 個稱號', go: () => ZL.Fame.open() },
     { img: 'assets/ui/news-city.webp', t: '主城重建', d: '升級會換樣子', go: () => ZL.go('city') },
-    { img: 'assets/meet/zither.webp', p: '34% 50%', t: '奇遇', d: '每天三次', go: () => { ZL.go('map'); setTimeout(() => $('#mtBtn').click(), 300); } },
-    { img: 'assets/splash/xiahoudun.webp', p: '50% 22%', t: '演武場', d: '全服排名賽', go: () => { if (R.arOpen(ZL.view)) ZL.Trial.arena(); else { ZL.go('trial'); ZL.toast(`試煉打過第 ${R.AR.open} 關開放演武場`); } } }
+    { img: 'assets/meet/zither.webp', p: '34% 50%', t: '奇遇', d: '每天三次', go: () => { ZL.go('map'); setTimeout(() => $('#mtBtn').click(), 300); } }
   ];
   function close(el) { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} el.classList.remove('on'); setTimeout(() => el.remove(), 320); }
   function open() {

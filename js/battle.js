@@ -149,7 +149,29 @@
       } else { w = eff(att, t, el, id, big); if (w) await wait(w); }
     }
   }
+  /** 陣前單挑：畫面斜切成兩半，兵器對撞幾次，輸的那一半退下去 */
+  async function duel(e) {
+    const my = run, a = U[0][e.a[1]], d = U[1][e.d], el = document.createElement('div'), P = R.DUEL, no = e.v === 0, W = e.v === 2 ? d : a, L = W === a ? d : a; el.className = 'bduel' + (no ? ' no' : '');
+    const half = (x, s) => { const big = ZL.CUTY[x.u.id], G = R.GEN[x.u.id], c = (G && ZL.TH[x.u.id] || {}).c1 || SLRGB[slOf(x.u)]; return `<div class="hf ${s ? 'r' : 'l'}" style="--c:${c}"><img src="${big != null ? ZL.splash(x.u.id) : imgOf(x.u)}" alt="" style="object-position:50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [.5, .2])[1] * 100 - 6)}%"><b class="${ZL.br(x.u.name).trim()}">${x.u.name}</b></div>`; };
+    el.innerHTML = `<div class="wr">${half(a, 0)}${half(d, 1)}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M56 0L44 100"/></svg></div><div class="ct"><b class="br">${no ? '叫陣' : '單挑'}</b><span></span></div>`; root.appendChild(el);
+    const $e = q => el.querySelector(q), wr = $e('.wr'), hl = $e('.hf.l'), hr = $e('.hf.r'), ct = $e('.ct b'), sp2 = $e('.ct span'), [cx, cy] = ZL.mid();
+    A(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 140 }); A(hl, [{ transform: 'translateX(-104%)' }, { transform: 'translateX(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' }); A(hr, [{ transform: 'translateX(104%)' }, { transform: 'translateX(0)' }], { duration: 420, delay: 90, easing: 'cubic-bezier(.2,.9,.3,1)' }); SFX.gong(); SFX.whoosh(.5);
+    A(ct, [{ opacity: 0, transform: 'scale(3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, delay: 480, easing: 'cubic-bezier(.5,0,.9,.5)' }); await wait(730); if (my !== run) { el.remove(); return; } SFX.boom(); shake(14); FX.spark(cx, cy, 70, '255,226,160', [5, 18]); await wait(420);
+    if (no) { hr.classList.add('off'); sp2.textContent = `${d.u.name} 不敢應戰`; SFX.whoosh(.3); await wait(1250); }
+    else {
+      const N = 5, push = W === a ? 1 : -1; ct.textContent = ''; el.classList.add('go');
+      for (let i = 1; i <= N; i++) {
+        if (my !== run) { el.remove(); return; } const last = i === N, k = last ? 1 : i / N * .55, dir = last ? push : (i % 2 ? push : -push); sp2.textContent = `第 ${last ? e.n : Math.max(i, Math.round(e.n * i / N))} 合`; SFX.slash(); SFX.clang(); shake(last ? 22 : 9 + i); flash(last ? '255,240,200' : '255,255,255');
+        A(wr, [{ transform: `translateX(${-dir * 26}px) scale(1.02)` }, { transform: `translateX(${dir * k * 40}px) scale(1)` }], { duration: last ? 260 : 190, easing: 'cubic-bezier(.2,.9,.3,1)' }); const sl = document.createElement('i'); sl.className = 'cx'; sl.style.setProperty('--r', (i % 2 ? -32 : 28) + 'deg'); el.appendChild(sl); A(sl, [{ opacity: 1, transform: 'rotate(var(--r)) scaleX(.1)' }, { opacity: 1, transform: 'rotate(var(--r)) scaleX(1)', offset: .4 }, { opacity: 0, transform: 'rotate(var(--r)) scaleX(1.15) scaleY(.2)' }], { duration: 330 });
+        FX.spark(cx, cy, last ? 130 : 46, i % 2 ? '255,224,150' : '255,255,255', [5, last ? 24 : 17]); await wait(last ? 260 : 300 - i * 24);
+      }
+      const wh = W === a ? hl : hr, lh = W === a ? hr : hl; lh.classList.add('off'); wh.classList.add('win'); el.classList.add('fin'); el.style.setProperty('--c', wh.style.getPropertyValue('--c')); SFX.boom(); setTimeout(() => SFX.gong(), 120 / sp); A(lh, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${W === a ? 60 : -60}%)`, opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.4,0,.8,.6)' }); A(wh, [{ transform: 'translateX(0) scale(1)' }, { transform: `translateX(${W === a ? 39 : -39}%) scale(1.13)` }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' }); $e('svg').style.opacity = 0;
+      ct.className = ZL.br(W.u.name + '勝').trim(); ct.textContent = W.u.name + ' 勝'; A(ct, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260 }); sp2.textContent = `${e.n} 合擊退${L.u.name}　士氣 +${P.win}　前 ${P.n} 回合傷害 +${P.dmg * 100}%`; await wait(1350);
+    }
+    if (my !== run) { el.remove(); return; } A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await wait(220); el.remove(); for (const t of e.t) eff(null, t); await wait(420);
+  }
   async function ev(e) {
+    if (e.k === 'duel') { await duel(e); return; }
     const att = U[e.a[0]] && U[e.a[0]][e.a[1]], T = e.s && R.TAC[e.s];
     if (e.k === 'mor') { for (const t of e.t) eff(null, t); if (e.h) { e.h.forEach((us, s) => us.forEach((v, i) => { if (U[s][i] && U[s][i].hp > 0) setHp(U[s][i], v); })); mor = e.m.slice(); hud(); } await wait(180); return; }
     if (!att) return; const mark = () => { acted[e.a[0] + '-' + e.a[1]] = round; };
@@ -193,12 +215,12 @@
     return new Promise(async res => {
       const bt = r && R.unpackBattle(r); if (!bt || !bt.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); res(); return; }
       if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd();
-      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bamb').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
+      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      root.classList.add('on'); document.body.classList.add('battling');
+      document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
@@ -216,7 +238,7 @@
   }
   function finish() {
     if (!rep) return; const r = rep, def = r.kind === 'defend' || r.kind === 'raided', good = def ? r.dwin : r.win;
-    U.forEach((us, s) => us.forEach((x, k) => { const e = (s ? r.d : r.a)[k].end; if (e <= 0) die(x); else setHp(x, e); })); hud();
+    root.querySelectorAll('.bduel').forEach(x => x.remove()); U.forEach((us, s) => us.forEach((x, k) => { const e = (s ? r.d : r.a)[k].end; if (e <= 0) die(x); else setHp(x, e); })); hud();
     if (B.why === 'morale') { const s = B.mor[0] <= 0 ? 0 : 1; U[s].forEach(x => { if (x.hp > 0) { x.el.classList.add('flee'); } }); }
     if (opt.silent) { setTimeout(close, 650 / Math.min(2, sp)); return; }
     const t = ZL.Report.title(r), end = root.querySelector('.end'), x = Object.assign({}, r, B, { a: r.a, d: r.d }), side = def ? 1 : 0;

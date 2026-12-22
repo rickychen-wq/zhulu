@@ -83,7 +83,7 @@
     if (t.city && !R.siegeOpen(at, ctx.season, t.city.lv)) fail(`那個時候${t.city.name}還不能打（${R.SIEGE[t.city.lv].t}）`);
     const id = 'r' + ctx.now.toString(36) + Math.floor(ctx.rnd() * 1e5).toString(36);
     L.ra = L.ra || {}; L.ra[id] = { id, u: p.uid, a: p.alias, f: p.fac, to, k, nm: R.tileName(t), t: at, t0: ctx.now, n: 0, us: {}, ai: 0, lead: s.g[0] };
-    let r; try { r = O.march(ctx, { i, to, ra: id }); } catch (e) { delete L.ra[id]; throw e; }
+    let r; try { r = O.march(ctx, { i, to, ra: id, dl: a.dl }); } catch (e) { delete L.ra[id]; throw e; }
     if (ctx.chat) ctx.chat.m = (ctx.chat.m || []).concat([{ u: 'sys', a: '集結', t: ctx.now, x: `${p.alias} 號召攻打${R.tileName(t)}，${R.hm(at)} 一起到。到地圖左邊按「加入」`, sys: true }]).slice(-60);
     if (!p.ai) (ctx.notes = ctx.notes || []).push({ k: 'rally', uid: p.uid, f: p.fac, a: p.alias, name: R.tileName(t), t1: at });
     return Object.assign(r, { id, t: at });

@@ -237,7 +237,7 @@
       if (ready.length - moves <= keep && slots > 1 && ctx.rnd() < 0.7) continue;
       const x = pickTarget(ctx, i, B); if (!x) continue;
       if (x.own && !x.raid && !R.isAI(x.own.o) && ctx.rnd() < 0.3 && R.aiPlot(ctx, x.own.o, x.k)) { hitLog(ctx, x.own.o); moves++; out.push({ feint: x.k }); continue; }      // 狡詐的人偶爾只派假部隊嚇人
-      if (run('march', { i, to: x.c })) { moves++; out.push({ to: x.k, w: x.w, raid: !!x.raid }); if (x.own) { hitLog(ctx, x.own.o); say(ctx, x.raid ? 'raid' : 'atk', { a: x.own.a, t: x.raid ? '主城' : R.tileName(x.t) }); } else if (x.t.city) say(ctx, 'city', { t: x.t.city.name }); }
+      if (run('march', { i, to: x.c, dl: A.ty === 'mad' ? 1 : 0 })) { moves++; out.push({ to: x.k, w: x.w, raid: !!x.raid }); if (x.own) { hitLog(ctx, x.own.o); say(ctx, x.raid ? 'raid' : 'atk', { a: x.own.a, t: x.raid ? '主城' : R.tileName(x.t) }); } else if (x.t.city) say(ctx, 'city', { t: x.t.city.name }); }
     }
     const hot = Object.keys(p.foes || {}).some(u => R.grudge(p, u, now)), g = T.gap[0] + ctx.rnd() * (T.gap[1] - T.gap[0]);
     p.aiNext = now + Math.round((night ? 45 + ctx.rnd() * 25 : A.ty === 'grudge' && hot ? g * 0.5 : g) * MIN / (ctx.fastAI || 1));
