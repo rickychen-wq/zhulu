@@ -32,7 +32,7 @@ async function adopt() {
   return img;
 }
 // 檔名沒變、內容換過的圖：升級時先丟掉快取的舊圖，下次用到才會直接拿新的（每一批只做一次）
-const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/]];
+const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/], ['53', /brush\.woff2/]];
 async function fresh(img) {
   for (const [id, re] of FRESH) {
     const k = new URL('./__fresh' + id, location).href; if (await img.match(k)) continue;
