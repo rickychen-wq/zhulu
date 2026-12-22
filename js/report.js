@@ -39,7 +39,7 @@
   /* ---------- 戰果橫幅 ---------- */
   function arrive(r, more) {
     if (r.kind === 'fall') { ZL.Siege.fall(r); return; }
-    if (document.body.classList.contains('battling')) { ZL.toast(`【${title(r)}】${r.name}`); return; }
+    if (document.body.classList.contains('battling') || ZL.Brief.busy()) { ZL.toast(`【${title(r)}】${r.name}`); return; }
     document.querySelectorAll('.rban').forEach(x => x.remove());
     const el = document.createElement('div'); el.className = 'rban ' + tone(r);
     el.innerHTML = `<b>${title(r)}</b><span>${sub(r)}${more ? `（還有 ${more} 份新戰報）` : ''}</span>${extra(r) ? `<em class="lt">${extra(r)}</em>` : ''}${quote(r)}${r.loot && !main(r) || r.mr ? `<div class="rw" style="justify-content:center;margin-top:5px">${ZL.rw(Object.assign({ mr: r.mr }, main(r) ? null : r.loot))}</div>` : ''}<div class="bb">${foeOf(r) ? '<button class="btn red sm" data-b="rev">反擊</button>' : ''}${r.bt ? '<button class="btn gold sm" data-b="play">觀看戰鬥</button>' : ''}<button class="btn ghost sm" data-b="rep">查看戰報</button></div>`;
@@ -95,5 +95,5 @@
     if (a.dataset.a === 'map') { if (r.t < (N.meta.mapAt || 0)) { ZL.toast('這是換地圖之前的戰報，那塊地已經不在了'); return; } close(); ZL.go('map'); ZL.Map.lookAt(...r.tile); } else if (a.dataset.a === 'fall') { close(); ZL.Siege.fall(r); } else ZL.Battle.play(r);
   });
   N.on(w => { if (w === 'reports' && $('#rpt').classList.contains('on')) { list(); detail(); } });
-  ZL.Report = { open, close, arrive, sub, title };
+  ZL.Report = { open, close, arrive, sub, title, tone, foeOf };
 })();

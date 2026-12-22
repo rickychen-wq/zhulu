@@ -123,5 +123,5 @@
     if (busy) return; if (e.target.closest('.x')) { SFX.tap(); close(); return; }
     const p = e.target.closest('[data-pk]'), q = e.target.closest('[data-go]'); if (p) { SFX.tap(); choose(+p.dataset.pk); return; } if (q) { go(+q.dataset.go); return; } if (e.target.closest('[data-big]')) goBig();
   });
-  ZL.Meet = { sync, open, need: () => !!V() && (left().length > 0 || big()), busy: () => el.classList.contains('on'), place(f, W, H) { proj = [f, W, H]; spot(); } };
+  ZL.Meet = { left: () => V() ? left().length + (big() ? 1 : 0) : 0, img: () => big() ? 'assets/ui/tmap.webp' : left()[0] ? pics(left()[0].k) : '', sync, open, need: () => !!V() && (left().length > 0 || big()), busy: () => el.classList.contains('on'), place(f, W, H) { proj = [f, W, H]; spot(); } };
 })();
