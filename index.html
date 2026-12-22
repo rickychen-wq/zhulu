@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>逐鹿 Demo</title>
+<title>逐鹿</title>
 <meta name="claude:search" content="三國戰略遊戲《逐鹿》的視覺示範。包含水墨暈開的開場、毛玻璃登入與選國畫面，以及關羽對呂布的戰鬥演出：武將特寫切入、書法技能名、刀光、粒子與畫面震動。深墨黑底配鎏金與玉綠光效，橫屏遊戲介面。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06070b">
@@ -70,6 +70,32 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   <ol id="insSteps"></ol>
   <button class="later" id="insLater">先用瀏覽器看看</button>
 </div></div>
+
+<style>
+#gate{position:fixed;inset:0;z-index:220;display:none;overflow:hidden;background:#05060a;text-align:center;color:var(--paper)}
+#gate.on{display:grid;place-items:center;animation:gfade .9s ease both}
+@keyframes gfade{from{opacity:0}}
+#gate .bg{position:absolute;inset:-5%;background:url(assets/ui/season-end.webp) 50% 42%/cover;filter:brightness(.62) saturate(1.08);animation:gzoom 36s ease-in-out infinite alternate}
+@keyframes gzoom{from{transform:scale(1)}to{transform:scale(1.1)}}
+#gate .vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,rgba(5,6,10,.2),rgba(5,6,10,.88) 82%),linear-gradient(transparent 50%,rgba(5,6,10,.8))}
+#gate canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gate .box{position:relative;display:grid;justify-items:center;padding:24px max(20px,env(safe-area-inset-right)) 24px max(20px,env(safe-area-inset-left))}
+#gate .logo{width:min(78vw,88vh,560px);filter:drop-shadow(0 0 26px rgba(233,196,122,.4)) drop-shadow(0 6px 18px #000);animation:gin 1.3s .15s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gin{from{opacity:0;transform:scale(1.12);filter:blur(10px)}}
+#gate .ln{width:min(64vw,420px);height:2px;margin:-6px 0 18px;background:linear-gradient(90deg,transparent,rgba(233,196,122,.75),transparent);position:relative;overflow:hidden}
+#gate .ln::after{content:'';position:absolute;inset:0;width:30%;background:linear-gradient(90deg,transparent,#fff6da,transparent);animation:gsweep 2.6s ease-in-out infinite}
+@keyframes gsweep{from{transform:translateX(-120%)}to{transform:translateX(420%)}}
+#gate h1{font:900 clamp(22px,6.2vmin,42px)/1.35 var(--serif);letter-spacing:.1em;padding-left:.1em;color:var(--gold2);text-shadow:0 0 30px rgba(233,196,122,.45),0 3px 12px #000;animation:gup .9s .5s both}
+#gate p{margin-top:10px;font-size:clamp(14px,3.4vmin,17px);color:#cdc3ac;text-shadow:0 2px 8px #000;animation:gup .9s .65s both}
+@keyframes gup{from{opacity:0;transform:translateY(14px)}}
+#gate .adm{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));padding:12px 14px;font-size:13px;color:#a79e8b}
+@media (max-height:480px){#gate .logo{width:min(56vw,84vh)}#gate .ln{margin:-10px 0 12px}}
+body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
+</style>
+<div id="gate"><div class="bg"></div><div class="vig"></div><canvas id="gcv"></canvas>
+  <div class="box"><img class="logo" src="assets/title.webp" alt="逐鹿"><div class="ln"></div><h1 id="gateMsg">正在更新，等待正式版本</h1><p>目前暫停開放登入</p></div>
+  <button class="adm" id="gateAdm">管理員登入</button>
+</div>
 
 <div id="view"><div id="stage"><div id="cam">
 
@@ -324,7 +350,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 <button id="sound" class="glass">音效：開</button>
 </div></div></div>
 
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -395,6 +420,41 @@ function goFull() {
   const el = document.documentElement;
   if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
 }
+
+/* ---------- 維護中：入口關閉，只有名單內的帳號能進去 ---------- */
+let gateOn = false, gatePass = false, gateLogin = false, gRun = false;
+/** 這個帳號在不在名單內（入口開放時所有人都算） */
+const inList = async u => { try { const m = await FB.firestore().doc('world/meta').get(), g = m.exists && m.data().gate; return !g || !g.on || (g.allow || []).includes(u.uid); } catch (x) { return false; } };
+function gateUI() {
+  const shut = gateOn && !gatePass && !gateLogin;
+  document.body.classList.toggle('gated', gateOn);
+  $('#gate').classList.toggle('on', shut);
+  if (gateOn) $('#install').classList.remove('on');
+  if (shut && !gRun) gateFx();
+  fit();
+}
+function gateFx() {
+  gRun = true; const c = $('#gcv'), g = c.getContext('2d'), P = []; let l = performance.now();
+  (function loop(now) {
+    if (!$('#gate').classList.contains('on')) { gRun = false; return; }
+    requestAnimationFrame(loop); if (document.hidden || now - l < 32) return; const dt = Math.min(0.06, (now - l) / 1000); l = now;
+    const w = innerWidth, h = innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    if (P.length < 46 && Math.random() < 0.5) P.push({ x: R(0, w), y: h + 8, vx: R(-14, 14), vy: R(-70, -26), r: R(0.8, 2.4), t: 0, life: R(4, 9) });
+    g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i]; p.t += dt; if (p.t > p.life) { P.splice(i, 1); continue; }
+      p.x += (p.vx + Math.sin(p.t * 1.7 + p.r * 9) * 12) * dt; p.y += p.vy * dt;
+      const a = Math.min(1, p.t * 2) * (1 - p.t / p.life);
+      g.fillStyle = `rgba(255,190,110,${0.14 * a})`; g.beginPath(); g.arc(p.x, p.y, p.r * 4, 0, 7); g.fill();
+      g.fillStyle = `rgba(255,214,150,${0.9 * a})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+    }
+  })(l);
+}
+$('#gateAdm').onclick = () => { gateLogin = true; gateUI(); audio(); $('#splash').classList.add('ready'); show('login'); ambient = 0.25; $('#lgHint').textContent = '維護中，只開放管理員的帳號'; };
+if (FB) FB.firestore().doc('pub/status').onSnapshot(s => {
+  const g = s.exists && s.data().gate; gateOn = !!(g && g.on); if (g && g.msg) $('#gateMsg').textContent = g.msg;
+  gateUI();
+}, () => {});
 
 /* ---------- 音效（WebAudio 即時合成） ---------- */
 let ac = null, muted = false, noiseBuf = null;
@@ -595,9 +655,9 @@ Promise.all(imgs.map(src => new Promise(r => { const i = new Image(); i.onload =
     if (location.hash === '#battle') { history.replaceState(null, '', location.pathname); ready = true; startBattle(); }
     else if (location.hash === '#faction' && FB) { history.replaceState(null, '', location.pathname); const off = FB.auth().onAuthStateChanged(u => { off(); if (u) { ready = true; toFaction(); } }); }
   });
-if (FB) FB.auth().onAuthStateChanged(u => {
+if (FB) FB.auth().onAuthStateChanged(async u => {
   const c = $('#btnCont'); if (c) c.remove();
-  if (!u) return;
+  if (!u || !(await inList(u))) return;
   const b = document.createElement('button'); b.id = 'btnCont'; b.className = 'btn ghost cont';
   b.textContent = '以 ' + u.email.split('@')[0] + ' 繼續遊戲';
   b.onclick = async () => { try { localStorage.removeItem('zl-mode'); } catch (x) {} const p = await FB.firestore().doc('players/' + u.uid).get().catch(() => null); if (p && p.exists) location.href = 'game.html#map'; else toFaction(); };
@@ -606,7 +666,7 @@ if (FB) FB.auth().onAuthStateChanged(u => {
 /* 保持登入：已經登入、也建好角色的人，點開場畫面就直接進遊戲 */
 let autoGo = false;
 if (FB) FB.auth().onAuthStateChanged(async u => {
-  autoGo = false; if (!u) return;
+  autoGo = false; gatePass = !!u && await inList(u); gateUI(); if (!u || !gatePass) return;
   try { const p = await FB.firestore().doc('players/' + u.uid).get(); autoGo = p.exists; } catch (x) {}
   if (autoGo) $('#splash .tap').textContent = '觸碰進入天下 · ' + u.email.split('@')[0];
 });
@@ -666,6 +726,7 @@ $('#lgForm').onsubmit = async e => {
     busyBtn(btn, true, '登入中…');
     try {
       const u = (await FB.auth().signInWithEmailAndPassword(email(acct), pw)).user;
+      if (!(await inList(u))) { await FB.auth().signOut(); err.textContent = '這個帳號還不能進入，請等正式版本開放'; busyBtn(btn, false, '登入'); return; }
       const p = await FB.firestore().doc('players/' + u.uid).get();
       busyBtn(btn, false, '登入');
       if (p.exists) { sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250); }

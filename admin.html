@@ -78,6 +78,12 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .top5 div{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);font-size:14px}
 .top5 em{font:900 15px var(--serif);font-style:normal;color:var(--gold);text-align:center}
+/* 入口 */
+.gatec{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-color:rgba(63,180,111,.4)}
+.gatec.shut{border-color:rgba(255,120,100,.5)}
+.gatec b{font:900 20px var(--serif);color:var(--green)}
+.gatec.shut b{color:var(--red)}
+.gatec p{font-size:13px;color:var(--dim);margin-top:3px}
 /* 玩家 */
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .tools input{flex:1;min-width:160px}
@@ -218,7 +224,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const nat = { wei: 0, shu: 0, wu: 0 }; ps.forEach(p => nat[p.fac] += p.score);
     const left = s.end - Date.now(), pct = s.start ? Math.min(100, (Date.now() - s.start) / (s.end - s.start) * 100) : 0;
     const top = ps.slice().sort((a, b) => b.score - a.score).slice(0, 5);
+    const g = D.meta.gate || { on: false, allow: [] }, al = D.players.filter(p => (g.allow || []).includes(p.uid)).map(p => esc(p.alias));
     return `
+      <div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p></div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>
       <div class="kpis">
         <div class="card kpi"><small>玩家總數</small><b>${ps.length}</b><em>人</em></div>
         <div class="card kpi"><small>24 小時內上線</small><b>${active}</b><em>人</em></div>
@@ -295,6 +303,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   /* ---------- 玩家詳情 ---------- */
   function sheet(html) { $('#sheet .box').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('on'); }
   const closeSheet = () => $('#sheet').classList.remove('on');
+  const inGate = uid => ((D.meta.gate || {}).allow || []).includes(uid);
   function playerSheet(uid) {
     const p = D.players.find(x => x.uid === uid); if (!p) return;
     sheet(`<div class="ph"><img src="assets/ui/emb-${p.fac}.webp" alt=""><div><b>${esc(p.alias)}</b><div class="dim" style="font-size:13px">帳號 ${esc(p.acct)} · ${FAC[p.fac][0]} · ${ago(p.last)}上線</div></div>${p.ban ? '<span class="tag ban">停權中</span>' : ''}</div>
@@ -308,6 +317,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       <h3>發獎勵給他</h3><div id="giveOne">${giveForm(false)}</div>
       <div class="row"><button class="btn gold" id="giveOneGo">發送</button></div>
       <div class="sec"><h3>管理</h3><div class="row" style="margin-top:0">
+        <button class="btn ghost" id="passGo">${inGate(uid) ? '取消維護中通行' : '維護中允許進入'}</button>
         <button class="btn ${p.ban ? 'ghost' : 'danger'}" id="banGo">${p.ban ? '解除停權' : '停權'}</button>
         <button class="btn danger" id="delGo">刪除角色</button></div>
         <p class="dim" style="font-size:12px;margin-top:8px">刪除角色會放掉他的土地、名字和國家名額（適合刪測試帳號），帳號本身可以選擇一起刪。</p></div>`);
@@ -315,6 +325,10 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       const a = readGive($('#giveOne')); a.uid = uid;
       e.target.disabled = true;
       try { await call('give', a); toast(`已發給 ${p.alias}`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+    $('#passGo').onclick = async e => {
+      e.target.disabled = true; const on = !inGate(uid);
+      try { await call('gateAllow', { uid, on }); toast(on ? `維護中 ${p.alias} 也能進來` : `已取消 ${p.alias} 的通行`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
     };
     $('#banGo').onclick = async e => {
       if (!p.ban && !confirm(`停權「${p.alias}」？他將無法進行任何操作。`)) return;
@@ -341,6 +355,11 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const pl = e.target.closest('.pl'); if (pl) { playerSheet(pl.dataset.uid); return; }
     const t = e.target.closest('button'); if (!t) return;
     const busy = async (fn, ok) => { t.disabled = true; try { await fn(); toast(ok); await load(); } catch (err) { toast(err.message); t.disabled = false; } };
+    if (t.id === 'gateTog') {
+      const on = !((D.meta.gate || {}).on);
+      if (!confirm(on ? '關閉入口？除了通行名單，其他人都會看到維護畫面。' : '開放給所有人？同學馬上就能登入和註冊。')) return;
+      busy(() => call('gate', { on }), on ? '入口已關閉' : '入口已開放');
+    }
     if (t.id === 'giveAllGo') {
       const a = readGive($('#giveAll')); a.uid = 'all';
       if (!confirm(`確定發給全部 ${D.players.length} 位玩家？`)) return;
@@ -394,7 +413,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const rnd = R.rng(5);
     const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
     players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
-    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
+    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
   }
 })();
 </script>

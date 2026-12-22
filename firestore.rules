@@ -11,6 +11,10 @@ service cloud.firestore {
     match /chat/{fac} {
       allow read: if request.auth != null && get(/databases/$(database)/documents/players/$(request.auth.uid)).data.fac == fac;
     }
+    // 維護狀態：還沒登入也看得到
+    match /pub/{doc} {
+      allow read: if true;
+    }
     match /world/{doc} {
       allow read: if request.auth != null;
     }

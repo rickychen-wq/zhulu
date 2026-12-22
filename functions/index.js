@@ -22,11 +22,34 @@ const data = s => (s.exists ? s.data() : null);
 const SITE = 'https://rickychen-wq.github.io/zhulu/';
 const fail = m => { const e = new Error(m); e.user = true; throw e; };
 
+/* ================= 維護中（關閉入口） =================
+ * world/meta.gate = { on, msg, allow:[uid], at }；pub/status 是給還沒登入的人看的公開副本。
+ * 關閉時只有名單內的帳號能進遊戲，其他人的任何操作都會被擋下來，也不會收到推播。 */
+const PUB = db.doc('pub/status');
+const GATE_MSG = '正在更新，等待正式版本';
+let gateNow = null;
+const gated = (meta, uid) => { gateNow = (meta && meta.gate) || null; return !!(gateNow && gateNow.on && !(gateNow.allow || []).includes(uid)); };
+async function setGate(patch) {
+  const m = data(await META.get()) || {}, g = Object.assign({ on: false, msg: GATE_MSG, allow: [] }, m.gate, patch, { at: Date.now() });
+  await META.update({ gate: g });
+  await PUB.set({ gate: { on: !!g.on, msg: g.msg, at: g.at } });
+  gateNow = g;
+  return g;
+}
+/** 大改版之前把所有資料備份一份（玩家讀不到） */
+async function backup(tag) {
+  const root = db.doc('backup/' + tag), b = db.batch(); let n = 0;
+  for (const c of ['players', 'world', 'chat']) (await db.collection(c).get()).forEach(d => { b.set(root.collection(c).doc(d.id), d.data()); n++; });
+  b.set(root, { t: Date.now(), n }); await b.commit();
+  logger.info('backup', tag, n);
+}
+
 /* ================= 推播通知 ================= */
 /** list：[{ p: 玩家資料, title, body, tag }]，玩家沒開通知就略過 */
-async function push(list) {
+async function push(list, force) {
   for (const n of list) {
     const p = n.p; if (!p || !p.push || !p.push.length || p.pushOff) continue;
+    if (!force && gateNow && gateNow.on && !(gateNow.allow || []).includes(p.uid)) continue;   // 維護中不打擾其他玩家
     try {
       const r = await getMessaging().sendEachForMulticast({
         tokens: p.push,
@@ -59,6 +82,7 @@ async function run(uid, op, args, need) {
     const [ms, ps, mps, ls] = await Promise.all([tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
     const meta = data(ms) || { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {} };
     const season = meta.season || DEFAULT_SEASON(now);
+    if (gated(meta, uid)) fail(gateNow.msg || GATE_MSG);
     if (season.ending) fail('賽季結算中，請稍候一分鐘再試');
     const p = data(ps);
     if (p && p.ban) fail('這個帳號已被管理員停權');
@@ -86,6 +110,7 @@ async function resolveMarch(id) {
     const live = data(ls) || { m: {} }, map = data(mps) || { t: {} }, meta = data(ms) || {};
     const m = live.m[id];
     if (!m || m.ph !== 'go' || m.t1 > now) return { skip: true };
+    gated(meta, m.u);
     const season = meta.season || DEFAULT_SEASON(now);
     const own = map.t[R.key(...m.to)];
     const [ps, fs] = await Promise.all([tx.get(P(m.u)), own && own.o !== m.u ? tx.get(P(own.o)) : null]);
@@ -174,7 +199,7 @@ const ADMIN_OPS = {
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
     const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
-    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
@@ -224,10 +249,18 @@ const ADMIN_OPS = {
     const now = Date.now();
     await META.update({ ann: { t: now, text } });
     for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const c = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '公告', t: now, x: text, sys: true }]).slice(-60); tx.set(db.doc('chat/' + f), c); });
-    if (a.push) { const ps = await db.collection('players').get(); await push(ps.docs.map(d => ({ p: d.data(), tag: 'ann', title: '【公告】逐鹿', body: text }))); }
+    if (a.push) { const ps = await db.collection('players').get(); await push(ps.docs.map(d => ({ p: d.data(), tag: 'ann', title: '【公告】逐鹿', body: text })), true); }
     return {};
   },
   async clearAnn() { await META.update({ ann: null }); return {}; },
+  /** 開放或關閉遊戲入口 */
+  async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
+  /** 維護中也能進來的帳號 */
+  async gateAllow(a) {
+    const m = data(await META.get()) || {}, al = new Set((m.gate && m.gate.allow) || []);
+    if (a.on) al.add(a.uid); else al.delete(a.uid);
+    return { gate: await setGate({ allow: [...al].filter(Boolean) }) };
+  },
   /** 調整賽季設定 */
   async season(a) {
     const m = data(await META.get()) || {}, s = m.season || DEFAULT_SEASON(Date.now());
@@ -287,6 +320,7 @@ exports.scout = onCall(opts, guard((uid, a) => db.runTransaction(async tx => {
   const now = Date.now();
   const [ms, ps, mps] = await Promise.all([tx.get(META), tx.get(P(uid)), tx.get(MAP)]);
   const meta = data(ms) || {}, season = meta.season || DEFAULT_SEASON(now), map = data(mps) || { t: {} }, p = data(ps);
+  if (gated(meta, uid)) fail(gateNow.msg || GATE_MSG);
   if (season.ending) fail('賽季結算中，請稍候一分鐘再試');
   if (p && p.ban) fail('這個帳號已被管理員停權');
   if (p) R.settle(p, now, season.speed);
@@ -316,7 +350,13 @@ R.ops.noop = () => ({});
 /** 每分鐘：處理所有已抵達的部隊、清掉已回城的行軍、時間到就結算賽季 */
 exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei', region: 'asia-east1', timeoutSeconds: 300, memory: '512MiB' }, async () => {
   const [ls, ms] = await Promise.all([LIVE.get(), META.get()]), live = data(ls) || { m: {} }, meta = data(ms) || {}, now = Date.now();
-  if (meta.season && !meta.season.ending && now >= meta.season.end) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
+  // 大改版開始：先備份，再關閉入口，只留管理員自己的角色（化名 ADMIN）
+  if (ms.exists && !meta.gate) {
+    try { await backup('before-1.0'); await setGate({ on: true, allow: [(meta.aliases || {}).ADMIN].filter(Boolean) }); logger.info('gate closed'); } catch (e) { logger.error('gate', e); }
+    return;
+  }
+  gated(meta, '');
+  if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now);
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   const stale = Object.values(live.m).some(m => m.ph === 'back' && m.t2 <= now);

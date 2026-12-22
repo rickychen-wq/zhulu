@@ -39,7 +39,11 @@
     }, e => console.error(e));
     db.doc('world/map').onSnapshot(s => { N.map = s.exists ? s.data() : { t: {} }; done('map'); emit('map'); });
     db.doc('world/live').onSnapshot(s => { N.live = s.exists ? s.data() : { m: {} }; done('live'); emit('live'); });
-    db.doc('world/meta').onSnapshot(s => { N.meta = s.exists ? s.data() : {}; done('meta'); emit('meta'); });
+    db.doc('world/meta').onSnapshot(s => {
+      N.meta = s.exists ? s.data() : {};
+      const g = N.meta.gate; if (g && g.on && !(g.allow || []).includes(uid)) { location.replace('index.html'); return; }   // 維護中：回到公告畫面
+      done('meta'); emit('meta');
+    });
     let first = true;
     db.collection('players/' + uid + '/reports').orderBy('t', 'desc').limit(30).onSnapshot(s => {
       N.reports = s.docs.map(d => Object.assign({ _id: d.id }, d.data()));
@@ -151,6 +155,8 @@
     let demo = false;
     try { demo = localStorage.getItem('zl-mode') === 'demo'; } catch (e) {}
     if (/[?&]demo/.test(location.search)) demo = true;
+    // 維護中連示範模式也一起關（網址帶 ?demo 的是開發測試用）
+    if (demo && !/[?&]demo/.test(location.search) && N.fb()) N.fb().firestore().doc('pub/status').get().then(s => { const g = s.exists && s.data().gate; if (g && g.on) { try { localStorage.removeItem('zl-mode'); } catch (e) {} location.replace('index.html'); } }).catch(() => {});
     if (demo || !N.fb()) {
       N.mode = 'demo'; demoLoad();
       if (!db.p) { let alias = '赤壁孤狼'; try { alias = localStorage.getItem('zl-alias') || alias; } catch (e) {} demoRun('register', { alias: db.meta.aliases[alias] ? alias + '2' : alias, fac: 'shu' }); }
