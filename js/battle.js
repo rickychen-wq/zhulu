@@ -51,7 +51,7 @@
   }
   const die = x => { if (x.el.classList.contains('dead')) return; x.hp = 0; setHp(x, 0); x.st = {}; stUI(x); x.el.classList.add('dead'); x.pl.classList.add('dead'); SFX.boom(); shake(16); const [cx, cy] = mid(x); spark(cx, cy + 40, 50, '200,200,210', [2, 9], [0.6, 1.3]); };
   /** 狀態小圖示 */
-  function stUI(x) { x.pl.querySelector('.sts').innerHTML = Object.keys(x.st).slice(0, 6).map(k => { const S = R.ST[k]; return `<i class="${S.bad ? 'bd' : 'gd'}${S.ctl ? ' ct' : ''}">${S.ic}</i>`; }).join(''); }
+  function stUI(x) { x.pl.querySelector('.sts').innerHTML = Object.keys(x.st).slice(0, 6).map(k => ZL.stI(k)).join(''); }
   function expire() { for (const us of U) for (const x of us) { let c = false; for (const k in x.st) if (round > x.st[k]) { delete x.st[k]; c = true; } if (c) stUI(x); } }
 
   function num(x, text, cls, dy) {

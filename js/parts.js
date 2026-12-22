@@ -16,7 +16,7 @@
   ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
   /* 守軍、關卡裡的小兵：先看名字，再看地圖上是哪一種營寨，最後看兵種 */
   /* 已經畫好的圖。沒列到的先用舊的，圖到了把名字加進來就好 */
-  const ART = { ui: '', bld: '', tac: '', st: '', form: '', npc: '', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao', bt: '' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);
+  const ART = { ui: '', bld: '', tac: Object.keys(R.TAC).filter(i => !/^(x|y|zz?)_/.test(i)).join(' '), st: Object.keys(R.ST).join(' ') + ' morale command', form: Object.keys(R.FORMS).join(' '), npc: '', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao', bt: '' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);
   const NPC_N = { 張寶: 'zhangbao', 張梁: 'zhangliang', 李儒: 'liru', 陳宮: 'chengong', 法正: 'fazheng', 黃巾力士: 'yt_brute', 符水道人: 'yt_priest', 黃巾渠帥: 'yt_arc', 黃巾弓手: 'yt_arc', 守城校尉: 'officer', 并州狼騎: 'wolf', 西涼騎: 'xiliang', 屯田兵: 'farmer', 屯田校尉: 'farmer' };
   const NPC_R = [[/黃巾/, 'yt_inf'], [/刀盾/, 'shield'], [/弩手/, 'xbow'], [/火/, 'fire'], [/夜襲/, 'night'], [/毒/, 'poison']], NPC_K = { qi: 'xiliang', dao: 'shield', gong: 'xbow', yao: 'yt_priest', man: 'man', du: 'poison' }, NPC_T = { inf: 'shield', cav: 'xiliang', arc: 'xbow' };
   ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
@@ -27,7 +27,9 @@
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
   
   /** 諸侯徽章 */
-  ZL.lordI = (uid, c) => { const L = R.lordOf(uid); const p = L && ZL.art('lord', L.id); return L ? `<i class="lordi${p ? ' pic' : ''}${c ? ' ' + c : ''}" style="--fc:${F[L.f].color}${p ? `;background-image:url(assets/lord/${L.id}-s.webp)` : ''}">${p ? '' : L.ic}</i>` : ''; };
+  ZL.lordI = (uid, c) => { const L = R.lordOf(uid); return L ? `<i class="lordi pic${c ? ' ' + c : ''}" style="--fc:${F[L.f].color};background-image:url(assets/lord/${L.id}-s.webp)"></i>` : ''; };
+  /** 狀態圖示 */
+  ZL.stI = (k, c) => `<i class="sti${R.ST[k] && R.ST[k].bad ? ' bd' : ' gd'}${R.ST[k] && R.ST[k].ctl ? ' ct' : ''}${c ? ' ' + c : ''}" style="background-image:url(assets/st/${k}.webp)"></i>`;
   /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */
   ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '', r.mr ? `<em>${ZL.mrI}${r.mr}</em>` : '', r.bp ? `<em>${ZL.bpI}${r.bp}</em>` : '', r.xt ? `<em>${ZL.xtI}${r.xt}</em>` : ''].concat((r.gear || []).map(b => `<em class="gr">${ZL.gearI(b, { c: 'sm' })}<span class="q${R.GEAR[b].q}">${R.GEAR[b].n}</span></em>`))
     .concat(Object.entries(r.res || {}).map(([k, n]) => `<em>${ZL.ri(k, 'sm')}${fmt(n)}</em>`), Object.entries(r.bag || r.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="${R.ITEMS[id] ? R.ITEMS[id].n : ''}">×${n}</em>`),
@@ -43,7 +45,7 @@
     const [id, lv] = t.dataset.tip.split(':'); SFX.tap(); open(`<button class="x">×</button><h3>${R.TAC[id].n}<small>${{ S: 'S 級', A: 'A 級', B: 'B 級' }[R.TAC[id].q]}</small></h3><div class="scy">${ZL.tacCard(id, +lv || 1)}<p class="hint2" style="margin-top:10px">${statusHelp(id)}</p></div>`);
   }, true);
   /** 說明裡提到的狀態，順便解釋 */
-  const statusHelp = id => [...new Set(R.TAC[id].fx.flatMap(f => [f.k === 'st' ? f.s : null, f.xif && f.xif.st, f.k === 'det' ? 'burn' : null]).filter(Boolean))].map(s => `<b class="au">${R.ST[s].n}</b>：${R.ST[s].d}`).join('<br>');
+  const statusHelp = id => [...new Set(R.TAC[id].fx.flatMap(f => [f.k === 'st' ? f.s : null, f.xif && f.xif.st, f.k === 'det' ? 'burn' : null]).filter(Boolean))].map(s => `<span class="sth">${ZL.stI(s)}<span><b class="au">${R.ST[s].n}</b>：${R.ST[s].d}</span></span>`).join('');
 
   /* ---------- 共用挑選視窗 ---------- */
   const el = $('#pick'); let on = null;

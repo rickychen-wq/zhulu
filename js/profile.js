@@ -48,6 +48,7 @@
           ${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}
           <button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
         </div>
+        <p class="crd">戰法與狀態圖示改自 game-icons.net（CC BY 3.0）</p>
       </div>`;
   }
   function open() { mode = 'main'; render(); $('#prof').classList.add('on'); }

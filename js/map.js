@@ -445,7 +445,7 @@
   /** 著火的地 */
   function flame(x, y, t) { for (const [dx, h, c] of [[-5, 13, 'rgba(255,110,40,.85)'], [4, 16, 'rgba(255,150,50,.9)'], [0, 10, 'rgba(255,225,130,.95)']]) { const w = Math.sin(t * 7 + dx) * 1.6; cx.fillStyle = c; cx.beginPath(); cx.moveTo(x + dx - 4.5, y); cx.quadraticCurveTo(x + dx - 5, y - h * 0.5, x + dx + w, y - h); cx.quadraticCurveTo(x + dx + 5, y - h * 0.4, x + dx + 4.5, y); cx.closePath(); cx.fill(); } }
   /** 諸侯的徽章：一個字 */
-  const LI = {}; const lordImg = L => { if (!ZL.art('lord', L.id)) return LI; if (!LI[L.id]) { const i = LI[L.id] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/lord/${L.id}-s.webp`; } return LI[L.id]; };
+  const LI = {}; const lordImg = L => { if (!LI[L.id]) { const i = LI[L.id] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/lord/${L.id}-s.webp`; } return LI[L.id]; };
   function lordMark(x, y, L, f) {
     const im = lordImg(L); if (im.ok) { const r = 12; const oct = q => { cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } cx.closePath(); }; cx.save(); oct(r); cx.fillStyle = '#12141c'; cx.fill(); cx.clip(); cx.drawImage(im, x - r, y - r, r * 2, r * 2); cx.restore(); oct(r); cx.strokeStyle = f.color; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = '#f0d08a'; cx.lineWidth = 1.2; cx.stroke(); return; }
     const r = 9.5; cx.fillStyle = 'rgba(8,8,12,.95)'; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } cx.closePath(); cx.fill(); cx.strokeStyle = '#e9c47a'; cx.lineWidth = 1.3; cx.stroke();
