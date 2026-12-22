@@ -27,9 +27,9 @@
     text(g, '逐鹿', 62, 148, { size: 104, w: 400, font: 'Brush', gold: 1, glow: 'rgba(255,160,50,.8)' }); if (emb) g.drawImage(emb, W - 62 - 96, 60, 96, 96); const tr = R.titleOf(N.meta, N.uid);
     text(g, v.alias, W - 176, 106, { size: 44, al: 'right', max: 460, glow: 'rgba(0,0,0,.9)', blur: 12 }); text(g, ZL.FACTIONS[v.fac].full + (tr ? ' · ' + R.TITLES[tr] : '') + (R.fameOf(v) ? ' · ' + R.FAME[R.fameOf(v)].n : ''), W - 176, 146, { size: 28, w: 700, al: 'right', col: '#e3cf9f', glow: 'rgba(0,0,0,.9)', blur: 10 });
     // 下方：大字、說明、數字、頭像
-    const st = o.stats || [], hasF = fl.length > 0; let y = 1262 - (st.length ? 104 : 0) - (hasF ? 124 : 0) - (o.note ? 44 : 0) - (o.sub ? 58 : 0);
+    const st = o.stats || [], hasF = fl.length > 0; let y = 1262 - (st.length ? 104 : 0) - (hasF ? 124 : 0) - (o.note ? 44 : 0) - (o.sub ? 64 : 0);
     text(g, o.title, 58, y, { size: o.title.length > 5 ? 150 : 186, w: !o.name && ZL.br(o.title) ? 400 : 900, font: o.name ? SERIF : brush(o.title), max: W - 116, gold: !o.bad, col: '#ffd2c2', line: 'rgba(20,8,2,.9)', glow: o.bad ? 'rgba(255,60,30,.9)' : `rgba(${T.c2},.75)` });
-    if (o.sub) { y += 66; text(g, o.sub, 62, y, { size: 46, max: W - 124, glow: 'rgba(0,0,0,.95)', blur: 10 }); } if (o.note) { y += 48; text(g, o.note, 62, y, { size: 31, w: 500, font: SANS, max: W - 124, col: '#d9cfb8' }); }
+    if (o.sub) { y += 72; text(g, o.sub, 62, y, { size: 46, max: W - 124, glow: 'rgba(0,0,0,.95)', blur: 10 }); } if (o.note) { y += 48; text(g, o.note, 62, y, { size: 31, w: 500, font: SANS, max: W - 124, col: '#d9cfb8' }); }
     if (hasF) { y += 78; let x = 112; const put = (f, i) => { disc(g, fc[i], x, y, 48, STAR[star(f)] || '#cfc6b2'); x += fl.length > 8 ? 95 : 112; }; if (two) { o.faces[0].forEach((f, i) => put(f, i)); text(g, o.vs || '勝', x + 2, y + 26, { size: 76, w: 400, font: brush(o.vs || '勝'), al: 'center', gold: 1 }); x += 118; g.save(); g.globalAlpha = .62; o.faces[1].forEach((f, i) => put(f, i + o.faces[0].length)); g.restore(); } else fl.forEach(put); y += 46; }
     if (st.length) { y += 78; const w = (W - 124) / Math.max(3, st.length); st.forEach(([k, n], i) => { text(g, k, 62 + i * w, y - 34, { size: 25, w: 500, font: SANS, col: '#b9ae96' }); text(g, String(n), 62 + i * w, y + 14, { size: 46, max: w - 18, gold: 1 }); }); }
     // 底部：掃描進遊戲

@@ -74,7 +74,7 @@
     document.body.classList.remove('pulling');
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300));
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
-    gc.classList.remove('act'); gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
+    gc.classList.remove('act', 'g10'); gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
     busy = false; ui();
   }
 
@@ -122,7 +122,7 @@
   async function grid(res) {
     const gc = $('#gacha'), gr = gc.querySelector('.grid10');
     gr.innerHTML = res.map(g => `<div class="fl s${g.star}"><div class="in"><div class="bk2"></div>${ZL.cardHTML(g.id, { lv: ZL.view.gens[g.id] ? window.ZLR.genLv(ZL.view.gens[g.id].exp) : 1, tag: '' })}</div></div>`).join('');
-    gr.style.display = 'grid';
+    gr.style.display = 'grid'; gc.classList.add('g10');
     const cards = [...gr.children];
     // 卡背依序落下，稀有的卡背會先發光
     cards.forEach((c, i) => A(c, [{ opacity: 0, transform: 'translateY(-60px) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 55 }));

@@ -52,7 +52,7 @@
   function draw() {
     const el = $('#rank'); if (!el) return;
     el.querySelectorAll('.rtab button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
-    el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : '');
+    el.classList.toggle('pb', tab === 'pact' && ZL.art('ui', 'pact')); el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : '');
     el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : doc ? (tab === 'court' ? court() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
     el.querySelector('.hd small').textContent = doc ? `${rows().length} 位主公 · ${R.hm(doc.t)} 更新` : '';
     ZL.fades();

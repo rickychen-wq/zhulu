@@ -21,12 +21,14 @@
       try { if (x.ready) { const r = await N.call('fame', { id }); ZL.apply(); ZL.renderRes(); draw(); got(id, r); } else { await N.call('fameSet', { id: R.fameOf(V()) === id ? '' : id }); ZL.apply(); draw(); SFX.chime(3); } } catch (er) { ZL.toast(er.message); } busy = false; dot();
     };
   }
-  /** 落章：徽章從天上砸下來 */
-  function got(id, r) {
-    const x = R.FAME[id], el = document.createElement('div'); el.id = 'fgot'; el.className = 'n' + x.q; el.innerHTML = `<i class="pry"></i><div class="fbg"><img src="${img(id)}" alt=""></div><h2 class="${ZL.br(x.n).trim()}">${x.n}</h2><p>${x.d}</p><span class="rw">${ZL.rw(r.r)}</span><div class="row2"><button class="btn ghost" data-g="x">收下</button>${ZL.Share.btn('', 'data-g="s"')}</div>`; $('#stage').appendChild(el); SFX.whoosh(.5);
-    setTimeout(() => { if (!el.isConnected) return; const [cx, cy] = ZL.mid(); SFX.boom(); setTimeout(() => SFX.gong(), 140); FX.shake = 10 + x.q * 3; FX.spark(cx, cy - 60, 50 + x.q * 22, ['', '216,160,110', '126,226,150', '196,140,255', '255,214,130', '255,130,90'][x.q], [4, 12 + x.q * 2]); }, 360);
-    el.onclick = e => { const b = e.target.closest('[data-g]'); if (b && b.dataset.g === 's') { ZL.Share.open({ hero: ZL.avatarOf(V()), title: x.n, sub: x.d, note: `名號 ${st().filter(q => q.done).length}/${R.FAME_IDS.length}`, stats: [] }); return; } if (!b) return; SFX.tap(); el.classList.add('out'); setTimeout(() => el.remove(), 240); };
-  }
+  /** 落章：一枚徽章（或一件戰利品）從天上砸下來。o＝{ img, n 名稱, d 說明, q 1～5 的顏色, rw 獎勵, share 炫耀卡內容 }，收下之後才結束 */
+  const COL = { 1: '216,160,110', 2: '126,226,150', 3: '196,140,255', 4: '255,214,130', 5: '255,130,90', 6: '214,226,245' };
+  ZL.stamp = o => new Promise(done => {
+    const el = document.createElement('div'); el.id = 'fgot'; el.className = 'n' + o.q; el.innerHTML = `<i class="pry"></i><div class="fbg"><img src="${o.img}" alt=""></div><h2 class="${ZL.br(o.n).trim()}">${o.n}</h2><p>${o.d}</p>${o.rw ? `<span class="rw">${o.rw}</span>` : ''}<div class="row2"><button class="btn ghost" data-g="x">收下</button>${o.share ? ZL.Share.btn('', 'data-g="s"') : ''}</div>`; $('#stage').appendChild(el); SFX.whoosh(.5); const w = o.q > 5 ? 3 : o.q;
+    setTimeout(() => { if (!el.isConnected) return; const [cx, cy] = ZL.mid(); SFX.boom(); setTimeout(() => SFX.gong(), 140); FX.shake = 10 + w * 3; FX.spark(cx, cy - 60, 50 + w * 22, COL[o.q], [4, 12 + w * 2]); }, 360);
+    el.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; if (b.dataset.g === 's') { ZL.Share.open(o.share); return; } SFX.tap(); el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 240); };
+  });
+  const got = (id, r) => { const x = R.FAME[id]; return ZL.stamp({ img: img(id), n: x.n, d: x.d, q: x.q, rw: ZL.rw(r.r), share: { hero: ZL.avatarOf(V()), title: x.n, sub: x.d, note: `名號 ${st().filter(q => q.done).length}/${R.FAME_IDS.length}` } }); };
   /** 頭像上的紅點；剛達成的時候跳一條提示 */
   function dot() {
     if (!V()) return; const l = st(), now = l.filter(x => x.ready).map(x => x.x.id); $('#me').classList.toggle('dot', now.length > 0);
