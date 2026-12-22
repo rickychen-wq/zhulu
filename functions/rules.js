@@ -3,7 +3,7 @@
  * 純函式：不碰網路、不碰畫面。所有時間都是毫秒時間戳。 */
 (function (root) {
   const R = {};
-  R.VERSION = 2;
+  R.VERSION = 3;
 
   /* ================= 基本工具 ================= */
   R.Err = class extends Error { constructor(msg) { super(msg); this.user = true; } };
@@ -144,6 +144,7 @@
     p.forms = p.forms || ['fangyuan', 'fengshi']; p.trial = p.trial || { s: {} }; p.rev = p.rev || 0;
     for (const id in p.gens) { const g = p.gens[id]; if (!g.t) g.t = [null, null]; if (!g.pt) g.pt = [0, 0, 0, 0]; if (!g.il) g.il = 1; }
     p.squads.forEach(s => { if (s.fm === undefined) s.fm = 'fangyuan'; });
+    if (!p.gear) { p.gear = {}; p.gn = 0; p.xt = 30; p.bp = 10; for (const b of ['c2', 'c8', 'c14', 'c20', 'c3']) R.addGear(p, b); }      // 兵器庫開張：送幾件入門的
     p.v = R.VERSION; return p;
   };
 
@@ -271,18 +272,20 @@
   R.TROOP_N = { cav: '騎兵', inf: '步兵', arc: '弓兵' };
 
   /** 戰力（顯示用）：兵力 × 屬性，再加上戰法等級 */
-  R.power = (units, starve) => Math.round(units.reduce((a, u) => a + u.troops * (Math.max(u.atk, u.int) + Math.min(u.atk, u.int) * 0.3 + u.def + u.spd * 0.3) / 100 * (1 + (u.tac || []).reduce((x, t) => x + (t ? 0.04 + t.lv * 0.012 : 0), 0)), 0) * (starve ? R.STARVE : 1));
+  R.power = (units, starve) => Math.round(units.reduce((a, u) => a + u.troops * (Math.max(u.atk, u.int) + Math.min(u.atk, u.int) * 0.3 + u.def + u.spd * 0.3) / 100 * (1 + (u.tac || []).reduce((x, t) => x + (t ? (R.TAC[t.id] && R.TAC[t.id].gear ? 0.03 : 0.04 + t.lv * 0.012) : 0), 0)), 0) * (starve ? R.STARVE : 1));
 
   R.bondFx = ids => {
     const o = { all: 0, int: 0, def: 0, dmg: 0, spd: 0, names: [] };
     for (const b of R.BONDS) if (b.need.every(n => ids.includes(n))) { for (const k of ['all', 'int', 'def', 'dmg', 'spd']) o[k] += b[k] || 0; o.names.push(b.name); }
     return o;
   };
-  /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率 } */
+  /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率, gear 兵器加成 } */
   R.mkUnit = (id, o, slot) => {
-    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1);
-    return { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * m + pt[0], int: G.st[1] * (m + bf.int) + pt[1], def: G.st[2] * (m + bf.def) + pt[2], spd: G.st[3] * (1 + (m - 1) * 0.5) + pt[3] * 0.6 + bf.spd,
-      dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] }))) };
+    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0];
+    const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * m + pt[0] + gs[0], int: G.st[1] * (m + bf.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
+      dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] })), (E ? E.tac : []).map(t => ({ id: t[0], lv: t[1] }))) };
+    if (E && Object.keys(E.m).length) U.gm = E.m;
+    return U;
   };
   /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */
   R.squadUnits = (p, i, full) => {
@@ -290,7 +293,7 @@
     return s.g.map((id, j) => {
       if (!id) return null;
       const g = p.gens[id] || {}, lv = R.genLv(g.exp);
-      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond }, j);
+      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id) }, j);
     }).filter(Boolean);
   };
 
@@ -458,7 +461,7 @@
   R.expFor = lv => 40 * (lv - 1) * (lv - 1);
   const RES_ITEM = { 糧: 'grain', 木: 'wood', 鐵: 'iron', 石: 'stone' };
   /** 打贏野地的戰利品 */
-  R.loot = (t, rnd) => {
+  R.loot = (t, rnd, night) => {
     const o = { coin: 15 * t.lv + (t.city ? 120 : 0), tp: 1 + Math.floor(t.lv / 2) + (t.city ? 30 : 0), items: {} };
     const add = (id, n) => o.items[id] = (o.items[id] || 0) + n;
     if (rnd() < 0.35 + t.lv * 0.05) {
@@ -469,6 +472,8 @@
       else add(t.lv >= 6 ? 'bookL' : 'bookS', 1);
     }
     if (t.city) add('bookL', 1);
+    const b = R.gearDrop({ lv: t.lv, terr: t.terr, city: t.city ? t.city.lv : 0, night }, rnd); if (b) o.gear = [b];
+    if (t.city) { o.xt = 8 + t.city.lv * 4; o.bp = 3 + t.city.lv; } else if (t.lv >= 6) o.xt = 1 + Math.floor(rnd() * (t.lv - 4));
     return o;
   };
   const shopDay = (p, now) => { const d = R.day(now); if (!p.shop || p.shop.day !== d) p.shop = { day: d, bought: {} }; return p.shop; };
@@ -484,6 +489,7 @@
     { id: 'trial1', n: '通過百戰試煉第 1 關', need: 1, cur: p => R.trialTop(p), r: { tp: 20, bag: { bookS: 1 } } },
     { id: 'sq2', n: '編成第二隊', need: 1, cur: p => sq(p, 1), r: { bag: { bookS: 2 } } },
     { id: 'tac1', n: '傳承一個戰法（拆掉重複的武將）', need: 1, cur: p => Object.keys(p.tac || {}).length, r: { tp: 30 } },
+    { id: 'wear4', n: '幫一位武將穿滿 4 件兵器', need: 4, cur: p => Math.max(0, ...Object.values(p.gens).map(g => (g.eq || []).filter(Boolean).length)), r: { xt: 10, coin: 200 } },
     { id: 'refill1', n: '打完仗後補兵一次', need: 1, cur: p => p.refills || 0, r: { bag: { grain: 1, wood: 1 } } },
     { id: 'palace4', n: '主城府升到 Lv4', need: 4, cur: p => p.bld.palace, r: { tokens: 3 } },
     { id: 'land5', n: '擁有 5 塊土地', need: 5, cur: p => p.land.length, r: { tokens: 5, coin: 300 } },
@@ -494,6 +500,8 @@
     { id: 'drill3', n: '校場升到 Lv3，解鎖第三隊', need: 3, cur: p => p.bld.drill, r: { tokens: 3 } },
     { id: 'win10', n: '累積打贏 10 場', need: 10, cur: p => p.wins || 0, r: { tokens: 5 } },
     { id: 'up1', n: '突破一位武將', need: 1, cur: p => Object.values(p.gens).some(g => g.up) ? 1 : 0, r: { coin: 500 } },
+    { id: 'gear5', n: '把一件兵器強化到 +5', need: 5, cur: p => Math.max(0, ...Object.values(p.gear || {}).map(x => x.l || 0)), r: { xt: 12, coin: 400 } },
+    { id: 'forge1', n: '鍛造一件兵器', need: 1, cur: p => p.forged || 0, r: { bp: 10 } },
     { id: 'trial10', n: '通過百戰試煉第 10 關', need: 10, cur: p => R.trialTop(p), r: { tokens: 10, tp: 40 } },
     { id: 'tacup5', n: '把一個戰法升到 Lv5', need: 5, cur: p => Math.max(0, ...Object.values(p.tac || {}), ...Object.values(p.gens).map(g => g.il || 1)), r: { coin: 600 } },
     { id: 'land10', n: '擁有 10 塊土地', need: 10, cur: p => p.land.length, r: { tokens: 5, bag: { bookL: 1 } } },
@@ -517,7 +525,8 @@
     { id: 'd_refill', n: '補兵 1 次', need: 1, key: 'refill', r: { bag: { bookS: 1 } } },
     { id: 'd_trial', n: '挑戰試煉 3 次', need: 3, key: 'trial', r: { tp: 15 } },
     { id: 'd_day', n: '打今天的每日戰局', need: 1, key: 'day', r: { coin: 150 } },
-    { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10 } }
+    { id: 'd_gear', n: '強化兵器 2 次', need: 2, key: 'gear', r: { xt: 3 } },
+    { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
   R.dqAdd = (p, now, key, n) => { const q = dqDay(p, now); q.c[key] = (q.c[key] || 0) + (n || 1); };
@@ -531,20 +540,26 @@
     if (r.coin) p.coin = (p.coin || 0) + r.coin;
     if (r.tokens) p.tokens += r.tokens;
     if (r.tp) p.tp = (p.tp || 0) + r.tp;
+    if (r.bp) p.bp = (p.bp || 0) + r.bp;
+    if (r.xt) p.xt = (p.xt || 0) + r.xt;
+    if (r.mr) p.mr = (p.mr || 0) + r.mr;
+    for (const b of r.gear || []) R.addGear(p, b);
     if (r.form && !p.forms.includes(r.form)) p.forms.push(r.form);
     if (r.tac) { if (p.tac[r.tac]) p.tp += R.TAC_PTS[R.TAC[r.tac].q]; else p.tac[r.tac] = 1; }
     if (r.bag) { p.bag = p.bag || {}; for (const id in r.bag) p.bag[id] = (p.bag[id] || 0) + r.bag[id]; }
   };
 
   /* ================= 新玩家 ================= */
-  R.newGen = () => ({ exp: 0, n: 1, t: [null, null], pt: [0, 0, 0, 0], il: 1 });
+  R.newGen = () => ({ exp: 0, n: 1, t: [null, null], pt: [0, 0, 0, 0], il: 1, eq: [null, null, null, null] });
   R.newPlayer = (uid, alias, fac, home, now) => {
     const g = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']), gens = {};
     g.forEach(id => gens[id] = R.newGen());
     const bld = { palace: 3, farm: 2, lumber: 2, mine: 1, quarry: 1, store: 2, barracks: 2, drill: 2, wall: 1, strat: 0, relay: 1, spy: 0 };
     const tc = 2000 + bld.barracks * 1000;
     const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false, fm: 'fangyuan' }));
-    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION };
+    const np = { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION, gear: {}, gn: 0, xt: 10, bp: 0 };
+    for (const b of ['c0', 'c6', 'c12']) R.addGear(np, b);      // 起手三件：刀、甲、馬，主將先穿上
+    const L = np.gens[g[0]]; L.eq = Object.keys(np.gear).concat([null]); return np;
   };
   /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子；擠滿了就慢慢放寬條件 */
   R.pickHome = (fac, map, rnd) => {
@@ -825,7 +840,7 @@
         for (const r of RES) { const n = Math.min(Math.floor(bag), Math.floor(Math.max(0, foe.res[r] - R.raidKeep(foe)) * R.RAID_TAKE)); if (n > 0) { take(foe, p, n, r); stolen[r] = n; bag -= n; } }
         const d = R.day(now); foe.rb = foe.rb && foe.rb.d === d ? { d, n: foe.rb.n + 1 } : { d, n: 1 };
         ownR.rs = foe.rb.n >= R.RAID_DAY ? now + (31 * HOUR - ((now + 8 * HOUR) % (24 * HOUR))) : now + R.RAID_SAFE;    // 搶滿三次就保護到隔天早上 07:00
-        loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {} };
+        loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {}, xt: 5 }; const gb = R.gearDrop({ lv: Math.min(9, foe.bld.palace), terr: t.terr, night: fd.night, raid: 1 }, ctx.rnd); if (gb) loot.gear = [gb];
         mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
       } else {
         if (p.land.length < R.landMax(p)) {
@@ -834,7 +849,7 @@
           p.land.push(k); taken = true;
         }
         if (gs) { R.sendHome(foe, gs, now, R.travelMs(foe, gi, k, ctx.speed)); if (!taken && map[k]) delete map[k].gd; }
-        loot = R.loot(t, ctx.rnd);
+        loot = R.loot(t, ctx.rnd, fd.night);
         mr = foe ? R.MERIT.land(lv) * (gs ? R.MERIT.gar : 1) : R.MERIT.npc(lv) + (t.city ? R.MERIT.city * t.city.lv : 0);
         if (foe) R.foeAdd(foe, p, 'land', k, now);
       }
@@ -843,6 +858,7 @@
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
       p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
+      R.giveReward(p, { xt: loot.xt, bp: loot.bp, gear: loot.gear });
       mr = merit(p, mr);
     } else {
       A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * lv; });
@@ -991,7 +1007,7 @@
   R.trialTop = p => { const s = (p.trial || {}).s || {}; let n = 0; while (s[n + 1]) n++; return n; };
   R.trialUnits = (p, g, tr) => {
     const ids = g.filter(Boolean), bond = R.bondFx(ids);
-    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond }, j); }).filter(Boolean);
+    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id) }, j); }).filter(Boolean);
   };
   O.trial = (ctx, a) => {
     const p = needP(ctx), n = a.n | 0, S = R.TRIALS[n - 1], g = [0, 1, 2].map(i => (a.g || [])[i] || null);
@@ -1085,6 +1101,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'lords', 'daily']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'lords', 'daily']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

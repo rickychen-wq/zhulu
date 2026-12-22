@@ -72,7 +72,7 @@
     const act = Object.values(players).filter(p => !p.ai && now - (p.seen || p.last || 0) < 72 * HOUR), day = season ? Math.max(0, (now - season.start) / 864e5) : 0;
     const v = f => med(act.map(f)), u = {};
     act.forEach(p => { u[p.uid] = { land: p.land.length, seen: p.seen || p.last || 0, pw: Math.max(0, ...p.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(p, i, true)) : 0)) }; });
-    return { pal: v(p => p.bld.palace) || Math.min(12, 3 + Math.floor(day * 0.4)), lv: v(p => Math.max(...p.squads.map((s, i) => s.g[0] ? avgLv(p, i) : 1))) || Math.min(35, 5 + day * 1.5), bar: v(p => p.bld.barracks) || 2, tl: v(p => med(Object.values(p.tac || {})) || 1) || 1, land: v(p => p.land.length) || 6, u, t: now };
+    return { pal: v(p => p.bld.palace) || Math.min(12, 3 + Math.floor(day * 0.4)), lv: v(p => Math.max(...p.squads.map((s, i) => s.g[0] ? avgLv(p, i) : 1))) || Math.min(35, 5 + day * 1.5), bar: v(p => p.bld.barracks) || 2, tl: v(p => med(Object.values(p.tac || {})) || 1) || 1, gl: v(p => med([].concat(...p.squads.slice(0, 2).map(s => s.g.filter(Boolean).flatMap(g => ((p.gens[g] || {}).eq || []).map(id => (p.gear && p.gear[id] && p.gear[id].l) || 0))))) || 0) || 0, land: v(p => p.land.length) || 6, u, t: now };
   };
   R.LORD_FILL = 7;      // 每國連玩家總共幾位主公
   R.lordWant = n => clamp(R.LORD_FILL - n, 2, 5);
@@ -152,6 +152,9 @@
     for (const id of ['bookL', 'bookS']) while ((p.bag || {})[id] > 0) { const g = main.slice().sort((a, b) => p.gens[a].exp - p.gens[b].exp)[0]; if (!g || !run('useItem', { id, g, n: 1 })) break; }
     const tl = clamp(Math.round(B.tl) + off, 1, 10), eq = main.flatMap(id => (p.gens[id].t || []).filter(Boolean)); for (const t of eq) if (p.tac[t] < tl && ctx.rnd() < 0.3) { p.tp += R.tacUpCost(t, p.tac[t]); run('tacUp', { t }); }
     if ((p.tp || 0) > 60) { const g = main.slice().sort((a, b) => (p.gens[a].il || 1) - (p.gens[b].il || 1))[0]; if (g) run('tacUp', { g }); }
+    // 兵器：撿到好的就換，有錢就強化，太多就分解
+    if (p.gear) { for (const g of [...new Set(main)]) run('wearBest', { g }); const worn = [...new Set(main)].flatMap(g => p.gens[g].eq || []).filter(Boolean).sort((a, b) => (p.gear[a].l || 0) - (p.gear[b].l || 0)); for (let k = 0; k < 2 && worn[k] && (p.coin || 0) > 1500 && (p.gear[worn[k]].l || 0) < clamp(Math.round(B.gl || 0) + off + 1, 0, 12); k++) run('gearUp', { id: worn[k] });
+      if (R.gearN(p) > 50) { const w = new Set(Object.values(p.gens).flatMap(x => x.eq || [])); run('melt', { ids: Object.keys(p.gear).filter(id => !w.has(id) && R.GEAR[p.gear[id].b].q < 4) }); } }
     // 建築：照比例往上蓋，主城府不超過玩家平均太多
     const cap = clamp(Math.round(B.pal + off), 3, 20), pal = p.bld.palace, want = { farm: 0.85, lumber: 0.85, mine: 0.75, quarry: 0.75, store: 0.7, barracks: 0.95, drill: 0.6, wall: R.LORD_TY[A.ty].wall, strat: 0.2, relay: 0.5, spy: 0.35 };
     for (let q = p.queue.length; q < R.QUEUE; q++) {

@@ -99,6 +99,7 @@
   S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
   S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));
   S('boom', t => { tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); });
+  S('clang', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.1); tone(t, 'triangle', f * 1.62, f * 1.5, 0.22, 0.12); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });
   S('drum', t => { tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); });
   S('chime', (t, n = 3) => [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)));
   S('clang', t => { noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); });

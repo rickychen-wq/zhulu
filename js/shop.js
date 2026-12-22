@@ -32,6 +32,8 @@
         const left = R.shopLeft(v, now, it.id), can = left > 0 && (v.coin || 0) >= it.price && !busy;
         return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(it.price) : '已售完'}</button></div></div>`;
       }).join('');
+    } else if (tab !== 'bag') {
+      $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'); g.className = 'grid gx'; ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;
     } else {
       $('#shopbox .tip').textContent = '點「使用」立即生效，兵書要選一位武將';
       const ids = Object.keys(R.ITEMS).filter(id => bag[id]);
@@ -41,10 +43,10 @@
           <div class="ft"><small>${hint}</small><button class="btn gold" data-use="${id}" ${hint || busy ? 'disabled' : ''}>使用</button></div></div>`;
       }).join('') : '<p class="none">背包是空的。打仗、每日補給和商店都能拿到道具。</p>';
     }
-    const g = $('#shopbox .grid'); g.innerHTML = html;
+    const g = $('#shopbox .grid'); g.className = 'grid'; g._h = ''; g.innerHTML = html;
   }
   let sig = '';
-  const signature = () => { const v = V(); return JSON.stringify([tab, busy, v.coin, v.tokens, v.bag, v.shop, v.daily, (v.queue || []).length]); };
+  const signature = () => { const v = V(); return JSON.stringify([tab, busy, v.coin, v.tokens, v.bag, v.shop, v.daily, (v.queue || []).length, tab !== 'shop' && tab !== 'bag' && [v.gear, v.bp, v.xt, v.mr, v.ms, Object.values(v.gens).map(g => g.eq)]]); };
   const all = () => { if (!V()) return; sig = signature(); daily(); purse(); grid(); };
 
   async function claim() {
@@ -81,12 +83,14 @@
   function closePick() { if (book) { book = null; ZL.pickClose(); } }
 
   $('#shopbox').addEventListener('click', e => {
-    const t = e.target.closest('.tabs button'); if (t) { SFX.tap(); tab = t.dataset.t; all(); return; }
+    const t = e.target.closest('.tabs button'); if (t) { SFX.tap(); tab = t.dataset.t; all(); $('#shopbox .grid').scrollTop = 0; return; }
+    if (tab !== 'shop' && tab !== 'bag' && ZL.Gear.shopClick(e, all)) return;
     const bb = e.target.closest('[data-buy]'); if (bb && !bb.disabled) { buy(bb.dataset.buy, bb); return; }
     const ub = e.target.closest('[data-use]');
     if (ub && !ub.disabled) { const id = ub.dataset.use; SFX.tap(); if (R.ITEMS[id].exp) pick(id); else use(id); }
   });
   ZL.Shop = {
+    open(t) { tab = t; if (ZL.page === 'shop') all(); else ZL.go('shop'); },
     show(on) { if (on) all(); else closePick(); },
     refresh() { if (!V()) return; if (signature() !== sig) all(); else { const v = V(), sp = $('#daily .hd span'); if (sp && v.daily === R.day(ZL.now())) { const n = new Date(ZL.now() + 8 * 3600e3); sp.textContent = ZL.fmtT(86400 - (n.getUTCHours() * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds())) + ' 後可再領'; } } }
   };

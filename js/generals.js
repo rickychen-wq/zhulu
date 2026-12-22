@@ -34,7 +34,7 @@
   const SN = ['武力', '智力', '統率', '速度'], SK = ['atk', 'int', 'def', 'spd'], ST_D = ['兵刃傷害', '計策傷害、治療、護盾', '減少受到的傷害', '決定誰先出手'];
   function stTab(id, g) {
     const lv = R.genLv(g.exp), mx = R.ptsOf(lv), pt = edit || g.pt, left = mx - pt.reduce((a, b) => a + b, 0), a = R.expFor(lv), b = R.expFor(lv + 1), bag = V().bag || {}, dirty = edit && edit.some((x, i) => x !== g.pt[i]), wash = edit && edit.some((x, i) => x < g.pt[i]);
-    const base = R.mkUnit(id, { lv, up: g.up, pt: [0, 0, 0, 0], troops: 1 }, 0), now = R.mkUnit(id, { lv, up: g.up, pt, troops: 1 }, 0), top = Math.max(200, ...SK.map(k => now[k]));
+    const ge = R.gearOf(V(), id), base = R.mkUnit(id, { lv, up: g.up, pt: [0, 0, 0, 0], troops: 1 }, 0), now = R.mkUnit(id, { lv, up: g.up, pt, troops: 1, gear: ge }, 0), top = Math.max(200, ...SK.map(k => now[k]));
     return `<div class="ptb"><span><b class="au" style="font-size:16px">Lv${lv}</b>${lv >= R.LV_MAX ? ' 滿級' : `　經驗 ${fmt((g.exp || 0) - a)} / ${fmt(b - a)}`}</span>${['bookS', 'bookL'].filter(k => bag[k] && lv < R.LV_MAX).map(k => `<button class="btn ghost sm" data-book="${k}" style="margin-left:${k === 'bookS' ? 'auto' : '0'}"><img class="rimg" src="assets/item/${k}.webp" alt="">×${bag[k]}</button>`).join('')}</div>
       <div class="pg"><i style="width:${lv >= R.LV_MAX ? 100 : (((g.exp || 0) - a) / (b - a) * 100).toFixed(1)}%"></i></div>
       ${SN.map((n, i) => `<div class="stat" title="${ST_D[i]}"><span>${n}</span><div class="b"><i style="width:${base[SK[i]] / top * 100}%"></i><u style="left:${base[SK[i]] / top * 100}%;width:${(now[SK[i]] - base[SK[i]]) / top * 100}%"></u></div><em>${Math.round(now[SK[i]])}</em><div class="pm"><button data-pt="${i},-1" ${pt[i] ? '' : 'disabled'}>－</button><b>${pt[i] || ''}</b><button data-pt="${i},1" ${left > 0 ? '' : 'disabled'}>＋</button></div></div>`).join('')}
@@ -61,7 +61,7 @@
     d.style.setProperty('--frgb', f.rgb);
     d.innerHTML = `<img class="art${g ? '' : ' lock'}" src="assets/gen/${GI[id].img}.webp" alt="${G.n}" style="${art(id)}"><div class="shade"></div>
       <div class="cap"><h2>${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> 「${GI[id].title}」<br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div></div>
-      <div class="info">${g ? `<div class="tabs">${[['st', '屬性'], ['tac', '戰法'], ['up', '突破']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="con">${tab === 'st' ? stTab(id, g) + (bonds.length ? `<div class="bonds">${bonds.map(b => `<span class="${b.need.every(n => v.gens[n]) ? 'on' : ''}">${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}（${b.eff}）</span>`).join('')}</div>` : '') : tab === 'tac' ? tacTab(id, g) : upTab(id, g)}</div>`
+      <div class="info">${g ? `<div class="tabs">${[['st', '屬性'], ['tac', '戰法'], ['eq', '兵器'], ['up', '突破']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="con">${tab === 'st' ? stTab(id, g) + (bonds.length ? `<div class="bonds">${bonds.map(b => `<span class="${b.need.every(n => v.gens[n]) ? 'on' : ''}">${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}（${b.eff}）</span>`).join('')}</div>` : '') : tab === 'eq' ? ZL.Gear.tab(id, g) : tab === 'tac' ? tacTab(id, g) : upTab(id, g)}</div>`
         : `<div class="con">${SN.map((n, i) => `<div class="stat" style="grid-template-columns:32px 1fr 42px"><span>${n}</span><div class="b"><i style="width:${G.st[i]}%"></i></div><em>${G.st[i]}</em></div>`).join('')}${ZL.tacCard(R.innate(id), 1)}<p class="hint2">還沒獲得，可以從「招募」取得</p><div class="bonds">${bonds.map(b => `<span>${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}</span>`).join('')}</div></div>`}</div>`;
   }
   function tacDetail() {
@@ -78,6 +78,7 @@
   $('#gfilter').onclick = e => { const m = e.target.closest('[data-m]'), b = e.target.closest('[data-f]'); if (m) { mode = m.dataset.m; SFX.whoosh(0.25); all(); return; } if (b) { if (mode === 'gen') filter = b.dataset.f; else { tf = b.dataset.f; tcur = null; } SFX.tap(); all(); } };
   $('#glist').onclick = e => { const c = e.target.closest('[data-id]'), t = e.target.closest('[data-t]'); if (c) { cur = c.dataset.id; edit = null; } else if (t) tcur = t.dataset.t; else return; SFX.tap(); list(); detail(); };
   $('#gdetail').addEventListener('click', e => {
+    if (tab === 'eq' && mode === 'gen' && ZL.Gear.genClick(e, cur)) return;
     const v = V(), g = v.gens[cur], b = e.target.closest('button'); if (!b || b.disabled) return; const D = b.dataset;
     if (D.tab) { tab = D.tab; edit = null; SFX.tap(); detail(); return; }
     if (D.pt) { const [i, s] = D.pt.split(',').map(Number), left = R.ptsOf(R.genLv(g.exp)) - (edit || g.pt).reduce((a, x) => a + x, 0); edit = (edit || g.pt).slice(); edit[i] += s > 0 ? Math.min(5, left) : -Math.min(5, edit[i]); SFX.tap(); detail(); return; }
@@ -93,7 +94,7 @@
     else if (A === 'reset') call('tacReset', { t: tcur }, r => { SFX.tap(); ZL.toast(`重置完成，退回 ${r.back} 戰法點`); });
   });
   let sig = '';
-  const signature = () => { const v = V(); return JSON.stringify([mode, filter, tf, cur, tab, tcur, v.gens, v.tac, v.tp, v.squads.map(s => s.g.join() + s.st), (v.bag || {}).bookS, (v.bag || {}).bookL]); };
+  const signature = () => { const v = V(); return JSON.stringify([mode, filter, tf, cur, tab, tcur, v.gens, v.tac, v.tp, tab === 'eq' && [v.gear, v.bp], v.squads.map(s => s.g.join() + s.st), (v.bag || {}).bookS, (v.bag || {}).bookL]); };
   const all = () => { if (!V()) return; bar(); list(); detail(); sig = signature(); };
   ZL.Gen = { show(on) { if (on) all(); else edit = null; }, refresh() { if (signature() !== sig) all(); }, open(id, t) { cur = id; mode = 'gen'; tab = t || tab; edit = null; if (ZL.page === 'gen') all(); else ZL.go('gen'); }, openTac(t) { tcur = t; mode = 'tac'; if (ZL.page === 'gen') all(); else ZL.go('gen'); } };
   ZL.onResize(() => { if (ZL.page === 'gen' && V()) detail(); });

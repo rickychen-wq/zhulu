@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -88,6 +88,11 @@ const D = k => F.docs.get(k);
     if (!u1().land.includes(nb)) assert.ok(u1().foes.u2.n >= 1, '記仇');
     u1().pq = [{ t: 1, x: '失守 甲' }, { t: 2, x: '守住 乙' }]; u1().pqn = 2; u1().quiet = false; F.sent.length = 0; await fn.tick(); assert.ok(F.sent.some(x => /發生了 2 件事/.test(x.webpush.notification.title)) && u1().pqn === 0, '收著的通知合併成一則');
   }
+  /* ---------- 兵器 ---------- */
+  { await admin({ op: 'give', uid: 'u1', bp: 60, xt: 200, mr: 500, coin: 20000 }); const g0 = u1(); g0.res.鐵 = 9e4; assert.ok(Object.keys(g0.gear).length >= 3, '有起手兵器');
+    const f1 = await act('u1', 'forge', { b: 's_xiahoudun' }); g0.squads.forEach(s => { s.st = 'home'; }); await act('u1', 'wear', { g: 'xiahoudun', id: f1.out.id }); assert.equal(u1().gens.xiahoudun.eq[1], f1.out.id);
+    const up = await act('u1', 'gearUp', { id: f1.out.id }); assert.equal(up.out.ok, true); assert.equal(u1().gear[f1.out.id].l, 1); await act('u1', 'meritBuy', { id: 'bp' }); await act('u1', 'meritBuy', { id: 'box' }); await assert.rejects(act('u1', 'meritBuy', { id: 'box' }), /今天換完了/);
+    await assert.rejects(act('u1', 'gearUp', { id: 'nope' }), /找不到這件兵器/); await act('u1', 'batch', { list: [{ op: 'gearLock', a: { id: f1.out.id } }, { op: 'wearBest', a: { g: 'yuejin' } }] }); assert.equal(u1().gear[f1.out.id].k, 1); }
   /* ---------- 每日戰局 ---------- */
   { const C = R.dayMake(R.day(Date.now())); let g; const rn = R.rng(3); do { g = C.pool.slice().sort(() => rn() - .5).slice(0, 3); } while (R.costOf(g) > C.lim);
     const t = { g, tac: [C.tac.slice(0, 2), C.tac.slice(2, 4), C.tac.slice(4, 6)], fm: 'fangyuan' }, d1 = await act('u1', 'dayPlay', t); assert.ok(d1.out.v >= 0 && d1.out.rs.length === 7 && d1.out.left === 4 && d1.day.s.u1.v === d1.out.v);

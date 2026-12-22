@@ -169,7 +169,7 @@
   // 試煉限定
   L('bamen', [], { n: '八門金鎖', ic: '鎖', t: 'act', rate: 0.36, q: 'S', fx: [{ k: 'st', to: 'e1', s: 'stun', n: 1 }, { k: 'dmg', to: 'same', m: 0.95, i: 1 }], src: '百戰試煉第 20 關' });
 
-  R.LEARN = Object.keys(T).filter(id => !T[id].innate);
+  R.LEARN = Object.keys(T).filter(id => !T[id].innate && !T[id].gear);
   /** 這位武將可以傳承出哪個戰法 */
   R.INHERIT = {}; R.LEARN.forEach(id => (T[id].from || []).forEach(g => { R.INHERIT[g] = id; }));
   R.TYPE_N = { act: '主動', chase: '追擊', cmd: '指揮', pas: '被動' };

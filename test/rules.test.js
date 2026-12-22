@@ -29,7 +29,7 @@ for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) { const t = R.
 const w = R.wxAt(Date.UTC(2026, 11, 23, 4)); assert.ok(R.WX[w.id] && w.to - w.from === 3 * 3600e3); assert.equal(R.wxNext(Date.now(), 4).length, 4);
 /* 舊角色可以遷移 */
 const old = { uid: 'x', alias: 'x', fac: 'wei', home: [9, 9], last: Date.now() - 1000, res: { 糧: 1, 木: 1, 鐵: 1, 石: 1 }, bld: { palace: 3, farm: 1, lumber: 1, mine: 1, quarry: 1, store: 1, barracks: 1, drill: 2, wall: 0, strat: 0, relay: 0, spy: 0 }, queue: [], gens: { guanyu: { exp: 0, n: 2 } }, squads: [{ g: ['guanyu', null, null], tr: [10, 0, 0], st: 'home' }], land: [], v: 1 };
-R.settle(old, Date.now(), 1); assert.deepEqual([old.v, old.squads[0].fm, old.gens.guanyu.t, old.forms.length], [2, 'fangyuan', [null, null], 2]);
+R.settle(old, Date.now(), 1); assert.deepEqual([old.v, old.squads[0].fm, old.gens.guanyu.t, old.forms.length], [3, 'fangyuan', [null, null], 2]);
 /* ---------- 打其他主公的規矩：宵禁、新手保護、劫掠範圍與上限 ---------- */
 {
   const day = Date.parse('2026-12-25T19:00:00+08:00'), night = Date.parse('2026-12-26T03:00:00+08:00'), S = { speed: 20, siegeAlways: false, start: day - 864e5 };
@@ -57,5 +57,23 @@ R.settle(old, Date.now(), 1); assert.deepEqual([old.v, old.squads[0].fm, old.gen
 for (let i = 0; i < 40; i++) {
   const day = new Date(Date.parse('2027-01-01') + i * 864e5).toISOString().slice(0, 10), C = R.dayMake(day), all = C.pool.concat(C.foe.g), t = C.tac.concat(C.foe.tac.flat());
   assert.ok(C.pool.length === 9 && new Set(all).size === 12 && C.tac.length === 8 && new Set(t).size === 14 && t.every(x => R.TAC[x]), day); assert.ok(C.pool.map(id => R.GEN[id].cost).sort((a, b) => a - b).slice(0, 3).reduce((a, b) => a + b, 0) <= C.lim);
+}
+/* ---------- 兵器：資料完整、穿脫、強化、鍛造、分解、套裝與人器合一 ---------- */
+{
+  assert.equal(R.GEAR_IDS.length, 98); assert.deepEqual([4, 5, 6].map(q => R.GEAR_IDS.filter(b => R.GEAR[b].q === q).length), [32, 9, 33]);
+  assert.deepEqual(R.GEAR_IDS.filter(b => R.GEAR[b].own).map(b => R.GEAR[b].own).sort(), ids.filter(g => R.GEN[g].s >= 4).concat(['zhangjiao']).sort(), '每位四五星武將和張角各一件'); assert.equal(R.LEARN.length, 40);
+  for (const b of R.GEAR_IDS) { const g = R.GEAR[b]; assert.ok(Math.abs(g.st.reduce((x, y) => x + y, 0) - 1) < .011, b); for (const k in g.m || {}) assert.ok(R.GM[k], b + k); if (g.own) assert.ok(R.tacText('y_' + g.own, 10).length > 6); }
+  const now = Date.now(), p = R.newPlayer('g', 'g', 'shu', [5, 15], now), ctx = o => Object.assign({ now, speed: 20, p, uid: 'g', rnd: R.rng(4), reports: [] }, o); assert.equal(R.gearN(p), 3); const zf = p.gens.zhangfei; assert.equal(zf.eq.filter(Boolean).length, 3);
+  const pw0 = R.power(R.squadUnits(p, 0)); p.gens.guanyu = R.newGen(); Object.assign(p, { bp: 200, xt: 500, coin: 1e5 }); p.res.鐵 = 1e6;
+  const f = R.ops.forge(ctx(), { b: 's_guanyu' }); assert.equal(p.bp, 170); assert.throws(() => R.ops.forge(ctx(), { b: 's_guanyu' }), /已經有這件神器/); assert.throws(() => R.ops.forge(ctx(), { b: 'c0' }), /不能鍛造/);
+  R.ops.wear(ctx(), { g: 'guanyu', id: f.id }); let e = R.gearOf(p, 'guanyu'); assert.ok(e.sig && e.tac.some(t => t[0] === 'y_guanyu' && t[1] === 2)); R.ops.wear(ctx(), { g: 'zhangfei', id: f.id }); assert.ok(!R.gearOf(p, 'zhangfei').sig, '別人裝沒有人器合一'); assert.equal(p.gens.guanyu.eq[0], 'e1', '兩個人的武器互換'); assert.ok(R.power(R.squadUnits(p, 0)) > pw0);
+  R.ops.gearStar(ctx(), { id: f.id }); assert.equal(p.gear[f.id].s, 2);
+  const c = ctx(); let n = 0; while ((p.gear[f.id].l || 0) < 15 && n++ < 200) { p.res.鐵 = 1e6; p.coin = 1e6; p.xt = 500; R.ops.gearUp(c, { id: f.id }); } assert.equal(p.gear[f.id].l, 15); assert.ok(n < 45, '有保底，不會一直失敗：' + n); assert.equal(p.gear[f.id].x.length, 3); assert.equal(new Set(p.gear[f.id].x.map(x => x[0])).size, 3); assert.throws(() => R.ops.gearUp(c, { id: f.id }), /最高/);
+  const o1 = JSON.stringify(p.gear[f.id].x[1]); R.ops.gearRe(c, { id: f.id, i: 1 }); assert.notEqual(JSON.stringify(p.gear[f.id].x[1]), o1);
+  assert.throws(() => R.ops.melt(ctx(), { ids: [f.id] }), /穿在身上/); R.ops.wear(ctx(), { g: 'zhangfei', s: 'w' }); R.ops.gearLock(ctx(), { id: f.id }); assert.throws(() => R.ops.melt(ctx(), { ids: [f.id] }), /上鎖/); R.ops.gearLock(ctx(), { id: f.id }); const x0 = p.xt; R.ops.melt(ctx(), { ids: [f.id] }); assert.ok(p.xt > x0 && !p.gear[f.id]);
+  const st = R.SLOTS.map(s => R.addGear(p, 'tiebi_' + s)); st.forEach(id => R.ops.wear(ctx(), { g: 'zhangfei', id })); e = R.gearOf(p, 'zhangfei'); assert.ok(e.sets.tiebi === 4 && e.tac.some(t => t[0] === 'z_tiebi') && e.m.def > 0); const u = R.squadUnits(p, 0), b = R.battle(u, u, 5, {}); assert.ok(b.log.some(x => x.s === 'z_tiebi'), '套裝效果有在打仗時發動');
+  p.squads[0].st = 'out'; assert.throws(() => R.ops.wear(ctx(), { g: 'zhangfei', s: 'a' }), /出征中/); p.squads[0].st = 'home';
+  p.mr = 300; R.ops.meritBuy(ctx(), { id: 'bp' }); assert.equal(p.mr, 180); const g0 = R.gearN(p); for (let i = 0; i < 200; i++) R.addGear(p, 'c0'); assert.equal(R.gearN(p), R.GEAR_MAX, '兵器庫有上限'); assert.ok(g0 > 0);
+  const dr = R.rng(8), cnt = {}; for (let i = 0; i < 4000; i++) { const d = R.gearDrop({ lv: 8, terr: '山地', night: false }, dr); if (d) { const k = R.GEAR[d].set || R.GEAR[d].q; cnt[k] = (cnt[k] || 0) + 1; } } assert.ok(cnt.xianzhen > 300 && !cnt.hubao, '山地只掉陷陣營 ' + JSON.stringify(cnt));
 }
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

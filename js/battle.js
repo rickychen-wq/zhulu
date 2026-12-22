@@ -34,10 +34,10 @@
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
       const p = POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = px(side, i), pl = document.createElement('div');
-      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
+      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
       el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(pl.style, { left: x + W / 2 - 108 + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
-      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : '<i>主</i>'}${u.name}</b><small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
+      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : '<i>主</i>'}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
       return { el, pl, u, hp: u.start, max: u.start, sh: 0, side, i, st: {} };
     });
   }
@@ -75,9 +75,9 @@
   }
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
-    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = RC[G ? G.s : 3], im = c.querySelector('img');
+    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.sig ? '255,170,80' : RC[G ? G.s : 3], im = c.querySelector('img');
     c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); im.src = imgOf(x.u); im.style.objectPosition = `50% ${Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
-    c.querySelector('small').textContent = x.u.name; c.querySelector('.sk b').textContent = T.n; SFX.whoosh(0.5);
+    c.classList.toggle('unx', !!x.u.sig); c.querySelector('small').textContent = x.u.name + (x.u.sig ? ' · 人器合一' : ''); c.querySelector('.sk b').textContent = T.n; SFX.whoosh(0.5);
     A(c.querySelector('.band'), [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1)', opacity: 1 }], { duration: 200 });
     A(im, [{ opacity: 0, transform: `translateX(${x.side ? 220 : -220}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 });
     A(c.querySelector('.sk'), [{ opacity: 0, transform: 'scale(2)', letterSpacing: '.6em' }, { opacity: 1, transform: 'scale(1)', letterSpacing: '.1em' }], { duration: 340, delay: 110, easing: 'cubic-bezier(.3,1.4,.5,1)' });
@@ -146,7 +146,7 @@
       await effs(att, e.t, el, e.s, big); await wait(200); return;
     }
     // 追擊、反擊、被動觸發
-    if (!e.t.length) return; title(att, e.s, 'sm'); if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
+    if (!e.t.length) return; title(att, e.s, e.s[0] === 'y' ? 'sm gold' : 'sm'); if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
     await effs(att, e.t, el, e.s); await wait(hits.length ? 90 : 120);
   }
   function weather() {
@@ -160,7 +160,7 @@
       const bt = r && R.unpackBattle(r); if (!bt || !bt.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); res(); return; }
       if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd();
       root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bamb').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
-      const def = r.kind === 'defend', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
+      const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather();
@@ -181,11 +181,11 @@
     });
   }
   function finish() {
-    if (!rep) return; const r = rep, def = r.kind === 'defend', good = def ? r.dwin : r.win;
+    if (!rep) return; const r = rep, def = r.kind === 'defend' || r.kind === 'raided', good = def ? r.dwin : r.win;
     U.forEach((us, s) => us.forEach((x, k) => { const e = (s ? r.d : r.a)[k].end; if (e <= 0) die(x); else setHp(x, e); })); hud();
     if (B.why === 'morale') { const s = B.mor[0] <= 0 ? 0 : 1; U[s].forEach(x => { if (x.hp > 0) { x.el.classList.add('flee'); } }); }
     if (opt.silent) { setTimeout(close, 650 / Math.min(2, sp)); return; }
-    const t = def ? (r.dwin ? (r.gar.amb ? '伏擊成功' : '守住了') : r.draw ? '僵持' : '失守') : r.win ? '大捷' : r.draw ? '僵持' : r.gar && r.gar.amb ? '中伏' : '敗北', end = root.querySelector('.end'), x = Object.assign({}, r, B, { a: r.a, d: r.d }), side = def ? 1 : 0;
+    const t = ZL.Report.title(r), end = root.querySelector('.end'), x = Object.assign({}, r, B, { a: r.a, d: r.d }), side = def ? 1 : 0;
     end.className = 'end on ' + (good ? 'win' : 'lose');
     end.innerHTML = `<b>${t}</b><span>${ZL.Report.sub(r)}</span>${r.loot && !def ? `<div class="rw" style="justify-content:center">${ZL.rw(r.loot)}</div>` : ''}<p class="why">${ZL.verdict(x, side)}</p><div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn ghost" data-e="rep">詳細戰報</button><button class="btn gold" data-e="close">返回</button></div>`;
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };

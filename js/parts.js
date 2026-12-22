@@ -22,7 +22,7 @@
   /** 諸侯徽章 */
   ZL.lordI = (uid, c) => { const L = R.lordOf(uid); return L ? `<i class="lordi${c ? ' ' + c : ''}" style="--fc:${F[L.f].color}">${L.ic}</i>` : ''; };
   /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */
-  ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '', r.mr ? `<em>${ZL.mrI}${r.mr}</em>` : '']
+  ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '', r.mr ? `<em>${ZL.mrI}${r.mr}</em>` : '', r.bp ? `<em>${ZL.bpI}${r.bp}</em>` : '', r.xt ? `<em>${ZL.xtI}${r.xt}</em>` : ''].concat((r.gear || []).map(b => `<em class="gr">${ZL.gearI(b, { c: 'sm' })}<span class="q${R.GEAR[b].q}">${R.GEAR[b].n}</span></em>`))
     .concat(Object.entries(r.res || {}).map(([k, n]) => `<em>${ZL.ri(k, 'sm')}${fmt(n)}</em>`), Object.entries(r.bag || r.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="${R.ITEMS[id] ? R.ITEMS[id].n : ''}">×${n}</em>`),
       r.form ? [`<em>${ZL.formI(r.form)}${R.FORMS[r.form].n}</em>`] : [], r.tac ? [`<em>${ZL.tacI(r.tac)}${R.TAC[r.tac].n}</em>`] : []).join('');
   /** 戰法說明卡 */

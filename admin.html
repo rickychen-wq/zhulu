@@ -265,6 +265,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     <div class="give">
       <label>招募令<input type="number" min="0" inputmode="numeric" data-k="tokens" placeholder="0"></label>
       <label>銅幣<input type="number" min="0" inputmode="numeric" data-k="coin" placeholder="0"></label>
+      ${[['tp', '戰法點'], ['bp', '神兵圖紙'], ['xt', '玄鐵'], ['mr', '戰功']].map(([k, n]) => `<label>${n}<input type="number" min="0" inputmode="numeric" data-k="${k}" placeholder="0"></label>`).join('')}
       ${R.RES.map(k => `<label>${k}<input type="number" min="0" inputmode="numeric" data-res="${k}" placeholder="0"></label>`).join('')}
       ${ITEM_OPTS()}
       <label class="full">附上的話（玩家會看到）<input data-k="text" maxlength="60" placeholder="${all ? '例如：感謝大家參加內測！' : '例如：補償你剛剛的 bug'}"></label>

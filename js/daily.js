@@ -62,9 +62,9 @@
   };
   R.dayRank = doc => Object.keys((doc && doc.s) || {}).map(u => Object.assign({ u }, doc.s[u])).sort((a, b) => b.v - a.v || a.t - b.t);
   /** 名次獎勵（隔天領） */
-  R.dayReward = (rank, n) => rank === 1 ? { tokens: 5, coin: 800 } : rank <= 3 ? { tokens: 3, coin: 500 } : rank <= Math.ceil(n / 2) ? { tokens: 1, coin: 300 } : { coin: 200 };
-  R.DAY_TIER = [[0, { coin: 150, tp: 8 }], [50, { tokens: 1 }], [70, { tokens: 1, tp: 10 }]];
-  R.DAY_REF = { tokens: 2, tp: 20 };        // 贏過軍師
+  R.dayReward = (rank, n) => rank === 1 ? { tokens: 4, bp: 5, coin: 800 } : rank <= 3 ? { tokens: 3, bp: 3, coin: 500 } : rank <= Math.ceil(n / 2) ? { tokens: 1, coin: 300 } : { coin: 200 };
+  R.DAY_TIER = [[0, { coin: 150, tp: 8 }], [50, { tokens: 1 }], [70, { tokens: 1, bp: 2 }]];
+  R.DAY_REF = { tokens: 1, bp: 5 };        // 贏過軍師
   /** 出戰。ctx.day＝world/daily 文件、ctx.dseed＝只有伺服器知道的亂數種子 */
   O.dayPlay = (ctx, a) => {
     const p = ctx.p; if (!p) fail('還沒建立角色');

@@ -3,7 +3,7 @@ name: 部署後端
 on:
   push:
     branches: [main]
-    paths: ['functions/**', 'js/rules.js', 'js/tactics.js', 'js/engine.js', 'js/trial.js', 'js/lords.js', 'js/daily.js', 'firestore.rules', 'firestore.indexes.json', 'firebase.json', '.github/workflows/deploy.yml']
+    paths: ['functions/**', 'js/rules.js', 'js/tactics.js', 'js/engine.js', 'js/trial.js', 'js/lords.js', 'js/daily.js', 'js/gear.js', 'firestore.rules', 'firestore.indexes.json', 'firebase.json', '.github/workflows/deploy.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
           service_account: zhulu-deploy@zhulu-5768a.iam.gserviceaccount.com
       - name: 準備
         run: |
-          cp js/rules.js js/tactics.js js/engine.js js/trial.js js/lords.js js/daily.js functions/
+          cp js/rules.js js/tactics.js js/engine.js js/trial.js js/lords.js js/daily.js js/gear.js functions/
           cd functions && npm ci
       - name: 測試
         run: node test/rules.test.js && node test/server.test.js

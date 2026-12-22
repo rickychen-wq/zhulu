@@ -32,7 +32,7 @@
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
   const MAPOP = { march: 1, garrison: 1, recall: 1 };
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet']);
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {

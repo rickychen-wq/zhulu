@@ -11,8 +11,7 @@
   R.ROUNDS = 8;
   R.HITK = 0.112;          // 每一兵的基本傷害
   // 依時機先分組，打仗時不用每次過濾
-  const byWhen = {};
-  for (const id in T) { const t = T[id], g = byWhen[id] = {}; for (const f of t.fx) { const w = f.w || DEFW[t.t]; (g[w] = g[w] || []).push(f); } }
+  const byW = {}, byWhen = id => { let g = byW[id]; if (!g) { g = byW[id] = {}; const t = T[id]; for (const f of t.fx) { const w = f.w || DEFW[t.t]; (g[w] = g[w] || []).push(f); } } return g; };
   // 反應型戰法整組一起判定機率，之後執行時不再各自判定
   const nopC = new Map(), nop = f => { let g = nopC.get(f); if (!g) { g = Object.assign({}, f); delete g.p; nopC.set(f, g); } return g; };
   const BUFF = ['shield', 'taunt', 'insight', 'first', 'double', 'dodge', 'leech'];
@@ -26,8 +25,8 @@
     const fac = [{}, {}];
     const mk = (us, s) => us.map((u, i) => ({
       id: u.id, name: u.name, tp: u.tp, lv: u.lv, s, i, hp: u.troops, start: u.troops, atk: u.atk, int: u.int, def: u.def, spd: u.spd, dmg: u.dmg || 0, grd: u.grd || 0,
-      tac: (u.tac || []).filter(x => x && T[x.id]).map(x => ({ id: x.id, t: T[x.id], K: R.tacK(x.lv) * (T[x.id].z || 1), w: byWhen[x.id], ready: false })),
-      st: {}, dots: [], mods: [], sh: 0, guard: 0, res: {}, low: false, n: uidN++, turn: 0,
+      tac: (u.tac || []).filter(x => x && T[x.id]).map(x => ({ id: x.id, t: T[x.id], K: R.tacK(x.lv) * (T[x.id].z || 1), w: byWhen(x.id), ready: false })),
+      gm: u.gm || null, st: {}, dots: [], mods: [], sh: 0, guard: 0, res: {}, low: false, n: uidN++, turn: 0,
       S: { d: 0, tk: 0, h: 0, c: 0, by: {} }
     }));
     const X = [mk(A, 0), mk(D, 1)], share = [0, 0];
@@ -36,7 +35,7 @@
     const vs = R.formVs(form[0], form[1]), beat = [vs, -vs];
     let ended = null;
 
-    const mod = (u, k) => { let v = 0; for (const m of u.mods) if (m.s === k) v += m.v; return v; };
+    const mod = (u, k) => { let v = u.gm ? u.gm[k] || 0 : 0; for (const m of u.mods) if (m.s === k) v += m.v; return v; };
     const stat = (u, k) => u[k] * Math.max(0.4, 1 + mod(u, k));
     const speed = u => u.spd + mod(u, 'spd') + (form[u.s] === 'changshe' ? 12 : form[u.s] === 'yanxing' ? -5 : 0) - (u.st.soak ? 20 : 0) - (wx === 'snow' ? 10 : 0);
     const foesOf = u => u.st.confuse ? all.filter(x => x.hp > 0 && x !== u) : alive(1 - u.s);
@@ -142,6 +141,9 @@
       if (o.crit || rnd() < 0.05 + mod(a, 'crit')) { crit = true; add('crit', 1.5); }
       for (const k in mul) x *= mul[k];
       x *= Math.max(0.35, 1 + a.dmg + mod(a, 'dmg')) * Math.max(0.35, 1 + d.grd + mod(d, 'grd')) * (o.aoe ? 0.72 : 1) * (0.93 + rnd() * 0.14);
+      // 兵器：兵刃／計策／屬性增傷；藤甲怕火
+      if (a.gm) { const g = (o.i ? a.gm.mi : a.gm.mw) || 0, e = (o.el && a.gm[o.el]) || 0; if (g || e) x *= 1 + g + e; }
+      if (d.gm && d.gm.vfire && o.el === 'fire') x *= 1 + d.gm.vfire;
       if (a.s !== d.s) for (const k in mul) F[k] = (F[k] || 0) + x * (mul[k] - 1) / mul[k];
       // 分擔：主將受到的傷害由副將一起扛
       if (d.i === 0 && share[d.s]) { const h = alive(d.s).filter(u => u !== d); if (h.length) { const z = x * share[d.s]; x -= z; h.forEach(u => hurt(u, z / h.length, a, o.tid, out)); } }
@@ -170,7 +172,7 @@
       if (f.s === 'soak') { if (terr === '河岸') n++; if (d.dots.some(x => x.s === 'burn')) d.dots = d.dots.filter(x => x.s !== 'burn'); }
       if (S.dot) {
         const sa = stat(u, 'int') > stat(u, 'atk') * 0.8 ? stat(u, 'int') : stat(u, 'atk') * 0.8, sd = (stat(d, 'int') + stat(d, 'def')) / 2;
-        const x = (45 + u.hp * R.HITK) * f.v * K * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7))) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s];
+        const x = (45 + u.hp * R.HITK) * f.v * K * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7))) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s] * (f.s === 'burn' ? (1 + ((u.gm && u.gm.fire) || 0)) * (1 + ((d.gm && d.gm.vfire) || 0)) : 1);
         const same = d.dots.find(y => y.s === f.s && y.u === u && y.tid === tid);
         if (same) { same.x = Math.max(same.x, x); same.n = Math.max(same.n, n); } else if (d.dots.filter(y => y.s === f.s).length < 3) d.dots.push({ s: f.s, x, n, u, tid });
       } else {
@@ -253,7 +255,7 @@
       flush(); if (ended || u.hp <= 0) return;
       for (const tac of u.tac) {
         if (tac.t.t !== 'chase' || ended || u.hp <= 0) continue;
-        if (rnd() >= tac.t.rate + (form[u.s] === 'changshe' ? 0.12 : 0)) continue;
+        if (rnd() >= tac.t.rate + mod(u, 'chase') + (form[u.s] === 'changshe' ? 0.12 : 0)) continue;
         const o2 = L ? [] : null; exec(u, tac.w.chase, tac, null, o2);
         if (L) L.push({ r: rd, a: [u.s, u.i], k: 'chase', s: tac.id, t: o2 });
         flush();
@@ -328,7 +330,7 @@
     const draw = !ended, win = !!ended && ended.lose === 1;
     // 潰逃：輸的那邊剩下的兵再跑掉 12%
     if (ended) X[ended.lose].forEach(u => { u.hp = Math.floor(u.hp * 0.88); });
-    const res = s => X[s].map(u => ({ id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }));
+    const res = s => X[s].map(u => { const o = { id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }; if (u.tac.some(t => t.id === 'y_' + u.id)) o.sig = 1; return o; });
     const rs = s => X[s].map(u => { const by = {}; for (const k in u.S.by) by[k] = Math.round(u.S.by[k]); return { d: Math.round(u.S.d), tk: Math.round(u.S.tk), h: Math.round(u.S.h), c: u.S.c, by }; });
     const fr = o => { const q = {}; for (const k in o) { const v = Math.round(o[k]); if (v) q[k] = v; } return q; };
     return { win, draw, why: ended ? ended.why : 'time', rounds, log: L || [], a: res(0), d: res(1), stat: [rs(0), rs(1)], fac: [fr(fac[0]), fr(fac[1])], mor: mor.map(Math.round), mor0, wx };

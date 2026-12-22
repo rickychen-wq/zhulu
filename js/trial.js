@@ -137,7 +137,7 @@
     const n = S.n; if (i === 2) return { tp: 5 + Math.floor(n / 2), coin: 100 + n * 10 };
     if (i === 3) return { tokens: 1, tp: 5 + Math.floor(n / 2) };
     const r = { tp: 10 + n * 2, coin: 150 + n * 30, tokens: n % 10 === 0 ? 6 : n % 5 === 0 ? 3 : 1, bag: n % 5 === 0 ? { bookL: 1 } : { bookS: 1 + Math.floor(n / 12) } };
-    const w = S.rw || {}; for (const k of ['tp', 'tokens']) if (w[k]) r[k] += w[k]; if (w.form) r.form = w.form; if (w.tac) r.tac = w.tac;
+    const w = S.rw || {}; r.xt = 2 + Math.floor(n / 4); if (n % 10 === 0) r.bp = 15; else if (n % 5 === 0) r.bp = 8; for (const k of ['tp', 'tokens']) if (w[k]) r[k] += w[k]; if (w.form) r.form = w.form; if (w.tac) r.tac = w.tac;
     return r;
   };
 });

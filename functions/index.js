@@ -102,7 +102,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: {}, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, setQuiet: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, setQuiet: {}, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -314,16 +314,19 @@ const ADMIN_OPS = {
   async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
   async give(a) {
-    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} };
+    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['tp', 'bp', 'xt', 'mr'];
+    for (const k of MT) if (a[k] > 0) r[k] = Math.min(9999, a[k] | 0);
     for (const k of R.RES) if (a.res && a.res[k] > 0) r.res[k] = a.res[k] | 0;
     for (const id in (a.bag || {})) if (R.ITEMS[id] && a.bag[id] > 0) r.bag[id] = a.bag[id] | 0;
-    if (!r.tokens && !r.coin && !Object.keys(r.res).length && !Object.keys(r.bag).length) fail('沒有要發的東西');
+    if (!r.tokens && !r.coin && !MT.some(k => r[k]) && !Object.keys(r.res).length && !Object.keys(r.bag).length) fail('沒有要發的東西');
     const text = String(a.text || '').slice(0, 60) || '管理員發放的獎勵';
     const uids = a.uid === 'all' ? (await db.collection('players').get()).docs.map(d => d.id).filter(u => !R.isAI(u)) : [a.uid];
     const got = [];
     for (const uid of uids) {
       await db.runTransaction(async tx => {
         const p = data(await tx.get(P(uid))); if (!p) return;
+        if ((p.v || 1) < R.VERSION) R.migrate(p);
+        for (const k of MT) if (r[k]) p[k] = (p[k] || 0) + r[k];
         if (r.tokens) p.tokens += r.tokens;
         if (r.coin) p.coin = (p.coin || 0) + r.coin;
         for (const k in r.res) p.res[k] = (p.res[k] || 0) + r.res[k];
