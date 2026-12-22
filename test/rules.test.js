@@ -267,6 +267,7 @@ for (let i = 0; i < 40; i++) {
 {
   const D = 864e5, t0 = Date.UTC(2026, 11, 23, 4), s5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), all = [0, 1, 2].flatMap(k => R.bannersAt(t0, k).flatMap(b => b.feat)); assert.equal(new Set(all).size, 12); assert.ok(all.every(i => s5.includes(i)) && s5.length === 12); const end = R.bannerEnd(t0); assert.ok(end > t0 && end - t0 <= 2 * D && (end + 8 * 36e5) % D === 0); assert.deepEqual(R.bannersAt(end - 1), R.bannersAt(t0)); assert.deepEqual(R.bannersAt(end), R.bannersAt(t0, 1)); assert.deepEqual(R.bannersAt(end + 4 * D), R.bannersAt(t0)); assert.ok(R.bannersAt(t0).length === 2 && R.BANNERS.every(b => b.name.length === 4));
   const p = R.newPlayer('b', '抽卡', 'wu', R.pickHome('wu', { t: {} }, () => .4), t0), go = (b, now) => R.ops.recruit({ now, uid: 'b', p, rnd: () => .3 }, { n: 1, b }); p.tokens = 9; go(R.bannersAt(t0)[1].id, t0); assert.throws(() => go(R.bannersAt(t0, 1)[0].id, t0), /剛結束/); assert.equal(p.tokens, 8, '被擋下來不會扣招募令'); go(undefined, t0); p.pity = R.PITY - 1; let i = 0; const f = R.bannersAt(t0)[1]; assert.ok(f.feat.includes(R.ops.recruit({ now: t0, uid: 'b', p, rnd: () => [.4, .7][i++ % 2] }, { n: 1, b: f.id }).res[0].id));
+}
 /* ---------- 陣前單挑 ---------- */
 {
   const mk = (id, i, lv, tr) => R.mkUnit(id, { lv, up: 1, pt: [0, 30, 30, 30], troops: tr || 9000, t: [] }, i), T = (ids, lv) => ids.map((id, i) => mk(id, i, lv || 30)), F = ['fangyuan', 'fangyuan'], du = b => b.log.find(e => e.k === 'duel'), A = T(['zhaoyun', 'zhugeliang', 'liubei']), D = T(['zhangliao', 'simayi', 'caocao']);

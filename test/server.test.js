@@ -44,7 +44,7 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   /* ---------- 招募、傳承、裝戰法 ---------- */
   const u1 = () => D('players/u1');
   await admin({ op: 'give', uid: 'u1', tokens: 200, coin: 50000 });
-  for (let i = 0; i < 12; i++) await act('u1', 'recruit', { n: 10, b: 'b1' });
+  for (let i = 0; i < 12; i++) await act('u1', 'recruit', { n: 10, b: R.bannersAt(Date.now())[0].id });
   const dup = Object.keys(u1().gens).filter(g => R.soulsOf(u1().gens[g]) > 0); assert.ok(dup.length > 5);
   const in1 = await act('u1', 'inherit', { g: dup[0] }); assert.equal(in1.out.fresh, true); const tac = in1.out.t; assert.equal(u1().tac[tac], 1);
   u1().gens[dup[0]].exp = 40 * 400; await act('u1', 'equip', { g: dup[0], i: 0, t: tac }); assert.equal(u1().gens[dup[0]].t[0], tac);
