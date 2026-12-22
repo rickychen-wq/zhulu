@@ -100,6 +100,7 @@
   const S = (n, f) => { SFX[n] = (...a) => { if (audio()) f(ac.currentTime, ...a); }; };
   SFX.unlock = audio;
   S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
+  S('tick', t => tone(t, 'triangle', 2300, 1500, 0.03, 0.045));
   S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));
   S('boom', t => { tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); });
   S('slash', t => { noise(t, 0.16, 'bandpass', 5200, 1400, 0.5); tone(t, 'triangle', 2400, 900, 0.12, 0.08); });

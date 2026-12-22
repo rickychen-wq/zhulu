@@ -171,4 +171,20 @@ for (let i = 0; i < 40; i++) {
   assert.throws(() => R.ops.decree(ctx('b'), { to: [C2.c, C2.r] }), /分鐘後才能改/); R.ops.decree(ctx('b', now + 3 * 3600e3), { to: [C2.c, C2.r] }); assert.equal(live.od.shu.r, 2); R.ops.cleanLive({ now: now + 20 * 3600e3, live }); assert.ok(!live.od.shu, '時間到自動撤掉');
   const say = ctx('a'); R.ops.say(say, { text: '衝' }); assert.equal(say.chat.m[0].r, 1); const p0 = all.a.coin, dd = ctx('a'); dd.live = live; const r = R.ops.daily(dd); assert.equal(r.ti, 1); assert.ok(all.a.coin - p0 >= R.TITLE_COIN[1]);
 }
+/* ---------- 奇遇 ---------- */
+{
+  const noon = Date.UTC(2026, 11, 23, 5), p = R.newPlayer('mt', 'mt', 'shu', [20, 20], noon), c = (op, a, u, t) => R.ops[op]({ now: t || noon, speed: 1, season: {}, uid: 'mt', p, map: { t: {} }, live: { m: {} }, meta: {}, others: {}, rnd: () => u, reports: [], notes: [] }, a);
+  for (const id of ['zhugeliang', 'zhaoyun', 'lubu', 'caocao']) p.gens[id] = R.newGen();
+  for (const k in R.MEETS) { const M = R.MEETS[k]; assert.equal(M.o.length, 3); assert.deepEqual(M.o.map(x => x[2]), [1, 2, 3], k); assert.ok(M.t.length <= 22 && M.o.every(x => x[0].length <= 8 && R.MT_ST[x[1]]), k); for (const o of M.o) assert.ok(Object.keys(R.meetRw(p, o[3], o[2], 1)).length, k + o[3]); }
+  // 同一個時段算出來都一樣；一天六件都不同；半夜沒有
+  const l = R.meets(p, noon); assert.equal(l.length, 2); assert.deepEqual(l, R.meets(p, noon + 3600e3)); const day = [-4, 0, 6].flatMap(h => R.meets(p, noon + h * 3600e3).map(x => x.k)); assert.equal(new Set(day).size, 6); assert.equal(R.meets(p, noon + 12 * 3600e3).length, 0); assert.ok(R.meetNext(noon) === l[0].end);
+  for (const x of l) { const d = R.hd(p.home, x.at), t = R.tile(...x.at); assert.ok(d >= 2 && d <= 6 && !t.no && !t.city); }
+  // 能力越高越容易；結果照機率切
+  assert.ok(R.meetRate(p, 'zhugeliang', 1, 3) > R.meetRate(p, 'lubu', 1, 3) + .3); assert.equal(R.meetRes(.05, .8), 3); assert.equal(R.meetRes(.7, .8), 2); assert.equal(R.meetRes(.9, .8), 1); assert.equal(R.meetRes(.99, .8), 0);
+  const r = c('meet', { i: l[0].id, o: 0, g: 'zhugeliang' }, .3); assert.equal(r.res, 2); assert.equal(p.mt.clue, 1); assert.throws(() => c('meet', { i: l[0].id, o: 0, g: 'zhaoyun' }, .3), /處理過/); assert.throws(() => c('meet', { i: l[1].id, o: 0, g: 'zhugeliang' }, .3), /派過/); assert.throws(() => c('meet', { i: '20', o: 0, g: 'lubu' }, .3), /過去了/); assert.throws(() => c('meet', { i: l[1].id, o: 0, g: 'sunquan' }, .3), /還沒有這位/);
+  c('meet', { i: l[1].id, o: 2, g: 'lubu' }, .001); assert.equal(p.mt.clue, 3, '大吉給兩條線索'); assert.equal(R.meetLog(p, noon + 86400e3).clue, 3); assert.deepEqual(R.meetLog(p, noon + 86400e3).g, {}, '隔天可以再派');
+  assert.throws(() => c('meetBig', { g: ['zhugeliang', 'lubu', 'caocao'] }, .3), /線索/); p.mt.clue = 6; assert.throws(() => c('meetBig', { g: ['lubu', 'lubu', 'caocao'] }, .3), /三位不同/); const tk = p.tokens, b = c('meetBig', { g: ['lubu', 'zhugeliang', 'caocao'] }, .01); assert.equal(b.n, 3); assert.equal(p.mt.clue, 1); assert.equal(p.tokens - tk, 8); assert.ok(R.GEAR[b.r.gear[0]]);
+  // 羈絆圖鑑：湊齊才能領、只能領一次
+  const q = R.newPlayer('bq', 'bq', 'shu', [20, 20], noon), cq = id => R.ops.claimQuest({ now: noon, uid: 'bq', p: q }, { id }); assert.throws(() => cq('b_0'), /還沒完成/); for (const g of R.BONDS[0].need) q.gens[g] = R.newGen(); const t0 = q.tokens; cq('b_0'); assert.equal(q.tokens - t0, 8); assert.throws(() => cq('b_0'), /領過/); assert.ok(R.BONDS.every(b => b.need.every(g => R.GEN[g])) && R.BQ.length === R.BONDS.length);
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

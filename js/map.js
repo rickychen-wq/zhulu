@@ -387,7 +387,7 @@
     const od = R.decree(N.live, (me() || {}).fac, wall); if (od) decreeMark(od, t);
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
     const s2 = dlgT || sel; if (s2 && !s2.no) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
-    cx.restore(); mini.draw();
+    cx.restore(); mini.draw(); if (ZL.Meet) ZL.Meet.place((c, r) => { const q = center(c, r); return [(q[0] - cam.x) * cam.z + W / 2, (q[1] - cam.y) * cam.z + H / 2]; }, W, H);
   }
   const SWD = new Path2D('M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3'), EMB = {};
   const emb = f => { if (!EMB[f]) { const i = EMB[f] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/ui/emb-${f}.webp`; } return EMB[f]; };
@@ -468,9 +468,9 @@
   let homed = false, sig = '';
   ZL.Map = {
     defend: (c, r) => { lookAt(c, r); defend(byKey[key(c, r)]); }, attack: (c, r, i) => { lookAt(c, r); const t = byKey[key(c, r)]; select(t); if (!why(t)) { if (i != null) dlgSq = i; openDlg(t); } },
-    show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); redo(); },
+    show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); ZL.Meet.sync(); redo(); },
     refresh() {
-      hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render();
+      hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render(); ZL.Meet.sync();
       const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.poi, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
       if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; stale = true; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
     },

@@ -684,6 +684,7 @@
     { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 20, tp: 120 } },
     { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 40, tp: 200 } },
     { id: 'day1', n: '打一次每日戰局', need: 1, cur: p => p.dl || (p.ct || {}).day ? 1 : 0, r: { tp: 20, coin: 200 } },
+    { id: 'meet1', n: '處理一件奇遇（地圖上的驚嘆號）', need: 1, cur: p => (p.mt || {}).tot || 0, r: { tokens: 2 } },
     { id: 'plot1', n: '用一次錦囊（軍機處會給）', need: 1, cur: p => (p.ct || {}).plot || 0, r: { plot: 1, coin: 200 } },
     { id: 'raid1', n: '成功劫掠一次敵國主城', need: 1, cur: p => (p.ct || {}).raid || 0, r: { xt: 15, coin: 400 } },
     { id: 'rally1', n: '發起或加入一次集結', need: 1, cur: p => (p.ct || {}).rally || 0, r: { tokens: 5 } },
@@ -700,6 +701,7 @@
     { id: 'd_trial', n: '挑戰試煉 3 次', need: 3, key: 'trial', r: { tp: 15 } },
     { id: 'd_day', n: '打今天的每日戰局', need: 1, key: 'day', r: { coin: 150 } },
     { id: 'd_gear', n: '強化兵器 2 次', need: 2, key: 'gear', r: { xt: 3 } },
+    { id: 'd_meet', n: '處理 2 件奇遇', need: 2, key: 'meet', r: { coin: 120 } },
     { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2, plot: 1 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
@@ -713,6 +715,7 @@
   R.giveReward = (p, r) => {
     if (r.coin) p.coin = (p.coin || 0) + r.coin;
     if (r.tokens) p.tokens += r.tokens;
+    for (const k in r.res || {}) p.res[k] = (p.res[k] || 0) + r.res[k];
     if (r.tp) p.tp = (p.tp || 0) + r.tp;
     if (r.bp) p.bp = (p.bp || 0) + r.bp;
     if (r.xt) p.xt = (p.xt || 0) + r.xt;
@@ -1330,6 +1333,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

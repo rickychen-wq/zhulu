@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -143,5 +143,6 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     for (const p of ais()) assert.equal(t[R.key(...p.home)].o, p.uid); const lg = await admin({ op: 'legacy' }); assert.equal(lg.rows.length, 3); assert.equal(lg.rows.find(x => x.uid === 'u1').land, 12); assert.equal(lg.land, 17); assert.ok(lg.rows[0].pct === 100 && lg.rows.every(x => x.pct > 0 && x.pct <= 100 && x.res.糧 >= 0)); assert.ok(!('legacy' in D('world/meta')), '紀錄不公開');
     await act('u1', 'build', { id: 'farm' }).catch(e => assert.match(e.message, /不足|佇列|升級|最高|主城府/)); await fn.tick(); assert.equal(D('world/meta').mapv, R.MAPV); const l2 = await admin({ op: 'legacy', redo: true }); assert.ok(l2.first && l2.first.t === lg.t, '重新記錄時留著第一份'); }
   assert.equal(F.logs.filter(x => x[0] === 'error').length, 0);
+  await assert.rejects(act('u1', 'meet', { i: 'x' }), /過去了/); await assert.rejects(act('u1', 'meetBig', {}), /線索/);
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });
