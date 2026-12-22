@@ -67,6 +67,44 @@
     return (wd === 3 || wd === 6) && m >= 21 * 60 && m < 21 * 60 + 30;
   };
 
+  /* ================= 打其他主公的規矩 =================
+   * 宵禁、新手保護、敵襲預警、劫掠上限：可以很兇，但不能讓人玩不下去 */
+  R.isAI = uid => typeof uid === 'string' && uid.startsWith('ai_');
+  const tw = now => new Date(now + 8 * HOUR);
+  R.curfew = now => tw(now).getUTCHours() < 7;                 // 00:00～07:00 不能打其他主公
+  /** 上課時段（平日 08:00～12:00、13:00～17:00）；放假時可以在後台關掉 */
+  R.inClass = (now, season) => { if (season && season.cls === false) return false; const d = tw(now), w = d.getUTCDay(), h = d.getUTCHours(); return w >= 1 && w <= 5 && ((h >= 8 && h < 12) || (h >= 13 && h < 17)); };
+  R.NEWBIE_MS = 48 * HOUR;      // 新手保護
+  R.RAID_REACH = 3;             // 領地推進到對方主城幾格內才能劫掠
+  R.RAID_TAKE = 0.1;            // 搶走倉庫保護量以上的 10%
+  R.RAID_SAFE = 4 * HOUR;       // 被搶之後的保護時間
+  R.RAID_DAY = 3;               // 一天最多被搶幾次
+  R.RAID_OUT = 5;               // 一天最多出去搶幾次
+  R.raidKeep = p => 4000 + p.bld.store * 2000;                 // 倉庫保護量：這個數字以下搶不走
+  /** 打其他主公最少要走多久，讓對方有時間反應（毫秒）。目標是真人比較久，主城又比土地久 */
+  R.warnMs = (ai, home, season) => season && season.warn != null ? season.warn * 1000 * (home ? 2 : 1) : (home ? (ai ? 4 : 10) : (ai ? 2 : 5)) * 60e3;
+  /** 某位主公的主城那一格：{ k, o, f, a, np 新手保護到, rs 劫掠保護到 } */
+  R.homeOf = (map, uid) => { const t = (map && map.t) || {}; for (const k in t) if (t[k].h && t[k].o === uid) return Object.assign({ k }, t[k]); return null; };
+  const hm = t => { const d = tw(t); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  R.hm = hm;
+  /** 今天已經出去搶過幾次 */
+  R.raidsOut = (p, now) => p.rd && p.rd.d === R.day(now) ? p.rd.n : 0;
+  /** 為什麼現在不能打這位主公的這一格（可以打就回傳空字串） */
+  R.whyNot = (p, map, k, now, season) => {
+    const own = ((map && map.t) || {})[k]; if (!own || own.o === p.uid) return '';
+    if (own.f === p.fac) return '不能攻擊同國的盟友';
+    if (R.curfew(now)) return '宵禁中（00:00～07:00），不能攻打其他主公';
+    const h = R.homeOf(map, own.o);
+    if (h && h.np > now) return `${own.a} 還在新手保護期（到 ${R.dm(h.np)}）`;
+    if (own.h) {
+      if (own.rs > now) return `${own.a} 剛被劫掠過，保護到 ${hm(own.rs)}`;
+      if (R.raidsOut(p, now) >= R.RAID_OUT) return `今天已經劫掠 ${R.RAID_OUT} 次了，明天再來`;
+      if (!R.raidReach(p, map).has(k)) return `太遠了。先把領地推進到對方主城 ${R.RAID_REACH} 格以內`;
+    }
+    return '';
+  };
+  R.dm = t => { const d = tw(t); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm(t)}`; };
+
   /* ================= 建築 ================= */
   R.BLD = {
     palace: { name: '主城府' }, farm: { name: '農田', res: '糧' }, lumber: { name: '伐木場', res: '木' },
@@ -360,6 +398,25 @@
     }
     return out;
   };
+  /** 劫掠得到的敵方主城：離自己（或相連盟友）的領地 3 格以內 */
+  R.raidReach = (p, map) => {
+    const t = (map && map.t) || {}, seen = new Set(), q = p.land.concat([R.key(...p.home)]), out = new Set(), homes = Object.keys(t).filter(k => t[k].h && t[k].f !== p.fac).map(k => [k, R.unkey(k)]);
+    q.forEach(k => seen.add(k));
+    while (q.length) {
+      const c = R.unkey(q.pop());
+      for (const [k, h] of homes) if (!out.has(k) && R.hd(c, h) <= R.RAID_REACH) out.add(k);
+      for (const [x, y] of R.nbrs(...c)) { const kk = R.key(x, y), o = t[kk]; if (!seen.has(kk) && o && o.f === p.fac) { seen.add(kk); q.push(kk); } }
+    }
+    return out;
+  };
+  R.tileName = t => t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
+  /** 主城守軍：城裡戰力最高的那一隊出來守；全都出門了，就只剩城防軍（看城牆和主城府等級） */
+  R.homeSquad = (p, now) => { let b = -1, v = 0; p.squads.forEach((s, i) => { const home = s.st === 'home' || (s.st === 'out' && s.ok && s.back && s.back <= now); if (home && s.g[0] && s.tr[0] > 0) { const w = R.power(R.squadUnits(p, i)); if (w > v) { v = w; b = i; } } }); return b; };
+  R.militia = p => {
+    const L = clamp(2 + Math.floor(p.bld.wall * 0.8 + p.bld.palace * 0.15), 2, 14), N = R.NPC.dao, st = 48 + L * 7, tr = R.npcTroops(L), n = L <= 3 ? 1 : L <= 6 ? 2 : 3;
+    return { key: 'dao', form: 'fangyuan', name: '城防軍', units: [0, 1, 2].map(j => ({ id: 'npc' + j, k: 'dao', name: ['城防校尉', '城防兵', '城防兵'][j], tp: N.tp[j], troops: tr, max: tr, atk: st, int: st * 0.7, def: st * 1.15, spd: st * 0.8, dmg: 0, lv: L, slot: j, tac: j < n ? [{ id: N.tac[j], lv: Math.min(10, L) }] : [] })) };
+  };
+  R.WALL_DEF = 0.02;   // 守主城時，城牆每一級讓守軍統率 +2%
   R.odds = (mine, foe) => { const r = mine / Math.max(1, foe); return r > 1.8 ? '壓制' : r > 1.25 ? '優勢' : r > 0.85 ? '勢均力敵' : r > 0.55 ? '劣勢' : '以卵擊石'; };
 
   /* ================= 招募 ================= */
@@ -459,7 +516,8 @@
     { id: 'd_pull', n: '名將招募 1 次', need: 1, key: 'pull', r: { bag: { grain: 1 } } },
     { id: 'd_refill', n: '補兵 1 次', need: 1, key: 'refill', r: { bag: { bookS: 1 } } },
     { id: 'd_trial', n: '挑戰試煉 3 次', need: 3, key: 'trial', r: { tp: 15 } },
-    { id: 'd_all', n: '領完上面 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10 } }
+    { id: 'd_day', n: '打今天的每日戰局', need: 1, key: 'day', r: { coin: 150 } },
+    { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
   R.dqAdd = (p, now, key, n) => { const q = dqDay(p, now); q.c[key] = (q.c[key] || 0) + (n || 1); };
@@ -488,20 +546,22 @@
     const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false, fm: 'fangyuan' }));
     return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION };
   };
-  /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子 */
+  /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子；擠滿了就慢慢放寬條件 */
   R.pickHome = (fac, map, rnd) => {
-    const taken = map.t || {}, cand = [];
-    for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
-      if (R.zone(c, r) !== fac || r < 2 || c < 2 || r > R.ROWS - 4 || c > R.COLS - 3) continue;
-      const t = R.tile(c, r); if (t.city || t.lv > 4) continue;
-      if (R.CITIES.some(k => R.hd([k.c, k.r], [c, r]) < 2)) continue;
-      if (taken[R.key(c, r)]) continue;
-      if (R.nbrs(c, r).some(([x, y]) => taken[R.key(x, y)])) continue;
-      if (Object.keys(taken).some(k => taken[k].h && R.hd(R.unkey(k), [c, r]) < 3)) continue;
-      cand.push([c, r]);
+    const taken = map.t || {}, homes = Object.keys(taken).filter(k => taken[k].h).map(R.unkey);
+    for (const [lv, room, far] of [[4, 1, 3], [6, 1, 3], [6, 0, 3], [7, 0, 2]]) {
+      const cand = [];
+      for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
+        if (R.zone(c, r) !== fac || r < 2 || c < 2 || r > R.ROWS - 4 || c > R.COLS - 3) continue;
+        const t = R.tile(c, r); if (t.city || t.lv > lv || taken[R.key(c, r)]) continue;
+        if (R.CITIES.some(k => R.hd([k.c, k.r], [c, r]) < 2)) continue;
+        if (R.nbrs(c, r).some(([x, y]) => { const o = taken[R.key(x, y)]; return o && (room || o.f !== fac); })) continue;
+        if (homes.some(h => R.hd(h, [c, r]) < far)) continue;
+        cand.push([c, r]);
+      }
+      if (cand.length) return cand[Math.floor(rnd() * cand.length)];
     }
-    if (!cand.length) fail('這個國家的出生地已經滿了，換一國試試');
-    return cand[Math.floor(rnd() * cand.length)];
+    fail('這個國家的出生地已經滿了，換一國試試');
   };
 
   /* ================= 賽季 ================= */
@@ -520,9 +580,11 @@
   /** 賽季結算：計分、發獎勵、重置土地與主城，回傳結果摘要。players 是 { uid: player } */
   R.settleSeason = (players, map, meta, now, rnd) => {
     const season = meta.season || R.newSeason(null, now);
-    const list = Object.values(players).map(p => ({ p, score: R.seasonScore(p) })).sort((a, b) => b.score - a.score || (b.p.wins || 0) - (a.p.wins || 0));
-    const nat = { wei: 0, shu: 0, wu: 0 };
-    list.forEach(x => { nat[x.p.fac] = (nat[x.p.fac] || 0) + x.score; });
+    const nat = { wei: 0, shu: 0, wu: 0 }, gone = [];
+    Object.values(players).forEach(p => { nat[p.fac] = (nat[p.fac] || 0) + R.seasonScore(p); });
+    // 諸侯的地算進國家總分，但不佔玩家的名次；結算完全部撤走，新賽季再換一批
+    for (const uid in players) if (players[uid].ai) { gone.push(uid); delete players[uid]; }
+    const list = Object.values(players).map(p => ({ p, score: R.seasonScore(p) })).sort((a, b) => b.score - a.score || (b.p.mt || 0) - (a.p.mt || 0) || (b.p.wins || 0) - (a.p.wins || 0));
     const luo = (map.t || {})[R.key(LUO.c, LUO.r)];
     const winner = luo && !luo.h ? luo.f : Object.keys(nat).sort((a, b) => nat[b] - nat[a])[0];
     const top = list.slice(0, 10).map((x, i) => ({ r: i + 1, a: x.p.alias, f: x.p.fac, s: x.score }));
@@ -538,16 +600,17 @@
     list.forEach(x => {
       const p = x.p, fresh = R.newPlayer(p.uid, p.alias, p.fac, [0, 0], now);
       const home = R.pickHome(p.fac, map, rnd);
-      map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1 };
+      map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1, np: now + R.NEWBIE_MS };
       const tc = R.troopCap(fresh);
-      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null });
+      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, foes: {}, rd: null, rb: null });
       p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false, fm: s.fm || 'fangyuan' }));
       // 校場重置成 Lv2，只保留前兩隊的編成
       p.squads.forEach((s, i) => { if (i >= R.squadSlots(p)) { s.g = [null, null, null]; s.tr = [0, 0, 0]; } });
     });
     meta.history = (meta.history || []).concat([sum]).slice(-20);
     meta.season = R.newSeason(season, now, season.days);
-    return sum;
+    if (meta.ai) meta.ai.at = 0;
+    return Object.assign({ gone }, sum);
   };
 
   /* ================= 玩家操作 =================
@@ -567,13 +630,13 @@
     if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('化名要 2 到 8 個字，不能有空白或符號');
     if (!R.CAPITALS[fac]) fail('請選擇國家');
     const meta = ctx.meta; meta.aliases = meta.aliases || {}; meta.count = meta.count || { wei: 0, shu: 0, wu: 0 };
-    if (meta.aliases[alias]) fail('這個化名已經有人用了');
+    if (meta.aliases[alias] || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個化名已經有人用了');
     const min = Math.min(...Object.values(meta.count));
     if (meta.count[fac] > min) fail(R.FAC_NAME[fac] + '目前人數較多，暫時鎖住了，請先加入人少的國家');
     const home = R.pickHome(fac, ctx.map, ctx.rnd);
     const p = R.newPlayer(ctx.uid, alias, fac, home, ctx.now);
     ctx.map.t = ctx.map.t || {};
-    ctx.map.t[R.key(...home)] = { o: ctx.uid, f: fac, a: alias, h: 1 };
+    ctx.map.t[R.key(...home)] = { o: ctx.uid, f: fac, a: alias, h: 1, np: ctx.now + R.NEWBIE_MS };
     meta.aliases[alias] = ctx.uid; meta.count[fac]++;
     ctx.p = p;
     return { home };
@@ -642,21 +705,27 @@
     if (s.tr.reduce((x, y) => x + y, 0) < 100) fail('兵力太少，先補兵');
     if (R.costOf(s.g) > R.costMax(p)) fail(`這一隊的統御超過上限 ${R.costMax(p)}，先換人`);
     if (to[0] < 0 || to[1] < 0 || to[0] >= R.COLS || to[1] >= R.ROWS) fail('目標超出地圖');
-    const k = R.key(...to), own = (ctx.map.t || {})[k];
+    const k = R.key(...to), own = (ctx.map.t || {})[k], raid = !!(own && own.h);
     if (own && own.o === p.uid) fail('這是你自己的土地');
-    if (own && own.h) fail('對方主城要在攻城戰開放後才能進攻');
-    if (own && own.f === p.fac) fail('不能攻擊同國的盟友');
+    const no = R.whyNot(p, ctx.map, k, ctx.now, ctx.season); if (no) fail(no);
     const t = R.tile(...to);
     if (t.city && !R.siegeOpen(ctx.now, ctx.season)) fail('城池只能在攻城時段進攻（週三、週六 21:00–21:30）');
-    if (!R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的同國盟友）領地相鄰的格子');
-    if (p.land.length >= R.landMax(p)) fail(`土地已達上限 ${R.landMax(p)} 格，先升級主城府`);
+    if (!raid && !R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的同國盟友）領地相鄰的格子');
+    if (!raid && p.land.length >= R.landMax(p)) fail(`土地已達上限 ${R.landMax(p)} 格，先升級主城府`);
     if (Object.values(ctx.live.m || {}).some(m => m.u === p.uid && m.ph === 'go' && m.to[0] === to[0] && m.to[1] === to[1])) fail('已經有部隊在前往這一格');
-    const plan = R.marchPlan(p, i, to, ctx.now);
-    pay(p, { 糧: plan.grain });
+    const plan = R.marchPlan(p, i, to, ctx.now), ms = Math.round(plan.sec * 1000 / ctx.speed);
     const id = (ctx.now.toString(36) + Math.floor(ctx.rnd() * 1e6).toString(36));
-    const t1 = ctx.now + Math.round(plan.sec * 1000 / ctx.speed), t2 = t1 + Math.round(plan.sec * 1000 / ctx.speed);
+    // 打其他主公會先被對方發現，有最短行軍時間；回程照正常速度
+    const t1 = ctx.now + (own ? Math.max(ms, R.warnMs(R.isAI(own.o), raid, ctx.season)) : ms), t2 = t1 + ms;
+    if (own && R.curfew(t1)) fail('部隊抵達時已經宵禁了，早上 07:00 再出發');
+    pay(p, { 糧: plan.grain });
     ctx.live.m = ctx.live.m || {};
-    ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
+    const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
+    if (own) {
+      m.v = own.o; if (raid) { m.raid = 1; const d = R.day(ctx.now); p.rd = { d, n: R.raidsOut(p, ctx.now) + 1 }; }
+      const mine = ctx.map.t[R.key(...p.home)]; if (mine && mine.np) delete mine.np;            // 主動攻擊別人，自己的新手保護就結束
+      (ctx.notes = ctx.notes || []).push({ uid: own.o, k: 'warn', a: p.alias, f: p.fac, raid, name: raid ? '主城' : R.tileName(t), t1 });
+    }
     s.st = 'out'; s.m = id; s.back = t2; s.ok = false;
     R.dqAdd(p, ctx.now, 'march');
     return { id, t1, t2, grain: plan.grain };
@@ -671,6 +740,8 @@
     p.push = [t].concat(p.push.filter(x => x !== t)).slice(0, 5); p.pushOff = false;
     return {};
   };
+  /** 上課和半夜的通知要不要先收著，下課再合併成一則 */
+  O.setQuiet = (ctx, a) => { needP(ctx).quiet = !!a.on; return {}; };
   /** 派部隊去駐守／埋伏自己的土地 */
   O.garrison = (ctx, a) => {
     const p = needP(ctx), i = a.i | 0, s = p.squads[i], to = [(a.to || [])[0] | 0, (a.to || [])[1] | 0], k = R.key(...to), amb = !!a.amb;
@@ -700,62 +771,100 @@
     return { back: s.back };
   };
 
+  /* ================= 仇人與戰功 ================= */
+  R.GRUDGE_MS = 24 * HOUR;
+  /** 記仇：被誰打的、為了哪一塊地。反擊按鈕和復仇加成都看這裡 */
+  R.foeAdd = (p, by, w, k, now) => {
+    p.foes = p.foes || {}; const x = p.foes[by.uid] || { n: 0 };
+    p.foes[by.uid] = { a: by.alias, f: by.fac, n: Math.min(9, x.n + 1), t: now, w, k };
+    const ks = Object.keys(p.foes).sort((a, b) => p.foes[b].t - p.foes[a].t); for (const u of ks.slice(8)) delete p.foes[u];
+  };
+  /** 24 小時內被他打過：去找他算帳時士氣 +10，報仇成功戰功 ×1.5 */
+  R.grudge = (p, uid, now) => { const x = (p.foes || {})[uid]; return !!(x && x.n > 0 && now - x.t < R.GRUDGE_MS); };
+  R.MERIT = { land: lv => 10 + 4 * lv, gar: 1.5, raid: 60, def: lv => 12 + 4 * lv, amb: lv => 20 + 5 * lv, home: 50, npc: lv => Math.ceil(lv / 2), city: 80 };
+  const merit = (p, n) => { n = Math.round(n); p.mr = (p.mr || 0) + n; p.mt = (p.mt || 0) + n; return n; };   // mr 可以花的戰功、mt 本季累計
+
   /** 部隊抵達：打仗、換地主、寫戰報。ctx.others 要放目標格原本的主人 */
   O.resolve = (ctx, a) => {
     const m = (ctx.live.m || {})[a.id];
     if (!m || m.ph !== 'go' || m.t1 > ctx.now) return { skip: true };
     const p = ctx.p; if (!p || p.uid !== m.u) return { skip: true };
-    const s = p.squads[m.sq], k = R.key(...m.to), t = R.tile(...m.to);
-    const ownR = (ctx.map.t || {})[k], foe = ownR ? ctx.others[ownR.o] : null;
+    const now = ctx.now, s = p.squads[m.sq], k = R.key(...m.to), t = R.tile(...m.to), map = ctx.map.t || {};
+    const ownR = map[k], foe = ownR ? ctx.others[ownR.o] : null, raid = !!m.raid, name = raid ? `${ownR ? ownR.a : '敵軍'}的主城` : R.tileName(t);
+    // 白跑一趟：盟友先拿下了、主城已經搬走、對方剛被別人搶過
+    const miss = ownR && (ownR.o === p.uid || ownR.f === p.fac) ? '盟友已經先拿下這裡了，部隊原路返回' : raid && (!ownR || !ownR.h || !foe) ? '對方的主城已經不在這裡，部隊原路返回' : raid && ownR.rs > now ? `${ownR.a} 剛被別人劫掠過，城門緊閉，部隊原路返回` : '';
+    if (miss) {
+      m.ph = 'back'; m.win = false; s.ok = true;
+      ctx.reports.push({ uid: p.uid, r: { t: now, kind: 'miss', tile: m.to, name, lv: t.lv, text: miss, mid: m.id } });
+      return { win: false, taken: false, name, miss };
+    }
     const A = R.squadUnits(p, m.sq);
-    // 有駐守／埋伏：跟對方的部隊打；沒有：跟屯田兵（會隨對方城牆等級變強）打
-    const gi = foe ? R.garAt(foe, k, ctx.now) : -1, gs = gi >= 0 ? foe.squads[gi] : null, amb = !!(gs && gs.amb);
-    const G = gs ? null : R.guardNow(R.guard(t, !!foe, foe ? foe.bld.wall : 0), ctx.live, k, ctx.now);
-    const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, ctx.now), dist = R.hd(p.home, m.to);
-    const seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [R.marchMorale(dist) - (p.starve ? 15 : 0), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    // 劫掠主城：打城裡最強的一隊，沒人在家就打城防軍。土地：有駐守打駐守部隊，沒有就打屯田兵或原本的守軍
+    const gi = raid ? R.homeSquad(foe, now) : foe ? R.garAt(foe, k, now) : -1, gs = gi >= 0 ? foe.squads[gi] : null, amb = !!(gs && !raid && gs.amb);
+    if (gs && raid && gs.st === 'out') { gs.st = 'home'; gs.m = null; gs.back = 0; gs.ok = false; }
+    const G = gs ? null : raid ? R.militia(foe) : R.guardNow(R.guard(t, !!foe, foe ? foe.bld.wall : 0), ctx.live, k, now);
+    const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, now), dist = R.hd(p.home, m.to);
+    if (raid) { fd.terr = '城池'; if (gs) D.forEach(u => { u.def *= 1 + foe.bld.wall * R.WALL_DEF; }); }
+    const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min(110, R.marchMorale(dist) - (p.starve ? 15 : 0) + (rev ? 10 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
-    else {
+    else if (!raid) {
       // 沒打下來：守軍的傷亡會留一陣子，可以派下一隊接力
       ctx.live.sg = ctx.live.sg || {};
       if (b.win) delete ctx.live.sg[k];
-      else { const full = R.guard(t, !!foe, foe ? foe.bld.wall : 0).units, r = [0, 0, 0]; b.d.forEach((u, i) => { const j = D[i].slot; r[j] = Math.round(u.end / full[j].troops * 1000) / 1000; }); ctx.live.sg[k] = { e: ctx.now + R.GUARD_REST[t.city ? 1 : 0] / (t.city ? 1 : ctx.speed), r }; }
+      else { const full = R.guard(t, !!foe, foe ? foe.bld.wall : 0).units, r = [0, 0, 0]; b.d.forEach((u, i) => { const j = D[i].slot; r[j] = Math.round(u.end / full[j].troops * 1000) / 1000; }); ctx.live.sg[k] = { e: now + R.GUARD_REST[t.city ? 1 : 0] / (t.city ? 1 : ctx.speed), r }; }
     }
-    let taken = false, loot = null, chase = 0, stolen = null;
+    let taken = false, loot = null, chase = 0, stolen = null, mr = 0, mrD = 0;
+    const lv = raid ? Math.max(3, foe.bld.palace) : t.lv, take = (from, to, n, r) => { from.res[r] -= n; to.res[r] = Math.min(Math.max(R.cap(to), to.res[r]), to.res[r] + n); };
     if (b.win) {
-      if (ownR && ownR.f === p.fac) { /* 抵達時已變盟友的地，不搶 */ }
-      else if (p.land.length < R.landMax(p)) {
-        if (foe) foe.land = foe.land.filter(x => x !== k);
-        ctx.map.t[k] = { o: p.uid, f: p.fac, a: p.alias };
-        p.land.push(k); taken = true;
+      if (raid) {
+        // 搶走倉庫保護量以上的一部分，搬得走多少看剩下的兵
+        stolen = {}; let bag = s.tr.reduce((x, y) => x + y, 0) * 1.5;
+        for (const r of RES) { const n = Math.min(Math.floor(bag), Math.floor(Math.max(0, foe.res[r] - R.raidKeep(foe)) * R.RAID_TAKE)); if (n > 0) { take(foe, p, n, r); stolen[r] = n; bag -= n; } }
+        const d = R.day(now); foe.rb = foe.rb && foe.rb.d === d ? { d, n: foe.rb.n + 1 } : { d, n: 1 };
+        ownR.rs = foe.rb.n >= R.RAID_DAY ? now + (31 * HOUR - ((now + 8 * HOUR) % (24 * HOUR))) : now + R.RAID_SAFE;    // 搶滿三次就保護到隔天早上 07:00
+        loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {} };
+        mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
+      } else {
+        if (p.land.length < R.landMax(p)) {
+          if (foe) foe.land = foe.land.filter(x => x !== k);
+          map[k] = { o: p.uid, f: p.fac, a: p.alias };
+          p.land.push(k); taken = true;
+        }
+        if (gs) { R.sendHome(foe, gs, now, R.travelMs(foe, gi, k, ctx.speed)); if (!taken && map[k]) delete map[k].gd; }
+        loot = R.loot(t, ctx.rnd);
+        mr = foe ? R.MERIT.land(lv) * (gs ? R.MERIT.gar : 1) : R.MERIT.npc(lv) + (t.city ? R.MERIT.city * t.city.lv : 0);
+        if (foe) R.foeAdd(foe, p, 'land', k, now);
       }
-      if (gs) { R.sendHome(foe, gs, ctx.now, R.travelMs(foe, gi, k, ctx.speed)); if (!taken && ctx.map.t[k]) delete ctx.map.t[k].gd; }
-      p.wins = (p.wins || 0) + 1; R.dqAdd(p, ctx.now, 'win');
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 40 * t.lv * (gs ? 1.5 : 1); });
-      loot = R.loot(t, ctx.rnd);
+      p.wins = (p.wins || 0) + 1; R.dqAdd(p, now, 'win');
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 40 * lv * (gs ? 1.5 : 1); });
+      if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
       p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
+      mr = merit(p, mr);
     } else {
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * t.lv; });
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * lv; });
       if (amb && !b.draw) {
         // 中了埋伏：被追殺折損兵力，資源也被搶走一部分
         s.tr = s.tr.map(x => { const d = Math.floor(x * R.AMB_CHASE); chase += d; return x - d; });
-        stolen = {}; const cap = R.cap(foe);
-        for (const r of RES) { const n = Math.min(R.AMB_STEAL_MAX, Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { p.res[r] -= n; foe.res[r] = Math.min(Math.max(cap, foe.res[r]), foe.res[r] + n); stolen[r] = n; } }
+        stolen = {};
+        for (const r of RES) { const n = Math.min(R.AMB_STEAL_MAX, Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { take(p, foe, n, r); stolen[r] = n; } }
       }
+      if (foe && !b.draw && gs) mrD = merit(foe, raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv));
+      if (foe) R.foeAdd(foe, p, 'try', k, now);
     }
-    if (gs) D.forEach(u => { const g = foe.gens[u.id]; if (g) g.exp = (g.exp || 0) + (b.win ? 10 : 30) * t.lv; });
+    if (gs) D.forEach(u => { const g = foe.gens[u.id]; if (g) g.exp = (g.exp || 0) + (b.win ? 10 : 30) * lv; });
+    if (foe && foe.ai && R.aiHit) R.aiHit(foe, p, now, ctx.rnd);        // 諸侯被打，會提早行動
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
-    const name = t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
-    const gar = gs ? { amb, a: foe.alias, f: foe.fac } : null;
-    const rep = { t: ctx.now, kind: 'attack', tile: m.to, name, lv: t.lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen };
+    const gar = gs ? { amb, a: foe.alias, f: foe.fac, home: raid } : null, by = { a: p.alias, f: p.fac, u: p.uid }, q = R.lordQuote ? R.lordQuote(p, foe, b, ctx.rnd) : null;
+    const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q };
     ctx.reports.push({ uid: p.uid, r: rep });
-    if (foe && gs) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'defend', by: { a: p.alias, f: p.fac }, loot: null, dwin: !b.win && !b.draw }) });
-    else if (foe && taken) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'lost', by: { a: p.alias, f: p.fac }, bt: null, loot: null }) });
-    return { win: b.win, taken, name, loot };
+    if (foe && (gs || raid)) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: raid ? 'raided' : 'defend', by, loot: null, dwin: !b.win && !b.draw, mr: mrD, rev: false }) });
+    else if (foe && taken) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'lost', by, bt: null, loot: null, mr: 0, rev: false }) });
+    return { win: b.win, taken, name, loot, raid };
   };
 
   /** 戰鬥過程壓成一個字串存（Firestore 不會幫每個欄位建索引，省空間也比較快） */
@@ -811,14 +920,17 @@
     if (!o || o.o === p.uid) fail('這裡沒有可以偵查的敵人');
     const foe = ctx.others[o.o]; if (!foe) fail('找不到這位主公');
     pay(p, { 糧: R.SCOUT_GRAIN });
-    const pw = foe.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(foe, i), foe.starve) : 0);
-    const gi = R.garAt(foe, k, ctx.now), gs = gi >= 0 ? foe.squads[gi] : null, fog = R.wxAt(ctx.now).id === 'fog', deep = p.bld.spy >= 3 && !fog;
-    // 密探所 Lv3 以上可以看到戰法；大霧天只看得到主將
-    const gar = gs && !gs.amb ? {
-      power: R.power(R.squadUnits(foe, gi), foe.starve), lead: gs.g[0], troops: gs.tr.reduce((x, y) => x + y, 0), form: fog ? undefined : gs.fm || null, fog, deep,
-      units: fog ? null : R.squadUnits(foe, gi).map(u => ({ id: u.id, lv: u.lv, tr: u.troops, tac: deep ? u.tac.map(x => [x.id, x.lv]) : null, st: deep ? [u.atk, u.int, u.def, u.spd].map(Math.round) : null, dmg: u.dmg, slot: u.slot }))
+    const pw = foe.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(foe, i), foe.starve) : 0), home = !!o.h;
+    const gi = home ? R.homeSquad(foe, ctx.now) : R.garAt(foe, k, ctx.now), gs = gi >= 0 ? foe.squads[gi] : null, fog = R.wxAt(ctx.now).id === 'fog', deep = p.bld.spy >= 3 && !fog, M = home && !gs ? R.militia(foe) : null;
+    const U = gs ? R.squadUnits(foe, gi) : M ? M.units : []; if (home && gs) U.forEach(u => { u.def *= 1 + foe.bld.wall * R.WALL_DEF; });
+    // 密探所 Lv3 以上可以看到戰法；大霧天只看得到主將。埋伏永遠看不到
+    const gar = (gs && (home || !gs.amb)) || M ? {
+      power: R.power(U, foe.starve), lead: gs ? gs.g[0] : null, name: M ? M.name : null, troops: U.reduce((x, u) => x + u.troops, 0), form: fog ? undefined : gs ? gs.fm || null : M.form, fog, deep: deep || !!M,
+      units: fog ? null : U.map(u => ({ id: u.id, n: u.name, tp: u.tp, lv: u.lv, tr: u.troops, tac: deep || M ? u.tac.map(x => [x.id, x.lv]) : null, st: deep || M ? [u.atk, u.int, u.def, u.spd].map(Math.round) : null, dmg: u.dmg, slot: u.slot }))
     } : null;
-    return { tile: k, gar, alias: foe.alias, fac: foe.fac, land: foe.land.length, palace: foe.bld.palace, wall: foe.bld.wall, best: Math.max(0, ...pw), squads: pw.filter(Boolean).length, troops: R.troopsOf(foe), gens: Object.keys(foe.gens).length, starve: !!foe.starve, lead: (foe.squads[0] || {}).g ? foe.squads[0].g[0] : null };
+    // 偵查主城：順便估一下能搶多少、有幾隊在外面
+    const loot = home ? Object.fromEntries(RES.map(r => [r, Math.floor(Math.max(0, foe.res[r] - R.raidKeep(foe)) * R.RAID_TAKE)])) : null;
+    return { tile: k, gar, home, loot, out: foe.squads.filter(s => s.g[0] && s.st !== 'home').length, alias: foe.alias, fac: foe.fac, land: foe.land.length, palace: foe.bld.palace, wall: foe.bld.wall, best: Math.max(0, ...pw), squads: pw.filter(Boolean).length, troops: R.troopsOf(foe), gens: Object.keys(foe.gens).length, starve: !!foe.starve, lead: (foe.squads[0] || {}).g ? foe.squads[0].g[0] : null };
   };
 
   /* ================= 戰法、加點、傳承 ================= */
@@ -925,7 +1037,7 @@
     if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('化名要 2 到 8 個字，不能有空白或符號');
     if (alias === p.alias) fail('跟現在的化名一樣');
     meta.aliases = meta.aliases || {};
-    if (meta.aliases[alias] && meta.aliases[alias] !== p.uid) fail('這個化名已經有人用了');
+    if ((meta.aliases[alias] && meta.aliases[alias] !== p.uid) || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個化名已經有人用了');
     const cost = (p.renamed || 0) ? R.RENAME_COST : 0;
     if ((p.coin || 0) < cost) fail(`改名需要 ${cost} 銅幣`);
     p.coin -= cost; p.renamed = (p.renamed || 0) + 1;
@@ -973,6 +1085,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial']) require('./' + f + '.js')(R); }
-  else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'lords', 'daily']) require('./' + f + '.js')(R); }
+  else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

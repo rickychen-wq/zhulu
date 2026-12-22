@@ -61,7 +61,7 @@
       map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need),
       city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)),
       gen: Object.keys(v.gens).some(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && v.squads.some(s => s.g.includes(id)); }),
-      shop: v.daily !== R.day(now), rec: v.tokens >= 10
+      shop: v.daily !== R.day(now), rec: v.tokens >= 10, trial: ZL.Day.need()
     };
     document.querySelectorAll('#nav button').forEach(b => b.querySelector('.qd').classList.toggle('on', !!on[b.dataset.p]));
   }
@@ -94,6 +94,7 @@
     if (w === 'p' || w === 'meta' || w === 'ready') tick();
     if ((w === 'map' || w === 'live' || w === 'ready') && ZL.Map) ZL.Map.mapChanged(w);
     if (w === 'reports') badge();
+    if (w === 'live' && ZL.Alarm) ZL.Alarm.check();
     if (w && w.report) ZL.Report.arrive(w.report, w.more);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && N.ready) tick(); });

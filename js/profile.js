@@ -11,7 +11,7 @@
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
     const power = Math.max(0, ...v.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(v, i), v.starve) : 0));
     const days = Math.max(1, Math.ceil((ZL.now() - (v.created || ZL.now())) / 864e5));
-    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['百戰試煉', `第 ${R.trialTop(v)} 關`], ['征戰天數', `${days} 天`]];
+    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['百戰試煉', `第 ${R.trialTop(v)} 關`], ['本季戰功', fmt(v.mt || 0)], ['征戰天數', `${days} 天`]];
     const box = $('#prof .box');
     if (mode === 'avatar') {
       const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);
@@ -39,6 +39,7 @@
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
           <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>手機通知<small class="pst">${pushHint()}</small></span>${toggle('push', ZL.Push.state() === 'on', '開', '關')}</div>
+          <div><span>上課和半夜不吵<small class="pst">先收著，下課合併成一則</small></span>${toggle('quiet', v.quiet !== false, '開', '關')}</div>
         </div>
         <div class="row">
           <button class="btn ghost" data-a="battle">觀看開場戰鬥</button>
@@ -63,6 +64,7 @@
     if (tg) {
       const k = tg.parentNode.dataset.k, on = tg.dataset.v === '1', S = ZL.SET;
       if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
+      if (k === 'quiet') { SFX.tap(); N.call('setQuiet', { on }).then(() => { ZL.apply(); render(); }).catch(er => ZL.toast(er.message)); return; }
       if (k === 'font') { S.font = tg.dataset.v; ZL.saveSet(); ZL.fit(); SFX.tap(); render(); return; }
       if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;

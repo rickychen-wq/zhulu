@@ -2,7 +2,7 @@
  * 示範模式在這支手機上跑同一份規則（rules.js），不用連線也能玩。 */
 (function () {
   const R = window.ZLR;
-  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, ready: false, busy: 0 };
+  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, day: null, ready: false, busy: 0 };
   const subs = [];
   N.on = f => subs.push(f);
   const emit = what => subs.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
@@ -32,12 +32,12 @@
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
   const MAPOP = { march: 1, garrison: 1, recall: 1 };
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall']);
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {
     const sp = N.speed(); if (st.p) R.settle(st.p, o.t, sp);
-    const ctx = { now: o.t, speed: sp, season: N.season(), uid: N.uid, p: st.p, map: st.map, live: st.live, meta: N.meta, others: {}, rnd: R.rng(o.seed), reports: [] };
+    const ctx = { now: o.t, speed: sp, season: N.season(), uid: N.uid, p: st.p, map: st.map, live: st.live, meta: N.meta, others: {}, rnd: R.rng(o.seed), reports: [], notes: [] };
     const out = R.ops[o.op](ctx, o.a); st.p = ctx.p; return out;
   }
   function rebuild() {
@@ -50,7 +50,15 @@
   function take(d) {
     if (d.p && rev(d.p) >= rev(base.p)) base.p = d.p;
     if (d.live && rev(d.live) >= rev(base.live)) base.live = d.live;
+    if (d.day) { N.day = d.day; emit('day'); }
   }
+  /** 每日戰局的題目與排行：打開那一頁才開始聽 */
+  let dayOn = false;
+  N.watchDay = () => {
+    if (N.mode !== 'live') { demoDay(); N.day = db.day; emit('day'); return; }
+    if (dayOn) return; dayOn = true;
+    N.fb().firestore().doc('world/daily').onSnapshot(s => { const d = s.exists ? s.data() : null; if (d && (!N.day || N.day.day !== d.day || rev(d) >= rev(N.day))) { N.day = d; emit('day'); } }, e => { dayOn = false; console.warn(e); });
+  };
   async function post(op, a) {
     N.fb(); const t0 = Date.now();
     try {
@@ -119,54 +127,35 @@
   let armT = 0;
   function arm() {
     clearTimeout(armT);
-    const now = N.now(), t = Math.min(...Object.values(N.live.m || {}).filter(m => m.u === N.uid && m.ph === 'go').map(m => m.t1));
+    const now = N.now(), t = Math.min(...Object.values(N.live.m || {}).filter(m => (m.u === N.uid || m.v === N.uid) && m.ph === 'go').map(m => m.t1));
     if (Number.isFinite(t)) armT = setTimeout(() => N.sync(), Math.max(60, Math.min(2 ** 30, t - now + 120)));
   }
 
   /* ================= 示範模式（本機） ================= */
-  const KEY = 'zl-demo-v2';
+  const KEY = 'zl-demo-v3';
   let db = null;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
-  const BOTS = [['曹營夜梟', 'wei', 9], ['許都狐', 'wei', 7], ['鐵騎無名', 'wei', 11], ['冀州一霸', 'wei', 5], ['錦帆少年', 'wu', 8], ['江東小霸王', 'wu', 10], ['赤壁東風', 'wu', 6],
-    ['成都布衣', 'shu', 7], ['臥龍門生', 'shu', 9], ['白帝城下', 'shu', 5], ['西涼孤騎', 'wei', 6], ['柴桑漁夫', 'wu', 7]];
+  const demoBench = () => R.benchOf(db.p ? { me: db.p } : {}, Date.now(), db.meta.season);
   function seed() {
-    const now = Date.now(), rnd = R.rng(20261220);
+    const now = Date.now(), rnd = R.rng(20261222);
     db = { p: null, others: {}, chat: { m: [
-      { u: 'bot7', a: '成都布衣', t: now - 3600e3, x: '有人要一起打宛城嗎？週三晚上九點' },
-      { u: 'bot8', a: '臥龍門生', t: now - 1800e3, x: '魏國那邊鐵騎無名一直在擴地，小心北邊' },
-      { u: 'bot9', a: '白帝城下', t: now - 600e3, x: '我先去漢中旁邊卡位' }] }, map: { t: {} }, live: { m: {} }, meta: { season: { id: 's1', name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5, speed: 60, siegeAlways: true }, count: { wei: 0, shu: 0, wu: 0 }, aliases: {} }, reports: [] };
-    BOTS.forEach(([alias, fac, n], i) => {
-      const ctx = { now, speed: 60, uid: 'bot' + i, p: null, map: db.map, live: db.live, meta: db.meta, rnd };
-      // 示範用的電腦玩家不受國家人數平衡限制
-      const keep = Object.assign({}, db.meta.count); db.meta.count = { wei: 0, shu: 0, wu: 0 };
-      R.ops.register(ctx, { alias, fac });
-      keep[fac]++; db.meta.count = keep;
-      const bp = ctx.p; let frontier = [bp.home]; bp.squads[0].fm = R.FORM_IDS[i % 6]; Object.values(bp.gens).forEach(g => { g.exp = 40 * (4 + i) ** 2; });
-      for (let k = 0; k < n * 4 && bp.land.length < n; k++) {
-        const f = frontier[Math.floor(rnd() * frontier.length)], nb = R.nbrs(...f);
-        const t = nb[Math.floor(rnd() * nb.length)], key = R.key(...t);
-        if (db.map.t[key] || R.tile(...t).city) continue;
-        db.map.t[key] = { o: bp.uid, f: fac, a: alias }; bp.land.push(key); frontier.push(t);
-      }
-      // 一半的電腦玩家會派兵駐守，其中幾位設了埋伏
-      if (i % 2 === 0 && bp.land.length) {
-        const k = bp.land[Math.floor(rnd() * bp.land.length)], sq = bp.squads[0], amb = i % 4 === 0;
-        sq.st = 'gar'; sq.at = k; sq.amb = amb; sq.arr = now;
-        if (!amb) db.map.t[k].gd = 1;
-      }
-      db.others[bp.uid] = bp;
-    });
+      { u: 'ai_zhanglu', a: '張魯', t: now - 3600e3, x: '有人要一起打漢中嗎？守軍受傷會留一陣子，輪流磨', ai: 1 },
+      { u: 'ai_liubiao', a: '劉表', t: now - 1800e3, x: '北邊的張繡很狡猾，你出門他就來偷家', ai: 1 },
+      { u: 'ai_menghuo', a: '孟獲', t: now - 600e3, x: '誰敢搶我的地，我記他一輩子', ai: 1 }] }, map: { t: {} }, live: { m: {} }, meta: { season: { id: 's1', n: 1, name: '第一季 · 群雄割據', start: now - 4 * 864e5, end: now + 24 * 864e5, speed: 60, siegeAlways: true, warn: 25, cls: false }, count: { wei: 0, shu: 0, wu: 0 }, aliases: {} }, reports: [] };
+    for (const p of R.lordFill({ map: db.map, now, rnd, count: { wei: 0, shu: 0, wu: 0 }, have: [], bench: Object.assign(demoBench(), { land: 14, lv: 8, pal: 4 }) })) db.others[p.uid] = p;
     save();
   }
   function demoLoad() {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
     if (!db || !db.meta) seed();
   }
-  function sync() { db.chat = db.chat || { m: [] }; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
+  function sync() { db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
-    if (db.p) R.settle(db.p, now, season.speed);
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, rnd: R.rng(now % 2147483647), reports: [] };
+    if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
+    if (op === 'dayPlay' || op === 'dayClaim') demoDay();
+    if (op === 'march' || op === 'scout') { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -174,12 +163,32 @@
     save(); sync();
     return { res, fresh: ctx.reports.filter(x => x.uid === 'me').map(x => x.r) };
   }
+  function demoDay() { const d = R.day(Date.now()), x = R.dayRoll(db.day, d, R.seedOf('demo' + d), db.dayTeam); if (x.team) { db.day = x.doc; db.dayTeam = x.team; } }
+  /** 諸侯的部隊抵達：跟伺服器一樣用 R.ops.resolve */
+  function demoFoe(m, now) {
+    const S = db.meta.season, p = db.others[m.u]; if (!p) { delete db.live.m[m.id]; return; }
+    const all = Object.assign({ me: db.p }, db.others), o = db.map.t[R.key(...m.to)]; R.settle(p, now, S.speed); if (o && all[o.o]) R.settle(all[o.o], now, S.speed);
+    const ctx = { now, speed: S.speed, season: S, uid: m.u, p, map: db.map, live: db.live, meta: db.meta, others: all, rnd: R.rng((now + m.t0) % 2147483647), reports: [] };
+    R.ops.resolve(ctx, { id: m.id }); const mine = ctx.reports.filter(x => x.uid === 'me').map(x => x.r);
+    mine.forEach(r => { r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(r); }); db.reports = db.reports.slice(0, 30);
+    save(); sync(); emit('p'); emit('map'); emit('live'); if (mine.length) { emit('reports'); N.announce(mine); }
+  }
+  /** 輪到哪位諸侯就讓他行動（一次最多一位，不會卡畫面） */
+  function demoLords(now) {
+    const S = db.meta.season, p = Object.values(db.others).filter(x => x.ai && x.aiNext <= now).sort((a, b) => a.aiNext - b.aiNext)[0]; if (!p) return;
+    const ctx = { now, speed: S.speed, season: S, uid: p.uid, p, map: db.map, live: db.live, meta: db.meta, others: {}, rnd: R.rng((now * 7 + p.uid.length) % 2147483647), reports: [], bench: demoBench(), fastAI: 5 };
+    R.settle(p, now, S.speed); const t0 = Object.keys(db.live.m).length; try { R.aiTurn(ctx); } catch (e) { console.warn(e); p.aiNext = now + 60e3; }
+    if (ctx.say && db.p && ctx.say.f === db.p.fac) { db.chat.m = db.chat.m.concat([ctx.say.m]).slice(-60); emit('chat'); }
+    save(); sync(); emit('map'); if (Object.keys(db.live.m).length !== t0) emit('live');
+  }
   function demoTick() {
     const now = Date.now();
-    for (const m of Object.values(db.live.m)) if (m.u === 'me' && m.ph === 'go' && m.t1 <= now) {
+    for (const m of Object.values(db.live.m)) if (m.ph === 'go' && m.t1 <= now) {
+      if (m.u !== 'me') { demoFoe(m, now); continue; }
       const { fresh } = demoRun('resolve', { id: m.id });
       emit('p'); emit('map'); emit('live'); emit('reports'); N.announce(fresh);
     }
+    if (db.p) demoLords(now);
     const before = Object.keys(db.live.m).length;
     R.ops.cleanLive({ now, live: db.live });
     if (Object.keys(db.live.m).length !== before) { save(); emit('live'); }
@@ -187,8 +196,9 @@
   R.ops.demoTokens = ctx => { ctx.p.tokens += 20; return {}; };
   /** 示範模式：馬上結算賽季（測試用） */
   N.demoEndSeason = () => {
-    const now = Date.now(), all = Object.assign({ me: db.p }, db.others);
-    R.settleSeason(all, db.map, db.meta, now, R.rng(now % 2147483647));
+    const now = Date.now(), all = Object.assign({ me: db.p }, db.others), rnd = R.rng(now % 2147483647);
+    R.settleSeason(all, db.map, db.meta, now, rnd); db.others = {};
+    for (const p of R.lordFill({ map: db.map, now, rnd, count: { wei: 0, shu: 0, wu: 0 }, have: [], bench: demoBench() })) db.others[p.uid] = p;
     db.live = { m: {} }; save(); sync(); emit('p'); emit('map'); emit('meta'); emit('live');
   };
 
@@ -206,7 +216,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march') emit('live'); if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat');
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march') emit('live'); if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
     return res;
   };
   let syncing = false;
@@ -240,7 +250,7 @@
       liveListen(u.uid); post('ping').catch(() => {});   // 叫醒伺服器，順便校正時鐘
       const t = setTimeout(() => resolve('live'), 8000);
       N.on(w => { if (w === 'ready') { clearTimeout(t); if (!N.p) { location.replace('index.html#faction'); return; } resolve('live'); } });
-      setInterval(() => { const now = N.now(); if (Object.values(N.live.m || {}).some(m => m.u === N.uid && m.ph === 'go' && m.t1 + 1500 <= now)) N.sync(); }, 3000);
+      setInterval(() => { const now = N.now(); if (Object.values(N.live.m || {}).some(m => (m.u === N.uid || m.v === N.uid) && m.ph === 'go' && m.t1 + 1500 <= now)) N.sync(); }, 3000);
     });
   });
 })();

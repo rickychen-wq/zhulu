@@ -100,5 +100,5 @@
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([ch, sel, v.trial.s, v.fac]); };
   const all = () => { if (!V()) return; if (!sel) { sel = Math.min(R.TRIALS.length, R.trialTop(V()) + 1); ch = Math.floor((sel - 1) / 10); } sig = signature(); chaps(); path(); detail(); };
-  ZL.Trial = { show(on) { if (on) all(); else closePrep(); }, refresh() { if (signature() !== sig) all(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); } };
+  ZL.Trial = { show(on) { if (on) { N.watchDay(); all(); ZL.Day.card(); } else { closePrep(); ZL.Day.close(); } }, refresh() { if (signature() !== sig) all(); ZL.Day.card(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); } };
 })();

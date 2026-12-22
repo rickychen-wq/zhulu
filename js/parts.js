@@ -18,9 +18,11 @@
   /** 敵軍一位：頭像、兵種、戰法 */
   ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? '<span class="ldr">主</span>' : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
-  ZL.tpI = '<i class="tpi">法</i>';
+  ZL.tpI = '<i class="tpi">法</i>'; ZL.mrI = '<i class="tpi mr">功</i>';
+  /** 諸侯徽章 */
+  ZL.lordI = (uid, c) => { const L = R.lordOf(uid); return L ? `<i class="lordi${c ? ' ' + c : ''}" style="--fc:${F[L.f].color}">${L.ic}</i>` : ''; };
   /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */
-  ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '']
+  ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '', r.mr ? `<em>${ZL.mrI}${r.mr}</em>` : '']
     .concat(Object.entries(r.res || {}).map(([k, n]) => `<em>${ZL.ri(k, 'sm')}${fmt(n)}</em>`), Object.entries(r.bag || r.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="${R.ITEMS[id] ? R.ITEMS[id].n : ''}">×${n}</em>`),
       r.form ? [`<em>${ZL.formI(r.form)}${R.FORMS[r.form].n}</em>`] : [], r.tac ? [`<em>${ZL.tacI(r.tac)}${R.TAC[r.tac].n}</em>`] : []).join('');
   /** 戰法說明卡 */

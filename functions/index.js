@@ -14,7 +14,7 @@ initializeApp();
 const db = getFirestore();
 setGlobalOptions({ region: 'asia-east1', maxInstances: 10, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day');
 const P = uid => db.doc('players/' + uid);
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: true });
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
@@ -45,11 +45,27 @@ async function backup(tag) {
 }
 
 /* ================= 推播通知 ================= */
+let seasonNow = null;
+/** 上課和半夜不吵人：先收著，下課（或早上）再合併成一則 */
+const quiet = (p, now) => p.quiet !== false && (R.curfew(now) || R.inClass(now, seasonNow));
+async function hold(n, now) {
+  await db.runTransaction(async tx => { const p = data(await tx.get(P(n.p.uid))); if (!p) return; p.pq = (p.pq || []).concat([{ t: now, x: n.title.replace(/[【】]/g, m => m === '【' ? '' : ' ').trim() }]).slice(-20); p.pqn = p.pq.length; tx.set(P(p.uid), bump(p)); });
+}
+/** 安靜時段結束：把收著的通知合併成一則 */
+async function flushHeld(now) {
+  const q = await db.collection('players').where('pqn', '>', 0).limit(40).get(), out = [];
+  for (const d of q.docs) {
+    if (quiet(d.data(), now)) continue;
+    await db.runTransaction(async tx => { const p = data(await tx.get(P(d.id))); if (!p || !p.pq || !p.pq.length) return; out.push({ p, tag: 'digest', title: `【這段時間發生了 ${p.pq.length} 件事】`, body: p.pq.slice(-3).map(x => x.x).join('、') + (p.pq.length > 3 ? '……' : '') }); p.pq = []; p.pqn = 0; tx.set(P(p.uid), bump(p)); });
+  }
+  if (out.length) await push(out);
+}
 /** list：[{ p: 玩家資料, title, body, tag }]，玩家沒開通知就略過 */
 async function push(list, force) {
   for (const n of list) {
     const p = n.p; if (!p || !p.push || !p.push.length || p.pushOff) continue;
     if (!force && gateNow && gateNow.on && !(gateNow.allow || []).includes(p.uid)) continue;   // 維護中不打擾其他玩家
+    if (!force && quiet(p, Date.now())) { try { await hold(n, Date.now()); } catch (e) { logger.warn('hold', e.message); } continue; }
     try {
       const r = await getMessaging().sendEachForMulticast({
         tokens: p.push,
@@ -66,10 +82,18 @@ function pushOfReports(reports, players) {
   return reports.map(({ uid, r }) => {
     const p = players[uid]; if (!p) return null;
     if (r.kind === 'attack') return { p, tag: 'atk', title: `【戰鬥打響】${r.name}`, body: `部隊抵達 ${r.name}，和${r.gar ? r.gar.a + '的部隊' : '守軍'}打起來了。點開看結果` };
+    if (r.kind === 'raid') return { p, tag: 'atk', title: `【劫掠】${r.name}`, body: `部隊殺進 ${r.name} 了。點開看搶到什麼` };
+    if (r.kind === 'raided') return { p, tag: 'def', title: r.dwin ? '【守住主城】' : r.draw ? '【主城激戰】' : '【主城被劫掠】', body: r.win ? `${r.by.a} 闖進主城搬走了一批物資。點開看損失，可以馬上反擊` : `${r.by.a} 來劫掠主城，被擋下來了` };
     if (r.kind === 'defend') return { p, tag: 'def', title: r.dwin ? `【${r.gar.amb ? '伏擊成功' : '守住了'}】${r.name}` : `【失守】${r.name}`, body: `${r.by.a} 來犯，${r.dwin ? '你的部隊把敵軍擊退了' : '你的駐守部隊被打敗了'}` };
     if (r.kind === 'lost') return { p, tag: 'def', title: `【失守】${r.name}`, body: `你的土地被 ${r.by.a} 攻佔了，快去搶回來！` };
     return null;
   }).filter(Boolean);
+}
+/** 敵襲預警：有人（或諸侯）往你的地出兵 */
+async function pushWarn(notes) {
+  const out = [];
+  for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: `${n.a} 的部隊往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
+  if (out.length) await push(out);
 }
 
 /* ================= 玩家操作 =================
@@ -78,8 +102,16 @@ function pushOfReports(reports, players) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: {}, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, setQuiet: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
 };
+/** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
+let secret = null;
+async function daySeed(day) {
+  if (!secret) { const ref = db.doc('admin/secret'); let d = data(await ref.get()); if (!d) { d = { k: crypto.randomBytes(12).toString('hex') }; await ref.create(d).catch(async () => { d = data(await ref.get()); }); } secret = d.k; }
+  return R.seedOf(secret + day);
+}
+/** 今天的題目；換日的時候順便把昨天軍師的隊伍公布出來 */
+async function dayOf(tx, today, seed) { const d = data(await tx.get(DAY)); if (d && d.day === today) return { doc: d, team: null }; const x = data(await tx.get(DAYX)); return R.dayRoll(d, today, seed, d && x && x.day === d.day ? x.team : null); }
 /** 賽季與入口設定很少變，放在記憶體裡 8 秒，每次操作少等一次讀取 */
 let metaAt = 0, metaVal = null;
 async function metaNow(fresh) { if (fresh || !metaVal || Date.now() - metaAt > 8000) { metaVal = data(await META.get()); metaAt = Date.now(); } return metaVal; }
@@ -92,18 +124,20 @@ function check(meta, p, uid) {
 async function run(uid, op, args, list) {
   const need = list ? {} : NEED[op], cached = need.meta ? null : await metaNow();
   if (cached) check(cached, null, uid);
-  return db.runTransaction(async tx => {
-    const now = Date.now();
+  const dseed = need.day ? await daySeed(R.day(Date.now())) : 0; let notes = [];
+  const done = await db.runTransaction(async tx => {
+    const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
     const meta = cached || data(ms) || { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {} };
     const season = meta.season || DEFAULT_SEASON(now), p = data(ps);
     check(meta, p, uid);
-    if (p) R.settle(p, now, season.speed);
+    if (p) { R.settle(p, now, season.speed); p.seen = now; }
+    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc;
     const map = mps ? (data(mps) || { t: {} }) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {};
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
     const CH = need.chat && p ? db.doc('chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, rnd: rnd(), reports: [] }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, dseed, rnd: rnd(), reports: [], notes }, res = { now };
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -113,9 +147,12 @@ async function run(uid, op, args, list) {
     if (map && JSON.stringify(map.t) !== t0) { tx.set(MAP, bump(map)); res.mapRev = map.rev; }
     if (live) { tx.set(LIVE, bump(live)); res.live = live; }
     if (CH) tx.set(CH, chat);
+    if (day) { tx.set(DAY, bump(day)); if (DR.team) tx.set(DAYX, { day: day.day, team: DR.team }); res.day = day; }
     if (need.meta || (ms && !ms.exists)) { tx.set(META, Object.assign({ season }, ctx.meta)); metaVal = null; }
     return res;
   });
+  if (notes.length) await pushWarn(notes).catch(e => logger.warn('warn', e.message));
+  return done;
 }
 
 /** 一支部隊抵達目標 */
@@ -145,18 +182,18 @@ async function resolveMarch(id) {
     if (foe) tx.set(P(foe.uid), bump(foe));
     if (JSON.stringify(map.t) !== t0) tx.set(MAP, bump(map));
     tx.set(LIVE, bump(live));
-    for (const r of ctx.reports) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r);
+    for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r);
     notes = pushOfReports(ctx.reports, Object.assign({ [p.uid]: p }, others));
     return out;
   });
   if (notes.length) await push(notes);
   return res;
 }
-/** 時間到了：把自己已抵達的部隊打完 */
+/** 時間到了：把跟自己有關、已抵達的部隊打完（自己出去的、打過來的） */
 async function syncMine(uid) {
   const meta = await metaNow(); check(meta, null, uid);
   const live = data(await LIVE.get()) || { m: {} }, now = Date.now(), out = [];
-  for (const m of Object.values(live.m)) if (m.u === uid && m.ph === 'go' && m.t1 <= now) out.push(await resolveMarch(m.id));
+  for (const m of Object.values(live.m)) if ((m.u === uid || m.v === uid) && m.ph === 'go' && m.t1 <= now) out.push(await resolveMarch(m.id));
   return { out: { resolved: out.length } };
 }
 
@@ -177,6 +214,7 @@ async function endSeason(force) {
     pss.forEach(d => { const p = d.data(); if (p && p.uid) { R.settle(p, now, meta.season.speed); players[p.uid] = p; } });
     const sum = R.settleSeason(players, map, meta, now, rnd());
     const docs = Object.values(players);
+    if (sum.gone.length) { const b = db.batch(); sum.gone.forEach(u => b.delete(P(u))); await b.commit(); await AI.set({ at: 0 }, { merge: true }); aiVal = null; }
     for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach(p => b.set(P(p.uid), bump(p))); await b.commit(); }
     await db.batch().set(MAP, bump(map)).set(LIVE, bump({ m: {}, rev: (data(await LIVE.get()) || {}).rev })).set(META, meta).commit(); metaVal = null;
     await push(docs.map(p => ({ p, tag: 'season', title: `【${sum.name}】落幕`, body: `你排名第 ${p.seasonNote.rank} 名，${R.FAC_NAME[sum.winner]}${sum.byLuo ? '佔領洛陽，一統天下' : '勢力最大'}。新賽季開始了！` })));
@@ -187,6 +225,50 @@ async function endSeason(force) {
     await META.update({ 'season.ending': null }).catch(() => {});
     throw e;
   }
+}
+
+/* ================= AI 諸侯 =================
+ * 設定和玩家平均進度放在 admin/ai（玩家讀不到）。每 30 分鐘普查一次，人不夠就補；每分鐘讓輪到的幾位行動。 */
+const AI = db.doc('admin/ai');
+let aiVal = null;
+async function aiCfg() { if (!aiVal) aiVal = Object.assign({ on: true, want: null, at: 0 }, data(await AI.get())); return { on: aiVal.on !== false, want: aiVal.want == null ? null : aiVal.want, at: aiVal.at || 0 }; }
+async function census(meta, now) {
+  const all = {}; (await db.collection('players').get()).forEach(d => { const p = d.data(); if (p && p.uid) all[p.uid] = p; });
+  const season = meta.season || DEFAULT_SEASON(now), bench = R.benchOf(all, now, season), have = Object.values(all).filter(p => p.ai).map(p => p.ai.id), cfg = await aiCfg();
+  const added = await db.runTransaction(async tx => {
+    const map = data(await tx.get(MAP)) || { t: {} }, fresh = R.lordFill({ map, now, rnd: rnd(), count: meta.count, have, bench, want: cfg.want });
+    if (fresh.length) { fresh.forEach(p => tx.set(P(p.uid), bump(p))); tx.set(MAP, bump(map)); }
+    return fresh.map(p => p.alias);
+  });
+  aiVal = Object.assign(aiVal || {}, { at: now, bench }); await AI.set({ at: now, bench }, { merge: true });
+  if (added.length) logger.info('諸侯進場', added.join('、'));
+}
+/** 諸侯太多：先請最弱的離開（want＝每國留幾位） */
+async function lordTrim(want) {
+  const ls = (await db.collection('players').get()).docs.map(d => d.data()).filter(p => p && p.ai);
+  for (const f of ['wei', 'shu', 'wu']) for (const p of ls.filter(x => x.fac === f).sort((a, b) => a.land.length - b.land.length).slice(0, Math.max(0, ls.filter(x => x.fac === f).length - want))) await ADMIN_OPS.remove({ uid: p.uid });
+}
+async function lordTurn(uid, meta, bench) {
+  let notes = [];
+  await db.runTransaction(async tx => {
+    notes = []; const now = Date.now(), [ps, mps, ls] = await Promise.all([tx.get(P(uid)), tx.get(MAP), tx.get(LIVE)]), p = data(ps); if (!p || !p.ai || p.aiNext > now) return;
+    const CH = db.doc('chat/' + p.fac), chat = data(await tx.get(CH)) || { m: [] }, map = data(mps) || { t: {} }, live = data(ls) || { m: {} }, season = meta.season;
+    R.settle(p, now, season.speed);
+    const t0 = JSON.stringify(map.t), l0 = JSON.stringify(live), ctx = { now, speed: season.speed, season, uid, p, map, live, meta, others: {}, rnd: rnd(), reports: [], notes, bench };
+    R.aiTurn(ctx);
+    tx.set(P(uid), bump(p));
+    if (JSON.stringify(map.t) !== t0) tx.set(MAP, bump(map));
+    if (JSON.stringify(live) !== l0) tx.set(LIVE, bump(live));
+    if (ctx.say) { chat.m = (chat.m || []).concat([ctx.say.m]).slice(-60); tx.set(CH, chat); }
+  });
+  if (notes.length) await pushWarn(notes);
+}
+async function lords(meta, now) {
+  if (!meta.season || meta.season.ending) return;
+  const cfg = await aiCfg(); if (!cfg.on) return;
+  if (!aiVal.bench || now - cfg.at > 30 * 60e3) await census(meta, now);
+  const due = await db.collection('players').where('aiNext', '<=', now).limit(4).get();
+  for (const d of due.docs) { try { await lordTurn(d.id, meta, aiVal.bench); } catch (e) { logger.error('lord', d.id, e); } }
 }
 
 /* ================= 管理員 =================
@@ -222,12 +304,12 @@ const ADMIN_OPS = {
         uid: p.uid, acct: (acct[p.uid] || {}).a || '', alias: p.alias, fac: p.fac, land: p.land.length, score: R.seasonScore(p), palace: p.bld.palace,
         power: Math.max(0, ...pw), troops: R.troopsOf(p), gens: Object.keys(p.gens).length, tokens: p.tokens, coin: p.coin || 0, res: p.res,
         wins: p.wins || 0, starve: !!p.starve, ban: !!p.ban, push: !!(p.push && p.push.length && !p.pushOff), created: p.created, last: Math.max(p.last || 0, (acct[p.uid] || {}).seen || 0),
-        gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home
+        gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home, ai: p.ai ? p.ai.ty : null, mt: p.mt || 0
       });
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
     const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
-    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ai: await aiCfg() }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
@@ -237,7 +319,7 @@ const ADMIN_OPS = {
     for (const id in (a.bag || {})) if (R.ITEMS[id] && a.bag[id] > 0) r.bag[id] = a.bag[id] | 0;
     if (!r.tokens && !r.coin && !Object.keys(r.res).length && !Object.keys(r.bag).length) fail('沒有要發的東西');
     const text = String(a.text || '').slice(0, 60) || '管理員發放的獎勵';
-    const uids = a.uid === 'all' ? (await db.collection('players').get()).docs.map(d => d.id) : [a.uid];
+    const uids = a.uid === 'all' ? (await db.collection('players').get()).docs.map(d => d.id).filter(u => !R.isAI(u)) : [a.uid];
     const got = [];
     for (const uid of uids) {
       await db.runTransaction(async tx => {
@@ -297,8 +379,17 @@ const ADMIN_OPS = {
     if (a.speed) s.speed = Math.max(1, Math.min(100, +a.speed));
     if (a.days) s.days = Math.max(1, Math.min(90, a.days | 0));
     if (a.siege != null) s.siegeAlways = !!a.siege;
+    if (a.cls != null) s.cls = !!a.cls;
     await META.update({ season: s }); metaVal = null;
     return { season: s };
+  },
+  /** AI 諸侯：開關、每國幾位（auto＝自動補滿） */
+  async lords(a) {
+    const c = { at: 0 }; if (a.on != null) c.on = !!a.on; if (a.want !== undefined) c.want = a.want === null || a.want === 'auto' ? null : Math.max(0, Math.min(5, a.want | 0));
+    await AI.set(c, { merge: true }); aiVal = null;
+    if (a.on === false || c.want != null) await lordTrim(c.on === false ? 0 : c.want);
+    if (a.on !== false) await census(data(await META.get()) || {}, Date.now());
+    return { ai: await aiCfg() };
   },
   async endSeason() { const s = await endSeason(true); if (!s) fail('已經在結算中了'); return s; },
   async ping() { return { ok: true }; },
@@ -355,10 +446,16 @@ async function beat() {
     try { await backup('before-1.0'); await setGate({ on: true, allow: [(meta.aliases || {}).ADMIN].filter(Boolean) }); logger.info('gate closed'); } catch (e) { logger.error('gate', e); }
     return;
   }
-  gated(meta, '');
+  gated(meta, ''); seasonNow = meta.season || null;
   if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now);
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   const stale = Object.values(live.m).some(m => m.ph === 'back' && m.t2 <= now) || Object.values(live.sg || {}).some(x => x.e <= now);
   if (stale) await db.runTransaction(async tx => { const s = await tx.get(LIVE), l = data(s) || { m: {} }; R.ops.cleanLive({ now: Date.now(), live: l }); tx.set(LIVE, bump(l)); });
+  try { await lords(meta, now); } catch (e) { logger.error('lords', e); }
+  // 每日戰局換題（剛過 00:00 的第一分鐘），收著的通知每 10 分鐘看一次能不能送了
+  const min = Math.floor(now / 60e3);
+  try { const today = R.day(now); if (dayDone !== today) { const seed = await daySeed(today); await db.runTransaction(async tx => { const x = await dayOf(tx, today, seed); if (x.team) { tx.set(DAY, bump(x.doc)); tx.set(DAYX, { day: today, team: x.team }); } }); dayDone = today; } } catch (e) { logger.error('daily', e); }
+  if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { logger.error('held', e); } }
 }
+let dayDone = '';

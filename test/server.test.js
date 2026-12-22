@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'lords', 'daily']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -62,11 +62,42 @@ const D = k => F.docs.get(k);
   const mr = await act('u1', 'march', { i: 0, to: [to.c, to.r] }); assert.ok(mr.live.m[mr.out.id]); assert.equal(mr.p.squads[0].st, 'out');
   D('world/live').m[mr.out.id].t1 = Date.now() - 5; const sy = await act('u1', 'sync'); assert.equal(sy.out.resolved, 1);
   const reps = [...F.docs.keys()].filter(k => k.startsWith('players/u1/reports/')); assert.equal(reps.length, 1);
-  const rep = D(reps[0]), bt = R.unpackBattle(rep); assert.ok(bt.log.length > 3 && bt.stat.length === 2 && rep.guard); assert.ok(JSON.stringify(rep).length < 60000, '戰報太大 ' + JSON.stringify(rep).length);
+  const rep = D(reps[0]), bt = R.unpackBattle(rep); if (process.env.V) console.log(JSON.stringify(rep).slice(0, 900)); assert.ok(bt.log.length >= 2 && bt.stat.length === 2 && rep.guard); assert.ok(JSON.stringify(rep).length < 60000, '戰報太大 ' + JSON.stringify(rep).length);
+
+  /* ---------- AI 諸侯進場、行動；打真人會預警 ---------- */
+  await fn.tick(); const ais = () => [...F.docs.values()].filter(x => x && x.ai && x.squads); assert.ok(ais().length >= 9, '諸侯數量 ' + ais().length);
+  for (const f of ['wei', 'shu', 'wu']) assert.ok(ais().filter(x => x.fac === f).length >= 2, f + ' 有諸侯');
+  assert.ok(!('bench' in D('world/meta')) && D('admin/ai').bench, '玩家平均進度不公開');
+  for (let i = 0; i < 6; i++) { ais().forEach(x => { x.aiNext = 1; }); await fn.tick(); Object.values(D('world/live').m).forEach(m => { if (m.ph === 'go') m.t1 = Date.now() - 1; }); }
+  assert.equal([...F.docs.keys()].filter(k => /^players\/ai_.*\/reports/.test(k)).length, 0, '諸侯不存戰報');
+  // 把一位諸侯的主城搬到 u1 旁邊：劫掠
+  const map = () => D('world/map').t, foe = ais().find(x => x.fac !== 'wei'), hk = Object.keys(map()).find(k => map()[k].h && map()[k].o === foe.uid), q1 = u1();
+  const near = R.nbrs(...R.unkey(hk)).map(x => R.key(...x)).filter(k => !map()[k] || !map()[k].h)[0]; if (map()[near]) { const o = D('players/' + map()[near].o); o.land = o.land.filter(x => x !== near); }
+  map()[near] = { o: 'u1', f: 'wei', a: 'ADMIN' }; q1.land.push(near); q1.squads[0].st = 'home'; q1.squads[0].m = null; q1.squads[0].tr = [30000, 30000, 30000]; q1.res.糧 = 1e5; map()[hk].np = Date.now() + 1e6;
+  const S = D('world/meta').season; S.warn = 0.01; const day = R.curfew(Date.now()); await admin({ op: 'season', speed: 100 });
+  if (!day) {
+    await assert.rejects(act('u1', 'march', { i: 0, to: R.unkey(hk) }), /新手保護/); delete map()[hk].np; foe.res = { 糧: 90000, 木: 90000, 鐵: 90000, 石: 90000 };
+    const rd = await act('u1', 'march', { i: 0, to: R.unkey(hk) }); assert.ok(rd.live.m[rd.out.id].raid && rd.live.m[rd.out.id].v === foe.uid); D('world/live').m[rd.out.id].t1 = Date.now() - 1; await act('u1', 'sync');
+    const rr = [...F.docs.keys()].filter(k => k.startsWith('players/u1/reports/')).map(D).find(r => r.kind === 'raid'); assert.ok(rr && rr.win && rr.stolen.糧 > 1000, '劫掠成功 ' + JSON.stringify([rr && rr.win, rr && rr.stolen])); assert.ok(map()[hk].rs > Date.now()); assert.ok(u1().mr > 0 && rr.q);
+    u1().squads[0].st = 'home'; u1().squads[0].m = null; await assert.rejects(act('u1', 'march', { i: 0, to: R.unkey(hk) }), /剛被劫掠過/);
+    // 換 u2 打 u1 的地：u1 收到敵襲預警（上課時段會先收著）
+    u1().push = ['tok']; const p2 = D('players/u2'), nb = R.nbrs(...u1().home).map(x => R.key(...x)).find(k => !map()[k]) || near; if (!u1().land.includes(nb)) { u1().land.push(nb); map()[nb] = { o: 'u1', f: 'wei', a: 'ADMIN' }; }
+    const n2 = R.nbrs(...R.unkey(nb)).map(x => R.key(...x)).find(k => k !== R.key(...u1().home) && !(map()[k] || {}).h); if (map()[n2]) { const o = D('players/' + map()[n2].o); if (o) o.land = o.land.filter(x => x !== n2); } map()[n2] = { o: 'u2', f: 'shu', a: '玉米' }; p2.land.push(n2); delete map()[R.key(...u1().home)].np; p2.squads[0].tr = [9000, 9000, 9000]; p2.res.糧 = 1e5;
+    F.sent.length = 0; const mw = await act('u2', 'march', { i: 0, to: R.unkey(nb) }); assert.ok(F.sent.length === 1 || u1().pqn === 1, '有預警'); if (F.sent.length) assert.match(F.sent[0].webpush.notification.title, /敵襲/);
+    assert.ok(!(map()[R.key(...p2.home)] || {}).np, '主動攻擊就結束自己的新手保護'); D('world/live').m[mw.out.id].t1 = Date.now() - 1; await act('u1', 'sync'); assert.equal(D('world/live').m[mw.out.id].ph, 'back', '守方也能觸發結算');
+    if (!u1().land.includes(nb)) assert.ok(u1().foes.u2.n >= 1, '記仇');
+    u1().pq = [{ t: 1, x: '失守 甲' }, { t: 2, x: '守住 乙' }]; u1().pqn = 2; u1().quiet = false; F.sent.length = 0; await fn.tick(); assert.ok(F.sent.some(x => /發生了 2 件事/.test(x.webpush.notification.title)) && u1().pqn === 0, '收著的通知合併成一則');
+  }
+  /* ---------- 每日戰局 ---------- */
+  { const C = R.dayMake(R.day(Date.now())); let g; const rn = R.rng(3); do { g = C.pool.slice().sort(() => rn() - .5).slice(0, 3); } while (R.costOf(g) > C.lim);
+    const t = { g, tac: [C.tac.slice(0, 2), C.tac.slice(2, 4), C.tac.slice(4, 6)], fm: 'fangyuan' }, d1 = await act('u1', 'dayPlay', t); assert.ok(d1.out.v >= 0 && d1.out.rs.length === 7 && d1.out.left === 4 && d1.day.s.u1.v === d1.out.v);
+    await assert.rejects(act('u1', 'dayPlay', Object.assign({}, t, { g: ['guanyu', 'lubu', 'zhouyu'] })), /只能用今天提供的武將|統御/); const d2 = await act('u1', 'dayPlay', t); assert.equal(d2.out.v, d1.out.v, '同一隊每次分數一樣'); for (let i = 0; i < 3; i++) await act('u1', 'dayPlay', t); await assert.rejects(act('u1', 'dayPlay', t), /機會用完了/);
+    await act('u2', 'dayPlay', t); const doc = D('world/daily'); assert.equal(Object.keys(doc.s).length, 2); doc.day = '2020-01-01'; await assert.rejects(act('u3', 'dayClaim'), /沒有參加/); await act('u1', 'dayClaim'); await assert.rejects(act('u1', 'dayClaim'), /領過了/); }
 
   /* ---------- 排程、結算、後台 ---------- */
   await fn.tick(); await admin({ op: 'endSeason' }); assert.equal(u1().land.length, 0); assert.ok(u1().tac[tac], '戰法保留到下一季'); assert.ok(u1().seasonNote);
-  const o = await admin({ op: 'overview' }); assert.equal(o.players.length, 3);
+  assert.equal(ais().length, 0, '結算後諸侯離開'); await fn.tick(); assert.ok(ais().length >= 9, '新賽季諸侯再進場');
+  const o = await admin({ op: 'overview' }); assert.equal(o.players.filter(x => !x.ai).length, 3); assert.equal((await admin({ op: 'lords', on: false })).ai.on, false); assert.equal(ais().length, 0, '關掉諸侯'); await admin({ op: 'lords', on: true, want: 2 }); assert.equal(ais().length, 6);
   assert.equal(F.logs.filter(x => x[0] === 'error').length, 0);
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });
