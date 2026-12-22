@@ -15,7 +15,7 @@
   function sync() {
     const v = V(); if (!v) return; const l = left(), s = l.map(x => x.id + x.k + x.at).join() + R.day(ZL.now());
     if (s !== sig) { sig = s; list = l; lay.innerHTML = l.map((x, i) => `<button class="mtm" data-i="${x.id}" style="--d:${i * 0.9}s" aria-label="奇遇：${R.MEETS[x.k].n}"><span style="background-image:url(${pics(x.k)})"></span><i></i></button>`).join(''); spot(); }
-    pill.style.display = ''; pill.classList.toggle('hot', big()); ZL.setHTML(pill, big() ? '<b>藏寶圖</b>' : `<b>奇遇 ${l.length}</b>`);
+    pill.style.display = ''; pill.classList.toggle('hot', big()); ZL.setHTML(pill, big() ? '<b>藏寶圖</b>' : `<b>奇遇 ${l.length || R.hm(R.meetNext(ZL.now()))}</b>`);
   }
   function spot() { if (!proj) return; const [f, W, H] = proj; [...lay.children].forEach((b, i) => { const x = list[i], [px, py] = f(...x.at), off = px < -40 || py < -10 || px > W + 40 || py > H + 80; b.style.display = off ? 'none' : ''; if (!off) b.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; }); }
   lay.addEventListener('click', e => { const b = e.target.closest('.mtm'); if (b) { SFX.tap(); open(b.dataset.i); } });
@@ -31,7 +31,7 @@
     const v = V(); if (id === 'big') { if (!big()) return; cur = { big: 1, k: 'big', end: 0 }; } else { const x = left().find(q => q.id === id); if (!x) { ZL.toast('這件事已經過去了'); sync(); return; } cur = Object.assign({}, x); }
     if (!cur.big && !rank(0, 1).length) { ZL.toast('所有武將今天都派過了'); return; }
     if (cur.big && Object.keys(v.gens).length < 3) { ZL.toast('要有三位武將才能進去'); return; }
-    cur.g = []; ops().forEach((o, i) => { cur.g[i] = rank(o[1], o[2]).find(g => !cur.big || !cur.g.includes(g)); }); busy = false; draw(); el.classList.add('on'); SFX.whoosh(0.4);
+    cur.g = []; ops().forEach((o, i) => { cur.g[i] = rank(o[1], o[2]).find(g => !cur.big || !cur.g.includes(g)); }); busy = false; img('mt-plate'); img('mt-spoon'); draw(); el.classList.add('on'); SFX.whoosh(0.4);
   }
   function close() { el.classList.remove('on'); cur = null; busy = false; sync(); ZL.Quest.refresh(true); }
   function row(o, i) {
@@ -41,7 +41,7 @@
       <div class="pr ${p >= .7 ? 'hi' : p >= .45 ? 'md' : 'lo'}"><b>${pc(p)}</b><small>%</small></div>${cur.big ? `<i class="ck">${s ? (s.res > 1 ? '過' : '敗') : ''}</i>` : `<button class="btn gold" data-go="${i}">派去</button>`}</div>`;
   }
   function draw() {
-    const T = cur.big ? { n: '藏寶圖', t: '線索拼成了一張地圖。三道關卡，派三個人。' } : R.MEETS[cur.k], c = clue();
+    const T = cur.big ? { n: '藏寶圖', t: '線索拼成一張地圖。三關，派三個人。' } : R.MEETS[cur.k], c = clue();
     el.innerHTML = `<div class="pc"><i style="background-image:url(${pic(cur.k)})"></i></div><button class="x" aria-label="關閉">×</button><div class="tt"><h2 class="br">${T.n}</h2><p>${T.t}</p></div>
       <div class="rt"><div class="ops">${ops().map(row).join('')}</div><div class="ft">${cur.big ? '<span>過越多關，拿越多</span><button class="btn gold" data-big="1">進去</button>' : `<span class="mcl">線索 ${Array.from({ length: R.MT_CLUE }, (_, i) => `<i class="${i < c ? 'on' : ''}"></i>`).join('')}</span><span>${R.hm(cur.end) === '00:00' ? '今晚 24:00' : R.hm(cur.end)} 前有效</span>`}</div></div><div class="mcmp"><canvas></canvas><div class="mres"></div></div>`;
   }

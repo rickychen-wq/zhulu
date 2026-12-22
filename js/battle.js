@@ -76,7 +76,7 @@
     A(im, [{ opacity: 0, transform: `translate(0,0) rotate(${ang - 35}deg) scale(.8)` }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, transform: `translate(${bx - ax}px,${by - ay}px) rotate(${ang - 35}deg) scale(1)` }], { duration: 400, delay: delay || 0, easing: 'ease-in' }); setTimeout(() => im.remove(), (480 + (delay || 0)) / sp);
   }
   /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
-  ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7 };
+  ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13 };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
     const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');
@@ -180,7 +180,7 @@
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
-      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
+      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`; root.querySelector('.bg').classList.toggle('lit', bgOf(B.terr) !== 'bg-battle');
       root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;

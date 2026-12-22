@@ -1,6 +1,6 @@
 // 逐鹿 Service Worker：網頁和程式網路優先；圖片快取優先，而且跨版本保留，更新時不用整批重新下載。
 // 改版時把版本號 +1。每張圖在新版本第一次用到時，會在背景問一次伺服器有沒有換過（沒換過只花幾百 bytes）。
-const V = 'zhulu-v44', IMG = 'zhulu-img';
+const V = 'zhulu-v45', IMG = 'zhulu-img';
 // 推播：用 Firebase Cloud Messaging，通知內容由伺服器送來，這裡負責顯示與點擊後打開遊戲
 try {
   self.window = self;
@@ -31,6 +31,15 @@ async function adopt() {
   }
   return img;
 }
+// 檔名沒變、內容換過的圖：升級時先丟掉快取的舊圖，下次用到才會直接拿新的（每一批只做一次）
+const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/]];
+async function fresh(img) {
+  for (const [id, re] of FRESH) {
+    const k = new URL('./__fresh' + id, location).href; if (await img.match(k)) continue;
+    for (const r of await img.keys()) if (re.test(new URL(r.url).pathname)) await img.delete(r);
+    await img.put(k, new Response('1'));
+  }
+}
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const app = await caches.open(V), img = await adopt();
@@ -39,7 +48,7 @@ self.addEventListener('install', e => {
   })());
 });
 self.addEventListener('activate', e => {
-  e.waitUntil((async () => { await adopt(); await Promise.all((await caches.keys()).filter(k => k !== V && k !== IMG).map(k => caches.delete(k))); await self.clients.claim(); })());
+  e.waitUntil((async () => { await fresh(await adopt()); await Promise.all((await caches.keys()).filter(k => k !== V && k !== IMG).map(k => caches.delete(k))); await self.clients.claim(); })());
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return;

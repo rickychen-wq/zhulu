@@ -70,7 +70,7 @@
     ZL.apply(); ZL.renderRes();
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300));
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
-    gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
+    gc.classList.remove('act'); gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
     busy = false; ui();
   }
 
@@ -78,16 +78,19 @@
     const gc = $('#gacha'), rv = gc.querySelector('.reveal'), im = rv.querySelector('img'), nv = rv.querySelector('.nmv'), gl = rv.querySelector('.glow');
     rv.getAnimations({ subtree: true }).forEach(a => a.cancel());
     rv.style.display = 'block'; rv.style.setProperty('--brgb', RC[g.star]); rv.style.setProperty('--bc', `rgb(${RC[g.star]})`);
-    im.src = `assets/gen/${g.img}.webp`;
-    { const [fx, fy] = ZL.FOCUS[g.id] || [0.5, 0.2], H = 780, W = H * 2 / 3; Object.assign(im.style, { left: Math.round(460 - fx * W) + 'px', top: Math.round(210 - fy * H) + 'px', bottom: 'auto' }); }
+    // 有動作大圖的就用動作大圖衝進來
+    const act = !!ZL.CUTY && ZL.CUTY[g.id] != null; rv.classList.toggle('act', act); gc.classList.toggle('act', act); im.src = act ? ZL.splash(g.id) : `assets/gen/${g.img}.webp`; if (act && !fast) await Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 1600))]);
+    if (act) { const H = 930, W = H * 2 / 3, cy = (ZL.CUTY[g.id] * 4.96 + 130) / 840; Object.assign(im.style, { height: H + 'px', left: Math.round(450 - W / 2) + 'px', top: Math.round(Math.min(10, 250 - cy * H)) + 'px', bottom: 'auto' }); }
+    else { im.style.height = ''; const [fx, fy] = ZL.FOCUS[g.id] || [0.5, 0.2], H = 780, W = H * 2 / 3; Object.assign(im.style, { left: Math.round(460 - fx * W) + 'px', top: Math.round(210 - fy * H) + 'px', bottom: 'auto' }); }
     { const b = nv.querySelector('b'); b.textContent = g.name; b.className = ZL.br(g.name).trim(); }
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
     nv.querySelector('small').textContent = g.dup ? '已擁有，變成 1 個將魂' : `新武將！自帶戰法「${window.ZLR.TAC['g_' + g.id].n}」`;
     A(gl, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 });
-    A(im, [{ opacity: 0, transform: 'translateX(-160px) scale(1.08)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 700 });
+    if (act) { A(im, [{ opacity: 0, transform: 'translate(-420px,60px) scale(1.7)' }, { opacity: 1, transform: 'translate(12px,-4px) scale(1.03)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.2,.85,.25,1)' }); setTimeout(() => { if (!fast) { FX.shake = 12; spark(450, 330, 110, RC[g.star], [5, 19], [0.5, 1.2]); SFX.boom(); } }, 330); }
+    else A(im, [{ opacity: 0, transform: 'translateX(-160px) scale(1.08)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 700 });
     SFX.whoosh(0.5);
-    await wait(380);
+    await wait(act ? 460 : 380);
     A(nv, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' });
     if (g.star === 5) { SFX.gong(); FX.shake = 14; spark(900, 260, 90, RC[5], [5, 18], [0.6, 1.4]); }
     await wait(300);

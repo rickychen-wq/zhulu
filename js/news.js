@@ -1,12 +1,12 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.6';
+  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.7';
   /* 只放這一版最值得看的四件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
-    { img: 'assets/ui/news-map.webp', t: '天下大地圖', d: '2,490 格、49 座城', go: () => ZL.go('map') },
-    { img: 'assets/ui/news-city.webp', t: '看得到的主城', d: '武將可以當內政官', go: () => ZL.go('city') },
-    { img: 'assets/splash/lubu.webp', p: '50% 12%', t: '修羅場', d: '每週一座無盡塔', go: () => { const o = R.asOpen(ZL.view); ZL.go('trial'); if (o) ZL.Trial.asura(); else ZL.toast(`試煉打過第 ${R.AS.open} 關開放修羅場`); } },
-    { img: 'assets/splash/caocao.webp', p: '50% 14%', t: '群英榜', d: '看自己第幾名', go: () => ZL.Rank.open() }
+    { img: 'assets/ui/news-city.webp', t: '主城重建', d: '城牆、街道、升級會換樣子', go: () => ZL.go('city') },
+    { img: 'assets/meet/zither.webp', p: '34% 50%', t: '奇遇', d: '每天三次，挑武將去處理', go: () => { ZL.go('map'); setTimeout(() => $('#mtBtn').click(), 300); } },
+    { img: 'assets/splash/xiahoudun.webp', p: '50% 22%', t: '演武場', d: '全服排名，21:00 結算', go: () => { if (R.arOpen(ZL.view)) ZL.Trial.arena(); else { ZL.go('trial'); ZL.toast(`試煉打過第 ${R.AR.open} 關開放演武場`); } } },
+    { img: 'assets/splash/lubu.webp', p: '50% 12%', t: '修羅場', d: '每週一座無盡塔', go: () => { const o = R.asOpen(ZL.view); ZL.go('trial'); if (o) ZL.Trial.asura(); else ZL.toast(`試煉打過第 ${R.AS.open} 關開放修羅場`); } }
   ];
   function close(el) { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} el.classList.remove('on'); setTimeout(() => el.remove(), 320); }
   function open() {

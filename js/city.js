@@ -2,7 +2,7 @@
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net, B = ZL.BUILDINGS, byId = id => B.find(b => b.id === id), V = () => ZL.view;
   /* 場景座標 1280×720：[中心 x, 底部 y, 寬]。地面圖四周多留了邊（-320～1860 × -90～810） */
-  const POS = { lumber: [300, 280, 178], strat: [476, 304, 178], palace: [684, 362, 280], store: [892, 304, 182], mine: [1070, 280, 186], barracks: [330, 456, 188], drill: [524, 494, 184], spy: [850, 490, 178], relay: [1040, 456, 188], farm: [345, 628, 192], wall: [682, 648, 262], quarry: [1022, 628, 192] };
+  const POS = { lumber: [228, 262, 172], strat: [470, 352, 168], palace: [685, 376, 268], store: [900, 352, 172], mine: [1142, 262, 180], barracks: [278, 452, 174], drill: [492, 526, 174], spy: [878, 526, 168], relay: [1092, 452, 174], farm: [206, 662, 188], wall: [685, 664, 262], quarry: [1164, 662, 188] };
   let cur = null, last = 'palace', nt = null;
   const hm = s => s >= 3600 ? `${Math.floor(s / 3600)} 小時 ${Math.round(s % 3600 / 60)} 分` : s >= 60 ? `${Math.floor(s / 60)} 分 ${Math.round(s % 60)} 秒` : `${Math.max(1, Math.round(s))} 秒`;
   const lack = (v, c) => Object.keys(c).filter(k => v.res[k] < c[k]);
@@ -20,11 +20,11 @@
   }
   /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
   function cam() {
-    const S = ZL.V, el = $('#cscene'), L = S.sl + 66, T = S.st + 46, W = S.VW - L - S.sr, H = S.VH - T - Math.min(S.sb, 16) - 4, fit = Math.min(W / 965, H / 566), P = cur && POS[cur], s = P ? fit * 1.2 : fit, aw = P ? W - 312 : W, cx = P ? P[0] : 685, cy = P ? P[1] - P[2] * 0.34 : 384;
-    let x = L + aw / 2 - cx * s, y = T + H / 2 - cy * s; x = Math.min(320 * s, Math.max(S.VW - 1860 * s, x)); y = Math.min(90 * s, Math.max(S.VH - 810 * s, y)); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
+    const S = ZL.V, el = $('#cscene'), L = S.sl + 66, T = S.st + 46, W = S.VW - L - S.sr, H = S.VH - T - Math.min(S.sb, 16) - 4, fit = Math.min(W / 1130, H / 574), P = cur && POS[cur], s = P ? fit * 1.24 : fit, aw = P ? W - 312 : W, cx = P ? P[0] : 685, cy = P ? P[1] - P[2] * 0.34 : 388;
+    let x = L + aw / 2 - cx * s, y = T + H / 2 - cy * s; x = Math.min(320 * s, Math.max(S.VW - 1860 * s, x)); y = Math.min(90 * s, Math.max(S.VH - 810 * s, y)); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`; $('#queue').style.gap = P ? '7px' : (300 * s).toFixed(0) + 'px'; $('#queue').classList.toggle('l', !!P);
   }
   function queue() {
-    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<button class="q on" data-id="${q.id}">${HAM}<span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></button>` : `<div class="q">${HAM}<span class="dim">工匠 ${i + 1}</span><span class="dim">閒著</span></div>`; }).join('')); tick();
+    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<button class="q on" data-id="${q.id}">${HAM}<span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></button>` : `<div class="q">${HAM}<span class="dim">工匠${i ? '二' : '一'}　閒著</span></div>`; }).join('')); tick();
   }
   function detail() {
     const el = $('#bdet'); el.classList.toggle('on', !!cur); if (!cur) return;
