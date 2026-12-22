@@ -39,7 +39,7 @@
       el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
       el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(pl.style, { left: x + W / 2 - 108 + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
-      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : '<i>主</i>'}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
+      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
       return { el, pl, u, hp: u.start, max: u.start, sh: 0, side, i, st: {} };
     });
   }

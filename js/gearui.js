@@ -1,6 +1,6 @@
 /* 兵器介面：武將頁的「兵器」分頁、單件詳情與強化、換裝視窗；行囊頁的兵器庫、鍛造、戰功商店 */
 (function () {
-  const { $, fmt, short, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, G = R.GEAR, V = () => ZL.view, SN = ['武力', '智力', '統率', '速度'], SC = { w: '武', a: '防', m: '騎', t: '寶' };
+  const { $, fmt, short, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, G = R.GEAR, V = () => ZL.view, SN = ['武力', '智力', '統率', '速度'];
   const Q = b => R.GQ[G[b].q], qn = b => `<b class="gn q${G[b].q}">${G[b].n}</b>`;
   const stTxt = s => s.map((v, i) => v ? `${SN[i]} +${Math.round(v * 10) / 10}` : '').filter(Boolean).join('  ');
   const call = (op, a, ok, no) => N.call(op, a).then(r => { ZL.apply(); ZL.renderRes(); ok && ok(r); ZL.tick(); }).catch(e => { ZL.toast(e.message || '操作失敗'); no && no(e); });
@@ -20,7 +20,7 @@
   /* ================= 武將頁：兵器分頁 ================= */
   function tab(id, g) {
     const v = V(), eq = g.eq || [], E = R.gearOf(v, id), own = G['s_' + id], busy = v.squads.some(s => s.st !== 'home' && s.g.includes(id)), have = own && Object.keys(v.gear || {}).find(x => v.gear[x].b === 's_' + id);
-    const slots = R.SLOTS.map((s, i) => { const it = eq[i] && v.gear[eq[i]]; return `<button class="gs" data-gs="${s}">${it ? ZL.gearOf(it, { c: 'lgx' }) : ZL.gearI(null, { c: 'lgx', ph: SC[s] })}<span>${it ? qn(it.b) : `<b class="dim">${R.SLOT_N[s]}</b>`}</span></button>`; }).join('');
+    const slots = R.SLOTS.map((s, i) => { const it = eq[i] && v.gear[eq[i]]; return `<button class="gs" data-gs="${s}">${it ? ZL.gearOf(it, { c: 'lgx' }) : ZL.gearI(null, { c: 'lgx', ph: s })}<span>${it ? qn(it.b) : `<b class="dim">${R.SLOT_N[s]}</b>`}</span></button>`; }).join('');
     const sets = Object.keys(E.sets).filter(k => E.sets[k] >= 2);
     return `<div class="gsl">${slots}</div>${busy ? '<p class="warn">出征中，回城後才能換裝</p>' : ''}
       <div class="gsum"><span>${stTxt(E.st) || '還沒有穿兵器'}</span>${Object.keys(E.m).length ? `<small>${R.gmText(E.m)}</small>` : ''}</div>
@@ -41,7 +41,7 @@
   function picker(gid, s, sel) {
     const v = V(), i = R.SLOTS.indexOf(s), g = v.gens[gid], cur = (g.eq || [])[i], ids = Object.keys(v.gear || {}).filter(x => G[v.gear[x].b].s === s).sort((a, b) => R.gearScore(v.gear[b], gid) - R.gearScore(v.gear[a], gid)); sel = sel || ids.find(x => x !== cur) || ids[0];
     const it = sel && v.gear[sel], ow = sel && R.gearOwner(v, sel), now = cur && v.gear[cur], d = it ? R.gearStat(it).map((x, k) => x - (now && sel !== cur ? R.gearStat(now)[k] : 0)) : null;
-    ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>${R.GEN[gid].n} · ${R.SLOT_N[s]}<small>分數高的排前面</small></h3>${ids.length ? `<div class="gpk"><div class="gl">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}" class="${x === sel ? 'on' : ''}">${ZL.gearOf(v.gear[x], { tag: o ? R.GEN[o].n[0] : '' })}</button>`; }).join('')}</div>
+    ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>${R.GEN[gid].n} · ${R.SLOT_N[s]}<small>分數高的排前面</small></h3>${ids.length ? `<div class="gpk"><div class="gl">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}" class="${x === sel ? 'on' : ''}">${ZL.gearOf(v.gear[x], { who: o })}</button>`; }).join('')}</div>
       <div class="gd2">${head(it)}<div class="scy">${lines(it, gid)}</div>${cur && cur !== sel ? `<p class="cmp">換上之後：${d.map((x, k) => Math.abs(x) >= .1 ? `<span class="${x > 0 ? 'good' : 'bad'}">${SN[k]} ${x > 0 ? '+' : ''}${Math.round(x * 10) / 10}</span>` : '').join('') || '四圍一樣'}</p>` : ''}<div class="row">${sel === cur ? '<button class="btn ghost" data-k="off">脫下</button><button class="btn gold" data-k="open">強化</button>' : `<button class="btn ghost" data-k="open">詳情</button><button class="btn gold" data-k="on">${ow ? `從${R.GEN[ow].n}身上換過來` : '裝上'}</button>`}</div></div></div>` : `<p class="none">還沒有${R.SLOT_N[s]}。打贏野地、攻城、劫掠都會掉，也可以到「行囊 › 鍛造」打造。</p>`}`, e => {
       const b = e.target.closest('[data-g]'), k = (e.target.closest('[data-k]') || {}).dataset; if (b) { SFX.tap(); const y = $('#pick .gl').scrollTop; picker(gid, s, b.dataset.g); $('#pick .gl').scrollTop = y; return; } if (!k) return;
       if (k.k === 'open') { SFX.tap(); sheet(sel, gid); } else if (k.k === 'off') call('wear', { g: gid, s, id: null }, () => { SFX.tap(); ZL.pickClose(); }); else call('wear', { g: gid, id: sel }, () => { SFX.gong(); ZL.pickClose(); if (R.gearOf(V(), gid).sig && G[it.b].own === gid) unite(gid); });
@@ -95,7 +95,7 @@
   function arsenal() {
     const v = V(), worn = new Set(Object.values(v.gens).flatMap(g => g.eq || []).filter(Boolean)), all = Object.keys(v.gear || {}), ids = all.filter(x => af === 'all' || (af === 'free' ? !worn.has(x) : G[v.gear[x].b].s === af)).sort((a, b) => G[v.gear[b].b].q - G[v.gear[a].b].q || (v.gear[b].l || 0) - (v.gear[a].l || 0) || (v.gear[a].b < v.gear[b].b ? -1 : 1));
     const junk = all.filter(x => !worn.has(x) && !v.gear[x].k && G[v.gear[x].b].q <= 2 && !(v.gear[x].l > 3));
-    return `${chips([['all', '全部'], ['free', '沒人穿'], ['w', '武器'], ['a', '防具'], ['m', '坐騎'], ['t', '寶物']], af, 'af')}<div class="arow">${purse()}<button class="btn ghost sm" data-junk="1" ${junk.length ? '' : 'disabled'}>分解 ${junk.length} 件低階</button></div>${ids.length ? `<div class="agr">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}">${ZL.gearOf(v.gear[x], { tag: o ? R.GEN[o].n[0] : '' })}<span class="q${G[v.gear[x].b].q}">${G[v.gear[x].b].n}</span></button>`; }).join('')}</div>` : '<p class="none">這裡還沒有兵器。打贏野地、攻城、劫掠都會掉。</p>'}`;
+    return `${chips([['all', '全部'], ['free', '沒人穿'], ['w', '武器'], ['a', '防具'], ['m', '坐騎'], ['t', '寶物']], af, 'af')}<div class="arow">${purse()}<button class="btn ghost sm" data-junk="1" ${junk.length ? '' : 'disabled'}>分解 ${junk.length} 件低階</button></div>${ids.length ? `<div class="agr">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}">${ZL.gearOf(v.gear[x], { who: o })}<span class="q${G[v.gear[x].b].q}">${G[v.gear[x].b].n}</span></button>`; }).join('')}</div>` : '<p class="none">這裡還沒有兵器。打贏野地、攻城、劫掠都會掉。</p>'}`;
   }
   function forge() {
     const v = V(), own = b => Object.values(v.gear || {}).find(x => x.b === b); let h = '';

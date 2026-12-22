@@ -290,7 +290,7 @@
       if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, A = center(...m.from), B = center(...m.to), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1)), [sx, sy] = go ? A : B, [ex, ey] = go ? B : A;
       cx.setLineDash([10, 10]); cx.lineDashOffset = -t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.stroke(); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
-      flag(sx + (ex - sx) * p, sy + (ey - sy) * p, ZL.FACTIONS[m.f].color, (R.GEN[m.lead] || { n: '軍' }).n[0]);
+      flag(sx + (ex - sx) * p, sy + (ey - sy) * p, ZL.FACTIONS[m.f].color, m.lead);
     }
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
     const s2 = dlgT || sel; if (s2) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
@@ -313,11 +313,13 @@
     cx.restore();
   }
   function ring(x, y, col, t) { const p = (t % 1.6) / 1.6; cx.strokeStyle = col + (1 - p) * 0.8 + ')'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 10 + p * 22, 0, 7); cx.stroke(); }
-  function flag(x, y, col, ch) {
-    cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y + 2, 9, 4, 0, 0, 7); cx.fill();
-    cx.strokeStyle = '#e8dcc0'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - 30); cx.stroke();
-    cx.fillStyle = col; cx.beginPath(); cx.moveTo(x, y - 30); cx.lineTo(x + 20, y - 25); cx.lineTo(x, y - 18); cx.closePath(); cx.fill();
-    cx.fillStyle = '#fff'; cx.font = '900 9px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(ch, x + 7, y - 21.5);
+  const HD = {}; const head = id => { if (!R.GEN[id]) return null; if (!HD[id]) { const i = HD[id] = new Image(); i.onload = () => { i.ok = true; }; i.src = ZL.face(id); } return HD[id].ok ? HD[id] : null; };
+  /** 行軍的部隊：帶隊武將的頭像，下面一個國家色的尖角 */
+  function flag(x, y, col, id) {
+    const im = head(id), cy = y - 23, r = 12.5; cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y + 1, 9, 4, 0, 0, 7); cx.fill();
+    cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - 7, cy + 9); cx.lineTo(x, y); cx.lineTo(x + 7, cy + 9); cx.closePath(); cx.fill(); cx.beginPath(); cx.arc(x, cy, r + 2.2, 0, 7); cx.fill();
+    cx.fillStyle = '#191b25'; cx.beginPath(); cx.arc(x, cy, r, 0, 7); cx.fill(); if (im) { const w = r * 2.7, h = w * im.height / im.width; cx.save(); cx.clip(); cx.drawImage(im, x - w / 2, cy - h * 0.27, w, h); cx.restore(); }
+    cx.strokeStyle = '#f3dca0'; cx.lineWidth = 1.3; cx.beginPath(); cx.arc(x, cy, r, 0, 7); cx.stroke();
   }
   function cityIcon(c, t) {
     const [x, y] = center(c.c, c.r), o = own(key(c.c, c.r)), f = o ? ZL.FACTIONS[o.f] : null;
