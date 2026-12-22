@@ -77,8 +77,8 @@
   /* ---------- 陣前單挑 ---------- */
   /** 叫陣開關：誰對誰、勝算多少。A、D 是兩邊的單位（D 不知道就給 null） */
   ZL.duelHTML = (A, D) => {
-    const on = !!ZL.SET.duel, q = D && R.duelOdds(A, D), P = R.DUEL, pc = q && Math.round(q.p * 100);
-    return `<button class="dlb${on ? ' on' : ''}" data-a="duel"><i class="tk"></i><b>叫陣</b>${q ? `<span class="dlw"><img src="${ZL.av(q.a.id)}" alt="">${q.a.name}<u>對</u><img src="${ZL.unitAv(q.d)}" alt="">${q.d.name}</span><em class="${!q.yes || pc >= 60 ? 'g' : pc < 40 ? 'b' : ''}">${q.yes ? `勝算 ${pc}%` : '不敢應戰'}</em>` : '<span class="dlw">不知道誰會應戰</span>'}</button>${on ? `<p class="hint2 dlh">${q && !q.yes ? `他看到${q.a.name}就不出來了，對方士氣 -${P.no}` : `贏了士氣 +${P.win}、前 ${P.n} 回合傷害 +${P.dmg * 100}%；輸了折損 ${P.cut * 100}% 的兵、士氣 -${P.lose}`}</p>` : ''}`;
+    const on = !!ZL.SET.duel, q = D && R.duelOdds(A, D, R.isTr(ZL.now(), 'duel')), P = R.DUEL, pc = q && Math.round(q.p * 100);
+    return `<button class="dlb${on ? ' on' : ''}" data-a="duel"><i class="tk"></i><b>叫陣</b>${q ? `<span class="dlw"><img src="${ZL.av(q.a.id)}" alt="">${q.a.name}<u>對</u><img src="${ZL.unitAv(q.d)}" alt="">${q.d.name}</span><em class="${!q.yes || pc >= 60 ? 'g' : pc < 40 ? 'b' : ''}">${q.yes ? `勝算 ${pc}%` : '不敢應戰'}</em>` : '<span class="dlw">不知道誰會應戰</span>'}</button>${on ? `<p class="hint2 dlh">${q && !q.yes ? `他看到${q.a.name}就不出來了，對方士氣 -${P.no}` : `贏了士氣 +${P.win * R.duelOpt(1, ZL.now())}、前 ${P.n} 回合傷害 +${P.dmg * 100}%；輸了折損 ${P.cut * 100}% 的兵、士氣 -${P.lose}`}</p>` : ''}`;
   };
   /** 一場戰鬥裡單挑的結果（沒有單挑就是空字串） */
   ZL.duelText = b => { const e = (b.log || []).find(x => x.k === 'duel'); if (!e) return ''; const a = b.a[e.a[1]].name, d = b.d[e.d].name; return e.v === 0 ? `${a}叫陣，${d}不敢應戰` : `陣前單挑，${a} ${e.n} 合${e.v === 1 ? '擊敗' : '敗給'}${d}`; };

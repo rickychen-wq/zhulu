@@ -32,10 +32,10 @@
     document.querySelectorAll('#shopbox .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     let html = '';
     if (tab === 'shop') {
-      $('#shopbox .tip').textContent = '每天限購，00:00 重置';
+      $('#shopbox .tip').textContent = R.isTr(now, 'fair') ? '大集日，全部七折' : '每天限購，00:00 重置';
       html = R.SHOP.map(it => {
-        const left = R.shopLeft(v, now, it.id), can = left > 0 && (v.coin || 0) >= it.price && !busy;
-        return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(it.price) : '已售完'}</button></div></div>`;
+        const left = R.shopLeft(v, now, it.id), can = left > 0 && (v.coin || 0) >= R.price(it, now) && !busy;
+        return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(R.price(it, now)) : '已售完'}</button></div></div>`;
       }).join('');
     } else if (tab !== 'bag') {
       $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'), lock = tab !== 'gear' && v.bld.palace < R.FORGE_PALACE; g.className = 'grid gx'; if (lock) { ZL.setHTML(g, `<p class="none"><b>主城府 Lv${R.FORGE_PALACE} 開放</b><br>${tab === 'forge' ? '鍛造神器和套裝。神器給專屬的武將裝上，會「人器合一」' : '用戰功換圖紙、玄鐵、錦囊'}</p>`); return; } ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;

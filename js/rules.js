@@ -226,7 +226,7 @@
   R.bldMax = (p, id) => id === 'palace' ? 20 : Math.min(R.BLD[id].max || 20, p.bld.palace);
   R.bldCost = (id, lv) => { const k = Math.pow(1.55, lv), m = id === 'palace' ? 1.6 : 1; return { 糧: Math.round(400 * k * m), 木: Math.round(500 * k * m), 鐵: Math.round(350 * k * m), 石: Math.round(280 * k * m) }; };
   /** 升級需要的「遊戲秒數」（真實時間 = 遊戲秒數 ÷ 賽季倍速） */
-  R.bldSec = (id, lv, p) => Math.round(60 * Math.pow(2, lv) * (id === 'palace' ? 1.5 : 1) * (p ? 1 - R.ofc(p, 'palace') : 1));
+  R.bldSec = (id, lv, p, now) => Math.round(60 * Math.pow(2, lv) * (id === 'palace' ? 1.5 : 1) * (p ? 1 - R.ofc(p, 'palace') : 1) * R.tr(now, 'build'));
   R.cap = p => 10000 + Math.round(p.bld.store * 6000 * (1 + R.ofc(p, 'store')));
   R.troopCap = p => 2000 + p.bld.barracks * 1000;
   R.squadSlots = p => clamp(p.bld.drill, 1, 5);
@@ -541,7 +541,7 @@
   R.wayD = d => d <= 8 ? d : 8 + (d - 8) * 0.6;
   R.marchPlan = (p, i, to, now) => {
     const s = p.squads[i], dist = R.way(p.home, to), troops = s.tr.reduce((a, b) => a + b, 0), snow = !!now && R.wxAt(now).id === 'snow';
-    return { dist, troops, snow, grain: Math.ceil(troops * R.wayD(dist) * R.MARCH_GRAIN), sec: R.wayD(dist) * R.marchSecPerHex(p, i) * (snow ? 1.2 : 1) };
+    return { dist, troops, snow, grain: Math.ceil(troops * R.wayD(dist) * R.MARCH_GRAIN), sec: R.wayD(dist) * R.marchSecPerHex(p, i) * (snow ? 1.2 : 1) / R.tr(now, 'rush') };
   };
   /* ================= 駐守與埋伏 ================= */
   R.AMB_MAX = 1;        // 同時只能有一隊埋伏
@@ -641,7 +641,7 @@
   R.expFor = lv => 40 * (lv - 1) * (lv - 1);
   const RES_ITEM = { 糧: 'grain', 木: 'wood', 鐵: 'iron', 石: 'stone' };
   /** 打贏野地的戰利品 */
-  R.loot = (t, rnd, night) => {
+  R.loot = (t, rnd, night, lucky) => {
     const o = { coin: 15 * t.lv + (t.city ? 120 : 0), tp: 1 + Math.floor(t.lv / 2) + (t.city ? 30 : 0), items: {} };
     const add = (id, n) => o.items[id] = (o.items[id] || 0) + n;
     if (rnd() < 0.35 + t.lv * 0.05) {
@@ -652,7 +652,7 @@
       else add(t.lv >= 6 ? 'bookL' : 'bookS', 1);
     }
     if (t.city) add('bookL', 1);
-    const b = R.gearDrop({ lv: t.lv, terr: t.terr, city: t.city ? t.city.lv : 0, night }, rnd); if (b) o.gear = [b];
+    const b = R.gearDrop({ lv: t.lv, terr: t.terr, city: t.city ? t.city.lv : 0, night, lucky }, rnd); if (b) o.gear = [b];
     if (t.city) { o.xt = 8 + t.city.lv * 4; o.bp = 3 + t.city.lv; } else if (t.lv >= 6) o.xt = 1 + Math.floor(rnd() * (t.lv - 4));
     return o;
   };
@@ -857,7 +857,7 @@
     const lv = p.bld[id];
     if (lv >= R.bldMax(p, id)) fail(id === 'palace' ? '已達最高等級' : `要先把主城府升到 Lv${lv + 1}`);
     pay(p, R.bldCost(id, lv));
-    const dur = Math.round(R.bldSec(id, lv, p) * 1000 / ctx.speed);
+    const dur = Math.round(R.bldSec(id, lv, p, ctx.now) * 1000 / ctx.speed);
     p.queue.push({ id, to: lv + 1, start: ctx.now, end: ctx.now + dur });
     R.dqAdd(p, ctx.now, 'build');
     return { end: ctx.now + dur };
@@ -895,16 +895,16 @@
     return {};
   };
 
-  R.refillCost = (p, i) => {
+  R.refillCost = (p, i, now) => {
     const s = p.squads[i], cap = R.troopCap(p);
     const need = s.g.reduce((a, id, j) => a + (id ? Math.max(0, cap - s.tr[j]) : 0), 0);
-    const k = 1 - R.ofc(p, 'barracks'); return { need, 糧: Math.ceil(need * R.REFILL.糧 * k), 木: Math.ceil(need * R.REFILL.木 * k) };
+    const k = (1 - R.ofc(p, 'barracks')) * R.tr(now, 'levy'); return { need, 糧: Math.ceil(need * R.REFILL.糧 * k), 木: Math.ceil(need * R.REFILL.木 * k) };
   };
   O.refill = (ctx, a) => {
     const p = needP(ctx), i = a.i | 0, s = p.squads[i];
     if (!s || i >= R.squadSlots(p)) fail('這一隊還沒解鎖');
     if (s.st !== 'home') fail('部隊不在城內，不能補兵');
-    const c = R.refillCost(p, i);
+    const c = R.refillCost(p, i, ctx.now);
     if (!c.need) fail('兵力已經是滿的');
     pay(p, { 糧: c.糧, 木: c.木 });
     const cap = R.troopCap(p);
@@ -1033,7 +1033,7 @@
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: m.dl, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: R.duelOpt(m.dl, now), morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     { const e = b.log.find(x => x.k === 'duel'); if (e && e.v === 1) R.tally(p, 'duel'); else if (e && e.v === 2 && gs) R.tally(foe, 'duel'); }
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
@@ -1053,7 +1053,7 @@
         for (const r of RES) { const n = Math.min(Math.floor(bag), Math.floor(Math.max(0, foe.res[r] - R.raidKeep(foe)) * R.RAID_TAKE)); if (n > 0) { take(foe, p, n, r); stolen[r] = n; bag -= n; } }
         const d = R.day(now); foe.rb = foe.rb && foe.rb.d === d ? { d, n: foe.rb.n + 1 } : { d, n: 1 };
         ownR.rs = foe.rb.n >= R.RAID_DAY ? now + (31 * HOUR - ((now + 8 * HOUR) % (24 * HOUR))) : now + R.RAID_SAFE;    // 搶滿三次就保護到隔天早上 07:00
-        loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {}, xt: 5 }; const gb = R.gearDrop({ lv: Math.min(9, foe.bld.palace), terr: t.terr, night: fd.night, raid: 1 }, ctx.rnd); if (gb) loot.gear = [gb];
+        loot = { coin: 80 + 30 * foe.bld.palace, tp: 6 + foe.bld.palace, items: {}, xt: 5 }; const gb = R.gearDrop({ lv: Math.min(9, foe.bld.palace), terr: t.terr, night: fd.night, raid: 1, lucky: R.tr(now, 'relic') }, ctx.rnd); if (gb) loot.gear = [gb];
         R.tally(p, 'raid'); mr = R.MERIT.raid; R.foeAdd(foe, p, 'raid', k, now);
       } else {
         if (t.city) { siege = R.cityStrike(ctx, { p, foe, k, t, rn, od, left: s.tr.reduce((x, y) => x + y, 0) }); taken = siege.fall; }
@@ -1063,16 +1063,17 @@
           p.land.push(k); taken = true; if (t.poi && !(p.poi = p.poi || {})[k]) { p.poi[k] = 1; find = t.poi; }
         }
         if (gs) { R.sendHome(foe, gs, now, R.travelMs(foe, gi, k, ctx.speed)); if (!taken && map[k]) delete map[k].gd; }
-        loot = R.loot(t.city ? Object.assign({}, t, { city: null }) : t, ctx.rnd, fd.night);      // 攻城的大獎在破城那一刻照貢獻分
+        loot = R.loot(t.city ? Object.assign({}, t, { city: null }) : t, ctx.rnd, fd.night, R.tr(now, 'relic'));      // 攻城的大獎在破城那一刻照貢獻分
         if (find === 'v') loot.tokens = 2; if (find === 'g') { const q = ctx.rnd() < 0.3 ? 4 : 3, l = R.GEAR_IDS.filter(x => R.GEAR[x].q === q); loot.gear = (loot.gear || []).concat([l[Math.floor(ctx.rnd() * l.length)]]); }
         mr = foe ? R.MERIT.land(lv) * (gs ? R.MERIT.gar : 1) : R.MERIT.npc(lv);
         if (foe) R.foeAdd(foe, p, t.city && !taken ? 'try' : 'land', k, now);
       }
       p.wins = (p.wins || 0) + 1; R.dqAdd(p, now, 'win');
       { const n = (l, k) => l.reduce((x, u) => x + (u[k] || 0), 0), sa = n(b.a, 'start'); if (sa < n(b.d, 'start') * .7) R.tally(p, 'few'); if (lv >= 4 && sa - n(b.a, 'end') <= sa * .02) R.tally(p, 'clean'); }
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill'))); });
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill')) * R.tr(now, 'drill')); });
       if (od) mr *= R.DEC.mr;
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
+      loot.coin *= R.tr(now, 'bounty'); loot.tp *= R.tr(now, 'study'); mr *= R.tr(now, 'merit');
       p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
       R.giveReward(p, { xt: loot.xt, bp: loot.bp, gear: loot.gear, tokens: loot.tokens });
@@ -1086,7 +1087,7 @@
         for (const r of RES) { const n = Math.min(R.AMB_STEAL_MAX, Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { take(p, foe, n, r); stolen[r] = n; } }
       }
       if (foe && !b.draw && gs) R.tally(foe, amb ? 'amb' : 'def');
-      if (foe && !b.draw && gs) mrD = merit(foe, raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv));
+      if (foe && !b.draw && gs) mrD = merit(foe, (raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv)) * R.tr(now, 'merit'));
       if (foe) R.foeAdd(foe, p, 'try', k, now);
     }
     if (gs) D.forEach(u => { const g = foe.gens[u.id]; if (g) g.exp = (g.exp || 0) + (b.win ? 10 : 30) * lv; });
@@ -1325,7 +1326,7 @@
     const p = needP(ctx), it = R.SHOP.find(x => x.id === a.id), n = Math.max(1, Math.min(10, a.n | 0 || 1));
     if (!it) fail('沒有這個商品');
     if (R.shopLeft(p, ctx.now, it.id) < n) fail('今天的購買次數用完了');
-    const cost = it.price * n;
+    const cost = R.price(it, ctx.now) * n;
     if ((p.coin || 0) < cost) fail('銅幣不足');
     p.coin -= cost; const sh = shopDay(p, ctx.now); sh.bought[it.id] = (sh.bought[it.id] || 0) + n;
     if (it.id === 'token') p.tokens += n; else { p.bag = p.bag || {}; p.bag[it.id] = (p.bag[it.id] || 0) + n; }
@@ -1353,6 +1354,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

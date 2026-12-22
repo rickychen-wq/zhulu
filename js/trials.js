@@ -138,7 +138,7 @@
     if (a.dataset.a === 'back') { SFX.tap(); const st = ST; closePrep(); if (st && st.bz) { ZL.go('map'); ZL.Boss.open('weak'); } else if (st && !st.duel) ZL.Story.open(); }
     else if (a.dataset.a === 'form') { SFX.tap(); ZL.pickForm(fm, f => { fm = f; sim = null; prep(); }, CUR().form); }
     else if (a.dataset.a === 'sim' && CUR().bz) { const v = V(), S = CUR(); sim = Object.assign(R.bzGuess(v, S, g, fm, Math.max(12, Math.min(60, R.simN(v))), (Math.random() * 1e9) | 0), { share: N.bz.max / N.bz.n }); SFX.chime(2); prep(); }
-    else if (a.dataset.a === 'sim') { const v = V(), S = CUR(), n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), Object.assign(R.trialOpt(S, fm), S.duel ? { duel: ZL.SET.duel ? 1 : 0 } : null), n, (Math.random() * 1e9) | 0); if (S.survive) { sim.win += sim.draw; sim.draw = 0; } SFX.chime(2); prep(); }
+    else if (a.dataset.a === 'sim') { const v = V(), S = CUR(), n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), Object.assign(R.trialOpt(S, fm), S.duel ? { duel: R.duelOpt(ZL.SET.duel, ZL.now()) } : null), n, (Math.random() * 1e9) | 0); if (S.survive) { sim.win += sim.draw; sim.draw = 0; } SFX.chime(2); prep(); }
     else if (a.dataset.a === 'duel') { ZL.SET.duel = !ZL.SET.duel; ZL.saveSet(); if (ZL.SET.duel) { SFX.drum(); SFX.clang(); const P = R.DUEL; ZL.toast(`贏了士氣 +${P.win}、傷害 +${P.dmg * 100}%；輸了折兵 ${P.cut * 100}%、士氣 -${P.lose}`); } else SFX.tap(); sim = null; prep(); }
     else if (a.dataset.a === 'go') fight();
   });

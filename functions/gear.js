@@ -131,7 +131,7 @@
   /** 打贏一塊地掉什麼兵器。o：{ lv, terr, city, night, raid } */
   R.gearDrop = (o, rnd) => {
     if (o.city) return rnd() < 0.05 + o.city * 0.03 ? pick(LOOSE(5), rnd) : `bazhen_${pick(R.SLOTS, rnd)}`;
-    if (rnd() > (o.raid ? 0.5 : 0.22 + o.lv * 0.035)) return null;
+    if (rnd() > (o.raid ? 0.5 : 0.22 + o.lv * 0.035) * (o.lucky || 1)) return null;
     const x = rnd(), L = o.lv, s = L >= 8 ? .3 : L >= 6 ? .16 : L >= 5 ? .06 : 0, r = L >= 6 ? .6 : L >= 4 ? .35 : L >= 3 ? .12 : .03;
     if (x < s) return `${o.night && rnd() < 0.4 ? 'yexing' : R.setAt(o.terr) || 'hubao'}_${pick(R.SLOTS, rnd)}`;
     return pick(LOOSE(x < s + r ? 3 : x < s + r + .45 || L >= 6 ? 2 : 1), rnd);

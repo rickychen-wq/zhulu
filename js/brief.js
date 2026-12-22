@@ -43,6 +43,7 @@
     if (bad && by) return pick([`${bad.name.replace(/ Lv\d+/, '')}丟了，上面插著${by}的旗子。`, `${by}趁你不在動手了。要打回去嗎？`]);
     if (good) return pick([`${night}有人來試城牆，沒討到便宜。`, '有人來過，留下一地的旗子就跑了。']);
     if (full) return pick(['倉庫滿了，多的都堆在外面淋雨。', '再收就放不下了。該擴建倉庫了。']);
+    const t = R.TREND[R.trend(ZL.now())]; if (t) return t.say;      // 沒事發生的時候，提醒今天有什麼好處
     return pick(['一切平安。太安靜了，我反而睡不著。', '沒有人來犯。他們在等你先動。', '斥候都回來了，路上很乾淨。']);
   }
   /** 智力最高的那位當軍師；沒有大圖的就用立繪 */

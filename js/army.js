@@ -24,7 +24,7 @@
   ZL.costHTML = (c, mx) => `<div class="cst"><span class="dim">統御</span><span class="c">${Array.from({ length: Math.max(mx, c) }, (_, i) => `<i class="${i < c ? (i < mx ? 'f' : 'o') : ''}"></i>`).join('')}</span><b class="${c > mx ? 'bad' : 'au'}">${c}/${mx}</b></div>`;
   ZL.formBtn = (f, a) => `<button class="fmb" ${a || ''}>${ZL.formI(f)}<b>${f ? R.FORMS[f].n : '沒有陣形'}</b><span>${f ? R.FORMS[f].up : '點這裡選陣形'}</span><em>更換</em></button>`;
   function summary() {
-    const v = V(), s = v.squads[cur], ids = s.g.filter(Boolean), u = R.squadUnits(v, cur), tr = sum(s.tr), rc = R.refillCost(v, cur), out = s.st !== 'home', now = ZL.now(), m = out && s.m ? (N.live.m || {})[s.m] : null;
+    const v = V(), s = v.squads[cur], ids = s.g.filter(Boolean), u = R.squadUnits(v, cur), tr = sum(s.tr), rc = R.refillCost(v, cur, ZL.now()), out = s.st !== 'home', now = ZL.now(), m = out && s.m ? (N.live.m || {})[s.m] : null;
     let st = '';
     if (s.st === 'gar') { const [c, r] = R.unkey(s.at), t = R.tile(c, r); st = `<div class="stt"><img src="assets/ui/${s.amb ? 'ic-amb' : 'ic-gar'}.webp" alt=""><span>${s.amb ? '埋伏' : '駐守'} ${t.city ? t.city.name : t.terr + ' Lv' + t.lv}${s.arr > now ? `<br>${ZL.fmtT((s.arr - now) / 1000)} 後就位` : ''}</span><button class="btn ghost sm" data-a="look">地圖</button><button class="btn ghost sm" data-a="recall">撤回</button></div>`; }
     else if (out) st = `<div class="stt"><span>${m && m.ph === 'go' && now < m.t1 ? `行軍中 · ${ZL.fmtT((m.t1 - now) / 1000)} 後抵達` : m && m.ph === 'go' ? '交戰中…' : `回城中 · ${ZL.fmtT(((m ? m.t2 : s.back) - now) / 1000)}`}</span></div>`;

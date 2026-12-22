@@ -183,12 +183,14 @@
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
   /* ---------- 左上角：天氣、天下形勢 ---------- */
+  /** 今天的大勢 */
+  const TDY = t => R.TREND[R.trend(t)], trHTML = now => { const a = TDY(now), b = TDY(now + 864e5); return a ? `<div class="trb"><img src="assets/${a.i}.webp" alt=""><b>今天是${a.n}</b><span>${a.d}</span></div><p class="trn">明天是${b.n}，${b.d}</p>` : ''; };
   function hud() {
     const v = me(), now = ZL.now(), w = R.wxAt(now); if (!v) return;
-    ZL.setHTML($('#wx'), `${ZL.SVG[w.id]}<b>${R.WX[w.id].n}</b>${w.night ? ZL.SVG.moon : ''}<span class="dim">${fmtT((w.to - now) / 1000)}</span>`);
+    ZL.setHTML($('#wx'), `${ZL.SVG[w.id]}<b>${R.WX[w.id].n}</b>${w.night ? ZL.SVG.moon : ''}<span class="dim">${fmtT((w.to - now) / 1000)}</span>${TDY(now) ? `<em class="trd">${TDY(now).n}</em>` : ''}`);
     const n = { wei: 0, shu: 0, wu: 0 }, by = {}; Object.values(N.map.t || {}).forEach(o => { n[o.f]++; const x = by[o.o] = by[o.o] || { a: o.a, f: o.f, n: 0, me: o.o === N.uid }; x.n++; });
     const al = R.pactNow(N.meta, now), ks = al ? [al.a, al.b, R.pactThird(al)] : ['wei', 'shu', 'wu'], ask = (N.meta || {}).ask, tr = R.titleOf(N.meta, N.uid); ZL.setHTML($('#lgTog .mini'), ks.map((f, i) => `<i style="color:var(--${f})">${ZL.FACTIONS[f].name} ${n[f]}</i>${al && !i ? '<u></u>' : ''}`).join('')); $('#lgTog').classList.toggle('dot', !!(ask && ask.e > now && ask.to === v.fac && tr && tr <= R.PACT.who));
-    if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `<h4>天氣預報（每 3 小時換一次）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
+    if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `${trHTML(now)}<h4>天氣預報（每 3 小時換一次）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
     if ($('#legend').classList.contains('on')) {
       const s = N.season(), left = Math.max(0, Math.ceil((s.end - now) / 864e5)), top = Object.values(by).sort((a, b2) => b2.n - a.n), tot = Object.values(n).reduce((a, x) => a + x, 0);
       ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><button class="btn gold sm" data-rank="1" style="float:right;margin-top:-4px">群英榜</button><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div>${ZL.Rank.pactRow()}<h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
@@ -286,7 +288,7 @@
   function oddsOf(v, t, A, foe) {
     if (!foe) return { t: '未知' };
     const n = R.simN(v), word = R.odds(R.power(A, v.starve), R.power(foe.units)); if (!n || !foe.exact) return { t: word };
-    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) + (t.city && R.decreeAt(N.live, v.fac, t.k, ZL.now()) ? R.DEC.mor : 0) - (v.starve ? 15 : 0) + (own(t.k) ? R.pactMor(N.meta, v.fac, own(t.k).f, ZL.now()) : 0), 100], starveA: v.starve, duel: ZL.SET.duel ? 1 : 0 };
+    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) + (t.city && R.decreeAt(N.live, v.fac, t.k, ZL.now()) ? R.DEC.mor : 0) - (v.starve ? 15 : 0) + (own(t.k) ? R.pactMor(N.meta, v.fac, own(t.k).f, ZL.now()) : 0), 100], starveA: v.starve, duel: R.duelOpt(ZL.SET.duel, ZL.now()) };
     const sk = JSON.stringify([t.k, A.map(u => [u.id, u.troops, Math.round(u.atk + u.int + u.def + u.spd), u.tac]), foe.units.map(u => u.troops), o, n]); if (sk !== simK) { simK = sk; simV = R.simulate(A, foe.units, o, n, 777); } return { t: word, s: simV };
   }
   function renderDlg() {

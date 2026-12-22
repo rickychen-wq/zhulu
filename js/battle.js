@@ -166,7 +166,7 @@
         FX.spark(cx, cy, last ? 130 : 46, i % 2 ? '255,224,150' : '255,255,255', [5, last ? 24 : 17]); await wait(last ? 260 : 300 - i * 24);
       }
       const wh = W === a ? hl : hr, lh = W === a ? hr : hl; lh.classList.add('off'); wh.classList.add('win'); el.classList.add('fin'); el.style.setProperty('--c', wh.style.getPropertyValue('--c')); SFX.boom(); setTimeout(() => SFX.gong(), 120 / sp); A(lh, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${W === a ? 60 : -60}%)`, opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.4,0,.8,.6)' }); A(wh, [{ transform: 'translateX(0) scale(1)' }, { transform: `translateX(${W === a ? 39 : -39}%) scale(1.13)` }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' }); $e('svg').style.opacity = 0;
-      ct.className = ZL.br(W.u.name + '勝').trim(); ct.textContent = W.u.name + ' 勝'; A(ct, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260 }); sp2.textContent = `${e.n} 合擊退${L.u.name}　士氣 +${P.win}　前 ${P.n} 回合傷害 +${P.dmg * 100}%`; await wait(1350);
+      ct.className = ZL.br(W.u.name + '勝').trim(); ct.textContent = W.u.name + ' 勝'; A(ct, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260 }); sp2.textContent = `${e.n} 合擊退${L.u.name}　士氣 +${(e.t.find(x => x[2] === 'm' && x[3] > 0) || [])[3] || P.win}　前 ${P.n} 回合傷害 +${P.dmg * 100}%`; await wait(1350);
     }
     if (my !== run) { el.remove(); return; } A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await wait(220); el.remove(); for (const t of e.t) eff(null, t); await wait(420);
   }

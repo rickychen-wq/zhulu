@@ -26,7 +26,7 @@
   /** p 攻方勝算、yes 對方會不會應戰 */
   R.duelSay = (a, d) => { const p = R.duelP(a.atk, d.atk); return { p, yes: 1 - p >= R.DUEL.shy || R.DUEL_PROUD.includes(d.id) }; };
   /** 出戰前先看看：誰對誰、勝算多少（沒有兵的人不能上） */
-  R.duelOdds = (A, D) => { const top = l => l.filter(u => u && u.troops > 0).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(A), d = top(D); return a && d && !d.pw ? Object.assign({ a, d }, R.duelSay(a, d)) : null; };
+  R.duelOdds = (A, D, must) => { const top = l => l.filter(u => u && u.troops > 0).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(A), d = top(D); return a && d && !d.pw ? Object.assign({ a, d }, R.duelSay(a, d), must ? { yes: true } : null) : null; };
 
   R.battle = (A, D, seed, opt) => {
     opt = opt || {};
@@ -319,11 +319,11 @@
     if (opt.amb) { mor[0] = Math.max(10, mor[0] - 20); alive(1).forEach(u => { u.st.first = { n: 1, v: 0, t: 0 }; u.mods.push({ s: 'dmg', v: 0.15, n: 1, key: 'amb', c: 1, t: 0 }); }); }
     const mor0 = mor.map(Math.round);
     if (opt.duel && !opt.amb) {      // 中了埋伏就沒有單挑的機會
-      const top = s => alive(s).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(0), d = top(1), P = R.DUEL, o = a && d && !d.pw ? R.duelSay(a, d) : null, out = L ? [] : null, down = (s, v) => setMorale(s, -Math.min(v, Math.max(0, mor[s] - 10)), out);
+      const top = s => alive(s).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(0), d = top(1), P = R.DUEL, o = a && d && !d.pw ? Object.assign(R.duelSay(a, d), opt.duel === 2 ? { yes: true } : null) : null, out = L ? [] : null, down = (s, v) => setMorale(s, -Math.min(v, Math.max(0, mor[s] - 10)), out);
       if (o && !o.yes) { down(1, P.no); if (L) L.push({ r: 0, a: [0, a.i], k: 'duel', v: 0, d: d.i, p: Math.round(o.p * 100), t: out }); }
       else if (o) {
         const win = rnd() < o.p, w = win ? a : d, l = win ? d : a, n = 6 + Math.round((1 - Math.abs(o.p * 2 - 1)) * 40 * (.5 + rnd() * .5) + rnd() * 8);
-        hurt(l, l.hp * P.cut, null, null, out); down(l.s, P.lose); setMorale(w.s, P.win, out); w.mods.push({ s: 'dmg', v: P.dmg, n: P.n, key: 'duel', c: 1, t: 0 });
+        hurt(l, l.hp * P.cut, null, null, out); down(l.s, P.lose); setMorale(w.s, P.win * (opt.duel === 2 ? 2 : 1), out); w.mods.push({ s: 'dmg', v: P.dmg, n: P.n, key: 'duel', c: 1, t: 0 });
         if (L) L.push({ r: 0, a: [0, a.i], k: 'duel', v: win ? 1 : 2, d: d.i, p: Math.round(o.p * 100), n, t: out });
       }
     }

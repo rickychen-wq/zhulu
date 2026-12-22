@@ -20,7 +20,7 @@
   /** 打贏守城部隊之後：記貢獻、扣城防、歸零就破城 */
   R.cityStrike = (ctx, x) => {
     const { p, k, t } = x, now = ctx.now, lv = t.city.lv, hp0 = R.cityHp(ctx.live, k, now, lv), C = ctx.live.ct = ctx.live.ct || {}, c = R.cityState(ctx.live, k, now) || { d: {} };
-    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
+    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1) * R.tr(now, 'siege'))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
     me.n += hit; me.h++; c.d[p.uid] = me; c.hp = hp0 - hit; c.t = now; C[k] = c;
     const out = { hit, hp: c.hp, mx: R.CITY_HP[lv], rn: x.rn, fall: c.hp <= 0 };
     if (out.fall) { R.cityFall(ctx, x, c); delete C[k]; }

@@ -48,7 +48,7 @@
     const p = ctx.p, doc = ctx.ar, now = ctx.now; if (!p) fail('還沒建立角色'); const me = R.arRank(doc, p.uid); if (!me) fail('先報名才能挑戰');
     const x = book(p, now); if (x.n >= R.AR.tries) fail('今天的挑戰次數用完了，明天再來'); const to = String(a.to || ''), r = R.arRank(doc, to); if (!r || !R.arFoes(doc, p.uid).some(q => q.u === to)) fail('名次剛剛變了，請重新選對手');
     const g = [0, 1, 2].map(i => (a.g || [])[i] || null), S = R.arStage(doc, to, now), why = R.trialBan(p, S, g); if (why) fail(why); if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
-    const b = R.battle(R.trialUnits(p, g, S.tr), R.trialFoes(S), Math.floor(ctx.rnd() * 2 ** 31), Object.assign(R.trialOpt(S, a.fm), { duel: a.dl ? 1 : 0 })), win = R.arWin(b), foe = doc.u[to], exp = win ? 260 : 100, got = { coin: win ? 80 : 30 }; x.n++;
+    const b = R.battle(R.trialUnits(p, g, S.tr), R.trialFoes(S), Math.floor(ctx.rnd() * 2 ** 31), Object.assign(R.trialOpt(S, a.fm), { duel: R.duelOpt(a.dl, ctx.now) })), win = R.arWin(b), foe = doc.u[to], exp = win ? 260 : 100, got = { coin: win ? 80 : 30 }; x.n++;
     if (win) {
       swap(doc, p.uid, to); const old = x.best || 1e9; if (r < old) { const t = R.AR_BEST.reduce((s, [k, n]) => s + (old > k && r <= k ? n : 0), 0); if (t) got.tokens = t; x.best = r; }
       if (ctx.notes && !R.isAI(to)) ctx.notes.push({ k: 'arena', uid: to, a: p.alias, r: me });

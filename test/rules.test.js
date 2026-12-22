@@ -1,5 +1,5 @@
 /* 規則測試：戰鬥引擎、戰法說明、試煉、守軍。node test/rules.test.js */
-const R = require('../js/rules.js'), assert = require('assert'), ids = Object.keys(R.GEN);
+const R = require('../js/rules.js'), assert = require('assert'), ids = Object.keys(R.GEN), trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢最後再單獨測
 /* 每位武將都有自帶戰法、可傳承的戰法；說明文字都產生得出來，沒有漏字 */
 for (const id of ids) { assert.ok(R.TAC['g_' + id], id); assert.ok(R.INHERIT[id], '不能傳承 ' + id); }
 for (const id in R.TAC) for (const lv of [1, 10]) { const t = R.tacText(id, lv); assert.ok(!/undefined|NaN|null|\]/.test(t), id + ' ' + t); assert.ok(t.length > 6); }
@@ -306,5 +306,28 @@ for (let i = 0; i < 40; i++) {
   const Q = mk('u5', 0); Q.gear = {}; for (let i = 0; i < R.GEAR_MAX; i++) Q.gear['z' + i] = { b: 'c0', l: 0 }; const g = R.auLots(day(1)).l[1]; R.auGive(Q, g); const it = Object.values(Q.gear).find(x => x.b === g.r.gear[0]); assert.ok(it && it.l === 5 && it.x.length === 1 && it.x[0][0] === g.af[0][0]);
   // 諸侯自己喊價：一直喊到心裡的最高價為止，不會超過
   { const d = R.auRoll(null, now), rnd = R.rng(9); for (let k = 0; k < 400; k++) R.auWarm({ au: d, now: T + k * 100, dseed: 5, season: { start: now }, rnd }); d.l.forEach((x, i) => { const m = R.auAI(d, i, 5, { start: now }).map(y => y.max); assert.ok(x.b && x.b.v <= Math.max(...m) && x.b.v > x.p && x.h.length <= R.AU.log); }); }
+}
+/* ---------- 今日大勢：十二天輪一遍、不會連兩天一樣，每一條都真的有用 ---------- */
+{
+  const DAY = 864e5, t0 = Date.UTC(2026, 11, 23, 4), IDS = Object.keys(R.TREND), at = i => trendOf(R.day(t0 + i * DAY)); assert.equal(IDS.length, 12); for (let i = 1; i < 1500; i++) assert.notEqual(at(i), at(i - 1));
+  { let i = 0; while (Math.floor(Date.parse(R.day(t0 + i * DAY) + 'T12:00:00Z') / DAY) % 12) i++; assert.equal(new Set(Array.from({ length: 12 }, (_, k) => at(i + k))).size, 12); }
+  // 前後端各自算要一樣：重新載入一份、從不同的日子開始問，答案都相同
+  { delete require.cache[require.resolve('../js/trend.js')]; const R2 = { rng: R.rng, seedOf: R.seedOf, day: R.day }; require('../js/trend.js')(R2); for (const i of [400, 3, 90, 12, 11, 24, 0]) assert.equal(R2.trendOf(R.day(t0 + i * DAY)), at(i)); }
+  const p = R.newPlayer('t', '大勢人', 'shu', R.pickHome('shu', { t: {} }, () => .4), t0), on = k => { R.trendOf = () => k; }, both = (k, f) => { on('none'); const a = f(); on(k); return [a, f()]; };
+  { const [a, b] = both('build', () => R.bldSec('farm', 5, p, t0)); assert.equal(b, Math.round(a * .7)); assert.equal(R.bldSec('farm', 5, p), a); }
+  { p.squads[0].tr = [0, 0, 0]; const [a, b] = both('levy', () => R.refillCost(p, 0, t0).糧); assert.ok(Math.abs(b - a * .6) <= 1); }
+  { const to = R.nbrs(...p.home).map(x => x)[0], [a, b] = both('rush', () => R.marchPlan(p, 0, to, t0).sec); assert.ok(Math.abs(a / b - 1.4) < .01); }
+  { const it = R.SHOP[0], [a, b] = both('fair', () => R.price(it, t0)); assert.equal(a, it.price); assert.equal(b, Math.ceil(it.price * .7 / 10) * 10); p.coin = 1e5; const c0 = p.coin; R.ops.buy({ now: t0, p }, { id: it.id, n: 2 }); assert.equal(c0 - p.coin, b * 2); }
+  // 出征打贏：經驗、銅幣、戰法點、戰功照倍率給；其他不受影響
+  { const free = []; for (let r = 5; r < 30; r++) for (let c = 5; c < 40; c++) { const t = R.tile(c, r); if (!t.no && !t.city && !t.poi && t.lv === 3) free.push([c, r]); }
+    const go = k => { on(k); const q = R.newPlayer('t', '大勢人', 'shu', free[0], t0); q.squads[0] = Object.assign(q.squads[0], { g: ['guanyu', null, null], tr: [9000, 0, 0], st: 'out', m: 'm1' }); q.gens.guanyu = Object.assign(R.newGen(), { exp: 40 * 900 }); q.coin = q.tp = q.mr = 0; const e0 = q.gens.guanyu.exp, map = { t: { [R.key(...free[0])]: { o: 't', f: 'shu', a: '大勢人', h: 1 } } }, live = { m: { m1: { id: 'm1', u: 't', a: '大勢人', f: 'shu', sq: 0, lead: 'guanyu', from: free[0], to: free[1], t0: t0 - 9, t1: t0 - 1, t2: t0 + 9, ph: 'go' } } }, ctx = { now: t0, speed: 1, season: { start: t0 }, uid: 't', p: q, map, live, meta: {}, others: {}, rnd: R.rng(5), reports: [], notes: [] }; R.ops.resolve(ctx, { id: 'm1' }); assert.ok(ctx.reports[0].r.win); return { exp: q.gens.guanyu.exp - e0, coin: q.coin, tp: q.tp, mr: q.mr }; }, z = go('none');
+    for (const [k, f, m] of [['drill', 'exp', 1.5], ['bounty', 'coin', 2], ['study', 'tp', 2], ['merit', 'mr', 1.5]]) { const x = go(k); for (const y in z) assert.ok(Math.abs(x[y] - z[y] * (y === f ? m : 1)) <= 1, `${k} ${y} ${z[y]}→${x[y]}`); } }
+  // 尋寶：掉兵器的次數變多；尚武：原本不敢應戰的也會應戰，贏了士氣 +20
+  { const n = l => { const rnd = R.rng(3); let c = 0; for (let i = 0; i < 4000; i++) if (R.gearDrop({ lv: 5, terr: '平原', lucky: l }, rnd)) c++; return c; }, a = n(1), b = n(1.6); assert.ok(b / a > 1.45 && b / a < 1.75, b / a); }
+  { on('duel'); assert.equal(R.duelOpt(1, t0), 2); assert.equal(R.duelOpt(0, t0), 0); on('none'); assert.equal(R.duelOpt(1, t0), 1); const T = l => l.map((id, i) => R.mkUnit(id, { lv: 30, up: 1, pt: [0, 30, 30, 30], troops: 9000, t: [] }, i)), A = T(['lubu', 'diaochan', 'zhangjiao']), B = T(['liubei', 'huatuo', 'zhugeliang']), f = { form: ['fangyuan', 'fangyuan'] }; let w = 0; for (let s = 1; s < 60; s++) { const e = R.battle(A, B, s, Object.assign({ duel: 2 }, f)).log.find(x => x.k === 'duel'); assert.ok(e.v > 0, '尚武日一定應戰'); if (e.v === 1) { w++; assert.ok(e.t.some(x => x[0] === 0 && x[2] === 'm' && x[3] === 20)); } } assert.ok(w > 40); assert.ok(R.duelOdds(A, B, true).yes && !R.duelOdds(A, B).yes); }
+  // 破城、異聞
+  { const t = R.CITIES.map(c => R.tile(c.c, c.r)).find(x => x.city.lv === 1), k = R.key(t.c, t.r), hit = m => { on(m); const ctx = { now: t0, live: { m: {} }, map: { t: {} }, meta: {}, others: {}, rnd: () => .5, season: {} }; return R.cityStrike(ctx, { p, k, t, rn: 1, left: 9000 }).hit; }, a = hit('none'), b = hit('siege'); assert.equal(b, Math.round(a * 1.3)); }
+  { const run = k => { on(k); const q = R.newPlayer('t', '大勢人', 'shu', p.home, t0); q.meet = { clue: 0, tot: 0 }; q.bld.palace = 8; const e = R.meets(q, t0)[0]; R.ops.meet({ now: t0, p: q, rnd: () => .001 }, { i: e.id, o: 0, g: Object.keys(q.gens)[0] }); return [q.meet.clue, q.meet.n[e.id]]; }, a = run('none'), b = run('omen'); if (a[1] > 1) assert.equal(b[0], a[0] + 1); }
+  on('none');
 }
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');
