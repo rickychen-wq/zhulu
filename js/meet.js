@@ -31,7 +31,9 @@
     kid: { n: '神童', t: '七歲小孩出了一題，十個謀士答不出來。', o: [['送他一本書', 4, 1, 'book'], ['跟他比背書', 2, 2, 'tp'], ['答出來', 1, 3, 'tokens']] },
     drunk: { n: '醉漢', t: '路邊醉漢說認得你，還說你會死在五丈原。', o: [['扶他回家', 4, 1, 'coin'], ['問他怎麼知道', 1, 2, 'plot'], ['跟他喝到天亮', 0, 3, 'tp']] }
   };
-  R.MEET_IDS = Object.keys(R.MEETS);
+  /** 這幾件的圖還沒到，先不出現 */
+  R.MEET_HOLD = ['wolf', 'wedding', 'ghost', 'dam', 'cook', 'market', 'kid', 'drunk'];
+  R.MEET_IDS = Object.keys(R.MEETS).filter(k => !R.MEET_HOLD.includes(k));
   /** 藏寶圖的三道關卡 */
   R.MT_BIG = [['推開石門', 0, 2], ['看破機關', 1, 2], ['穩住人心', 4, 2]];
   const HRS = [7, 12, 18, 24], RES_K = { grain: '糧', wood: '木', iron: '鐵', stone: '石' };

@@ -604,10 +604,10 @@
     { id: 'b5', name: '龍鳳呈祥', feat: ['sunshangxiang', 'liubei'], img: 'banner5', clash: [0.35, 0.4] },
     { id: 'b6', name: '奇謀霸業', feat: ['guojia', 'sunquan'], img: 'banner6', clash: [0.35, 0.4] }
   ];
-  R.BN_DAYS = 2;
+  R.BN_DAYS = 2; R.BN_ON = 2;      // BN_ON＝前幾個池子已經有圖、可以輪（2＝先不輪換）
   const bnNo = now => Math.floor((now + 8 * HOUR) / (24 * HOUR) / R.BN_DAYS);
   /** 現在開放的兩個卡池（k＝1 看下一檔） */
-  R.bannersAt = (now, k) => { const g = (bnNo(now) + (k || 0)) % (R.BANNERS.length / 2); return R.BANNERS.slice(g * 2, g * 2 + 2); };
+  R.bannersAt = (now, k) => { const g = (bnNo(now) + (k || 0)) % (R.BN_ON / 2); return R.BANNERS.slice(g * 2, g * 2 + 2); };
   /** 什麼時候換池（台灣時間 00:00） */
   R.bannerEnd = now => (bnNo(now) + 1) * R.BN_DAYS * 24 * HOUR - 8 * HOUR;
   const pool = s => Object.keys(R.GEN).filter(id => R.GEN[id].s === s);
