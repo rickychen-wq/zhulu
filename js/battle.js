@@ -15,6 +15,8 @@
   const P = (x, y) => ZL.sc(x, y), spark = (x, y, ...a) => FX.spark(...P(x, y), ...a), shake = n => { FX.shake = Math.max(FX.shake, n * 0.75); };
   const SPD = [1.5, 2.8, 5];
 
+  /* 每種地形一張戰場 */
+  const BG = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river', 城池: 'city' }, bgOf = t => BG[t] && ZL.art('bt', BG[t]) ? 'bt/' + BG[t] : 'bg-battle';
   function build() {
     root = document.createElement('div'); root.id = 'bt';
     root.innerHTML = `<div class="bg"></div><div class="wxl"></div><div class="vig"></div><div class="scene"><div class="field"></div><div class="plates"></div>
@@ -73,10 +75,12 @@
     const [ax, ay] = mid(a), [bx, by] = mid(b), ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, im = document.createElement('img'); im.className = 'bfx'; im.src = 'assets/fx-arrows.webp'; Object.assign(im.style, { left: ax - 110 + 'px', top: ay - 110 + 'px', width: '220px', height: '220px' }); sc.appendChild(im);
     A(im, [{ opacity: 0, transform: `translate(0,0) rotate(${ang - 35}deg) scale(.8)` }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, transform: `translate(${bx - ax}px,${by - ay}px) rotate(${ang - 35}deg) scale(1)` }], { duration: 400, delay: delay || 0, easing: 'ease-in' }); setTimeout(() => im.remove(), (480 + (delay || 0)) / sp);
   }
+  /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
+  ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7 };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
-    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.sig ? '255,170,80' : RC[G ? G.s : 3], im = c.querySelector('img');
-    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); im.src = imgOf(x.u); im.style.objectPosition = `50% ${Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
+    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');
+    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
     c.classList.toggle('unx', !!x.u.sig); c.querySelector('small').textContent = x.u.name + (x.u.sig ? ' · 人器合一' : ''); { const b = c.querySelector('.sk b'); b.textContent = T.n; b.className = ZL.br(T.n).trim(); b.style.fontSize = T.n.length > 5 ? '84px' : ''; } SFX.whoosh(0.5);
     A(c.querySelector('.band'), [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1)', opacity: 1 }], { duration: 200 });
     A(im, [{ opacity: 0, transform: `translateX(${x.side ? 220 : -220}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 });
@@ -176,7 +180,7 @@
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
-      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather();
+      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
       root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;
@@ -206,6 +210,6 @@
   }
   function close() { run++; if (root) root.classList.remove('on'); document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
-  const cache = new Set(); ZL.preBattle = ids => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', 'bg-battle']).forEach(n => { const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); };
+  const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); };
   ZL.Battle = { play, close };
 })();

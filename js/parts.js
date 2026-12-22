@@ -12,19 +12,24 @@
   };
   ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0 }, o)); };
   ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
-  /* 守軍、關卡裡的小兵：先用現有的三張圖 */
-  const NPC = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
-  ZL.unitImg = u => R.GEN[u.id] ? ZL.face(u.id) : `assets/${NPC[u.tp] || 'npc-bandit'}.webp`;
+  /* 守軍、關卡裡的小兵：先看名字，再看地圖上是哪一種營寨，最後看兵種 */
+  /* 已經畫好的圖。沒列到的先用舊的，圖到了把名字加進來就好 */
+  const ART = { npc: '', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao', bt: '' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);
+  const NPC_N = { 張寶: 'zhangbao', 張梁: 'zhangliang', 李儒: 'liru', 陳宮: 'chengong', 法正: 'fazheng', 黃巾力士: 'yt_brute', 符水道人: 'yt_priest', 黃巾渠帥: 'yt_arc', 黃巾弓手: 'yt_arc', 守城校尉: 'officer', 并州狼騎: 'wolf', 西涼騎: 'xiliang', 屯田兵: 'farmer', 屯田校尉: 'farmer' };
+  const NPC_R = [[/黃巾/, 'yt_inf'], [/刀盾/, 'shield'], [/弩手/, 'xbow'], [/火/, 'fire'], [/夜襲/, 'night'], [/毒/, 'poison']], NPC_K = { qi: 'xiliang', dao: 'shield', gong: 'xbow', yao: 'yt_priest', man: 'man', du: 'poison' }, NPC_T = { inf: 'shield', cav: 'xiliang', arc: 'xbow' };
+  ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
+  const OLD = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
+  ZL.unitImg = u => { if (R.GEN[u.id]) return ZL.face(u.id); const k = ZL.npcKey(u); return ZL.art('npc', k) ? `assets/npc/${k}.webp` : `assets/${OLD[u.tp] || 'npc-bandit'}.webp`; };
   /** 敵軍一位：頭像、兵種、戰法 */
   ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitImg(u)})">${ZL.tyI(u.tp)}${i === 0 ? '<span class="ldr">主</span>' : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;
-  ZL.tpI = '<i class="tpi">法</i>'; ZL.mrI = '<i class="tpi mr">功</i>';
+  
   /** 諸侯徽章 */
-  ZL.lordI = (uid, c) => { const L = R.lordOf(uid); return L ? `<i class="lordi${c ? ' ' + c : ''}" style="--fc:${F[L.f].color}">${L.ic}</i>` : ''; };
+  ZL.lordI = (uid, c) => { const L = R.lordOf(uid); const p = L && ZL.art('lord', L.id); return L ? `<i class="lordi${p ? ' pic' : ''}${c ? ' ' + c : ''}" style="--fc:${F[L.f].color}${p ? `;background-image:url(assets/lord/${L.id}-s.webp)` : ''}">${p ? '' : L.ic}</i>` : ''; };
   /** 獎勵：招募令、銅幣、戰法點、道具、陣形、戰法 */
   ZL.rw = r => [r.tokens ? `<em><img src="assets/item/token.webp" alt="招募令">×${r.tokens}</em>` : '', r.coin ? `<em><i class="coin"></i>${fmt(r.coin)}</em>` : '', r.tp ? `<em>${ZL.tpI}${r.tp}</em>` : '', r.mr ? `<em>${ZL.mrI}${r.mr}</em>` : '', r.bp ? `<em>${ZL.bpI}${r.bp}</em>` : '', r.xt ? `<em>${ZL.xtI}${r.xt}</em>` : ''].concat((r.gear || []).map(b => `<em class="gr">${ZL.gearI(b, { c: 'sm' })}<span class="q${R.GEAR[b].q}">${R.GEAR[b].n}</span></em>`))
     .concat(Object.entries(r.res || {}).map(([k, n]) => `<em>${ZL.ri(k, 'sm')}${fmt(n)}</em>`), Object.entries(r.bag || r.items || {}).map(([id, n]) => `<em><img src="assets/item/${id}.webp" alt="${R.ITEMS[id] ? R.ITEMS[id].n : ''}">×${n}</em>`),
-      r.plot ? ['<em><i class="pi sm">計</i>隨機錦囊</em>'] : [], r.form ? [`<em>${ZL.formI(r.form)}${R.FORMS[r.form].n}</em>`] : [], r.tac ? [`<em>${ZL.tacI(r.tac)}${R.TAC[r.tac].n}</em>`] : []).join('');
+      r.plot ? [`<em>${ZL.plI}隨機錦囊</em>`] : [], r.form ? [`<em>${ZL.formI(r.form)}${R.FORMS[r.form].n}</em>`] : [], r.tac ? [`<em>${ZL.tacI(r.tac)}${R.TAC[r.tac].n}</em>`] : []).join('');
   /** 戰法說明卡 */
   ZL.tacCard = (id, lv, o) => {
     o = o || {}; const t = R.TAC[id];

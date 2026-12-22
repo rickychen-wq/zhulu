@@ -38,7 +38,7 @@
   function scene(r) {
     return new Promise(done => {
       const f = F(r.f), my = me(), won = my && r.f === my.fac, el = document.createElement('div'); el.id = 'fall'; el.style.cssText = `--f:${f.rgb};--fc:${f.color}`;
-      el.innerHTML = `<div class="bk"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
+      el.innerHTML = `<div class="bk"></div><div class="pic" style="background-image:url(assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp)"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
         <div class="win"><img class="emb" src="assets/ui/emb-${r.f}.webp" alt=""><h2 class="br">${won ? '攻破' + r.name : r.name + '易主'}</h2><p>${f.full} <b>${ZL.esc(r.a)}</b> 打出最後一擊${r.old ? `，從${R.FAC_NAME[r.old.f]} ${ZL.esc(r.old.a)} 手中奪下` : ''}</p>
           <div class="bars">${r.top.map(x => `<div class="${x.u === N.uid ? 'me' : ''}"><span>${ZL.esc(x.a)}</span><i><u style="width:${x.pc}%;background:${F(x.f).color}"></u></i><b>${x.pc}%</b></div>`).join('')}</div>
           <div class="got"><span>你出了 ${r.pc}% 的力${r.win ? '' : '（別國拿下，獎勵減半）'}</span><div class="rw">${ZL.rw(r.got)}</div></div><button class="btn gold">收下</button></div></div><div class="wh"></div>`;
@@ -54,7 +54,7 @@
         for (const k of [0.35, 0.65, 1]) { crack(k); if (!fast) { SFX.drum(); SFX.boom(); FX.shake = 10 + k * 14; FX.spark(...ZL.sc(640, 430), 34, '255,170,90', [4, 15]); A(cy, [{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,5px)' }, { transform: 'translate(8px,-3px)' }, { transform: 'none' }], { duration: 230 }); } await wait(k === 1 ? 480 : 520); }
         SFX.boom(); if (!fast) SFX.glass(); FX.shake = 30; FX.spark(...ZL.sc(640, 380), 190, '255,200,110', [7, 26], [0.6, 1.5]); FX.rise(...ZL.sc(640, 560), 70, '255,150,70', 300); A(wh, [{ opacity: 1 }, { opacity: 0 }], { duration: 520 });
         if (!fast && SET.fx !== 'low' && ZL.Sig) ZL.Sig.play('zhouyu', { host: el.querySelector('.fxh'), side: 0, from: [300, 400], to: [[640, 400]], sp: 0.7 });
-        A(cy, [{ opacity: 1, transform: 'none', filter: 'brightness(2.4)' }, { opacity: 0.2, transform: 'translateY(90px) scale(1.16)', filter: 'brightness(.5)' }], { duration: 760 }); el.classList.add('open'); await wait(260); SFX.gong();
+        A(cy, [{ opacity: 1, transform: 'none', filter: 'brightness(2.4)' }, { opacity: 0.2, transform: 'translateY(90px) scale(1.16)', filter: 'brightness(.5)' }], { duration: 760 }); A(el.querySelector('.pic'), [{ opacity: 0, transform: 'scale(1.22)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 1500, easing: 'cubic-bezier(.1,.8,.2,1)' }); el.classList.add('open'); await wait(260); SFX.gong();
       })();
     });
   }

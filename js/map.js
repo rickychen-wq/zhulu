@@ -158,7 +158,7 @@
     el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none';
   }
   /** 諸侯的個性和弱點 */
-  const lordHTML = (L, o) => { const T = R.LORD_TY[L.ty], ally = o.f === (me() || {}).fac; return `<div class="lord">${ZL.lordI(o.o)}<div><b>${L.n}<span class="ty ${L.ty}">${T.n}</span></b><p>${T.d}${ally ? '' : `<br><span class="au">弱點</span>　${T.weak}`}</p></div></div>`; };
+  const lordHTML = (L, o) => { const T = R.LORD_TY[L.ty], ally = o.f === (me() || {}).fac; return `<div class="lord${ZL.art('lord', L.id) ? '' : ' np'}">${ZL.art('lord', L.id) ? `<img class="lp" src="assets/lord/${L.id}.webp" alt="${L.n}">` : ZL.lordI(o.o, 'big')}<div><b>${L.n}<span class="ty ${L.ty}">${T.n}</span></b><p>${T.d}${ally ? '' : `<br><span class="au">弱點</span>　${T.weak}`}</p></div></div>`; };
   const scoutHTML = sc => { const g = sc.gar; return `<div class="gd"><div class="h"><img class="rimg" src="assets/ui/ic-gar.webp" alt="">${g.name || (sc.home ? '守城部隊' : '駐軍')} ${fmt(g.troops)} 兵<small>${g.form === undefined ? '' : g.form ? R.FORMS[g.form].n : '沒有陣形'}</small>${g.form ? ZL.formI(g.form) : ''}</div>${g.units ? `<div class="us">${g.units.map((u, i) => ZL.unitChip({ id: u.id, name: u.n || R.GEN[u.id].n, tp: u.tp || R.GEN[u.id].tp, lv: u.lv, troops: u.tr, tac: (u.tac || []).map(x => ({ id: x[0], lv: x[1] })) }, i)).join('')}</div>${g.deep ? '' : '<p>密探所 Lv3 以上才看得到戰法</p>'}` : `<p>大霧看不清楚，只認出主將是 ${R.GEN[g.lead].n}</p>`}</div>`; };
   $('#tile').addEventListener('click', async e => {
     if (e.target.closest('.x')) { SFX.tap(); select(null); return; }
@@ -354,7 +354,9 @@
   /** 著火的地 */
   function flame(x, y, t) { for (const [dx, h, c] of [[-5, 13, 'rgba(255,110,40,.85)'], [4, 16, 'rgba(255,150,50,.9)'], [0, 10, 'rgba(255,225,130,.95)']]) { const w = Math.sin(t * 7 + dx) * 1.6; cx.fillStyle = c; cx.beginPath(); cx.moveTo(x + dx - 4.5, y); cx.quadraticCurveTo(x + dx - 5, y - h * 0.5, x + dx + w, y - h); cx.quadraticCurveTo(x + dx + 5, y - h * 0.4, x + dx + 4.5, y); cx.closePath(); cx.fill(); } }
   /** 諸侯的徽章：一個字 */
+  const LI = {}; const lordImg = L => { if (!ZL.art('lord', L.id)) return LI; if (!LI[L.id]) { const i = LI[L.id] = new Image(); i.onload = () => { i.ok = true; if (ready) { drawBase(); kick(); } }; i.src = `assets/lord/${L.id}-s.webp`; } return LI[L.id]; };
   function lordMark(x, y, L, f) {
+    const im = lordImg(L); if (im.ok) { const r = 12; const oct = q => { cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } cx.closePath(); }; cx.save(); oct(r); cx.fillStyle = '#12141c'; cx.fill(); cx.clip(); cx.drawImage(im, x - r, y - r, r * 2, r * 2); cx.restore(); oct(r); cx.strokeStyle = f.color; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = '#f0d08a'; cx.lineWidth = 1.2; cx.stroke(); return; }
     const r = 9.5; cx.fillStyle = 'rgba(8,8,12,.95)'; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } cx.closePath(); cx.fill(); cx.strokeStyle = '#e9c47a'; cx.lineWidth = 1.3; cx.stroke();
     cx.fillStyle = f.color; cx.font = '900 11.5px "Noto Serif TC",serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(L.ic, x, y + 0.5);
   }

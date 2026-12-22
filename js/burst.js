@@ -1,5 +1,5 @@
 /* 次元突破：五星武將登場。剪影卡旋轉 → 畫面裂開 → 整片碎掉 → 武將衝出卡框 → 毛筆名字、星星、印章。
- * 全部即時運算，不用影片也不用新圖。點一下可以直接跳到最後。ZL.Burst(id, { note }) → Promise（點擊之後才結束） */
+ * 卡片剪影用平常的立繪，碎掉之後衝出來的是動作大圖（assets/splash）。全部即時運算，不用影片。點一下可以直接跳到最後。ZL.Burst(id, { note }) → Promise（點擊之後才結束） */
 (function () {
   const { $, FX, SFX, SET } = ZL, R = window.ZLR, W = 1280, H = 720, Q = 0.72, TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), out = t => 1 - Math.pow(1 - t, 3);
@@ -7,6 +7,9 @@
     guanyu: '酒且斟下，某去便來。', zhugeliang: '此計已成，將軍靜候佳音。', liubei: '勿以惡小而為之，勿以善小而不為。', caocao: '寧教我負天下人，休教天下人負我。', simayi: '忍一時，得天下。', sunquan: '江東基業，由我來守！',
     zhouyu: '萬事俱備，只欠東風。', lubu: '誰能擋我方天畫戟！', sunce: '江東小霸王在此！', machao: '西涼錦馬超，誰來一戰？', guojia: '兵貴神速。', sunshangxiang: '誰說女子不能上戰場？'
   };
+  /* 動作大圖要對準的點（0～1）和在場景裡的高度 */
+  ZL.SPLASH = { lubu: [0.5, 0.47, 850], caocao: [0.5, 0.4, 880], guojia: [0.5, 0.4, 880], sunshangxiang: [0.52, 0.42, 880], machao: [0.5, 0.42, 880] };
+  ZL.splash = id => `assets/splash/${id}.webp`;
   const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, imgs = {};
   const load = src => imgs[src] || (imgs[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
   const CX = 640, CY = 350, CW = 316, CH = 470;
@@ -47,13 +50,13 @@
   }
 
   function build(id) {
-    const G = R.GEN[id], T = ZL.TH[id], img = `assets/gen/${ZL.GI[id].img}.webp`, [fx, fy, fw] = ZL.FOCUS[id] || [0.5, 0.2, 0.2], w = cl(118 / (fw || 0.2), 500, 640), h = w * 1.5, F = ZL.FACTIONS[G.f];
+    const G = R.GEN[id], T = ZL.TH[id], img = ZL.splash(id), [sx, sy, h] = ZL.SPLASH[id] || [0.5, 0.42, 900], w = h * 2 / 3, F = ZL.FACTIONS[G.f];
     el = document.createElement('div'); el.id = 'burst'; el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
     el.innerHTML = `<div class="scene"><div class="after"><canvas class="amb"></canvas>${SET.fx === 'low' ? '' : '<div class="rays2"></div>'}<div class="fc br">${SEAL[G.f]}</div><div class="rg"></div><div class="rg r2"></div>
         <div class="para"><div class="frm"><i></i></div><img class="gh" src="${img}" alt=""><img class="gh" src="${img}" alt=""><img class="hero" src="${img}" alt="${G.n}"></div><div class="fxh"></div>
-        <div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div><div class="say">「${SAY[id] || G.n + '在此！'}」</div><div class="inf"></div></div></div>
+        <div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div><div class="say">「${SAY[id] || G.n + '在此！'}」</div><div class="inf"></div></div></div>
       <canvas class="gl"></canvas></div><div class="wh"></div><div class="nx">點擊繼續</div>`;
-    el.querySelectorAll('.para img').forEach(i => Object.assign(i.style, { width: w + 'px', height: h + 'px', left: 420 - fx * w + 'px', top: 214 - fy * h + 'px', transformOrigin: `${fx * 100}% ${fy * 100 + 12}%` }));
+    el.querySelectorAll('.para img').forEach(i => Object.assign(i.style, { width: w + 'px', height: h + 'px', left: 410 - sx * w + 'px', top: 360 - sy * h + 'px', transformOrigin: `${sx * 100}% ${sy * 100}%` }));
     $('#stage').appendChild(el); return el;
   }
   /** 跟著手指、滑鼠、手機傾斜晃動；沒人碰就自己輕輕晃 */
@@ -68,7 +71,7 @@
 
   async function play(id, o) {
     o = o || {}; const G = R.GEN[id], T = ZL.TH[id]; if (!G || !T || busy) return; busy = true; fast = false; wakes = [];
-    const [hero, bk] = await Promise.all([load(`assets/gen/${ZL.GI[id].img}.webp`), load('assets/ui/cardback.webp'), document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]); if (!hero) { busy = false; return; }
+    const [hero, bk] = await Promise.all([load(`assets/gen/${ZL.GI[id].img}.webp`), load('assets/ui/cardback.webp'), load(ZL.splash(id)), document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]); if (!hero) { busy = false; return; }
     if (ZL.Sig) ZL.Sig.warm(); build(id); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id];
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
     const cv = $e('.gl'), g = cv.getContext('2d'); cv.width = W * Q; cv.height = H * Q; g.setTransform(Q, 0, 0, Q, 0, 0); cv.style.transform = `scale(${(1 + ZL.V.sx / ZL.V.sk / 640).toFixed(3)},${(1 + ZL.V.sy / ZL.V.sk / 360).toFixed(3)})`;      // 螢幕比 16:9 寬的地方也要蓋到

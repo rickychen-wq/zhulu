@@ -9,6 +9,7 @@
   const stars = n => (V().trial.s || {})[n] || 0, st3 = n => `<span class="st3">${[1, 2, 3].map(i => n >= i ? '<u>★</u>' : '★').join('')}</span>`;
 
   function chaps() {
+    const bg = $('#pg-trial .bg'), src = `assets/ch/${ch + 1}.webp`; if (bg._c !== src) { bg._c = src; bg.style.backgroundImage = `linear-gradient(90deg,rgba(6,7,11,.3),rgba(6,7,11,.5) 55%,rgba(6,7,11,.86) 80%),url(${src})`; }
     const top = R.trialTop(V());
     ZL.setHTML($('#tchap'), R.CHAPS.map((c, i) => { const got = R.TRIALS.slice(i * 10, i * 10 + 10).reduce((a, s) => a + stars(s.n), 0); return `<button data-c="${i}" class="${i === ch ? 'on' : ''}" ${top < i * 10 ? 'disabled' : ''}>${c.n.split(' · ')[1]}<small>${top < i * 10 ? `第 ${i * 10} 關後開放` : `★ ${got}/30`}</small></button>`; }).join(''));
   }
@@ -54,7 +55,7 @@
     if (!g[0]) { const base = o && o.g.every(id => !id || v.gens[id]) ? o : { g: v.squads[0].g.slice(), fm: v.squads[0].fm }; g = base.g; fm = v.forms.includes(base.fm) ? base.fm : 'fangyuan'; }
     if (S.ban) g = g.map(id => S.ban.includes(id) ? null : id);
     if (S.lim) g = g.map(id => id && !R.trialBan(v, Object.assign({}, S, { lim: Object.assign({}, S.lim, { cost: 99 }) }), [id]) ? id : null);
-    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3);
+    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.concat(R.trialFoes(S).map(u => u.id)).filter(id => R.GEN[id]), S.terr);
   }
   const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; };
   const keep = () => { try { localStorage.setItem('zl-tl-' + N.uid, JSON.stringify({ g, fm })); } catch (e) {} };
