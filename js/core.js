@@ -41,6 +41,8 @@
   document.addEventListener('focusout', () => setTimeout(refit, 80));
   if ($('#rotGo')) $('#rotGo').onclick = () => { rotDismissed = true; fit(true); };
   ZL.fit = () => fit(true);
+  /** 這串字能不能用毛筆字型（少數幾個字沒有，整串就維持原本字型，不混搭） */
+  ZL.br = s => /[褚龐郃櫬鎏鐮盔]/.test(s) ? '' : ' br';
   /** 場景座標（1280×720）→ 舞台座標 */
   ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
   /** 元素中心在舞台上的位置 */
@@ -99,7 +101,9 @@
   S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
   S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));
   S('boom', t => { tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); });
-  S('clang', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.1); tone(t, 'triangle', f * 1.62, f * 1.5, 0.22, 0.12); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });
+  S('slash', t => { noise(t, 0.16, 'bandpass', 5200, 1400, 0.5); tone(t, 'triangle', 2400, 900, 0.12, 0.08); });
+  S('glass', t => { noise(t, 0.5, 'highpass', 3000, 6500, 0.7); for (let i = 0; i < 9; i++) tone(t + 0.02 + i * 0.035, 'sine', 2100 + (i * 977) % 2900, 1900 + (i * 977) % 2900, 0.25, 0.07); });
+  S('anvil', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.1); tone(t, 'triangle', f * 1.62, f * 1.5, 0.22, 0.12); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });
   S('drum', t => { tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); });
   S('chime', (t, n = 3) => [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)));
   S('clang', t => { noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); });

@@ -104,7 +104,7 @@
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
     go(location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    ZL.Guide.maybe(); away(); ZL.Notice.check(); ZL.Push.start();
+    ZL.Guide.maybe(); ZL.News.maybe(); away(); ZL.Notice.check(); ZL.Push.start();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { if (self === top) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 })();

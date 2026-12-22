@@ -70,7 +70,7 @@
     document.querySelectorAll('.res').forEach(x => x.remove());
     const x = Object.assign({}, b, R.unpackBattle(b)), el = document.createElement('div'), last = S.n >= R.TRIALS.length; el.className = 'res ' + (b.win ? 'win' : 'lose');
     const got = {}; b.got.forEach(r => { for (const k in r) if (k === 'bag') { got.bag = got.bag || {}; for (const i in r.bag) got.bag[i] = (got.bag[i] || 0) + r.bag[i]; } else if (typeof r[k] === 'number') got[k] = (got[k] || 0) + r[k]; else got[k] = r[k]; });
-    el.innerHTML = `<div class="bx glass"><h2>${b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
+    el.innerHTML = `<div class="bx glass"><h2 class="br">${b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
       ${b.got.length ? `<div class="rw">${ZL.rw(got)}</div>` : ''}<p class="dim" style="font-size:13px;margin-top:3px">出戰武將經驗 +${b.exp}${b.win && b.star < 3 ? `　·　三星條件：${R.trialGoal(S)[b.star]}` : ''}</p>
       <div class="an"><p class="why">${ZL.verdict(x, 0)}</p><div class="ana" style="margin-top:9px"><div>${ZL.dmgHTML(b.a, x.stat[0], '我軍傷害')}</div><div>${ZL.factorHTML(x, 0)}</div></div></div>
       <div class="row"><button class="btn ghost" data-r="replay">看戰鬥</button><button class="btn ghost" data-r="adj">調整隊伍</button>${b.win && !last ? '<button class="btn ghost" data-r="again">再打一次</button><button class="btn gold" data-r="next">下一關</button>' : '<button class="btn gold" data-r="again">再戰</button>'}</div></div>`;

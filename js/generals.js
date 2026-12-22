@@ -60,7 +60,7 @@
     const id = cur, G = R.GEN[id], g = v.gens[id], f = F[G.f], bonds = ZL.BONDS.filter(b => b.need.includes(id));
     d.style.setProperty('--frgb', f.rgb);
     d.innerHTML = `<img class="art${g ? '' : ' lock'}" src="assets/gen/${GI[id].img}.webp" alt="${G.n}" style="${art(id)}"><div class="shade"></div>
-      <div class="cap"><h2>${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> 「${GI[id].title}」<br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div></div>
+      <div class="cap"><h2 class="${ZL.br(G.n)}">${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> 「${GI[id].title}」<br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div>${g && ZL.Burst.has(id) ? '<button class="intro" data-a="intro">登場演出</button>' : ''}</div>
       <div class="info">${g ? `<div class="tabs">${[['st', '屬性'], ['tac', '戰法'], ['eq', '兵器'], ['up', '突破']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="con">${tab === 'st' ? stTab(id, g) + (bonds.length ? `<div class="bonds">${bonds.map(b => `<span class="${b.need.every(n => v.gens[n]) ? 'on' : ''}">${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}（${b.eff}）</span>`).join('')}</div>` : '') : tab === 'eq' ? ZL.Gear.tab(id, g) : tab === 'tac' ? tacTab(id, g) : upTab(id, g)}</div>`
         : `<div class="con">${SN.map((n, i) => `<div class="stat" style="grid-template-columns:32px 1fr 42px"><span>${n}</span><div class="b"><i style="width:${G.st[i]}%"></i></div><em>${G.st[i]}</em></div>`).join('')}${ZL.tacCard(R.innate(id), 1)}<p class="hint2">還沒獲得，可以從「招募」取得</p><div class="bonds">${bonds.map(b => `<span>${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}</span>`).join('')}</div></div>`}</div>`;
   }
@@ -86,6 +86,7 @@
     if (D.inn) { call('tacUp', { g: cur }, r => { SFX.gong(); burst(); ZL.toast(`「${R.TAC[r.id].n}」升到 Lv${r.lv}`); }); return; }
     if (D.eq) { SFX.tap(); ZL.pickTac(cur, +D.eq, () => { burst(40); detail(); }); return; }
     const A = D.a;
+    if (A === 'intro') { SFX.tap(); ZL.Burst(cur, { note: `Lv${R.genLv(g.exp)}　將魂 ${R.soulsOf(g)}` }); return; }
     if (A === 'undo') { edit = null; detail(); } else if (A === 'auto') { const mx = R.ptsOf(R.genLv(g.exp)), left = mx - g.pt.reduce((a, x) => a + x, 0), s = R.GEN[cur].st, m = s[1] > s[0] ? 1 : 0; edit = g.pt.slice(); edit[m] += Math.round(left * 0.7 / 5) * 5; edit[2] += left - Math.round(left * 0.7 / 5) * 5; SFX.tap(); detail(); }
     else if (A === 'save') { const pt = edit; edit = null; call('addPt', { g: cur, pt }, () => { SFX.chime(3); burst(40); }); }
     else if (A === 'up') call('awaken', { g: cur }, r => { SFX.gong(); FX.shake = 10; burst(120); ZL.toast(`突破成功！第 ${r.up} 階，全屬性 +${Math.round(r.up * R.UP_K * 100)}%`); });

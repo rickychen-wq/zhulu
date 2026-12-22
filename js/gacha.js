@@ -18,7 +18,12 @@
       <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small>招募令 ×1</small></button><button class="btn gold" data-n="10">招募 10 次<small>招募令 ×10</small></button></div>
       <p class="note">${v.first10 ? '第一次十連必出五星' : '十連必出四星以上'}</p>`);
   }
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後 */
+  let fast = false, wakes = [];
+  const wait = ms => fast ? Promise.resolve() : new Promise(r => { let t = 0; const f = () => { clearTimeout(t); wakes = wakes.filter(x => x !== f); r(); }; t = setTimeout(f, ms); wakes.push(f); });
+  const finishAll = () => $('#gacha').getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} });
+  const skipBtn = document.createElement('button'); skipBtn.className = 'gskip'; skipBtn.textContent = '跳過'; $('#gacha').appendChild(skipBtn);
+  skipBtn.onclick = e => { e.stopPropagation(); SFX.tap(); fast = true; skipBtn.style.display = 'none'; wakes.slice().forEach(f => f()); finishAll(); };
   const tap = () => new Promise(r => { const g = $('#gacha'); const h = () => { g.removeEventListener('click', h); SFX.tap(); r(); }; setTimeout(() => g.addEventListener('click', h), 350); });
 
   async function pull(n) {
@@ -27,12 +32,12 @@
       if (ZL.Net.isLive()) { ZL.toast('招募令不足'); return; }
       await ZL.Net.call('demoTokens'); ZL.apply(); ui(); ZL.renderRes(); ZL.toast('示範模式：送你 20 張招募令'); return;
     }
-    busy = true;
+    busy = true; fast = false; wakes = [];
     let out;
     try { out = await ZL.Net.call('recruit', { n, b: bn.id }); }
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
-    ZL.apply(); ui(); ZL.renderRes();
+    ZL.apply(); ui(); ZL.renderRes(); if (ZL.Sig) ZL.Sig.warm(); skipBtn.style.display = 'block';
     const top = Math.max(...res.map(g => g.star));
     const gc = $('#gacha'); gc.style.display = 'block'; 
     const bk = gc.querySelector('.bk'), seal = gc.querySelector('.seal'), beam = gc.querySelector('.beam'), tn = gc.querySelector('.tapnext');
@@ -59,10 +64,10 @@
     await wait(450);
     // 五星與四星逐一揭曉
     const big = n === 1 ? res : res.filter(g => g.star === 5);
-    for (const g of big) { await reveal(g); }
+    for (const g of big) { if (g.star === 5 && ZL.Burst.has(g.id)) await ZL.Burst(g.id, { note: g.dup ? '已經有了，將魂 +1' : '新武將加入！' }); else await reveal(g); }
     if (n > 1) await grid(res);
     ZL.apply(); ZL.renderRes();
-    A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await wait(300);
+    skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300));
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
     gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
     busy = false; ui();
@@ -74,7 +79,7 @@
     rv.style.display = 'block'; rv.style.setProperty('--brgb', RC[g.star]); rv.style.setProperty('--bc', `rgb(${RC[g.star]})`);
     im.src = `assets/gen/${g.img}.webp`;
     { const [fx, fy] = ZL.FOCUS[g.id] || [0.5, 0.2], H = 780, W = H * 2 / 3; Object.assign(im.style, { left: Math.round(460 - fx * W) + 'px', top: Math.round(210 - fy * H) + 'px', bottom: 'auto' }); }
-    nv.querySelector('b').textContent = g.name;
+    { const b = nv.querySelector('b'); b.textContent = g.name; b.className = ZL.br(g.name).trim(); }
     nv.querySelector('span').textContent = `「${g.title}」 · ${ZL.FACTIONS[g.fac].full}`;
     nv.querySelector('em').textContent = '';
     nv.querySelector('small').textContent = g.dup ? '已擁有，變成 1 個將魂' : `新武將！自帶戰法「${window.ZLR.TAC['g_' + g.id].n}」`;
@@ -85,12 +90,12 @@
     A(nv, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' });
     if (g.star === 5) { SFX.gong(); FX.shake = 14; spark(900, 260, 90, RC[5], [5, 18], [0.6, 1.4]); }
     await wait(300);
-    const em = nv.querySelector('em');
+    const em = nv.querySelector('em'); if (fast) finishAll();
     for (let i = 0; i < g.star; i++) { em.textContent = '★'.repeat(i + 1); SFX.chime(1); await wait(120); }
     gc.querySelector('.tapnext').style.display = 'block';
     await tap();
     gc.querySelector('.tapnext').style.display = 'none';
-    A(rv, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await wait(220);
+    A(rv, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await new Promise(r => setTimeout(r, 220));
     rv.style.display = 'none'; rv.getAnimations().forEach(a => a.cancel());
   }
 
@@ -108,13 +113,13 @@
     await wait(500);
     for (let i = 0; i < cards.length; i++) {
       const g = res[i], col = i % 5, row = Math.floor(i / 5), x = 640 + (col - 2) * 206, y = 360 + (row - 0.5) * 276;
-      cards[i].classList.add('open');
+      cards[i].classList.add('open'); if (fast) { finishAll(); if (i === cards.length - 1) (res.some(q => q.star === 5) ? SFX.gong : SFX.whoosh)(0.4); continue; }
       if (g.star === 5) { SFX.boom(); setTimeout(() => SFX.gong(), 120); FX.shake = 14; spark(x, y, 90, RC[5], [4, 16], [0.6, 1.3]); rise(x, y + 60, 30, RC[5]); }
       else if (g.star === 4) { SFX.chime(3); spark(x, y, 40, RC[4], [3, 12]); }
       else SFX.tap();
       await wait(g.star === 5 ? 520 : g.star === 4 ? 260 : 150);
     }
-    gc.querySelector('.tapnext').style.display = 'block';
+    skipBtn.style.display = 'none'; gc.querySelector('.tapnext').style.display = 'block';
     await tap();
     gc.querySelector('.tapnext').style.display = 'none';
   }

@@ -44,6 +44,7 @@
         <div class="row">
           <button class="btn ghost" data-a="battle">觀看開場戰鬥</button>
           <button class="btn ghost" data-a="guide">新手導覽</button>
+          <button class="btn ghost" data-a="news">更新內容</button>
           ${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}
           <button class="btn ghost out" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
         </div>
@@ -75,6 +76,7 @@
     else if (a.dataset.a === 'reset') { if (confirm('示範資料會全部清掉，重新開始？')) N.resetDemo(); }
     else if (a.dataset.a === 'battle') location.href = 'index.html#battle';
     else if (a.dataset.a === 'guide') { close(); ZL.Guide.start(); }
+    else if (a.dataset.a === 'news') { close(); ZL.News.open(); }
   });
   $('#prof').addEventListener('submit', async e => {
     e.preventDefault(); if (busy) return;
