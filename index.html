@@ -88,11 +88,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #gate h1{font:900 clamp(22px,6.2vmin,42px)/1.35 var(--serif);letter-spacing:.1em;padding-left:.1em;color:var(--gold2);text-shadow:0 0 30px rgba(233,196,122,.45),0 3px 12px #000;animation:gup .9s .5s both}
 #gate p{margin-top:10px;font-size:clamp(14px,3.4vmin,17px);color:#cdc3ac;text-shadow:0 2px 8px #000;animation:gup .9s .65s both}
 @keyframes gup{from{opacity:0;transform:translateY(14px)}}
+@font-face{font-family:Brush;src:url(assets/font/brush.woff2) format('woff2');font-display:swap}
+#gate .gh{position:absolute;top:0;bottom:0;width:min(52vw,96vh);opacity:0;transition:opacity 1.5s ease;pointer-events:none}#gate .gh.l{left:max(-3vw,env(safe-area-inset-left))}#gate .gh.r{right:max(-3vw,env(safe-area-inset-right))}#gate .gh.on{opacity:1}
+#gate .gh::before{content:'';position:absolute;inset:4% -8%;background:radial-gradient(closest-side,rgba(var(--c),.42),transparent)}#gate .gh i{position:absolute;inset:-3% 0 -14%;background:50% 0/auto 100% no-repeat;-webkit-mask:linear-gradient(#000 62%,transparent 92%);mask:linear-gradient(#000 62%,transparent 92%);animation:ghz 9s ease-out both}@keyframes ghz{from{transform:scale(1.09) translateY(1.5%)}to{transform:none}}
+#gate .gh b{position:absolute;bottom:9%;font:400 clamp(30px,10vmin,64px)/1 Brush,var(--serif);letter-spacing:.06em;color:#ffe9b4;text-shadow:0 0 24px rgba(var(--c),1),0 3px 12px #000;white-space:nowrap}#gate .gh.l b{left:15%}#gate .gh.r b{right:15%;bottom:18%}#gate .gh b small{display:block;margin-bottom:7px;font:700 clamp(12px,3.4vmin,18px)/1 var(--serif);letter-spacing:.2em;color:#eadcb8}
+@media (orientation:portrait){#gate .gh{width:auto;left:0!important;right:0!important;bottom:36%}#gate .gh i{background-position:50% 0}#gate .box{align-self:end;padding-bottom:15vh}#gate .gh b{left:auto!important;right:5%!important;bottom:auto!important;top:max(5%,env(safe-area-inset-top));writing-mode:vertical-rl;text-align:left;font-size:44px}#gate .gh b small{margin:0 0 0 8px;font-size:15px}}
 #gate .adm{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));padding:12px 14px;font-size:13px;color:#a79e8b}
 @media (max-height:480px){#gate .logo{width:min(56vw,84vh)}#gate .ln{margin:-10px 0 12px}}
 body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 </style>
-<div id="gate"><div class="bg"></div><div class="vig"></div><canvas id="gcv"></canvas>
+<div id="gate"><div class="bg"></div><div class="vig"></div><div class="gh l"><i></i><b></b></div><div class="gh r"><i></i><b></b></div><canvas id="gcv"></canvas>
   <div class="box"><img class="logo" src="assets/title.webp" alt="逐鹿"><div class="ln"></div><h1 id="gateMsg">正在更新，等待正式版本</h1><p>目前暫停開放登入</p></div>
   <button class="adm" id="gateAdm">管理員登入</button>
 </div>
@@ -423,7 +428,17 @@ function gateUI() {
   if (shut && !gRun) gateFx();
   fit();
 }
+/* 等待的時候，名將輪流登場 */
+const GH = [['lubu', '呂布', '飛將', '214,50,40'], ['zhugeliang', '諸葛亮', '臥龍', '70,190,140'], ['guanyu', '關羽', '武聖', '60,180,100'], ['zhouyu', '周瑜', '美周郎', '240,120,40'], ['caocao', '曹操', '亂世奸雄', '80,120,240'], ['sunce', '孫策', '小霸王', '232,90,50'], ['diaochan', '貂蟬', '閉月', '220,90,170'], ['simayi', '司馬懿', '冢虎', '150,90,230']];
+let ghN = 0;
+function gateHero() {
+  if (!$('#gate').classList.contains('on')) { ghN = 0; return; } if (document.hidden) { setTimeout(gateHero, 2000); return; }
+  const [id, n, t, c] = GH[ghN % GH.length], a = document.querySelectorAll('#gate .gh'), el = a[ghN % 2], old = a[(ghN + 1) % 2], im = new Image();
+  im.onload = () => { ghN++; el.style.setProperty('--c', c); const i = el.querySelector('i'); i.style.backgroundImage = `url(${im.src})`; i.style.animation = 'none'; void i.offsetWidth; i.style.animation = ''; el.querySelector('b').innerHTML = `<small>${t}</small>${n}`; el.classList.add('on'); old.classList.remove('on'); setTimeout(gateHero, 6500); };
+  im.onerror = () => setTimeout(gateHero, 9000); im.src = `assets/splash/${id}.webp`;
+}
 function gateFx() {
+  if (!ghN) setTimeout(gateHero, 1600);
   gRun = true; const c = $('#gcv'), g = c.getContext('2d'), P = []; let l = performance.now();
   (function loop(now) {
     if (!$('#gate').classList.contains('on')) { gRun = false; return; }
