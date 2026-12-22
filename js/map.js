@@ -62,7 +62,7 @@
       const t = tile(`${lv}_${x}_${y}`), a = X(x * S), b = Y(y * S), w = X((x + 1) * S) - a, h = Y((y + 1) * S) - b;
       if (t.ok) g.drawImage(t.im, a, b, w, h); else { const p = lv === 2 && tiles.get(`1_${x >> 1}_${y >> 1}`); if (p && p.ok) g.drawImage(p.im, (x & 1) * 256, (y & 1) * 256, 256, 256, a, b, w, h); else { const q = S / 2, sw = Math.min(q, over.width - x * q), sh = Math.min(q, over.height - y * q); if (sw > 0 && sh > 0) g.drawImage(over, x * q, y * q, sw, sh, a, b, w * sw / q, h * sh / q); } }
     }
-    const wx = R.wxAt(now); g.globalCompositeOperation = 'multiply'; g.fillStyle = wx.night ? '#8794c6' : TINT[wx.id] || TINT.sun; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; if (wx.id === 'fog') { g.fillStyle = wx.night ? 'rgba(150,170,205,.07)' : 'rgba(190,202,214,.12)'; g.fillRect(0, 0, pw, ph); }
+    const wx = R.wxAt(now); g.globalCompositeOperation = 'multiply'; g.fillStyle = wx.night ? '#8f9cd0' : TINT[wx.id] || TINT.sun; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; if (wx.id === 'fog' && !wx.night) { g.fillStyle = 'rgba(190,202,214,.12)'; g.fillRect(0, 0, pw, ph); }
     g.setTransform(s, 0, 0, s, -L.x * s, -L.y * s); g.lineCap = g.lineJoin = 'round'; cx = g; Z = z;
     // 領土：裡面淡淡一層，越靠近國界越亮
     const fill = {}, line = {}, grid = new Path2D(), mineP = new Path2D(), mineE = new Path2D(); let mineN = 0;
@@ -87,6 +87,8 @@
       const f = fr.has(t.k); if (t.no || t.city || !(f || z > 1.3)) return; const o = own(t.k); if (o && (o.h || o.gd || o.o === N.uid)) return; if (!col) col = lvCol(); lvTag(t, f ? col(t.lv) : null);
     });
     near(L.x - 60, L.y - 60, L.x + L.w + 60, L.y + L.h + 60, t => { if (t.poi && z > 0.75) poiTag(t); });
+    // 晚上：城池和主城透出燈火
+    if (wx.night) { g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, a) => { if (!inL(x, y, r)) return; const q = g.createRadialGradient(x, y, r * 0.08, x, y, r); q.addColorStop(0, `rgba(255,186,96,${a})`); q.addColorStop(0.45, `rgba(214,120,44,${a * 0.42})`); q.addColorStop(1, 'rgba(120,50,10,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; const u = Math.max(1, Math.min(1.7, 0.72 / z)), dim = z < 0.6 ? 0.62 : 1; for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); lamp(x, y + 4, [0, 74, 104, 168][c.lv] * u, (c.lv === 3 ? 0.62 : 0.5) * dim); } for (const kk in N.map.t || {}) if (N.map.t[kk].h && byKey[kk]) lamp(byKey[kk].x, byKey[kk].y + 4, 62 * u, 0.4 * dim); for (const kk of R.POI.v) { const [x, y] = center(...kk); lamp(x, y, 44, 0.3 * dim); } g.globalCompositeOperation = 'source-over'; }
     for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); if (inL(x, y, 110)) cityIcon(c, 0); }
     const list = Object.entries(N.map.t || {}).map(([kk, o]) => [byKey[kk], o]).filter(([t]) => t && inL(t.x, t.y, 70)).sort((a, b) => a[0].r - b[0].r), gw = 34 / Math.min(1.6, Math.max(0.7, z));
     for (const [t, o] of list) if (o.h) homeIcon([t.c, t.r], o, 0); else if (o.gd) garIcon(t.x, t.y - 6, 'ic-gar', gw, 1, 0);
