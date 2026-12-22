@@ -18,6 +18,7 @@
   let asAt = null, asDrop = 0;
   function tower() {
     const m = asMe(), n = m.n + 1, wk = WK(), fl = [4, 3, 2, 1, 0].map(k => n + k), l = R.asRank(N.as && N.as.wk === wk ? N.as : null), mi = l.findIndex(x => x.u === N.uid), last = N.as && N.as.last, claim = last && last.s[N.uid] && m.cl !== last.wk;
+    if (asAt && asAt.wk === wk && n !== asAt.n && ($('#tprep').classList.contains('on') || document.body.classList.contains('battling') || document.querySelector('.res'))) return;      // 還在看戰鬥或結果，等回到塔再演
     if (asAt && asAt.wk === wk && n > asAt.n) { asDrop = Date.now() + 1200; setTimeout(() => SFX.drum(), 420); } asAt = { wk, n }; const drop = Date.now() < asDrop;
     const floor = (f, i, gone) => { const S = R.asuraS(wk, f), u = S.E[0]; return `<div class="asf${gone ? ' gone' : f === n ? ' now' : ''}${S.boss ? ' boss' : ''}" style="--i:${i}"><em>${f}</em><img src="${ZL.av(u.id)}" alt=""><span><b>${S.name}</b><small>${gone ? '已通過' : `Lv${S.lv}${S.lim ? ' · ' + R.trialLim(S, V()).replace('統御上限 ', '統御 ≤ ').replace('不能帶五星武將', '禁五星').replace(/只能帶(.+)的武將/, '限$1') : ''}`}</small></span></div>`; };
     const left = Math.max(0, Date.parse(wk + 'T00:00:00+08:00') + 7 * 864e5 - ZL.now()), row = (x, i) => `<div class="rk${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i><b>${ZL.esc(x.a)}</b><span class="tm">${(x.g || []).filter(Boolean).slice(0, 1).map(id => `<img src="${ZL.av(id)}" alt="">`).join('')}</span><strong>${x.n}<small>層</small></strong></div>`;
@@ -77,7 +78,7 @@
     if (S.lim) g = g.map(id => id && !R.trialBan(v, Object.assign({}, S, { lim: Object.assign({}, S.lim, { cost: 99 }) }), [id]) ? id : null);
     pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.concat(R.trialFoes(S).map(u => u.id)).filter(id => R.GEN[id]), S.terr);
   }
-  const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; };
+  const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; if (ch === AV && V()) setTimeout(all, 30); };
   const keep = () => { try { localStorage.setItem('zl-tl-' + N.uid, JSON.stringify({ g, fm })); } catch (e) {} };
 
   /* ---------- 開戰與結果 ---------- */
