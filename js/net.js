@@ -52,6 +52,7 @@
     if (d.live && rev(d.live) >= rev(base.live)) base.live = d.live;
     if (d.day) { N.day = d.day; emit('day'); }
     if (d.as) { N.as = d.as; emit('as'); }
+    if (d.ar) { N.ar = d.ar; emit('ar'); }
   }
   /** 每日戰局的題目與排行：打開那一頁才開始聽 */
   let dayOn = false;
@@ -67,6 +68,14 @@
     if (asOn) return; asOn = true;
     N.fb().firestore().doc('world/asura').onSnapshot(s => { const d = R.asRoll(s.exists ? s.data() : null, R.week(ZL.now())); if (!N.as || N.as.wk !== d.wk || rev(d) >= rev(N.as)) { N.as = d; emit('as'); } }, e => { asOn = false; console.warn(e); });
   };
+  /** 演武場：打開那一頁才開始聽 */
+  let arOn = false;
+  N.watchAr = () => {
+    if (N.mode !== 'live') { demoAr(); emit('ar'); return; }
+    if (arOn) return; arOn = true;
+    N.fb().firestore().doc('world/arena').onSnapshot(s => { const d = R.arRoll(s.exists ? s.data() : null, ZL.now()); if (!N.ar || rev(d) >= rev(N.ar)) { N.ar = d; emit('ar'); } }, e => { arOn = false; console.warn(e); });
+  };
+  const demoAr = () => { const now = Date.now(), first = !db.ar; db.ar = R.arRoll(db.ar, now); if (first) R.arTidy(db.ar, Object.assign({}, db.others, db.p ? { me: db.p } : {}), now, R.rng(7), []); N.ar = db.ar; };
   /** 群英榜：打開才讀一次 */
   N.rank = async () => {
     if (N.mode !== 'live') { const all = Object.assign({ me: db.p }, db.others); db.meta.of = R.officersOf(all, Date.now()); save(); sync(); return R.rankDoc(all, Date.now(), true); }
@@ -170,9 +179,9 @@
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
-    if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now));
+    if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, ar: db.ar, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -243,7 +252,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); }
     return res;
   };
   let syncing = false;

@@ -702,6 +702,7 @@
     { id: 'd_day', n: '打今天的每日戰局', need: 1, key: 'day', r: { coin: 150 } },
     { id: 'd_gear', n: '強化兵器 2 次', need: 2, key: 'gear', r: { xt: 3 } },
     { id: 'd_meet', n: '處理 2 件奇遇', need: 2, key: 'meet', r: { coin: 120 } },
+    { id: 'd_arena', n: '在演武場挑戰 2 次', need: 2, key: 'arena', r: { tp: 10 } },
     { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2, plot: 1 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
@@ -1333,6 +1334,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

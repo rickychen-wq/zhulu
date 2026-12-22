@@ -85,7 +85,7 @@
     const say = { troop: won ? '兵種剋到對方' : '兵種被對方剋住，換成剋他的兵種', form: won ? `${fa || '陣形'}發揮作用${R.formVs(fm[me], fm[foe]) > 0 ? `，剋住了對方的${fb}` : ''}` : R.formVs(fm[me], fm[foe]) < 0 ? `你的${fa}被對方的${fb}剋住了` : `對方的${fb || '陣形'}比較占便宜`, terr: won ? `${b.terr}對你有利` : `${b.terr}對對方有利`, wx: won ? '天氣站在你這邊' : '天氣對你不利，換個時間再打', morale: won ? '對方士氣低落，越打越沒力' : '你的士氣掉太快，傷害一直打折', ctl: won ? '對方被恐懼和水淹拖住' : '你被恐懼和水淹拖住，帶清除或洞察' };
     if (b.why === 'lead') out.push(won ? `第 ${b.rounds} 回合擊倒敵方主將 ${them[0].name}` : `主將 ${mine[0].name} 在第 ${b.rounds} 回合倒下。把最硬的人放主將，或用魚鱗陣保護他`);
     else if (b.why === 'morale') out.push(won ? `第 ${b.rounds} 回合打崩對方士氣，全軍潰逃` : '士氣先崩了。帶會加士氣的指揮戰法，或不要讓副將太早倒下');
-    else out.push('8 回合分不出勝負。需要更多傷害：破甲、增傷、持續傷害，或是打士氣');
+    else if (b.duel) out.push(`打滿 8 回合，${won ? '你' : '對方'}剩的兵比較多`); else out.push('8 回合分不出勝負。需要更多傷害：破甲、增傷、持續傷害，或是打士氣');
     if (big) out.push(say[k] + `（${won ? '多' : '少'}了 ${fmt(Math.abs(n))} 傷害的差距）`);
     return out.join('；') + '。';
   };

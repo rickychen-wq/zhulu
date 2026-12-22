@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -126,6 +126,7 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     const doc = D('world/asura'); doc.wk = '2020-01-06'; u1().as = { wk: '2020-01-06', n: 11, d: '', f: 0, cl: '' }; const c = await act('u1', 'asClaim'); assert.deepEqual([c.out.rank, c.out.of], [1, 1]); await assert.rejects(act('u1', 'asClaim'), /領過了/); assert.equal(u1().as.n, 5, '換週從一半開始'); const co = u1().coin, z = await act('u1', 'asura', { g }); assert.equal(z.out.n, 6); assert.ok(z.out.got.length >= 1); assert.ok(u1().coin > co, '跳過的樓層獎勵一起給'); assert.equal(u1().as.sk, 0);
     // 第三章以後每天十次戰敗
     for (let i = 1; i <= 20; i++) u1().trial.s[i] = 1; const weak = [Object.keys(u1().gens).find(x => R.GEN[x].s === 3 && !g.includes(x))]; u1().gens[weak[0]].exp = 0; for (let i = 0; i < 10; i++) assert.equal((await act('u1', 'trial', { n: 21, g: weak })).out.win, false); await assert.rejects(act('u1', 'trial', { n: 21, g: weak }), /10 次戰敗機會用完了/); await act('u1', 'trial', { n: 1, g: weak }); }
+  { const r = await act('u1', 'arSet', { i: 0 }); assert.ok(r.ar && r.out.r >= 1); const d = D('world/arena'); assert.ok(d.l.includes('u1') && d.u.u1.E.length && d.rev >= 1); await assert.rejects(act('u1', 'arena', { to: 'nobody', g: ['lubu'] }), /名次剛剛變了/); await assert.rejects(act('u1', 'arClaim'), /還沒報名/); }
 
   /* ---------- 排程、結算、後台 ---------- */
   await fn.tick(); await admin({ op: 'endSeason' }); assert.equal(u1().land.length, 0); assert.ok(u1().tac[tac], '戰法保留到下一季'); assert.ok(u1().seasonNote);
@@ -144,5 +145,6 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     await act('u1', 'build', { id: 'farm' }).catch(e => assert.match(e.message, /不足|佇列|升級|最高|主城府/)); await fn.tick(); assert.equal(D('world/meta').mapv, R.MAPV); const l2 = await admin({ op: 'legacy', redo: true }); assert.ok(l2.first && l2.first.t === lg.t, '重新記錄時留著第一份'); }
   assert.equal(F.logs.filter(x => x[0] === 'error').length, 0);
   await assert.rejects(act('u1', 'meet', { i: 'x' }), /過去了/); await assert.rejects(act('u1', 'meetBig', {}), /線索/);
+  { const d = D('world/arena'); assert.ok(d.l.some(u => u.startsWith('ai_')) && d.l.every(u => d.u[u] && d.u[u].E.length), '普查會把諸侯排進演武場'); }
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });

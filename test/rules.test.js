@@ -188,4 +188,19 @@ for (let i = 0; i < 40; i++) {
   // 羈絆圖鑑：湊齊才能領、只能領一次
   const q = R.newPlayer('bq', 'bq', 'shu', [20, 20], noon), cq = id => R.ops.claimQuest({ now: noon, uid: 'bq', p: q }, { id }); assert.throws(() => cq('b_0'), /還沒完成/); for (const g of R.BONDS[0].need) q.gens[g] = R.newGen(); const t0 = q.tokens; cq('b_0'); assert.equal(q.tokens - t0, 8); assert.throws(() => cq('b_0'), /領過/); assert.ok(R.BONDS.every(b => b.need.every(g => R.GEN[g])) && R.BQ.length === R.BONDS.length);
 }
+/* ---------- 演武場 ---------- */
+{
+  const t0 = Date.UTC(2026, 11, 23, 4), day = 864e5, mk = (u, n) => { const p = R.newPlayer(u, u, 'shu', [20, 20], t0); for (let i = 1; i <= n; i++) p.trial.s[i] = 1; return p; }, all = {}; for (const u of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) all[u] = mk(u, 5);
+  let doc = R.arRoll(null, t0); const c = (u, op, a, now, notes) => R.ops[op]({ now: now || t0, speed: 1, season: {}, uid: u, p: all[u], ar: doc, map: { t: {} }, live: { m: {} }, meta: {}, others: {}, rnd: R.rng(9), reports: [], notes: notes || [] }, a || {});
+  assert.throws(() => R.ops.arSet({ now: t0, p: mk('z', 2), ar: doc }, { i: 0 }), /第 5 關/); assert.throws(() => c('a', 'arena', { to: 'b' }), /先報名/); for (const u of Object.keys(all)) c(u, 'arSet', { i: 0 }); assert.equal(R.arRank(doc, 'h'), 8); assert.deepEqual(R.arFoes(doc, 'h').map(x => x.r), [4, 5, 6, 7]); assert.deepEqual(R.arFoes(doc, 'a'), []); assert.ok(JSON.stringify(doc).length < 14000, '文件大小 ' + JSON.stringify(doc).length);
+  // h 很強：打贏就對調，輸家收到通知；名次一直往上
+  for (const g in all.h.gens) all.h.gens[g].exp = 90000; const nt = [], g = all.h.squads[0].g, r = c('h', 'arena', { to: 'd', g, fm: 'fangyuan' }, t0, nt); assert.ok(r.win && r.rank === 4 && r.left === 4); assert.equal(doc.l[3], 'h'); assert.equal(doc.l[7], 'd'); assert.equal(nt[0].uid, 'd'); assert.equal(r.got[0].tokens, 6, '第一次進 20、10、5 名'); assert.throws(() => c('h', 'arena', { to: 'g', g }, t0), /名次剛剛變了/);
+  const r2 = c('h', 'arena', { to: 'a', g }, t0); assert.equal(r2.rank, 1); assert.equal(all.h.ar.best, 1); assert.equal(doc.log.length, 2); all.h.ar.n = 5; assert.throws(() => c('h', 'arena', { to: 'a', g }, t0), /次數用完/); assert.equal(R.arMe(all.h, t0 + day).n, 0);
+  // 21:00 結算：之後才報名的沒有；只能領一次；過了才換下一份
+  assert.throws(() => c('h', 'arClaim'), /還沒報名/); const nine = t0 + 9.1 * 3600e3; doc = R.arRoll(doc, nine); assert.equal(doc.snap.s.h, 1); assert.equal(R.arNext(t0), t0 + 9 * 3600e3); assert.equal(c('h', 'arClaim', {}, nine).rank, 1); assert.throws(() => c('h', 'arClaim', {}, nine), /領過/); const sn = JSON.stringify(doc.snap); assert.equal(JSON.stringify(R.arRoll(doc, nine + 3600e3).snap), sn);
+  // 諸侯會自己補進來、會往前挑戰；同一個人一天最多被諸侯打三次；不在的人會清掉
+  const bench = { land: 14, lv: 8, pal: 4 }, ls = R.lordFill({ map: { t: {} }, now: t0, rnd: R.rng(3), count: { wei: 0, shu: 0, wu: 0 }, have: [], bench: Object.assign(R.benchOf({}, t0, {}), bench) }), A2 = Object.assign({}, all, Object.fromEntries(ls.map(p => [p.uid, p]))); delete A2.g; let hits = 0; const rn = R.rng(5);
+  for (let i = 0; i < 60; i++) { const q = []; R.arTidy(doc, A2, t0, rn, q); hits += q.length; } assert.ok(!doc.l.includes('g') && ls.every(p => doc.l.includes(p.uid)) && new Set(doc.l).size === doc.l.length); assert.ok(Object.values(doc.ai.n).every(n => n <= 3) && doc.log.length === 40, JSON.stringify(doc.ai)); assert.ok(R.arTidy(doc, A2, t0 + 14 * 3600e3, rn, []).log.length === 40);
+  for (let i = 0; i < 30; i++) { const f = R.arField(t0 + i * day); assert.ok(R.TERR[f.terr] !== undefined && R.WX[f.wx]); }
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');
