@@ -6,7 +6,7 @@
   /* img：圖（kind：full＝滿版插畫、obj＝去背物件）　t：標題　d：一句話　lock：還沒開放時顯示的條件　go：點了去哪裡 */
   const LIST = [
     { img: 'assets/ui/news-map.webp', kind: 'full', t: '天下大地圖', d: '2,490 格土地、49 座城。黃河長江只有渡口能過，秦嶺要走關隘，部隊會照著路走。還有村落、古戰場、古寺等你去搶。', b: '看天下', go: () => { ZL.go('map'); setTimeout(() => ZL.Map.lookAt(33, 23, 0.34), 80); } },
-    { img: 'assets/ui/news-city.webp', kind: 'full', t: '看得到的主城', d: '十二棟建築都放進城裡了。點一下鏡頭就拉近，升級的時候看得到工匠在忙，晚上會點燈。', b: '回主城', go: () => ZL.go('city') },
+    { img: 'assets/ui/news-city.webp', kind: 'full', t: '看得到的主城', d: '十二棟建築都放進城裡了。點一下鏡頭就拉近，晚上會點燈。閒著的武將可以派去當內政官：諸葛亮管農田，產量多七成。', b: '回主城', go: () => ZL.go('city') },
     { img: 'assets/splash/guanyu.webp', kind: 'full', t: '修羅場', d: '每週一座新塔，全服打一樣的敵人，一層比一層強，沒有盡頭。每天只能輸 5 次，看誰爬得最高。試煉第二章以後也變難了。', lock: () => !R.asOpen(ZL.view) && `試煉打過第 ${R.AS.open} 關開放`, b: '去爬塔', go: () => ZL.Trial.asura() },
     { img: 'assets/splash/zhouyu.webp', kind: 'full', t: '美術翻新', d: '98 件兵器、主線八章的場景和劇情圖全部換成正式插畫。12 位五星的登場和大招特寫，也都有自己的動作大圖。', b: '看五星登場', go: () => { const a = own5(), id = a.length ? a[Math.floor(Math.random() * a.length)] : 'zhouyu'; ZL.Burst(id, { note: '招牌戰法' }); } },
     { img: 'assets/story/cg8.webp', kind: 'full', t: '主線 執棋人', d: '有人半夜在你的帳篷裡放了一副棋盤。八章故事、八局規則都不一樣的棋，下完自選一位五星。', b: () => R.storyOf(ZL.view).end ? '重看故事' : '開始第' + '一二三四五六七八'[R.storyOf(ZL.view).i] + '章', go: () => ZL.Story.open() },

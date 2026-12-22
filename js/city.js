@@ -15,7 +15,7 @@
     ZL.setHTML($('#cscene'), `<img class="gr" src="assets/city/ground${night ? '-n' : ''}.webp" alt="">` + B.map(b => {
       const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = !q && !full && lv < R.bldMax(v, b.id) && !lack(v, R.bldCost(b.id, lv)).length, k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
       return `<button class="cb${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}" data-id="${b.id}" style="left:${x}px;top:${y}px;width:${k.toFixed(0)}px;z-index:${y}" aria-label="${b.name}"><img src="${pic(b.id, lv)}" alt=""></button>
-        <span class="ct${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}"><b>${b.name}</b><em>${lv ? lv : '未建'}</em>${can ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
+        <span class="ct${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}${(v.of || {})[b.id] ? ' of' : ''}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}">${(v.of || {})[b.id] ? `<img src="${ZL.face(v.of[b.id])}" alt="">` : ''}<b>${b.name}</b><em>${lv ? lv : '未建'}</em>${can ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
     }).join('')); $('#cscene').classList.toggle('nt', night);
   }
   /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
@@ -30,15 +30,28 @@
     const el = $('#bdet'); el.classList.toggle('on', !!cur); if (!cur) return;
     const v = V(), b = byId(cur), lv = v.bld[b.id], c = R.bldCost(b.id, lv), q = v.queue.find(x => x.id === b.id), max = R.bldMax(v, b.id), no = lack(v, c);
     const warn = q ? '升級中' : lv >= max ? (b.id === 'palace' || max === (R.BLD[b.id].max || 0) ? '已達最高等級' : `先把主城府升到 Lv${lv + 1}`) : v.queue.length >= R.QUEUE ? '兩位工匠都在忙' : no.length ? `${no.join('、')}不足` : '';
-    ZL.setHTML(el, `<button class="x" aria-label="關閉">×</button><div class="hd"><img src="${pic(b.id, lv)}" alt=""><div><h2>${b.name}</h2><span>${lv ? '目前 Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div></div><p>${b.desc}</p>
-      <dl class="ef"><dt>現在</dt><dd>${b.eff(lv)}</dd>${lv < (R.BLD[b.id].max || 20) ? `<dt>升級後</dt><dd class="nx">${b.eff(lv + 1)}</dd>` : ''}</dl>
-      <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}">${ZL.ri(k)}${fmt(x)}</div>`).join('')}</div><div class="tm"><span>需要 ${hm(R.bldSec(b.id, lv) / N.speed())}</span>${q && (v.bag || {}).spd15 ? `<button class="btn ghost sm" data-a="spd"><img class="rimg" src="assets/item/spd15.webp" alt="">加速 15 分 ×${v.bag.spd15}</button>` : ''}</div>
+    ZL.setHTML(el, `<button class="x" aria-label="關閉">×</button><div class="hd"><img src="${pic(b.id, lv)}" alt=""><div><h2>${b.name}</h2><span>${lv ? 'Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div>${ofBtn(v, b.id, lv)}</div><p>${b.desc}</p>
+      <dl class="ef"><dt>現在</dt><dd>${b.eff(lv)}</dd>${lv < (R.BLD[b.id].max || 20) ? `<dt>升級後</dt><dd class="nx">${b.eff(lv + 1)}</dd>` : ''}${R.ofc(v, b.id) ? `<dt>內政官</dt><dd class="nx">${R.OF[b.id].t(Math.round(R.ofc(v, b.id) * 100))}</dd>` : ''}</dl>
+      <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}">${ZL.ri(k)}${fmt(x)}</div>`).join('')}</div><div class="tm"><span>需要 ${hm(R.bldSec(b.id, lv, v) / N.speed())}</span>${q && (v.bag || {}).spd15 ? `<button class="btn ghost sm" data-a="spd"><img class="rimg" src="assets/item/spd15.webp" alt="">加速 15 分 ×${v.bag.spd15}</button>` : ''}</div>
       <button class="btn gold" data-a="up" ${warn ? 'disabled' : ''}>${warn || (lv ? '升級到 Lv' + (lv + 1) : '建造')}</button>`);
+  }
+  /** 內政官：右上角的頭像，點了可以換人 */
+  const ofBtn = (v, id, lv) => { const g = (v.of || {})[id], ok = v.bld.palace >= R.OF_PALACE && lv; return `<button class="ofb${g ? ' has' : ''}" data-a="of" aria-label="內政官" ${ok ? '' : 'disabled'}><i>${g ? `<img src="${ZL.face(g)}" alt="">` : '＋'}</i><small>${g ? R.GEN[g].n : ok ? '內政官' : `府 Lv${R.OF_PALACE}`}</small></button>`; };
+  const ORDER = ['farm', 'lumber', 'mine', 'quarry', 'palace', 'store', 'barracks', 'relay', 'strat', 'drill', 'wall', 'spy'];
+  function pickOf() {
+    const v = V(), b = cur, now = (v.of || {})[b], busy = id => v.squads.findIndex(s => s.g.includes(id)), at = id => Object.keys(v.of || {}).find(k => v.of[k] === id);
+    const l = Object.keys(v.gens).sort((x, y) => (busy(x) >= 0) - (busy(y) >= 0) || R.polOf(v, y) - R.polOf(v, x));
+    ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>${byId(b).name}的內政官<small>政治越高越好；編在部隊裡的人不能管內政</small></h3><div class="ofg">${l.map(id => { const q = busy(id), k = at(id), p = R.polOf(v, id); return `<button data-g="${id}" class="${id === now ? 'on' : ''}" ${q >= 0 ? 'disabled' : ''}><img src="${ZL.face(id)}" alt=""><span><b>${R.GEN[id].n}</b><small>政治 <em>${p}</em>${q >= 0 ? ` · 第${ZL.NUM[q]}隊` : k ? ` · 在${byId(k).name}` : ''}</small><small class="nx">${R.OF[b].t(Math.round(R.OF[b].k * p))}</small></span></button>`; }).join('')}</div><div class="row" style="margin-top:9px"><button class="btn ghost" data-x="auto">十二棟全部自動安排</button>${now ? '<button class="btn ghost" data-x="off">調回來</button>' : ''}</div>`, e => {
+      const g = e.target.closest('[data-g]'), x = e.target.closest('[data-x]'); if (!g && !x) return; if (g && g.disabled) return;
+      if (x && x.dataset.x === 'auto') { const free = l.filter(id => busy(id) < 0), T = ORDER.filter(k => v.bld[k] > 0); T.forEach((k, i) => { if (free[i]) N.call('officer', { b: k, g: free[i] }).catch(() => {}); }); SFX.gong(); ZL.toast(`${Math.min(free.length, T.length)} 位武將走馬上任`); ZL.pickClose(); ZL.apply(); all(); ZL.renderRes(); return; }
+      N.call('officer', { b, g: g ? g.dataset.g : null }).then(r => { SFX.chime(3); ZL.pickClose(); ZL.apply(); all(); ZL.renderRes(); if (r.g) ZL.toast(`${R.GEN[r.g].n} 上任：${R.OF[b].t(r.x)}`); }).catch(er => ZL.toast(er.message));
+    });
   }
   const elOf = id => $(`.cb[data-id="${id}"]`);
   $('#bdet').onclick = e => {
     if (e.target.closest('.x')) { SFX.tap(); pick(null); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    if (b.dataset.a === 'of') { SFX.tap(); pickOf(); return; }
     if (b.dataset.a === 'spd') { const i = V().queue.findIndex(q => q.id === cur); if (i > 0) { ZL.toast('加速令只對第一位工匠有效'); return; } N.call('useItem', { id: 'spd15', n: 1 }).then(() => { SFX.whoosh(0.4); ZL.apply(); all(); }).catch(er => ZL.toast(er.message)); return; }
     N.call('build', { id: cur }).then(() => { SFX.drum(); const el = elOf(cur); if (el) { const [x, y] = ZL.stagePos(el); FX.spark(x, y + 20, 46, '255,214,140', [2, 9]); FX.rise(x, y + 40, 16, '214,186,140', 60); } FX.shake = 4; ZL.apply(); all(); ZL.renderRes(); }).catch(er => ZL.toast(er.message || '升級失敗'));
   };

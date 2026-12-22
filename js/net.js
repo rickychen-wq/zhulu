@@ -32,7 +32,7 @@
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
   const MAPOP = { march: 1, garrison: 1, recall: 1, rally: 1, daily: 1 };      // 會用到地圖的操作，一次只送一個
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'officer', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {

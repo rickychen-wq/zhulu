@@ -14,7 +14,7 @@
   R.PLOT_IDS = Object.keys(R.PLOTS); R.PLOT_MAX = 5;
   R.plotN = p => Object.values((p.pl || {}).n || {}).reduce((a, b) => a + b, 0);
   /** 軍機處寫一張錦囊要多久（真實時間） */
-  R.plotMs = p => (p.bld.strat || 0) ? Math.max(3, 8.5 - p.bld.strat * 0.5) * HOUR : 0;
+  R.plotMs = p => (p.bld.strat || 0) ? Math.max(3, 8.5 - p.bld.strat * 0.5) * HOUR * (1 - R.ofc(p, 'strat')) : 0;
   R.addPlot = (p, id) => { p.pl = p.pl || { n: {}, t: 0, k: 0 }; if (R.plotN(p) >= R.PLOT_MAX) return false; p.pl.n[id] = (p.pl.n[id] || 0) + 1; return true; };
   /** 隨時間寫出新的錦囊（每個人算出來一樣，不用亂數） */
   R.plotGrow = (p, now) => {
@@ -26,7 +26,7 @@
   R.advisor = p => { if (p.adv && p.gens[p.adv]) return p.adv; return Object.keys(p.gens).sort((a, b) => wit(p, b) - wit(p, a))[0]; };
   R.wit = p => Math.round(wit(p, R.advisor(p)));
   /** 成功率。foeWit 不知道時傳 null（畫面上只能估） */
-  R.plotRate = (p, id, foeWit, o) => { const P = R.PLOTS[id]; if (P.base >= 1) return 1; o = o || {}; let r = P.base + (R.wit(p) - (foeWit == null ? 110 : foeWit)) / 260 - Math.max(0, (o.dist || 0) - 6) * .015; if (id === 'fire' && o.wx === 'east') r += .12; return clamp(r, .15, .92); };
+  R.plotRate = (p, id, foeWit, o) => { const P = R.PLOTS[id]; if (P.base >= 1) return 1; o = o || {}; let r = P.base + (R.wit(p) - (foeWit == null ? 110 : foeWit)) / 260 - Math.max(0, (o.dist || 0) - 6) * .015; if (id === 'fire' && o.wx === 'east') r += .12; r += R.ofc(p, 'spy'); return clamp(r, .15, .92); };
   /** 為什麼不能對這一格用 */
   R.plotNo = (p, map, id, k, now, season) => {
     const P = R.PLOTS[id], o = ((map && map.t) || {})[k]; if (!P) return '沒有這張錦囊'; if (!((p.pl || {}).n || {})[id]) return `沒有「${P.n}」`; if (P.to === 'me') return '';

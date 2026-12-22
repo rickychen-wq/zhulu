@@ -151,4 +151,13 @@ for (let i = 0; i < 40; i++) {
   }
   const p = R.newPlayer('z', 'z', 'wei', [30, 5], now); assert.equal(R.shrine(p), 0); p.land = R.POI.t.map(x => R.key(...x)); assert.equal(R.shrine(p), 6);
 }
+/* ---------- 內政官 ---------- */
+{
+  const now = Date.now(), p = R.newPlayer('o', 'o', 'shu', [9, 34], now), c = (a, op) => R.ops[op || 'officer']({ now, speed: 1, season: {}, uid: 'o', p, map: { t: {} }, live: { m: {} }, meta: {}, others: {}, rnd: R.rng(1), reports: [], notes: [] }, a);
+  assert.ok(Object.keys(R.GEN).every(id => R.POL[id] >= 1 && R.POL[id] <= 100), '每位武將都有政治'); assert.ok(Object.keys(R.BLD).every(b => R.OF[b] && !/undefined|NaN/.test(R.OF[b].t(12))));
+  p.gens.zhugeliang = R.newGen(); assert.throws(() => c({ b: 'farm', g: 'zhugeliang' }), /Lv5 開放/); p.bld.palace = 5; assert.throws(() => c({ b: 'farm', g: p.squads[0].g[0] }), /部隊裡/); assert.throws(() => c({ b: 'strat', g: 'zhugeliang' }), /蓋起來/);
+  const a0 = R.prod(p).糧, cap = R.cap(p), t0 = R.bldSec('farm', 3, p), ms = R.marchSecPerHex(p, 0); c({ b: 'farm', g: 'zhugeliang' }); assert.equal(R.prod(p).糧 - a0, Math.round(p.bld.farm * 300 * (1 + 0.8 * 0.95)) - p.bld.farm * 300);
+  c({ b: 'store', g: 'zhugeliang' }); assert.equal(R.prod(p).糧, a0, '同一人只能管一棟'); assert.ok(R.cap(p) > cap && !p.of.farm); c({ b: 'palace', g: 'zhugeliang' }); assert.ok(R.bldSec('farm', 3, p) < t0); c({ b: 'relay', g: 'zhugeliang' }); assert.ok(R.marchSecPerHex(p, 0) < ms);
+  c({ i: 1, g: ['zhugeliang', null, null] }, 'setSquad'); assert.deepEqual(p.of, {}, '編進部隊就自動卸任');
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');
