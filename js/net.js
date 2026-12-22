@@ -82,6 +82,7 @@
   }
   /* 先算後送：排隊一次送一包，連點十下也只要一兩趟 */
   let sending = false;
+  N.pending = () => sending || pend.length > 0;
   async function flush() {
     if (sending) return; sending = true;
     try {

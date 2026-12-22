@@ -26,7 +26,7 @@
   /* ---------- 地圖左邊的集結卡片 ---------- */
   function cards() {
     const v = me(), d = v && R.decree(N.live, v.fac, now());
-    return (d ? `<button class="mc ra od" data-od="${d.to.join()}"><i class="rf" style="--c:${F(v.fac).color}"><img src="assets/ui/emb-${v.fac}.webp" alt=""></i><div><div class="h"><b>攻打${d.n}</b><span>${fmtT((d.e - now()) / 1000)}</span></div><div class="s">國家號令 · 戰功 ${R.DEC.mr} 倍</div></div><em>前往</em></button>` : '') + mine().slice(0, 3).map(x => `<button class="mc ra${joined(x) ? ' in' : ''}" data-ra="${x.id}"><i class="rf" style="--c:${F(x.f).color}">${FLAG}</i><div><div class="h"><b>集結 ${x.nm}</b><span>${fmtT((x.t - now()) / 1000)}</span></div><div class="s">${ZL.esc(x.a)} · ${x.n} 隊${x.n > 1 ? ` · 士氣 +${bonus(x.n)}` : ''}</div></div><em>${joined(x) ? '已加入' : '加入'}</em></button>`).join('');
+    return (d ? `<button class="mc ra od" data-od="${d.to.join()}"><i class="rf" style="--c:${F(v.fac).color}"><img src="assets/ui/emb-${v.fac}.webp" alt=""></i><div><div class="h"><b>攻打${d.n}</b><span>${fmtT((d.e - now()) / 1000)}</span></div><div class="s">國家號令</div></div><em>前往</em></button>` : '') + mine().slice(0, 3).map(x => `<button class="mc ra${joined(x) ? ' in' : ''}" data-ra="${x.id}"><i class="rf" style="--c:${F(x.f).color}">${FLAG}</i><div><div class="h"><b>集結 ${x.nm}</b><span>${fmtT((x.t - now()) / 1000)}</span></div><div class="s">${ZL.esc(x.a)} · ${x.n} 隊${x.n > 1 ? ` · 士氣 +${bonus(x.n)}` : ''}</div></div><em>${joined(x) ? '已加入' : '加入'}</em></button>`).join('');
   }
   /** 出征視窗最上面：單獨出征／發起集結／加入集結 */
   function modeHTML(t, d) {
