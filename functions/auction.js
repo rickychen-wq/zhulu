@@ -4,7 +4,7 @@
  * 資料放在 world/auction：{ day, t0 開始, l:[{ k 種類, r 獎勵, n 名字, q 品階, p 底價, e 落槌時間, b 最高價 { u, a, f, v, t }, h 出價紀錄, x 落槌了 }], done, an 通知過了 } */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, MIN = 60e3, HOUR = 3600e3, DAY = 24 * HOUR, fail = m => { throw new R.Err(m); };
-  const A = R.AU = { open: 3, h0: 20.5, ends: [20 + 5 / 6, 20 + 11 / 12, 21], snipe: 20e3, ext: 3 * MIN, step: 0.05, log: 14 };
+  const A = R.AU = { open: 4, h0: 20.5, ends: [20 + 5 / 6, 20 + 11 / 12, 21], snipe: 20e3, ext: 3 * MIN, step: 0.05, log: 14 };
   const midnight = now => { const d = now + 8 * HOUR; return d - d % DAY - 8 * HOUR; }, nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; };
   R.auOpen = p => R.trialTop(p) >= A.open;
 

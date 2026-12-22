@@ -284,9 +284,9 @@ for (let i = 0; i < 40; i++) {
   const H = 36e5, now = Date.UTC(2026, 11, 23, 4), day = i => R.day(now + i * 864e5), wd = d => new Date(d + 'T12:00:00Z').getUTCDay();
   // 每天三件：物資、兵器、武將；週三週六是五星，週五週日是傳說兵器；三件依序落槌
   for (let i = 0; i < 14; i++) { const d = R.auLots(day(i)), [a, b, c] = d.l; assert.deepEqual(d.l.map(x => x.k), ['item', 'gear', 'gen']); assert.equal(c.q, [3, 6].includes(wd(d.day)) ? 5 : 4); assert.equal(b.q, [0, 5].includes(wd(d.day)) ? 5 : 4); assert.deepEqual([d.t0, a.e, b.e, c.e].map(R.hm), ['20:30', '20:50', '20:55', '21:00']); assert.equal(R.day(d.t0), d.day); assert.ok(d.l.every(x => x.p > 100 && x.p < x.v * .3)); assert.deepEqual(R.auLots(day(i)), d); }
-  const mk = (u, coin) => { const p = R.newPlayer(u, u, 'shu', R.pickHome('shu', { t: {} }, () => .4), now); p.coin = coin; for (let i = 1; i <= 3; i++) p.trial.s[i] = 1; return p; };
+  const mk = (u, coin) => { const p = R.newPlayer(u, u, 'shu', R.pickHome('shu', { t: {} }, () => .4), now); p.coin = coin; for (let i = 1; i <= 4; i++) p.trial.s[i] = 1; return p; };
   const P1 = mk('u1', 50000), P2 = mk('u2', 50000), all = { u1: P1, u2: P2 }; let au = R.auRoll(null, now); const T = au.t0, call = (u, op, a, t, rnd) => { const ctx = { now: t, uid: u, p: all[u], others: Object.fromEntries(R.auUsers(au, op, a, u, t).map(x => [x, all[x]])), au, dseed: 5, season: { start: now }, rnd: rnd || (() => .99), notes: [], wlog: null }; const out = R.ops[op](ctx, a || {}); return { out, ctx }; };
-  assert.throws(() => call('u1', 'bid', { i: 0, v: 9999 }, T - 1), /20:30 才開始/); const low = mk('u3', 9999); low.trial.s = {}; all.u3 = low; assert.throws(() => call('u3', 'bid', { i: 0, v: 9999 }, T + 1), /第 3 關/);
+  assert.throws(() => call('u1', 'bid', { i: 0, v: 9999 }, T - 1), /20:30 才開始/); const low = mk('u3', 9999); low.trial.s = {}; all.u3 = low; assert.throws(() => call('u3', 'bid', { i: 0, v: 9999 }, T + 1), /第 4 關/);
   const L = au.l[0], L2 = au.l[2]; assert.throws(() => call('u1', 'bid', { i: 0, v: L.p - 1 }, T + 1), /至少要/);
   // 出價先扣錢；被超過整筆退回；一個晚上只能領先一件
   call('u1', 'bid', { i: 0, v: L.p }, T + 1); assert.equal(P1.coin, 50000 - L.p); assert.throws(() => call('u1', 'bid', { i: 0, v: 9000 }, T + 2), /就是你領先/); assert.throws(() => call('u1', 'bid', { i: 2, v: 9000 }, T + 2), /只能標一件/);

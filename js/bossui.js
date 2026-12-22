@@ -16,7 +16,7 @@
   function sync() {
     const v = V(), d = doc(); if (!v || !d) return; const st = state(d), B = R.BOSS[d.k], hp = Math.ceil(d.hp / d.max * 100), ok = R.bzOpen(v), s = [d.k, st, hp].join();
     if (s !== sig) { sig = s; lay.innerHTML = st === 'over' ? '' : `<button class="bzm ${st}" style="--p:${st === 'wait' ? 100 : hp}" aria-label="全服討伐：${B.n}"><span style="background-image:url(${face(d.k)})"></span><b>${st === 'wait' ? `${BZ.h0}:00` : st === 'dead' ? '已擊破' : hp + '%'}</b></button>`; spot(); }
-    const m = me(), hot = hasDue() || (st === 'live' && ok && m.n < BZ.tries); pill.style.display = ''; pill.classList.toggle('hot', hot);
+    const m = me(), hot = hasDue() || (st === 'live' && ok && m.n < BZ.tries); pill.style.display = ok ? '' : 'none'; pill.classList.toggle('hot', hot);
     ZL.setHTML(pill, `<img src="${face(d.k)}" alt=""><b>${hasDue() ? '討伐獎勵' : st === 'live' ? `${B.n} ${hp}%` : st === 'dead' ? '已擊破' : `討伐 ${BZ.h0}:00`}</b>`);
   }
   function spot() { const b = lay.firstElementChild; if (!b || !proj || !N.bz) return; const [f, W, H] = proj, [x, y] = f(...R.BOSS[N.bz.k].at), off = x < -50 || y < -10 || x > W + 50 || y > H + 96; b.style.display = off ? 'none' : ''; if (!off) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }

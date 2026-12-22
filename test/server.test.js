@@ -163,7 +163,7 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   /* ---------- 拍賣會：20:30 開場、兩個人互相加價、依序落槌、退錢、交貨（把時鐘撥到後天晚上） ---------- */
   { const real = Date.now, b = real(), z = b - (b + 8 * 3600e3) % 864e5 + 2 * 864e5, clock = h => { Date.now = () => z + Math.round(h * 3600e3); }, au = () => D('world/auction'), t0 = F.logs.length, C = u => D('players/' + u).coin;
     try {
-      D('world/meta').season.end = z + 9e8; for (const u of ['u1', 'u2']) { const p = D('players/' + u); for (let i = 1; i <= 3; i++) p.trial.s[i] = p.trial.s[i] || 1; p.coin = 60000; p.seen = p.last = z; }
+      D('world/meta').season.end = z + 9e8; for (const u of ['u1', 'u2']) { const p = D('players/' + u); for (let i = 1; i <= 4; i++) p.trial.s[i] = p.trial.s[i] || 1; p.coin = 60000; p.seen = p.last = z; }
       clock(20.4); await assert.rejects(act('u1', 'bid', { i: 0, v: 5000 }), /20:30 才開始/); clock(20.51); await fn.tick(); assert.equal(au().an, 1, '開場通知過了'); assert.ok(au().l.length === 3 && !au().done);
       // u1 出價、u2 超過：u1 的錢要一毛不差退回來
       const top = 30000, r1 = await act('u1', 'bid', { i: 2, v: top }); assert.equal(au().l[2].b.u, 'u1'); assert.equal(C('u1'), 60000 - top); assert.ok(r1.au && r1.p.coin === 60000 - top); await assert.rejects(act('u1', 'bid', { i: 1, v: 20000 }), /只能標一件/);
