@@ -92,5 +92,7 @@
   }
   N.on(w => { if (w !== 'bz' && w !== 'p') return; if (w === 'bz') hits(); if (isOn()) draw(); if (ZL.page === 'map') sync(); });
   setInterval(() => { if (ZL.page === 'map' && !document.hidden) sync(); }, 20e3);
-  ZL.Boss = { sync, open, close, pic, face, place(f, W, H) { proj = [f, W, H]; spot(); }, busy: isOn, need: () => { const v = V(), d = doc(); return !!v && !!d && (hasDue() || (R.bzOpen(v) && !d.end && R.bzLive(ZL.now()) && me().n < BZ.tries)); } };
+  /** 給「軍情」用的一句話狀態 */
+  const brief = () => { const v = V(), d = doc(); if (!v || !d || !R.bzOpen(v)) return null; const st = state(d), n = BZ.tries - me().n; return { img: face(d.k), n: R.BOSS[d.k].n, due: hasDue(), live: st === 'live' && n > 0, wait: st === 'wait', left: n }; };
+  ZL.Boss = { brief, sync, open, close, pic, face, place(f, W, H) { proj = [f, W, H]; spot(); }, busy: isOn, need: () => { const v = V(), d = doc(); return !!v && !!d && (hasDue() || (R.bzOpen(v) && !d.end && R.bzLive(ZL.now()) && me().n < BZ.tries)); } };
 })();

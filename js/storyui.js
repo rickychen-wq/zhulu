@@ -131,5 +131,5 @@
       };
     });
   }
-  ZL.Story = { open, close, talk, lose, win, pickHero, NC, need: () => { const st = V() && R.storyOf(V()); return !!st && (st.ready || (st.end && !st.pick)); }, first() { if (!seen().includes('p0') && R.storyOf(V()).i === 0) open(0); } };
+  ZL.Story = { bg: i => `assets/${T[i].bg}.webp`, open, close, talk, lose, win, pickHero, NC, need: () => { const st = V() && R.storyOf(V()); return !!st && (st.ready || (st.end && !st.pick)); }, first() { if (!seen().includes('p0') && R.storyOf(V()).i === 0) open(0); } };
 })();

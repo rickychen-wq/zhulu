@@ -1,4 +1,4 @@
-/* 主框架：狀態同步、資源列、分頁切換、離線收益 */
+/* 主框架：狀態同步、資源列、分頁切換 */
 (function () {
   const { $, fmt, short } = ZL, P = ZL.PLAYER, N = ZL.Net, R = window.ZLR;
 
@@ -66,22 +66,6 @@
     document.querySelectorAll('#nav button').forEach(b => b.querySelector('.qd').classList.toggle('on', !!on[b.dataset.p]));
   }
 
-  /* ---------- 離線收益 ---------- */
-  function away() {
-    const k = 'zl-away-' + N.uid, save = () => { const v = ZL.view; if (v) try { localStorage.setItem(k, JSON.stringify({ t: ZL.now(), res: v.res })); } catch (e) {} };
-    let o = null; try { o = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
-    const v = ZL.view;
-    if (o && v && ZL.now() - o.t > 10 * 60e3) {
-      const d = R.RES.map(r => [r, Math.round(v.res[r] - o.res[r])]).filter(x => x[1] > 0), min = Math.round((ZL.now() - o.t) / 60e3), tt = min >= 60 ? `${Math.floor(min / 60)} 小時 ${min % 60} 分` : `${min} 分鐘`;
-      if (d.length) {
-        const el = document.createElement('div'); el.id = 'away'; el.className = 'glass';
-        el.innerHTML = `<b>歡迎回來，主公</b><span>離開 ${tt}，領地產出</span><div>${d.map(([r, n]) => `<em>${ZL.ri(r, 'sm')}+${fmt(n)}</em>`).join('')}</div>`;
-        $('#stage').appendChild(el); ZL.SFX.chime(3); el.onclick = () => el.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 5200);
-      }
-    }
-    save(); setInterval(save, 20000); addEventListener('pagehide', save);
-  }
-
   /* ---------- 啟動 ---------- */
   function tick() {
     if (document.hidden) return;
@@ -104,13 +88,13 @@
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
     go(location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    N.watchBz(); ZL.Guide.maybe(); ZL.News.maybe(); away(); ZL.Notice.check(); ZL.Push.start();
+    N.watchBz(); ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
   });
   /* 有新版就自己換：手機會把遊戲留在背景好幾天，切回來時問一下版本；正在戰鬥、抽卡、打字就等一下 */
   if (location.protocol === 'https:') {
     let cur = 0, at = 0, want = false; const a = () => document.activeElement;
     const ver = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => +(/zhulu-v(\d+)/.exec(t) || [])[1] || 0).catch(() => 0);
-    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
+    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Brief.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
     const swap = () => { if (busy()) { setTimeout(swap, 4000); return; } ZL.toast('有新版本，正在更新'); setTimeout(() => location.reload(), 900); };
     const look = async () => { if (want || document.hidden || Date.now() - at < 45e3) return; at = Date.now(); const v = await ver(); if (!cur) cur = v; else if (v > cur) { want = true; swap(); } };
     look(); document.addEventListener('visibilitychange', look); setInterval(look, 10 * 60e3);
