@@ -1,10 +1,11 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.1';
+  const { $, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, VER = '1.2';
   const own5 = () => Object.keys(R.GEN).filter(id => R.GEN[id].s === 5 && ZL.view.gens[id]);
   const lvl = () => ZL.view.bld.palace || 0;
   /* img：圖（kind：full＝滿版插畫、obj＝去背物件）　t：標題　d：一句話　lock：還沒開放時顯示的條件　go：點了去哪裡 */
   const LIST = [
+    { img: 'assets/ui/news-map.webp', kind: 'full', t: '天下大地圖', d: '2,490 格土地、49 座城。黃河長江只有渡口能過，秦嶺要走關隘，部隊會照著路走。還有村落、古戰場、古寺等你去搶。', b: '看天下', go: () => { ZL.go('map'); setTimeout(() => ZL.Map.lookAt(33, 23, 0.34), 80); } },
     { img: 'assets/splash/zhouyu.webp', kind: 'full', t: '美術翻新', d: '98 件兵器、主線八章的場景和劇情圖全部換成正式插畫。12 位五星的登場和大招特寫，也都有自己的動作大圖。', b: '看五星登場', go: () => { const a = own5(), id = a.length ? a[Math.floor(Math.random() * a.length)] : 'zhouyu'; ZL.Burst(id, { note: '招牌戰法' }); } },
     { img: 'assets/story/cg8.webp', kind: 'full', t: '主線 執棋人', d: '有人半夜在你的帳篷裡放了一副棋盤。八章故事、八局規則都不一樣的棋，下完自選一位五星。', b: () => R.storyOf(ZL.view).end ? '重看故事' : '開始第' + '一二三四五六七八'[R.storyOf(ZL.view).i] + '章', go: () => ZL.Story.open() },
     { img: 'assets/splash/lubu.webp', kind: 'full', t: '戰鬥重做', d: '三個武將一起打：戰法、六種陣形、士氣、天氣、地形。同樣的兵，排法不同就能以少打多。', b: '去試煉練手', go: () => ZL.go('trial') },

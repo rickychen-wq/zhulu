@@ -15,50 +15,138 @@
   const HOUR = 3600000;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /* ================= 地圖 ================= */
-  R.COLS = 31; R.ROWS = 24;
+  /* ================= 地圖 =================
+   * 66×48 格，照真的地理排：山脈和大河走不過去，要繞山口、關隘或從渡口過。
+   * 每格一個字：p 平原 f 農田 w 森林 h 丘陵 m 山地 r 河岸 b 渡口 C 城｜走不到：X 峻嶺 ~ 大河 S 海 L 湖 */
+  R.COLS = 66; R.ROWS = 48;
+  const WORLD = [
+    'ppwpwppfppwwwwppphmmmhmmmmwmmhfpfppwpwppffpppppfhhhwhwwffSSSSSSSSS',
+    'ppppppppwwwwwwphmXXXXXXXXXXXXmppppwpwppppppphhhmhhhhhhhfSSSSSSSSSS',
+    'pppffpwwwwwwwwwwhmmhmmmmrmmmmmfpppppppppppppphXXXphmmwmhmSSSSSSSSS',
+    'pppwfwwwwwwfpwwwprr~~b~~~~rfhhfppwpppppppppmffpwXXXXXXXXSSSSSSSSSS',
+    'ppppfwwwwwpppwwwr~~~rrrprr~rffpppppwppppppphXXmhmppmmmhmSSSSSSSSSS',
+    'hppppwwfwwwwppr~~rrrfppppr~rffppppwwpppwhpXXwffffwwhCfhSSSSSSSSSSS',
+    'mmhpppwwfwwwwwr~rrfwCffwpfr~rhppppwhwfpphpXfmfCfffppfpSSSSSSSSSSSS',
+    'Xmmhpwwwwwwwwrbrphfwfwwhhfr~whhpwwwwwfhhXXfpffpffwpwSSSSSSSSSSSSSS',
+    'mXXhhhwwwwppwr~rphhwffwfhpr~mXmhwpwwhwmmXwfhfpppffpSSSSSSSSSSSSSSS',
+    'mmXXmmppppppr~rphhwwwppfprbrwXmwpffhhmXXmffwfwffrrSSSSSSSSSSSSSSSS',
+    'wwhmXXhhppprr~rfffwwpppppr~rhXhrfffhmhXhmfppwffCrppSSSSSSSSSSSSSSS',
+    'ppfmhXmfppr~~rffffwwpppppr~mXmhrCfhmXXhhfwwwrrrrrrr~SSSSSSSSSSSSSS',
+    'ppfChhmwprr~rwwpffffpppwwr~mXhhrfwhhXmwfpwwwrprr~~~~rSSSSSSpSSSSSS',
+    'pffpfwpfr~~rppppfwffppppr~rmXmrpfhmXmfffpprrpf~brrrrwwSfphhhpphhSS',
+    'pwpffffrr~rrhppppwwwwwpppr~rXmrffhwXmfffwrrpwr~CrfffwfwfwwppppppSS',
+    'rrrrrrrb~rwppphppwwwffppr~rmXrffhmXmrrrrrprrb~rhmmhwfwCfpppfpppSSS',
+    '~~~~~r~~rrwppmmhfpffhpffwr~mXrhfChXhhffCfrr~~rfXXXmwhhfpppfffSSSSS',
+    'rrrr~~rrhpphmXhhpfffffwwr~rmrhhhhXmhffffr~~rppmmmXXXhhfppfpSSSSSSS',
+    'pppprrrppppppmXmhCffppwwwrbrrpphmXhhfprr~~rwppphhhmwmhppffSSSSSSSS',
+    'mpppppppppffpmXmffwwwpwwp~rprrrhmmrrr~b~rCfpprppwwfhCffffSSSSSSSSS',
+    'mmpppppfpffmmmXmhwfpffffpp~~~b~~~~b~~~rrrffpffrrwwwfffppSSSSSSSSSS',
+    'mphppphwrrrrrrhhhhwwfffrrrfrrrrrrrCrrrfffffffCfrwpffwfppSSSSSSSSSS',
+    'pphmhpmhmmmCmmrrrrrrrrrrfhCfhfwfCpffffpfCwhwwffhrrfCffpppSSSSSSSSS',
+    'phhXmpXXXXXXXXXXXXXmmCmmhmmhmhpfffffCpfffwphwffwprpfpfppppSSSSSSSS',
+    'pphmXmmhmhmmwmhhmmhXXXXXXXXXXhfpfwwhffffffwhppffffrpprrrrrrSSSSSSS',
+    'ffmXwhwwwhhrhrfhfhhmmmmmhmmmCffffffhpfffffppfffhffrrrphhwpppSSSSSS',
+    'ffhwXhwwwhhwrmrrCrrrrrrrrrrrfhffCffhfppCfppffpprrrrpfphpwwwwpSSSSS',
+    'whmXmrwwhXXXrhmfwhmmmhphhffrrhfffCrrrrrrrrrrrrCfpfffrrrrrrrrwSSSSS',
+    'wwmXmhrfpfmpCXXXXXXXXmhmChfphrrfffffhwhhmphwfpffffpfr~~~~~b~rrrSSS',
+    'ppmXphrfffCfrhmmmmmmXXXXmfpfhhCrfffhXXXXhmhmfpffCfrrbCrrrrr~~~~SSS',
+    'pfhXwhrwfwffhrphphfwmrmCmfrpfhwfrhppmhhmXXXXhhmmrrr~~rfffpLrrrrrSS',
+    'hhmXpprfwffpprpphphrr~~~b~~rwrwfrrrfffhhmhpXmmmr~b~rrpppwLLChwfwSS',
+    'whmXphprCfpfprpprrr~~~rrrrr~~~rrffwrrrCrrphhrrr~~rmrfhfffpLfffwSSS',
+    'whXhpfrfwfppwrfr~~~rrrfmXwrrrb~Crrrr~~~~rrrr~b~rphXXpmfffpfffwSSSS',
+    'ppmXhpprfwfwwrr~brrrwwhhXmhfprr~~b~~~rrrb~~~~rrrhhphXXXfhhfCffwpSS',
+    'pmXmppfrwwwrr~~rrpppphmXmwhfpprrrrrprpprrrCrrphhhhhhhhmppfffpwwwSS',
+    'phhXpwpfrrrr~~rCpfwpphhXhhppfpfwLLffphhfwwffLLLhhwwhpppwpppfpppwSS',
+    'hmXmpppr~~b~rwfffwwwpmXmhpffCwwLLLppmmwwwfffLLphhphwhpwwppppppwSSS',
+    'wmXmpwwp~rrrrfffpwwwwhhXhhwfffffhrffmXhhwffCrphhhmmmXhpwpppppwwpSS',
+    'hwwhffhrrppwwfhffppwpmXhphhhwfffrCfhmXmwpfrfphhmmXXXmfffpppppwSSSS',
+    'pppphmmmppmhwphhhhpwwwmXmhwfwhhhrfhhmXmhwprpfmXXXXmmmffpfhpppwSSSS',
+    'fpppmXXXXXffmhwphhwwwwmhpwwwfhrrhhhhmXmwwrmppmmmhhhwfwffhhffSSSSSS',
+    'ffppphmwmmXXXmhphhfwwwwwhpwwffrhhhpfmXmhwrpwppwwwhwfCfffwhhSSSSSSS',
+    'ffpppffhpmmmmhpfhfffpwwwppwwCrfhhffpmXmprwwpwwpphhhffffwwwSSSSSSSS',
+    'ffpppwffpphphppffffppppwwwwhrhfhwfffhmmhrhfpwwwphhhhfffwpSSSSSSSSS',
+    'ppwpppCfhppfpppfppffpphhwwhhmmhmmhChhmhrmppwwwwppppppwwwSSSSSSSSSS',
+    'wwwppppfhpwwfwfwpppfwwphhmXXXXXXXmfhhmXXXwppwwpwwpppwwwSSSSSSSSSSS',
+    'wppppfwhwwwwwfwwppppwwphhmhhhhhhXXXXXXhmmppppwwpwppwwSSSSSSSSSSSSS'].join('');
   R.CITIES = [
-    { name: '洛陽', c: 15, r: 11, lv: 3 },
-    { name: '許昌', c: 19, r: 8, lv: 2 }, { name: '鄴城', c: 17, r: 4, lv: 2 },
-    { name: '長安', c: 9, r: 9, lv: 2 }, { name: '成都', c: 5, r: 18, lv: 2 },
-    { name: '襄陽', c: 14, r: 16, lv: 2 }, { name: '建業', c: 25, r: 17, lv: 2 },
-    { name: '虎牢關', c: 17, r: 10, lv: 1 }, { name: '漢中', c: 7, r: 13, lv: 1 },
-    { name: '宛城', c: 13, r: 13, lv: 1 }, { name: '濮陽', c: 21, r: 6, lv: 1 },
-    { name: '下邳', c: 23, r: 11, lv: 1 }, { name: '江陵', c: 11, r: 19, lv: 1 },
-    { name: '柴桑', c: 20, r: 19, lv: 1 }, { name: '天水', c: 4, r: 10, lv: 1 },
-    { name: '北平', c: 24, r: 3, lv: 1 }, { name: '吳郡', c: 27, r: 20, lv: 1 }
-  ];
-  R.CAPITALS = { wei: [19, 6], shu: [7, 17], wu: [24, 18] };
+    { name: '洛陽', c: 32, r: 22, lv: 3 }, { name: '長安', c: 21, r: 23, lv: 2 }, { name: '鄴城', c: 39, r: 16, lv: 2 },
+    { name: '許昌', c: 36, r: 23, lv: 2 }, { name: '成都', c: 8, r: 32, lv: 2 }, { name: '襄陽', c: 30, r: 29, lv: 2 },
+    { name: '建業', c: 53, r: 29, lv: 2 }, { name: '晉陽', c: 32, r: 11, lv: 2 }, { name: '壽春', c: 46, r: 27, lv: 2 },
+    { name: '江州', c: 15, r: 36, lv: 2 }, { name: '薊城', c: 46, r: 6, lv: 2 }, { name: '下邳', c: 51, r: 22, lv: 2 },
+    { name: '長沙', c: 33, r: 39, lv: 2 }, { name: '虎牢關', c: 34, r: 21, lv: 1, gate: 1 }, { name: '潼關', c: 26, r: 22, lv: 1, gate: 1 },
+    { name: '武關', c: 28, r: 25, lv: 1, gate: 1 }, { name: '劍閣', c: 12, r: 28, lv: 1, gate: 1 }, { name: '漢中', c: 16, r: 26, lv: 1 },
+    { name: '天水', c: 11, r: 22, lv: 1 }, { name: '安定', c: 17, r: 18, lv: 1 }, { name: '武威', c: 3, r: 12, lv: 1 },
+    { name: '梓潼', c: 10, r: 29, lv: 1 }, { name: '永安', c: 23, r: 30, lv: 1 }, { name: '建寧', c: 6, r: 45, lv: 1 },
+    { name: '江陵', c: 31, r: 33, lv: 1 }, { name: '宛城', c: 32, r: 26, lv: 1 }, { name: '濮陽', c: 41, r: 19, lv: 1 },
+    { name: '陳留', c: 40, r: 22, lv: 1 }, { name: '南皮', c: 47, r: 10, lv: 1 }, { name: '平原', c: 47, r: 14, lv: 1 },
+    { name: '北海', c: 54, r: 15, lv: 1 }, { name: '琅琊', c: 52, r: 19, lv: 1 }, { name: '小沛', c: 45, r: 21, lv: 1 },
+    { name: '汝南', c: 39, r: 26, lv: 1 }, { name: '新野', c: 33, r: 27, lv: 1 }, { name: '合肥', c: 48, r: 29, lv: 1 },
+    { name: '柴桑', c: 42, r: 35, lv: 1 }, { name: '夏口', c: 38, r: 32, lv: 1 }, { name: '豫章', c: 43, r: 38, lv: 1 },
+    { name: '吳郡', c: 59, r: 31, lv: 1 }, { name: '會稽', c: 59, r: 34, lv: 1 }, { name: '建安', c: 52, r: 42, lv: 1 },
+    { name: '武陵', c: 28, r: 37, lv: 1 }, { name: '零陵', c: 28, r: 43, lv: 1 }, { name: '桂陽', c: 34, r: 45, lv: 1 },
+    { name: '上黨', c: 32, r: 16, lv: 1 }, { name: '北平', c: 52, r: 5, lv: 1 }, { name: '上庸', c: 24, r: 28, lv: 1 },
+    { name: '朔方', c: 20, r: 6, lv: 1 }];
+  R.CAPITALS = { wei: [46, 9], shu: [9, 34], wu: [56, 33] };
+  /** 地圖上的特別地點 */
+  R.POI = {v: [[40, 13], [35, 37], [14, 1], [6, 9], [17, 39], [61, 14], [44, 2], [56, 17], [54, 38], [43, 7], [25, 8], [50, 7], [25, 42], [2, 19], [33, 8], [14, 44], [48, 23], [1, 24], [8, 43], [37, 18], [11, 9], [43, 41], [21, 11], [28, 34]], g: [[31, 2], [2, 44], [9, 17], [38, 5], [2, 2], [12, 31], [53, 25], [44, 17], [51, 46], [21, 16], [60, 26], [42, 23], [7, 38], [5, 23]], t: [[4, 29], [62, 36], [46, 46], [14, 14], [34, 42], [1, 34], [42, 31], [20, 45], [49, 37]]};
+  /** 地圖版本：伺服器看到舊版的地圖就自動搬家 */
+  R.MAPV = 2;
+  R.POI_D = { v: { n: '村落', d: '產量 ×3。第一次佔領送招募令 ×2' }, g: { n: '古戰場', d: '第一次佔領，一定挖到一件精品以上的兵器' }, t: { n: '古寺', d: '佔著的時候，出征的部隊開戰士氣 +3（最多算 2 座）' } };
   R.FAC_NAME = { wei: '魏國', shu: '蜀國', wu: '吳國', qun: '群雄' };
-  const TERR = ['平原', '平原', '農田', '森林', '丘陵', '山地', '河岸'];
+  const TN = { p: '平原', f: '農田', w: '森林', h: '丘陵', m: '山地', r: '河岸', b: '河岸', C: '平原', X: '峻嶺', '~': '大河', S: '海', L: '湖泊' };
   const TERR_RES = { 平原: '糧', 農田: '糧', 河岸: '糧', 森林: '木', 山地: '鐵', 丘陵: '石' };
   R.key = (c, r) => c + ',' + r;
   R.unkey = k => k.split(',').map(Number);
   const cube = (c, r) => { const x = c - (r - (r & 1)) / 2; return [x, r, -x - r]; };
   R.hd = (a, b) => { const p = cube(a[0], a[1]), q = cube(b[0], b[1]); return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])); };
+  /** 走不過去的格子（峻嶺、大河、湖、海） */
+  R.wall = (c, r) => c < 0 || r < 0 || c >= R.COLS || r >= R.ROWS || 'X~SL'.includes(WORLD[r * R.COLS + c]);
   R.nbrs = (c, r) => ((r & 1) ? [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]] : [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]])
     .map(([dc, dr]) => [c + dc, r + dr]).filter(([x, y]) => x >= 0 && y >= 0 && x < R.COLS && y < R.ROWS);
-  const LUO = R.CITIES[0];
-  const cityAt = {}; R.CITIES.forEach(k => cityAt[R.key(k.c, k.r)] = k);
-  /** 格子的固定屬性（每個人算出來都一樣） */
+  const LUO = R.CITIES[0], cityAt = {}, poiAt = {}; R.CITIES.forEach(k => cityAt[R.key(k.c, k.r)] = k); for (const k in R.POI) R.POI[k].forEach(h => poiAt[R.key(...h)] = k);
+  /* 從三國的起點往外走幾步（只算走得到的路），出生區和土地等級都看它 */
+  /* 從某一格走到每一格要幾步（山河走不過去，要繞路）。算過的記著，最多記 90 個起點 */
+  const FL = new Map(), DX = [[[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]], [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]]];
+  const flood = a => {
+    const id = a[1] * R.COLS + a[0]; let d = FL.get(id); if (d) return d; d = new Int16Array(R.COLS * R.ROWS).fill(999); d[id] = 0; let q = [id];
+    for (let n = 1; q.length; n++) { const z = []; for (const h of q) { const r = (h / R.COLS) | 0, c = h - r * R.COLS; for (const [x, y] of DX[r & 1]) { const u = c + x, v = r + y, k = v * R.COLS + u; if (u >= 0 && v >= 0 && u < R.COLS && v < R.ROWS && d[k] === 999 && !R.wall(u, v)) { d[k] = n; z.push(k); } } } q = z; }
+    if (FL.size > 90) FL.delete(FL.keys().next().value); FL.set(id, d); return d;
+  };
+  /** 實際要走幾格 */
+  R.way = (a, b) => { const n = flood(a)[b[1] * R.COLS + b[0]]; return n < 999 ? n : R.hd(a, b); };
+  /** 走過哪些格子（畫行軍路線用）：一樣近的時候挑比較直的 */
+  R.road = (a, b) => {
+    const d = flood(a), P = h => [h[0] + 0.5 * (h[1] & 1), h[1] * 0.866], A = P(a), B = P(b), len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; let at = b, n = d[b[1] * R.COLS + b[0]]; if (n >= 999) return [a, b]; const out = [b];
+    while (n-- > 0) { let best = null, bs = 1e9; for (const x of R.nbrs(...at)) if (d[x[1] * R.COLS + x[0]] === n) { const p = P(x), off = Math.abs((B[0] - A[0]) * (A[1] - p[1]) - (A[0] - p[0]) * (B[1] - A[1])) / len; if (off < bs) { bs = off; best = x; } } if (!best) break; out.push(best); at = best; }
+    return out.reverse();
+  };
+  const STEP = {}, ZN = 9; for (const f in R.CAPITALS) STEP[f] = flood(R.CAPITALS[f]);
+  /* 等級：越靠洛陽越高，郡城附近也高；三國老家低，偏遠的角落中等 */
+  const LV = new Uint8Array(R.COLS * R.ROWS); for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
+    const i = r * R.COLS + c, n = hash(c, r) - 0.5, near = Math.min(STEP.wei[i], STEP.shu[i], STEP.wu[i]); let v = 9.4 - R.hd([c, r], [LUO.c, LUO.r]) * 0.29;
+    for (const k of R.CITIES) if (k.lv > 1) v = Math.max(v, 6.6 - R.hd([c, r], [k.c, k.r]) * 0.75); v = Math.min(Math.max(v, Math.min(3.7, 0.8 + near * 0.26)), 1 + near * 0.36);
+    LV[i] = clamp(Math.round(v + n * 1.9), 1, 9);
+  }
+  /** 格子的固定屬性（每個人算出來都一樣）。no＝走不過去 */
   R.tile = (c, r) => {
-    const d = R.hd([c, r], [LUO.c, LUO.r]), n = hash(c, r), city = cityAt[R.key(c, r)] || null;
-    let lv = clamp(Math.round(9 - d * 0.55 + (n - 0.5) * 2), 1, 9);
-    if (city) lv = Math.max(lv, 5 + city.lv);
-    const terr = TERR[Math.floor(hash(c + 3, r + 11) * TERR.length)];
-    return { c, r, lv, terr, city, res: TERR_RES[terr] };
+    const i = r * R.COLS + c, ch = WORLD[i], city = cityAt[R.key(c, r)] || null, terr = city && city.gate ? '山地' : TN[ch], t = { c, r, lv: city ? Math.max(LV[i], [0, 6, 7, 9][city.lv]) : LV[i], terr, city, res: TERR_RES[terr] || '糧' };
+    if (R.wall(c, r)) t.no = 1; if (ch === 'b') t.pier = 1; const k = poiAt[R.key(c, r)]; if (k) t.poi = k; return t;
+  };
+  /* 地圖存檔的壓縮格式：每格一個字元記是誰的，其他資訊另外放。整張不到 10KB，讀取和流量都很省 */
+  const AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,-/:;<=>?@[]^_`{|}';
+  R.packMap = m => {
+    const who = [], id = {}, x = {}, a = new Array(R.COLS * R.ROWS).fill('.');
+    for (const k in m.t || {}) { const o = m.t[k], [c, r] = R.unkey(k); let n = id[o.o]; if (n == null) { n = id[o.o] = who.length; who.push({ o: o.o, f: o.f, a: o.a }); } if (n >= AB.length || c < 0 || r < 0 || c >= R.COLS || r >= R.ROWS) { x[k] = o; continue; } a[r * R.COLS + c] = AB[n]; const e = {}; let any = 0; for (const z in o) if (z !== 'o' && z !== 'f' && z !== 'a') { e[z] = o[z]; any = 1; } if (o.f !== who[n].f) { e.f = o.f; any = 1; } if (o.a !== who[n].a) { e.a = o.a; any = 1; } if (any) x[k] = e; }
+    return { z: 2, rev: m.rev || 0, who, m: a.join('').replace(/\.{4,}/g, s => '~' + s.length + '~'), x };
+  };
+  R.unpackMap = d => {
+    if (!d || d.z !== 2) return d; const t = {}, s = d.m.replace(/~(\d+)~/g, (_, n) => '.'.repeat(+n)); for (let i = 0; i < s.length; i++) if (s[i] !== '.') { const w = d.who[AB.indexOf(s[i])]; if (w) t[R.key(i % R.COLS, Math.floor(i / R.COLS))] = { o: w.o, f: w.f, a: w.a }; }
+    for (const k in d.x || {}) t[k] = Object.assign(t[k] || {}, d.x[k]); return { rev: d.rev, t };
   };
   /** 各國的起始勢力範圍（新玩家出生的區域） */
-  R.zone = (c, r) => {
-    let fac = null, best = 99;
-    for (const [f, cap] of Object.entries(R.CAPITALS)) {
-      const dd = R.hd([c, r], cap) + (hash(c + 7, r + 3) - 0.5) * 2.4, rad = f === 'wei' ? 6.6 : 5.6;
-      if (dd < rad && dd < best) { best = dd; fac = f; }
-    }
-    return fac;
-  };
+  R.zone = (c, r) => { const i = r * R.COLS + c; let fac = null, best = ZN + 0.5; for (const f in STEP) if (STEP[f][i] < best) { best = STEP[f][i]; fac = f; } return fac; };
   /** 佔領一格每小時的產出 */
-  R.tileProd = t => ({ res: t.res, n: 40 + t.lv * 25 });
+  R.tileProd = t => ({ res: t.res, n: (40 + t.lv * 25) * (t.poi === 'v' ? 3 : 1) });
 
   /* ================= 攻城時段（台灣時間） =================
    * 縣城天天能打，郡城一週四個晚上，洛陽只有週六晚上。w＝星期幾（0＝日）、h＝幾點 */
@@ -338,16 +426,49 @@
     漢中: { g: ['weiyan', 'jiangwei', 'liaohua'], form: 'changshe', tac: [['chencang'], ['danshi'], ['guwu']] },
     宛城: { g: ['zhanghe', 'yujin', 'yuejin'], form: 'yulin', tac: [['xushi'], ['gushou'], ['tuji']] },
     濮陽: { g: ['zhangliao', 'yuejin', 'xuhuang'], form: 'fengshi', tac: [['weifeng'], ['tuji'], ['duanliang']] },
-    下邳: { g: ['caoren', 'chengpu', 'yujin'], form: 'fangyuan', tac: [['tiebi'], ['gushou'], ['ganglie']] },
+    下邳: { g: ['caoren', 'chengpu', 'yujin'], form: 'fangyuan', tac: [['tiebi', 'weifeng'], ['gushou', 'guwu'], ['ganglie', 'xiejia']] },
     江陵: { g: ['lumeng', 'lingtong', 'huanggai'], form: 'yanxing', tac: [['guamu'], ['xiejia'], ['dujian']] },
     柴桑: { g: ['luxun', 'huanggai', 'dingfeng'], form: 'heyi', tac: [['huoji'], ['fencheng'], ['lianzhu']] },
     天水: { g: ['machao', 'madai', 'pangde'], form: 'fengshi', tac: [['chongzhen'], ['tuji'], ['sizhan']] },
     北平: { g: ['zhangjiao', 'wenchou', 'zhoucang'], form: 'heyi', tac: [['luolei'], ['tuji'], ['gushou']] },
-    吳郡: { g: ['ganning', 'zhoutai', 'lingtong'], form: 'changshe', tac: [['jieying'], ['ganglie'], ['tuji']] }
+    吳郡: { g: ['ganning', 'zhoutai', 'lingtong'], form: 'changshe', tac: [['jieying'], ['ganglie'], ['tuji']] },
+    晉陽: { g: ['xuhuang', 'zhangliao', 'yujin'], form: 'changshe', tac: [['duanliang', 'tiebi'], ['weifeng', 'tuji'], ['gushou', 'xiejia']] },
+    壽春: { g: ['xiahoudun', 'yuejin', 'caoren'], form: 'fangyuan', tac: [['ganglie', 'sizhan'], ['tuji', 'xushi'], ['tiebi', 'gushou']] },
+    江州: { g: ['zhangfei', 'weiyan', 'huangzhong'], form: 'fengshi', tac: [['paoxiao', 'tuji'], ['chencang', 'jieying'], ['laodang', 'wanjian']] },
+    薊城: { g: ['zhaoyun', 'yanliang', 'wenchou'], form: 'yanxing', tac: [['longdan', 'yiqidangqian'], ['tuji', 'guwu'], ['chongzhen', 'sizhan']] },
+    長沙: { g: ['huangzhong', 'weiyan', 'taishici'], form: 'yanxing', tac: [['baibu', 'laodang'], ['chencang', 'xushi'], ['lianzhu', 'liannu']] },
+    潼關: { g: ['machao', 'pangde', 'xuchu'], form: 'fengshi', tac: [['chongzhen'], ['sizhan'], ['huchi']] },
+    武關: { g: ['xuhuang', 'yujin', 'huaxiong'], form: 'changshe', tac: [['duanliang'], ['gushou'], ['tuji']] },
+    劍閣: { g: ['jiangwei', 'zhoucang', 'liaohua'], form: 'fangyuan', tac: [['danshi'], ['tiebi'], ['guwu']] },
+    安定: { g: ['madai', 'pangde', 'huaxiong'], form: 'fengshi', tac: [['tuji'], ['sizhan'], ['xushi']] },
+    武威: { g: ['machao', 'madai', 'wenchou'], form: 'yanxing', tac: [['chongzhen'], ['tuji'], ['sizhan']] },
+    梓潼: { g: ['zhangfei', 'guanxing', 'liaohua'], form: 'yulin', tac: [['paoxiao'], ['tuji'], ['guwu']] },
+    永安: { g: ['liubei', 'guanxing', 'zhoucang'], form: 'fangyuan', tac: [['yiboyuntian'], ['tuji'], ['gushou']] },
+    建寧: { g: ['weiyan', 'zhangjiao', 'huaxiong'], form: 'heyi', tac: [['dujian'], ['luolei'], ['xushi']] },
+    陳留: { g: ['dianwei', 'yuejin', 'yujin'], form: 'yulin', tac: [['ganglie'], ['tuji'], ['tiebi']] },
+    南皮: { g: ['yanliang', 'wenchou', 'zhanghe'], form: 'heyi', tac: [['tuji'], ['sizhan'], ['xushi']] },
+    平原: { g: ['liubei', 'zhaoyun', 'liaohua'], form: 'fangyuan', tac: [['wangmei'], ['longdan'], ['guwu']] },
+    北海: { g: ['taishici', 'guanping', 'zhoucang'], form: 'yanxing', tac: [['baibu'], ['tuji'], ['gushou']] },
+    琅琊: { g: ['caoren', 'yuejin', 'xuhuang'], form: 'yulin', tac: [['tiebi'], ['tuji'], ['duanliang']] },
+    小沛: { g: ['zhangfei', 'guanping', 'zhoucang'], form: 'fengshi', tac: [['paoxiao'], ['tuji'], ['gushou']] },
+    汝南: { g: ['xiahoudun', 'yujin', 'xuhuang'], form: 'changshe', tac: [['ganglie'], ['gushou'], ['duanliang']] },
+    新野: { g: ['zhugeliang', 'guanping', 'liaohua'], form: 'heyi', tac: [['huoji'], ['tuji'], ['guwu']] },
+    合肥: { g: ['zhangliao', 'yuejin', 'caoren'], form: 'fengshi', tac: [['weifeng'], ['tuji'], ['tiebi']] },
+    夏口: { g: ['huanggai', 'lingtong', 'ganning'], form: 'yanxing', tac: [['fencheng'], ['tuji'], ['jieying']] },
+    豫章: { g: ['taishici', 'chengpu', 'dingfeng'], form: 'yanxing', tac: [['lianzhu'], ['gushou'], ['tuji']] },
+    會稽: { g: ['sunce', 'zhoutai', 'chengpu'], form: 'fengshi', tac: [['chongzhen'], ['ganglie'], ['gushou']] },
+    建安: { g: ['dingfeng', 'lingtong', 'huanggai'], form: 'changshe', tac: [['xushi'], ['tuji'], ['fencheng']] },
+    武陵: { g: ['huatuo', 'zhangjiao', 'zhoucang'], form: 'heyi', tac: [['guagu'], ['luolei'], ['dujian']] },
+    零陵: { g: ['huangyueying', 'liaohua', 'guanxing'], form: 'fangyuan', tac: [['liannu'], ['guwu'], ['tuji']] },
+    桂陽: { g: ['zhaoyun', 'guanxing', 'zhoucang'], form: 'yulin', tac: [['longdan'], ['tuji'], ['gushou']] },
+    上黨: { g: ['zhanghe', 'yujin', 'xuhuang'], form: 'changshe', tac: [['xushi'], ['gushou'], ['duanliang']] },
+    上庸: { g: ['jiangwei', 'madai', 'liaohua'], form: 'changshe', tac: [['chencang'], ['tuji'], ['guwu']] },
+    朔方: { g: ['zhangliao', 'huaxiong', 'pangde'], form: 'fengshi', tac: [['weifeng'], ['tuji'], ['sizhan']] }
   };
   R.npcTroops = L => Math.round((260 + 130 * L * L) / 10) * 10;
   /** 一塊地的守軍：{ units, form, name, tip }。wall＝地主的城牆等級（有主的地才算） */
   R.guard = (t, owned, wall) => {
+    if (t.no) return { key: 'none', name: '', units: [], form: null };
     const L = t.lv + (t.city ? 2 : 0) + (owned ? Math.floor((wall || 0) / 2) : 0), tr = R.npcTroops(L), st = 48 + L * 7;
     if (t.city) {
       const C = R.CITY_GUARD[t.city.name], lv = Math.min(50, 8 + L * 4), tl = Math.min(10, L - 1);
@@ -379,7 +500,9 @@
   /** 沙盤推演：軍機處等級決定出征前能先模擬幾場 */
   R.simN = p => (p.bld.strat || 0) ? Math.min(200, 20 + 20 * p.bld.strat) : 0;
   /** 出征距離越遠，抵達時士氣越低 */
-  R.marchMorale = dist => Math.max(64, 100 - Math.max(0, dist - 4) * 2);
+  R.marchMorale = dist => Math.round(Math.max(70, 100 - Math.max(0, R.wayD(dist) - 4) * 1.7));
+  /** 佔著古寺的主公，出征士氣比較高 */
+  R.shrine = p => 3 * Math.min(2, (p.land || []).filter(k => poiAt[k] === 't').length);
 
   /* ================= 行軍 ================= */
   R.marchSecPerHex = (p, i) => {
@@ -387,9 +510,11 @@
     return Math.round(90 * slow / (1 + p.bld.relay * 0.05));
   };
   /** now：下雪天行軍慢 20% */
+  /** 走得越遠越快：8 格以內照走，之後走大路，只算六成 */
+  R.wayD = d => d <= 8 ? d : 8 + (d - 8) * 0.6;
   R.marchPlan = (p, i, to, now) => {
-    const s = p.squads[i], dist = R.hd(p.home, to), troops = s.tr.reduce((a, b) => a + b, 0), snow = !!now && R.wxAt(now).id === 'snow';
-    return { dist, troops, snow, grain: Math.ceil(troops * dist * R.MARCH_GRAIN), sec: dist * R.marchSecPerHex(p, i) * (snow ? 1.2 : 1) };
+    const s = p.squads[i], dist = R.way(p.home, to), troops = s.tr.reduce((a, b) => a + b, 0), snow = !!now && R.wxAt(now).id === 'snow';
+    return { dist, troops, snow, grain: Math.ceil(troops * R.wayD(dist) * R.MARCH_GRAIN), sec: R.wayD(dist) * R.marchSecPerHex(p, i) * (snow ? 1.2 : 1) };
   };
   /* ================= 駐守與埋伏 ================= */
   R.AMB_MAX = 1;        // 同時只能有一隊埋伏
@@ -401,7 +526,7 @@
   R.sendHome = (p, s, now, ms) => { s.st = 'out'; s.ok = true; s.m = null; s.back = now + Math.max(1000, ms); s.at = null; s.amb = false; s.arr = 0; };
   /** 這一格目前生效中的駐守部隊（抵達之後才算） */
   R.garAt = (p, k, now) => p ? p.squads.findIndex(s => s.st === 'gar' && s.at === k && s.arr <= now && s.tr.some(x => x > 0)) : -1;
-  R.travelMs = (p, i, k, speed) => R.hd(p.home, R.unkey(k)) * R.marchSecPerHex(p, i) * 1000 / (speed || 1);
+  R.travelMs = (p, i, k, speed) => R.wayD(R.way(p.home, R.unkey(k))) * R.marchSecPerHex(p, i) * 1000 / (speed || 1);
   /** 可以進攻的格子：從自己的領地出發，可以穿過「相連的同國盟友土地」，
    *  再往外一格就是前線（同國的地可以一起走，不會卡路線） */
   R.frontier = (p, map) => {
@@ -413,7 +538,7 @@
       const k = q.pop();
       for (const [x, y] of R.nbrs(...R.unkey(k))) {
         const kk = R.key(x, y);
-        if (seen.has(kk)) continue;
+        if (seen.has(kk) || R.wall(x, y)) continue;
         if (ally(kk)) { seen.add(kk); q.push(kk); } else out.add(kk);
       }
     }
@@ -425,12 +550,12 @@
     q.forEach(k => seen.add(k));
     while (q.length) {
       const c = R.unkey(q.pop());
-      for (const [k, h] of homes) if (!out.has(k) && R.hd(c, h) <= R.RAID_REACH) out.add(k);
+      for (const [k, h] of homes) if (!out.has(k) && R.hd(c, h) <= R.RAID_REACH && R.way(h, c) <= R.RAID_REACH) out.add(k);
       for (const [x, y] of R.nbrs(...c)) { const kk = R.key(x, y), o = t[kk]; if (!seen.has(kk) && o && o.f === p.fac) { seen.add(kk); q.push(kk); } }
     }
     return out;
   };
-  R.tileName = t => t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
+  R.tileName = t => t.city ? t.city.name : t.no ? t.terr : `${t.poi ? R.POI_D[t.poi].n : t.pier ? '渡口' : t.terr} Lv${t.lv}`;
   /** 主城守軍：城裡戰力最高的那一隊出來守；全都出門了，就只剩城防軍（看城牆和主城府等級） */
   R.homeSquad = (p, now) => { let b = -1, v = 0; p.squads.forEach((s, i) => { const home = s.st === 'home' || (s.st === 'out' && s.ok && s.back && s.back <= now); if (home && s.g[0] && s.tr[0] > 0) { const w = R.power(R.squadUnits(p, i)); if (w > v) { v = w; b = i; } } }); return b; };
   R.militia = p => {
@@ -592,7 +717,7 @@
       const cand = [];
       for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
         if (R.zone(c, r) !== fac || r < 2 || c < 2 || r > R.ROWS - 4 || c > R.COLS - 3) continue;
-        const t = R.tile(c, r); if (t.city || t.lv > lv || taken[R.key(c, r)]) continue;
+        const t = R.tile(c, r); if (t.city || t.poi || t.pier || t.lv > lv || taken[R.key(c, r)]) continue;
         if (R.CITIES.some(k => R.hd([k.c, k.r], [c, r]) < 2)) continue;
         if (R.nbrs(c, r).some(([x, y]) => { const o = taken[R.key(x, y)]; return o && (room || o.f !== fac); })) continue;
         if (homes.some(h => R.hd(h, [c, r]) < far)) continue;
@@ -641,7 +766,7 @@
       const home = R.pickHome(p.fac, map, rnd);
       map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1, np: now + R.NEWBIE_MS };
       const tc = R.troopCap(fresh);
-      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0 });
+      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0, poi: {} });
       p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false, fm: s.fm || 'fangyuan' }));
       // 校場重置成 Lv2，只保留前兩隊的編成
       p.squads.forEach((s, i) => { if (i >= R.squadSlots(p)) { s.g = [null, null, null]; s.tr = [0, 0, 0]; } });
@@ -746,6 +871,7 @@
     if (s.tr.reduce((x, y) => x + y, 0) < 100) fail('兵力太少，先補兵');
     if (R.costOf(s.g) > R.costMax(p)) fail(`這一隊的統御超過上限 ${R.costMax(p)}，先換人`);
     if (to[0] < 0 || to[1] < 0 || to[0] >= R.COLS || to[1] >= R.ROWS) fail('目標超出地圖');
+    if (R.wall(...to)) fail('這裡是高山大河，部隊過不去');
     const k = R.key(...to), own = (ctx.map.t || {})[k], raid = !!(own && own.h);
     if (own && own.o === p.uid) fail('這是你自己的土地');
     const no = R.whyNot(p, ctx.map, k, ctx.now, ctx.season); if (no) fail(no);
@@ -849,11 +975,11 @@
     if (gs && raid && gs.st === 'out') { gs.st = 'home'; gs.m = null; gs.back = 0; gs.ok = false; }
     const ruse = !!(raid && !gs && foe.em > now);      // 空城計：城裡沒人，但他不敢進來
     const G = gs ? null : raid ? R.militia(foe) : R.guardNow(R.guard(t, !!foe, foe ? foe.bld.wall : 0), ctx.live, k, now);
-    const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, now), dist = R.hd(p.home, m.to);
+    const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, now), dist = R.way(p.home, m.to);
     if (raid) { fd.terr = '城池'; if (gs) D.forEach(u => { u.def *= 1 + foe.bld.wall * R.WALL_DEF; }); }
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min(m.ra ? 120 : 110, (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) - (ruse ? 25 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min(m.ra ? 120 : 110, (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
@@ -863,7 +989,7 @@
       if (b.win) delete ctx.live.sg[k];
       else { const full = R.guard(t, !!foe, foe ? foe.bld.wall : 0).units, r = [0, 0, 0]; b.d.forEach((u, i) => { const j = D[i].slot; r[j] = Math.round(u.end / (full[j].troops * thin) * 1000) / 1000; }); ctx.live.sg[k] = { e: now + R.GUARD_REST[t.city ? 1 : 0] / (t.city ? 1 : ctx.speed), r }; }
     }
-    let taken = false, loot = null, chase = 0, stolen = null, mr = 0, mrD = 0, siege = null;
+    let taken = false, find = '', loot = null, chase = 0, stolen = null, mr = 0, mrD = 0, siege = null;
     const lv = raid ? Math.max(3, foe.bld.palace) : t.lv, take = (from, to, n, r) => { from.res[r] -= n; to.res[r] = Math.min(Math.max(R.cap(to), to.res[r]), to.res[r] + n); };
     if (b.win) {
       if (raid) {
@@ -879,10 +1005,11 @@
         else if (R.landN(p) < R.landMax(p)) {
           if (foe) foe.land = foe.land.filter(x => x !== k);
           map[k] = { o: p.uid, f: p.fac, a: p.alias };
-          p.land.push(k); taken = true;
+          p.land.push(k); taken = true; if (t.poi && !(p.poi = p.poi || {})[k]) { p.poi[k] = 1; find = t.poi; }
         }
         if (gs) { R.sendHome(foe, gs, now, R.travelMs(foe, gi, k, ctx.speed)); if (!taken && map[k]) delete map[k].gd; }
         loot = R.loot(t.city ? Object.assign({}, t, { city: null }) : t, ctx.rnd, fd.night);      // 攻城的大獎在破城那一刻照貢獻分
+        if (find === 'v') loot.tokens = 2; if (find === 'g') { const q = ctx.rnd() < 0.3 ? 4 : 3, l = R.GEAR_IDS.filter(x => R.GEAR[x].q === q); loot.gear = (loot.gear || []).concat([l[Math.floor(ctx.rnd() * l.length)]]); }
         mr = foe ? R.MERIT.land(lv) * (gs ? R.MERIT.gar : 1) : R.MERIT.npc(lv);
         if (foe) R.foeAdd(foe, p, t.city && !taken ? 'try' : 'land', k, now);
       }
@@ -891,7 +1018,7 @@
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
       p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
-      R.giveReward(p, { xt: loot.xt, bp: loot.bp, gear: loot.gear });
+      R.giveReward(p, { xt: loot.xt, bp: loot.bp, gear: loot.gear, tokens: loot.tokens });
       mr = merit(p, mr);
     } else {
       A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * lv; });
@@ -909,7 +1036,7 @@
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
     const gar = gs ? { amb, a: foe.alias, f: foe.fac, home: raid } : null, by = { a: p.alias, f: p.fac, u: p.uid }, q = R.lordQuote ? R.lordQuote(p, foe, b, ctx.rnd) : null;
-    const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, ruse, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q, siege, rn: m.ra ? rn : 0 };
+    const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, ruse, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q, siege, rn: m.ra ? rn : 0, find: find || null };
     // 有真人參與的大事才寫進「天下大事」
     if (!(p.ai && foe && foe.ai)) { if (raid && b.win) R.worldLog(ctx, { k: 'raid', f: p.fac, a: p.alias, b: foe.alias, at: m.to }); else if (amb && !b.win && !b.draw) R.worldLog(ctx, { k: 'amb', f: foe.fac, a: foe.alias, b: p.alias, c: name, at: m.to }); }
     ctx.reports.push({ uid: p.uid, r: rep });
@@ -1101,7 +1228,7 @@
     return { alias, cost };
   };
   /** 國家俸祿：自己國家佔的城越多，每天領補給時多領越多 */
-  R.salary = (map, p) => { const o = { n: 0, coin: 0, 糧: 0 }; for (const c of R.CITIES) { const x = ((map && map.t) || {})[R.key(c.c, c.r)]; if (x && x.f === p.fac) { o.n++; o.coin += 60 * c.lv; o.糧 += 1500 * c.lv; } } return o; };
+  R.salary = (map, p) => { const o = { n: 0, coin: 0, 糧: 0 }; for (const c of R.CITIES) { const x = ((map && map.t) || {})[R.key(c.c, c.r)]; if (x && x.f === p.fac) { o.n++; o.coin += 24 * c.lv; o.糧 += 600 * c.lv; } } return o; };
   O.daily = ctx => {
     const p = needP(ctx), d = R.day(ctx.now);
     if (p.daily === d) fail('今天的補給已經領過了，明天再來');

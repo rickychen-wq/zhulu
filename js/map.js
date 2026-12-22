@@ -1,73 +1,151 @@
 /* 大地圖：六角格、領土、城池、行軍、出征、駐守、天氣
- * 只有在「有東西變了」或「正在拖曳、部隊在走」的時候才重畫，其他時間完全停下來，手機才不會燙。 */
+ * 底圖是一大片圖磚，看到哪裡才載到哪裡；地形、領土、城池先畫在一張比螢幕大一圈的「疊層」上，
+ * 拖曳的時候只要把疊層貼出來就好。沒有東西在動的時候完全停下來，手機才不會燙。 */
 (function () {
   const { $, NUM, fmt, short, fmtT, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net;
-  const HR = 28, HW = Math.sqrt(3) * HR, RH = HR * 1.5, COLS = R.COLS, ROWS = R.ROWS, MW = 1536, MH = 1024, Q = 1.5;
-  const cv = $('#mapcv'), cx = cv.getContext('2d');
+  const HR = 28, HW = Math.sqrt(3) * HR, RH = HR * 1.5, COLS = R.COLS, ROWS = R.ROWS, MW = HW * (COLS + 0.5), MH = (ROWS - 1) * RH + HR * 2 + 12;
+  const cv = $('#mapcv'), view = cv.getContext('2d', { alpha: false }); let cx = view, Z = 1;      // cx＝現在畫在哪一張、Z＝那一張的縮放
   let active = false, dirty = true, raf = 0, tmr = 0; const t0 = performance.now();
-  const img = new Image(); img.src = 'assets/map.webp';
-  const spr = {}; ['city-1', 'city-2', 'city-3', 'camp', 'ic-gar', 'ic-amb'].forEach(n => { const i = new Image(); i.onload = () => kick(); i.src = `assets/ui/${n}.webp`; spr[n] = i; });
+  const over = new Image(); over.src = 'assets/map/0.webp';      // 整張天下的縮圖：小地圖、還沒載到的地方先墊著
+  const spr = {}; ['city-1', 'city-2', 'city-3', 'city-gate', 'camp', 'ic-gar', 'ic-amb'].forEach(n => { const i = new Image(); i.onload = () => redo(); i.src = `assets/ui/${n}.webp`; spr[n] = i; });
   const ok = i => i && i.complete && i.naturalWidth;
   function sprite(n, x, y, w) { const i = spr[n]; if (!ok(i)) return false; const h = w * i.naturalHeight / i.naturalWidth; cx.drawImage(i, x - w / 2, y - h * 0.62, w, h); return h; }
-  function base2(x, y, rx, col, a) { cx.fillStyle = `rgba(${col},${a})`; cx.beginPath(); cx.ellipse(x, y + 6, rx, rx * 0.42, 0, 0, 7); cx.fill(); }
-  const center = (c, r) => [HW * (c + 0.5 * (r & 1)) + HW / 2, r * RH + HR + 6], hd = R.hd, key = R.key;
+  /** 腳下的影子（有主的帶一點國家的顏色），邊緣是柔的 */
+  function base2(x, y, rx, col, a) { cx.save(); cx.translate(x, y + 5); cx.scale(1, 0.46); const g = cx.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx * 1.25); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, rx * 1.25, 0, 7); cx.fill(); cx.restore(); }
+  const center = (c, r) => [HW * (c + 0.5 * (r & 1)) + HW / 2, r * RH + HR + 6], key = R.key;
 
   /* ---------- 格子 ---------- */
   const cells = [], byKey = {};
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = R.tile(c, r); t.zone = R.zone(c, r); t.k = key(c, r); cells.push(t); byKey[t.k] = t; }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = R.tile(c, r); t.zone = R.zone(c, r); t.k = key(c, r); [t.x, t.y] = center(c, r); cells.push(t); byKey[t.k] = t; }
+  const LAND = cells.filter(t => !t.no).length;
+  /** 這個範圍裡的格子 */
+  function near(x0, y0, x1, y1, f) { const r0 = Math.max(0, Math.floor((y0 - HR * 2) / RH)), r1 = Math.min(ROWS - 1, Math.ceil(y1 / RH)), c0 = Math.max(0, Math.floor(x0 / HW) - 1), c1 = Math.min(COLS - 1, Math.ceil(x1 / HW)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(cells[r * COLS + c]); }
   const own = k => (N.map.t || {})[k] || null, me = () => ZL.view, isMine = k => { const o = own(k); return o && o.o === N.uid; };
   const myGar = k => { const v = me(); return v ? v.squads.findIndex(s => s.st === 'gar' && s.at === k) : -1; };
   const scouted = {}, scoutGar = k => { const x = scouted[k]; return x && ZL.now() - x.t < 10 * 60e3 ? x : null; };
-  const tName = t => t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
+  const tName = R.tileName;
 
-  /* ---------- 靜態底圖：地形、勢力、國界（地圖有變化才重畫） ---------- */
-  const base = document.createElement('canvas'); base.width = MW * Q; base.height = MH * Q;
-  const b = base.getContext('2d'); b.scale(Q, Q);
-  const hexPath = (g, x, y, rr = HR) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); g[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); };
-  const NB = r => (r & 1) ? [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]] : [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
-  let ready = false;
-  function drawBase() {
-    b.drawImage(img, 0, 0, MW, MH);
-    b.fillStyle = 'rgba(6,7,11,.3)'; b.fillRect(0, 0, MW, MH);
-    for (const k of cells) {
-      const [x, y] = center(k.c, k.r), o = own(k.k);
-      hexPath(b, x, y, HR - 0.5);
-      if (o) { b.fillStyle = `rgba(${ZL.FACTIONS[o.f].rgb},${o.o === N.uid ? 0.4 : 0.27})`; b.fill(); }
-      else if (k.zone) { b.fillStyle = `rgba(${ZL.FACTIONS[k.zone].rgb},.07)`; b.fill(); }
-      b.strokeStyle = 'rgba(255,240,200,.07)'; b.lineWidth = 1; b.stroke();
-    }
-    // 國界：有主的格子跟不同陣營（或無主）相鄰的邊
-    b.lineCap = 'round';
-    for (const pass of [[7, 0.18], [2.2, 0.9]]) for (const k of cells) {
-      const o = own(k.k); if (!o) continue;
-      const [x, y] = center(k.c, k.r), nb = NB(k.r);
-      for (let i = 0; i < 6; i++) {
-        const n = own(key(k.c + nb[i][0], k.r + nb[i][1]));
-        if (n && n.f === o.f) continue;
-        const ang = [0, -60, -120, 180, 120, 60][i], p1 = Math.PI / 180 * (ang - 30), p2 = Math.PI / 180 * (ang + 30);
-        b.strokeStyle = `rgba(${ZL.FACTIONS[o.f].rgb},${pass[1]})`; b.lineWidth = pass[0];
-        b.beginPath(); b.moveTo(x + (HR - 2) * Math.cos(p1), y + (HR - 2) * Math.sin(p1)); b.lineTo(x + (HR - 2) * Math.cos(p2), y + (HR - 2) * Math.sin(p2)); b.stroke();
-      }
-    }
-    for (const k of cells) if (isMine(k.k)) { const [x, y] = center(k.c, k.r); hexPath(b, x, y, HR - 4); b.strokeStyle = 'rgba(255,214,140,.6)'; b.lineWidth = 1.4; b.stroke(); }
+  /* ---------- 圖磚：看到哪裡載到哪裡，最近用過的留著 ---------- */
+  const TILE = 512, tiles = new Map(); let tt = 0;
+  function tile(id) {
+    let t = tiles.get(id); if (t) { tiles.delete(id); tiles.set(id, t); return t; }
+    t = { ok: false, im: new Image() }; tiles.set(id, t); t.im.src = `assets/map/${id}.webp`;
+    const good = () => { t.ok = true; clearTimeout(tt); tt = setTimeout(redo, 50); }; if (t.im.decode) t.im.decode().then(good, () => { if (t.im.complete && t.im.naturalWidth) good(); else setTimeout(() => tiles.delete(id), 4000); }); else { t.im.onload = good; t.im.onerror = () => setTimeout(() => tiles.delete(id), 4000); }
+    if (tiles.size > 72) for (const k of tiles.keys()) { if (tiles.size <= 56) break; tiles.delete(k); }
+    return t;
   }
+  const hexPath = (g, x, y, rr = HR) => { g.beginPath(); hexAdd(g, x, y, rr); };
+  const CS = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return [Math.cos(a), Math.sin(a)]; });
+  const hexAdd = (g, x, y, rr) => { for (let i = 0; i < 6; i++) g[i ? 'lineTo' : 'moveTo'](x + rr * CS[i][0], y + rr * CS[i][1]); g.closePath(); };
+  const NB = r => (r & 1) ? [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]] : [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
+  const EDGE = [[0, 1], [5, 0], [4, 5], [3, 4], [2, 3], [1, 2]];      // 往第 i 個鄰居的那條邊，是哪兩個角
+  const LAB = [['秦嶺', 985, 1028, 0], ['大巴山', 815, 1213, 0], ['岷山', 187, 1213, 90], ['太行山', 1799, 541, -58], ['呂梁山', 1401, 515, 90], ['燕山', 2550, 157, 0], ['巫山', 1140, 1528, 90], ['南嶺', 1550, 1990, 0], ['羅霄山', 1824, 1741, 90], ['武夷山', 2416, 1685, 0], ['大別山', 1966, 1280, 0], ['泰山', 2400, 729, 0], ['祁連山', 165, 424, 25], ['陰山', 1154, 73, 0], ['烏蒙山', 448, 1775, 0], ['黃河', 928, 183, 0], ['黃河', 1966, 807, -28], ['長江', 1027, 1365, -8], ['長江', 1999, 1455, 0], ['渭水', 872, 964, 0], ['漢水', 1267, 1148, 0], ['淮水', 2083, 1174, 0], ['洞庭湖', 1607, 1567, 0], ['鄱陽湖', 2208, 1556, 0], ['太湖', 2825, 1331, 0], ['渤海', 2750, 411, 0], ['東海', 3101, 1056, 0], ['東海', 3084, 1842, 0]];
+  let ready = false;
+
+  /* ---------- 疊層：地形、領土、城池、文字。鏡頭走出邊界、放大縮小、地圖有變化才重畫 ---------- */
+  const MG = 0.26, lay = document.createElement('canvas'), lx = lay.getContext('2d', { alpha: false }); let L = null, stale = true, setT = 0;
+  function redo() { stale = true; kick(); }
+  const TINT = { sun: '#d9d2c4', rain: '#9aa7b8', fog: '#bcc2c6', snow: '#cfd8e6', east: '#d8ccb0' };
+  function layerOK() {
+    if (!L || stale) return false; const q = cam.z / L.z, hw = W / 2 / cam.z, hh = H / 2 / cam.z;
+    return q < 1.4 && q > 0.72 && cam.x - hw >= L.x - 1 && cam.x + hw <= L.x + L.w + 1 && cam.y - hh >= L.y - 1 && cam.y + hh <= L.y + L.h + 1;
+  }
+  function drawLayer() {
+    const z = cam.z, vw = W / z, vh = H / z, s = z * k, g = lx, now = ZL.now(), v = me(); stale = false;
+    L = { x: cam.x - vw * (0.5 + MG), y: cam.y - vh * (0.5 + MG), w: vw * (1 + MG * 2), h: vh * (1 + MG * 2), z };
+    const pw = Math.round(L.w * s), ph = Math.round(L.h * s); if (lay.width !== pw || lay.height !== ph) { lay.width = pw; lay.height = ph; }
+    // 地形
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#05070c'; g.fillRect(0, 0, pw, ph); g.imageSmoothingQuality = 'high';
+    const X = x => Math.round((x - L.x) * s), Y = y => Math.round((y - L.y) * s), lv = s > 1.15 ? 2 : s > 0.6 ? 1 : 0, S = TILE / (lv || 1);
+    if (!lv) g.drawImage(over, X(0), Y(0), X(over.width * 2) - X(0), Y(over.height * 2) - Y(0));
+    else for (let y = Math.max(0, Math.floor(L.y / S)); y * S < Math.min(MH, L.y + L.h); y++) for (let x = Math.max(0, Math.floor(L.x / S)); x * S < Math.min(MW, L.x + L.w); x++) {
+      const t = tile(`${lv}_${x}_${y}`), a = X(x * S), b = Y(y * S), w = X((x + 1) * S) - a, h = Y((y + 1) * S) - b;
+      if (t.ok) g.drawImage(t.im, a, b, w, h); else { const p = lv === 2 && tiles.get(`1_${x >> 1}_${y >> 1}`); if (p && p.ok) g.drawImage(p.im, (x & 1) * 256, (y & 1) * 256, 256, 256, a, b, w, h); else { const q = S / 2, sw = Math.min(q, over.width - x * q), sh = Math.min(q, over.height - y * q); if (sw > 0 && sh > 0) g.drawImage(over, x * q, y * q, sw, sh, a, b, w * sw / q, h * sh / q); } }
+    }
+    const wx = R.wxAt(now); g.globalCompositeOperation = 'multiply'; g.fillStyle = wx.night ? '#8794c6' : TINT[wx.id] || TINT.sun; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; if (wx.id === 'fog') { g.fillStyle = wx.night ? 'rgba(150,170,205,.07)' : 'rgba(190,202,214,.12)'; g.fillRect(0, 0, pw, ph); }
+    g.setTransform(s, 0, 0, s, -L.x * s, -L.y * s); g.lineCap = g.lineJoin = 'round'; cx = g; Z = z;
+    // 領土：裡面淡淡一層，越靠近國界越亮
+    const fill = {}, line = {}, grid = new Path2D(), mineP = new Path2D(), mineE = new Path2D(); let mineN = 0;
+    near(L.x, L.y, L.x + L.w, L.y + L.h, t => {
+      if (t.no) return; const o = own(t.k); if (!o) { hexAdd(grid, t.x, t.y, HR - 0.4); return; }
+      hexAdd(fill[o.f] || (fill[o.f] = new Path2D()), t.x, t.y, HR + 0.35); const nb = NB(t.r), m = o.o === N.uid; if (m) { hexAdd(mineP, t.x, t.y, HR + 0.35); mineN++; }
+      for (let i = 0; i < 6; i++) { const n = own(key(t.c + nb[i][0], t.r + nb[i][1])), [p, q] = EDGE[i], E = n && n.f === o.f ? null : line[o.f] || (line[o.f] = new Path2D()); for (const e of [E, m && !(n && n.o === N.uid) ? mineE : null]) if (e) { e.moveTo(t.x + HR * CS[p][0], t.y + HR * CS[p][1]); e.lineTo(t.x + HR * CS[q][0], t.y + HR * CS[q][1]); } }
+    });
+    if (z > 0.62) { g.strokeStyle = 'rgba(255,244,214,.11)'; g.lineWidth = 1 / Math.min(1.4, z); g.stroke(grid); }
+    for (const f in fill) {
+      const c = ZL.FACTIONS[f].rgb, u = 1 / Math.min(1, z * 1.25); g.fillStyle = `rgba(${c},${z < 0.6 ? 0.3 : 0.17})`; g.fill(fill[f]); if (!line[f]) continue;
+      g.save(); g.clip(fill[f]); for (const [w, a] of [[26, 0.1], [15, 0.15], [7, 0.24]]) { g.strokeStyle = `rgba(${c},${a})`; g.lineWidth = w * u; g.stroke(line[f]); } g.restore();
+      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 4.4 * u; g.stroke(line[f]); g.strokeStyle = `rgba(${c},1)`; g.lineWidth = 2.3 * u; g.stroke(line[f]);
+    }
+    if (mineN) { g.fillStyle = 'rgba(255,222,140,.1)'; g.fill(mineP); g.save(); g.clip(mineP); g.strokeStyle = 'rgba(255,220,140,.95)'; g.lineWidth = 6.5 / Math.min(1, z * 1.25); g.stroke(mineE); g.restore(); }
+    labels(); const inL = (x, y, m) => x > L.x - m && x < L.x + L.w + m && y > L.y - m && y < L.y + L.h + m;
+    // 前線：下一步打得到的地
+    if (z > 0.45) { g.setLineDash([4, 5]); g.strokeStyle = 'rgba(255,238,186,.7)'; g.lineWidth = 1.5; g.beginPath(); fr.forEach(kk => { const c = byKey[kk]; if (c && inL(c.x, c.y, HR)) hexAdd(g, c.x, c.y, HR - 4); }); g.stroke(); }
+    g.setLineDash([3, 5]); g.strokeStyle = 'rgba(255,96,72,.9)'; g.lineWidth = 1.8; g.beginPath(); rr.forEach(kk => { const c = byKey[kk], o = own(kk); if (c && o && !(o.np > now || o.rs > now)) hexAdd(g, c.x, c.y, HR - 2); }); g.stroke(); g.setLineDash([]);
+    // 等級：前線一定標，顏色代表打不打得過（綠＝穩、黃＝拚、紅＝先別）；拉近看其他地也標
+    if (z > 0.6) near(L.x, L.y, L.x + L.w, L.y + L.h, t => {
+      const f = fr.has(t.k); if (t.no || t.city || !(f || z > 1.3)) return; const o = own(t.k); if (o && (o.h || o.gd || o.o === N.uid)) return; if (!col) col = lvCol(); lvTag(t, f ? col(t.lv) : null);
+    });
+    near(L.x - 60, L.y - 60, L.x + L.w + 60, L.y + L.h + 60, t => { if (t.poi && z > 0.75) poiTag(t); });
+    for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); if (inL(x, y, 110)) cityIcon(c, 0); }
+    const list = Object.entries(N.map.t || {}).map(([kk, o]) => [byKey[kk], o]).filter(([t]) => t && inL(t.x, t.y, 70)).sort((a, b) => a[0].r - b[0].r), gw = 34 / Math.min(1.6, Math.max(0.7, z));
+    for (const [t, o] of list) if (o.h) homeIcon([t.c, t.r], o, 0); else if (o.gd) garIcon(t.x, t.y - 6, 'ic-gar', gw, 1, 0);
+    if (v) for (const q of v.squads) if (q.st === 'gar' && q.amb && q.at && byKey[q.at]) garIcon(byKey[q.at].x, byKey[q.at].y - 6, 'ic-amb', gw, 0.9, 0, true);
+    cx = view; Z = cam.z;
+  }
+  /** 山川的名字：直的山脈就直著寫 */
+  function labels() {
+    const fs = 19 / Math.min(1.25, Math.max(0.42, Z)); cx.font = `700 ${fs}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for (const [n, x, y, a] of LAB) {
+      if (x < L.x - 200 || x > L.x + L.w + 200 || y < L.y - 200 || y > L.y + L.h + 200) continue; const wet = /[河江水湖海]/.test(n), st = Math.abs(a) > 50, r = a * Math.PI / 180, gap = fs * (st ? 1.35 : 1.9), l = [...n];
+      cx.save(); cx.translate(x, y); if (!st) cx.rotate(r); cx.lineWidth = fs * 0.17; cx.strokeStyle = wet ? 'rgba(8,24,38,.62)' : 'rgba(18,14,8,.62)'; cx.fillStyle = wet ? 'rgba(178,218,240,.86)' : 'rgba(240,228,200,.84)';
+      l.forEach((ch, i) => { const d = (i - (l.length - 1) / 2) * gap, px = st ? Math.cos(r) * d * (a < 0 ? -1 : 1) : d, py = st ? Math.abs(Math.sin(r)) * d : 0; cx.strokeText(ch, px, py); cx.fillText(ch, px, py); }); cx.restore();
+    }
+  }
+  /** 等級牌 */
+  function lvTag(t, c) {
+    const u = 1 / Math.min(1.7, Math.max(0.8, Z)), s = 'Lv' + t.lv, y = t.y + (t.poi ? -15 : 0); cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    if (c) { const w = 31 * u, h = 17 * u; cx.fillStyle = 'rgba(8,9,14,.7)'; cx.beginPath(); cx.roundRect(t.x - w / 2, y - h / 2, w, h, h / 2); cx.fill(); cx.strokeStyle = c; cx.lineWidth = 1.1 * u; cx.stroke(); cx.font = `800 ${12 * u}px "Noto Sans TC",sans-serif`; cx.fillStyle = c; cx.fillText(s, t.x, y + 0.6 * u); return; }
+    cx.font = `700 ${11.5 * u}px "Noto Sans TC",sans-serif`; cx.lineWidth = 3 * u; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.strokeText(s, t.x, y); cx.fillStyle = 'rgba(255,244,218,.72)'; cx.fillText(s, t.x, y);
+  }
+  /** 村落、古戰場、古寺：名字標在格子下緣 */
+  function poiTag(t) { const u = 1 / Math.min(1.5, Math.max(0.85, Z)), v = me(), got = v && v.poi && v.poi[t.k], n = R.POI_D[t.poi].n; cx.font = `700 ${11.5 * u}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const w = cx.measureText(n).width + 11 * u, y = t.y + 19; cx.fillStyle = 'rgba(8,9,14,.66)'; cx.beginPath(); cx.roundRect(t.x - w / 2, y - 8 * u, w, 16 * u, 4 * u); cx.fill(); cx.fillStyle = got || t.poi === 't' ? '#d9cfb6' : '#ffdf8e'; cx.fillText(n, t.x, y + 0.5 * u); }
   let fr = new Set(), rr = new Set();
-  function mapChanged(w) { if (w !== 'live') { fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); if (ready) drawBase(); if (ZL.page === 'map') hud(); } if (ZL.page === 'map') marchList(); kick(); }
+  function mapChanged(w) { if (w !== 'live') { fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); stale = true; mini.dirty = true; if (ZL.page === 'map') hud(); } if (ZL.page === 'map') marchList(); kick(); }
+
+  /* ---------- 小地圖：看全局、點一下就飛過去 ---------- */
+  const mini = (() => {
+    const box = $('#mini'), c = box.querySelector('canvas'), g = c.getContext('2d'), base = document.createElement('canvas'), b = base.getContext('2d'), w = 142, h = Math.round(w * MH / MW), M = { dirty: true }; let last = '';
+    M.size = () => { const q = Math.max(1, k); c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = base.width = Math.round(w * q); c.height = base.height = Math.round(h * q); M.dirty = true; };
+    const paint = () => {
+      const s = base.width / MW; b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(over, 0, 0, base.width, base.height); b.fillStyle = 'rgba(6,8,14,.34)'; b.fillRect(0, 0, base.width, base.height); b.setTransform(s, 0, 0, s, 0, 0);
+      const P = {}; for (const kk in N.map.t || {}) { const t = byKey[kk], o = N.map.t[kk]; if (t) hexAdd(P[o.f] || (P[o.f] = new Path2D()), t.x, t.y, HR + 3); } for (const f in P) { b.fillStyle = `rgba(${ZL.FACTIONS[f].rgb},.78)`; b.fill(P[f]); }
+      for (const x of ZL.CITIES) { const t = byKey[key(x.c, x.r)]; b.fillStyle = x.lv === 3 ? '#ffe08a' : 'rgba(255,246,220,.9)'; const q = x.lv === 3 ? 58 : x.lv === 2 ? 36 : 24; b.fillRect(t.x - q / 2, t.y - q / 2, q, q); }
+      const v = me(); if (v && v.home) { const t = byKey[key(...v.home)]; if (t) { b.fillStyle = '#0b0d14'; b.beginPath(); b.arc(t.x, t.y, 66, 0, 7); b.fill(); b.fillStyle = '#ffd873'; b.beginPath(); b.arc(t.x, t.y, 46, 0, 7); b.fill(); } }
+    };
+    M.draw = () => {
+      if (!ready || !c.width || $('#zoom').style.display === 'none') return; const hot = Object.values(N.live.m || {}).filter(m => m.v === N.uid && m.ph === 'go').length, sig2 = [cam.x | 0, cam.y | 0, cam.z.toFixed(3), hot].join(); if (!M.dirty && sig2 === last) return; last = sig2; if (M.dirty) { M.dirty = false; paint(); }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); const s = c.width / MW; g.setTransform(s, 0, 0, s, 0, 0); const vw = W / cam.z, vh = H / cam.z; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 60; g.strokeRect(cam.x - vw / 2, cam.y - vh / 2, vw, vh); g.strokeStyle = '#fff3cf'; g.lineWidth = 28; g.strokeRect(cam.x - vw / 2, cam.y - vh / 2, vw, vh);
+    };
+    let on = false; const go = e => { const r = c.getBoundingClientRect(); cam.x = (e.clientX - r.left) / r.width * MW; cam.y = (e.clientY - r.top) / r.height * MH; clampCam(); kick(); };
+    c.addEventListener('pointerdown', e => { e.stopPropagation(); on = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} popClose(); go(e); }); c.addEventListener('pointermove', e => { if (on) go(e); }); const end = () => { on = false; }; c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    const show = x => { box.classList.toggle('off', !x); try { localStorage.setItem('zl-mini', x ? '1' : '0'); } catch (e) {} if (x) { M.dirty = true; kick(); } }; let vis = true; try { vis = localStorage.getItem('zl-mini') !== '0'; } catch (e) {} box.classList.toggle('off', !vis); $('#zMini').onclick = () => { SFX.tap(); show(box.classList.contains('off')); };
+    return M;
+  })();
 
   /* ---------- 攝影機 ---------- */
   const cam = { x: 0, y: 0, z: 1 };
   let W = 952, H = 440, k = 1, minZ = 0.6;
   function clampCam() {
-    cam.z = Math.max(minZ, Math.min(2.2, cam.z)); const hw = W / 2 / cam.z, hh = H / 2 / cam.z;
+    cam.z = Math.max(minZ, Math.min(2.1, cam.z)); const hw = W / 2 / cam.z, hh = H / 2 / cam.z;
     cam.x = Math.max(hw, Math.min(MW - hw, cam.x)); cam.y = Math.max(hh - 40 / cam.z, Math.min(MH - hh, cam.y));
   }
-  ZL.onResize(v => { W = v.VW; H = v.VH; k = v.k; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); minZ = Math.max(W / MW, H / MH); clampCam(); kick(); });
+  ZL.onResize(v => { W = v.VW; H = v.VH; k = v.k; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); minZ = Math.max(W / MW, H / MH); clampCam(); mini.size(); redo(); });
   /** 看向某一格（右邊有面板時往左偏一點） */
   function lookAt(c, r, z) { if (z) cam.z = Math.max(minZ, z); const [x, y] = center(c, r); cam.x = x - (ZL.V.sl + 62 - 120) / 2 / cam.z; cam.y = y - 20 / cam.z; clampCam(); kick(); }
   const toWorld = (sx, sy) => [cam.x + (sx - W / 2) / cam.z, cam.y + (sy - H / 2) / cam.z];
   function pick(wx, wy) {
-    let best = null, bd = 1e9; const r = Math.round((wy - HR - 6) / RH);
-    for (let rr = r - 1; rr <= r + 1; rr++) for (let c = 0; c < COLS; c++) { const kk = byKey[key(c, rr)]; if (!kk) continue; const [x, y] = center(c, rr), d = (x - wx) ** 2 + (y - wy) ** 2; if (d < bd) { bd = d; best = kk; } }
+    let best = null, bd = 1e9; near(wx - HW, wy - HR, wx + HW, wy + HR * 3, t => { const d = (t.x - wx) ** 2 + (t.y - wy) ** 2; if (d < bd) { bd = d; best = t; } });
     return bd < HR * HR * 1.1 ? best : null;
   }
 
@@ -90,12 +168,14 @@
     kick();
   });
   const up = e => {
-    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2 && pinch) { pinch = null; settle(); }
     if (pts.size === 0) { if (moved < 9 && downAt) select(pick(...toWorld(...downAt))); else if (Math.hypot(...vel) > 2) glide = 1; } kick();
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(pos(e), Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-  function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); kick(); }
+  /** 放大縮小停下來之後，用新的大小重畫一次疊層，字才會清楚 */
+  function settle() { clearTimeout(setT); setT = setTimeout(() => { if (L && Math.abs(cam.z / L.z - 1) > 0.01) redo(); }, 130); }
+  function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); settle(); kick(); }
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
   /* ---------- 左上角：天氣、天下形勢 ---------- */
@@ -107,7 +187,7 @@
     if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `<h4>天氣預報（每 3 小時換一次）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
     if ($('#legend').classList.contains('on')) {
       const s = N.season(), left = Math.max(0, Math.ceil((s.end - now) / 864e5)), top = Object.values(by).sort((a, b2) => b2.n - a.n), tot = Object.values(n).reduce((a, x) => a + x, 0);
-      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${cells.length - tot} 格</b></div><h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
+      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div><h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
     }
   }
   function popClose() { $('#wxbox').classList.remove('on'); $('#legend').classList.remove('on'); }
@@ -134,7 +214,12 @@
     sel = t; if (!quiet) closeDlg(); kick(); const el = $('#tile');
     if (!t) { el.classList.remove('on'); $('#quest').style.display = ''; $('#zoom').style.display = ''; return; }
     if (!quiet) SFX.tap();
-    const v = me(), o = own(t.k), f = o ? ZL.FACTIONS[o.f] : null, dist = v ? hd([t.c, t.r], v.home) : 0, tp = R.tileProd(t), mine = o && o.o === N.uid, land = mine && !o.h, gi = land ? myGar(t.k) : -1, sc = scoutGar(t.k), w = land ? '' : why(t);
+    if (t.no) {
+      const D = { 峻嶺: ['mount', '高山擋路，大軍翻不過去', '繞路，或從附近的隘口、關隘穿過去。守住隘口，就能擋住一整個方向的敵人'], 大河: ['river', '水流太急，過不去', '河上有渡口的地方才能過河。搶下渡口，對岸就進不來'], 湖泊: ['river', '湖水太深，過不去', '沿著湖岸繞過去'], 海: ['river', '汪洋大海', '這一季還沒有戰船，先在陸地上分個高下'] }[t.terr] || ['mount', '過不去', ''];
+      ZL.setHTML(el, `<div class="art" style="background-image:url(assets/ui/ter-${D[0]}.webp)"></div><button class="x" aria-label="關閉">×</button><div class="in"><h3>${t.terr}<small>(${t.c}, ${t.r})</small></h3><div class="fxs" style="margin:7px 0 8px"><span style="color:var(--bad)">部隊過不去</span></div><p class="hint2" style="font-size:13.5px;line-height:1.65"><b style="color:#f3e6c6">${D[1]}。</b><br>${D[2]}</p></div>`);
+      el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none'; return;
+    }
+    const v = me(), o = own(t.k), f = o ? ZL.FACTIONS[o.f] : null, dist = v ? R.way(v.home, [t.c, t.r]) : 0, tp = R.tileProd(t), mine = o && o.o === N.uid, land = mine && !o.h, gi = land ? myGar(t.k) : -1, sc = scoutGar(t.k), w = land ? '' : why(t);
     let mid = '';
     if (land) {
       if (gi < 0) mid = '<div class="gd"><div class="h">屯田兵看守<small>可以派一隊駐守或埋伏</small></div></div>';
@@ -150,10 +235,10 @@
     if (t.city) mid = ZL.Siege.cityHTML(t) + (o && o.f === v.fac ? '' : mid);
     const L = o && R.lordOf(o.o); if (L && !mine) mid = lordHTML(L, o) + mid; const RAL = ZL.Siege.at(t.k);
     const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [RAL ? '加入集結' : o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !(o.f === v.fac), plot = spy && R.plotN(v) > 0;
-    ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? 'city-' + t.city.lv : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
-      <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? ['', '縣城', '郡城', '天下之中'][t.city.lv] + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
+    ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? (t.city.gate ? 'city-gate' : 'city-' + t.city.lv) : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
+      <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? (t.city.gate ? '關隘' : ['', '縣城', '郡城', '天下之中'][t.city.lv]) + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
       <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span>${o && o.h ? '' : `<span>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</span>`}<span>${dist} 格</span></div>
-      ${o && o.h ? '' : `<p class="hint2" style="margin-bottom:6px">${R.TERR[t.city ? '城池' : t.terr]}</p>`}${mid}</div>${w && !mine ? `<p class="why bt2">${w}</p>` : ''}
+      ${t.poi && !(o && o.h) ? `<div class="poi"><b>${R.POI_D[t.poi].n}</b>${R.POI_D[t.poi].d}${v && v.poi && v.poi[t.k] && t.poi !== 't' ? '<em>（你領過了）</em>' : ''}</div>` : t.pier ? '<div class="poi"><b>渡口</b>大軍過河只能走這裡。守住它，對岸就進不來</div>' : t.city && t.city.gate ? '<div class="poi"><b>關隘</b>兩邊都是高山，要過去就得先拿下它</div>' : ''}${(o && o.h) || t.poi || t.pier || (t.city && t.city.gate) ? '' : `<p class="hint2" style="margin-bottom:6px">${R.TERR[t.city ? '城池' : t.terr]}</p>`}${mid}</div>${w && !mine ? `<p class="why bt2">${w}</p>` : ''}
       ${mine && o.h ? '' : `<div class="row" style="${plot ? 'grid-template-columns:1.15fr .8fr 1fr' : spy ? '' : 'grid-template-columns:1fr'}"><button class="btn ${btn[1]}" data-a="go" ${w ? 'disabled' : ''}>${btn[0]}</button>${plot ? '<button class="btn ghost" data-a="plot">用計</button>' : ''}${spy ? `<button class="btn ghost" data-a="spy">偵查${plot ? '' : ` ${ZL.ri('糧', 'sm')}${R.SCOUT_GRAIN}`}</button>` : ''}</div>`}`);
     el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none';
   }
@@ -196,7 +281,7 @@
   function oddsOf(v, t, A, foe) {
     if (!foe) return { t: '未知' };
     const n = R.simN(v), word = R.odds(R.power(A, v.starve), R.power(foe.units)); if (!n || !foe.exact) return { t: word };
-    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(hd(v.home, [t.c, t.r])) - (v.starve ? 15 : 0), 100], starveA: v.starve };
+    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) - (v.starve ? 15 : 0), 100], starveA: v.starve };
     const sk = JSON.stringify([t.k, A.map(u => [u.id, u.troops, Math.round(u.atk + u.int + u.def + u.spd), u.tac]), foe.units.map(u => u.troops), o, n]); if (sk !== simK) { simK = sk; simV = R.simulate(A, foe.units, o, n, 777); } return { t: word, s: simV };
   }
   function renderDlg() {
@@ -255,7 +340,7 @@
   function defend(t) { select(t); const v = me(), o = own(t.k); if (o && o.o === N.uid && !o.h && myGar(t.k) < 0 && v.squads.some((s, i) => i < R.squadSlots(v) && s.st === 'home' && s.g[0] && s.tr[0] > 0)) openDlg(t, 'gar'); }
 
   /* ---------- 繪製：需要的時候才畫 ---------- */
-  img.onload = () => { ready = true; mapChanged('map'); };
+  { const go = () => { ready = true; mapChanged('map'); }; over.onload = go; if (over.complete && over.naturalWidth) go(); }
   /** 多久重畫一次（毫秒）；0＝不用畫。只有別人的部隊在走，一秒兩次就夠，手機才不會燙 */
   const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length ? 500 : 0; };
   function kick() { dirty = true; if (!raf && active) { clearTimeout(tmr); tmr = 0; raf = requestAnimationFrame(loop); } }
@@ -267,34 +352,36 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   const lvCol = () => { const v = me(); if (!v) return () => 'rgba(255,240,210,.6)'; const best = Math.max(1, ...v.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(v, i, true)) : 0)), c = {}; return lv => c[lv] || (c[lv] = (p => p > 1.5 ? 'rgba(150,240,180,.9)' : p > 0.9 ? 'rgba(255,226,150,.92)' : 'rgba(255,150,130,.85)')(best / R.power(R.guard({ lv, terr: '平原', c: 1, r: 1 }).units))); };
-  let col = null, colAt = 0;
+  /** 行軍路線：順著走得到的格子彎過去。算好的先記著 */
+  const TR = new Map();
+  function track(m) {
+    const id = m.from + '>' + m.to; let x = TR.get(id); if (x) return x; const P = R.road(m.from, m.to).map(h => center(...h)), pt = [P[0]];
+    // 把一格一格的折線磨圓：每段取中點，中間用二次曲線接起來
+    const path = new Path2D(); path.moveTo(...P[0]); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], c = P[i + 1], e = c ? [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2] : b, s = pt[pt.length - 1]; if (c) path.quadraticCurveTo(...b, ...e); else path.lineTo(...b); for (let j = 1; j <= 6; j++) { const q = j / 6; pt.push(c ? [(1 - q) ** 2 * s[0] + 2 * q * (1 - q) * b[0] + q * q * e[0], (1 - q) ** 2 * s[1] + 2 * q * (1 - q) * b[1] + q * q * e[1]] : [s[0] + (b[0] - s[0]) * q, s[1] + (b[1] - s[1]) * q]); } }
+    const len = [0]; for (let i = 1; i < pt.length; i++) len.push(len[i - 1] + Math.hypot(pt[i][0] - pt[i - 1][0], pt[i][1] - pt[i - 1][1])); const all = len[len.length - 1] || 1;
+    x = { path, at: p => { const d = Math.max(0, Math.min(1, p)) * all; let i = 1; while (i < len.length - 1 && len[i] < d) i++; if (len.length < 2) return pt[0]; const q = (d - len[i - 1]) / ((len[i] - len[i - 1]) || 1); return [pt[i - 1][0] + (pt[i][0] - pt[i - 1][0]) * q, pt[i - 1][1] + (pt[i][1] - pt[i - 1][1]) * q]; } };
+    if (TR.size > 60) TR.delete(TR.keys().next().value); TR.set(id, x); return x;
+  }
+  let col = null, wxId = ''; const perf = [];
   function render(now) {
-    const t = (now - t0) / 1000, wall = ZL.now();
-    cx.setTransform(k, 0, 0, k, 0, 0); cx.fillStyle = '#05060a'; cx.fillRect(0, 0, W, H);
-    cx.save(); cx.translate(W / 2, H / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y);
-    cx.drawImage(base, 0, 0, MW, MH);
-    cx.setLineDash([4, 5]); cx.strokeStyle = 'rgba(255,236,180,.62)'; cx.lineWidth = 1.4;
-    fr.forEach(kk => { const c = byKey[kk]; if (!c) return; const [x, y] = center(c.c, c.r); hexPath(cx, x, y, HR - 5); cx.stroke(); }); cx.setLineDash([]);
+    const t = (now - t0) / 1000, wall = ZL.now(), wx = R.wxAt(wall), id = wx.id + wx.night; if (id !== wxId) { wxId = id; stale = true; }
+    if (!layerOK()) { const q = performance.now(); drawLayer(); perf.push(Math.round(performance.now() - q)); if (perf.length > 40) perf.shift(); }
+    // 先把疊層貼上來，再畫會動的東西
+    const s = L.z * k, vw = W / cam.z, vh = H / cam.z, same = Math.abs(cam.z / L.z - 1) < 1e-4; let sx = (cam.x - vw / 2 - L.x) * s, sy = (cam.y - vh / 2 - L.y) * s; if (same) { sx = Math.round(sx); sy = Math.round(sy); }
+    cx = view; Z = cam.z; cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#05070c'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(lay, sx, sy, same ? cv.width : vw * s, same ? cv.height : vh * s, 0, 0, cv.width, cv.height);
+    cx.setTransform(k, 0, 0, k, 0, 0); cx.save(); cx.translate(W / 2, H / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y);
     const [ax, ay] = toWorld(0, 0), [bx, by] = toWorld(W, H), vis = (x, y) => x > ax - 40 && x < bx + 40 && y > ay - 40 && y < by + 40;
-    // 等級：顏色代表打不打得過（綠＝穩、黃＝拚、紅＝先別）
-    if (cam.z > 0.95) { if (!col || now - colAt > 4000) { col = lvCol(); colAt = now; } cx.font = `700 ${11.5 / Math.max(1, cam.z * 0.86)}px "Noto Sans TC",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; for (const c of cells) { const o = own(c.k); if (c.city || (o && (o.h || o.gd || o.o === N.uid))) continue; const [x, y] = center(c.c, c.r); if (!vis(x, y)) continue; cx.fillStyle = fr.has(c.k) ? col(c.lv) : 'rgba(255,240,210,.42)'; cx.fillText('Lv' + c.lv, x, y); } }
-    for (const c of ZL.CITIES) cityIcon(c, 0);
-    cx.setLineDash([3, 5]); cx.strokeStyle = 'rgba(255,96,72,.85)'; cx.lineWidth = 1.8; rr.forEach(kk => { const c = byKey[kk], o = own(kk); if (!c || !o || o.np > wall || o.rs > wall) return; const [x, y] = center(c.c, c.r); hexPath(cx, x, y, HR - 3); cx.stroke(); }); cx.setLineDash([]);
-    for (const [kk, o] of Object.entries(N.map.t || {})) if (o.h) homeIcon(R.unkey(kk), o, 0);
-    const gw = 34 / Math.min(1.6, Math.max(0.8, cam.z));
-    for (const [kk, o] of Object.entries(N.map.t || {})) if (o.gd && !o.h) { const [x, y] = center(...R.unkey(kk)); garIcon(x, y - 6, 'ic-gar', gw, 1, t); }
-    if (me()) for (const s of me().squads) if (s.st === 'gar' && s.amb && s.at) { const [x, y] = center(...R.unkey(s.at)); garIcon(x, y - 6, 'ic-amb', gw, 0.85, t, true); }
-    for (const [kk, o] of Object.entries(N.map.t || {})) if (o.fi > wall) { const [x, y] = center(...R.unkey(kk)); if (vis(x, y)) flame(x + 9, y + 4, t); }
+    for (const kk in N.map.t || {}) { const o = N.map.t[kk]; if (o.fi > wall && byKey[kk]) { const c = byKey[kk]; if (vis(c.x, c.y)) flame(c.x + 9, c.y + 4, t); } }
     cx.lineCap = 'round';
     for (const m of Object.values(N.live.m || {})) {
-      if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, A = center(...m.from), B = center(...m.to), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1)), [sx, sy] = go ? A : B, [ex, ey] = go ? B : A;
-      cx.setLineDash([10, 10]); cx.lineDashOffset = -t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.stroke(); cx.setLineDash([]);
+      if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, B = center(...m.to), Q = track(m), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
+      cx.setLineDash([10, 10]); cx.lineDashOffset = (go ? -1 : 1) * t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.stroke(Q.path); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
-      flag(sx + (ex - sx) * p, sy + (ey - sy) * p, ZL.FACTIONS[m.f].color, m.lead);
+      flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
     }
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
-    const s2 = dlgT || sel; if (s2) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
-    cx.restore();
+    const s2 = dlgT || sel; if (s2 && !s2.no) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
+    cx.restore(); mini.draw();
   }
   /** 集結點：地上的光圈、大旗和倒數 */
   function rallyMark(x, wall, t) {
@@ -323,40 +410,40 @@
   }
   function cityIcon(c, t) {
     const [x, y] = center(c.c, c.r), o = own(key(c.c, c.r)), f = o ? ZL.FACTIONS[o.f] : null;
-    const w = [0, 50, 66, 96][c.lv];
+    const w = (c.gate ? 72 : [0, 52, 70, 100][c.lv]) * Math.max(1, Math.min(c.gate ? 1.45 : 2.2, 0.72 / Z));
     if (c.lv === 3) { const g = cx.createRadialGradient(x, y, 4, x, y, 70); g.addColorStop(0, `rgba(255,210,120,${0.35 + 0.15 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 70, 0, 7); cx.fill(); }
-    base2(x, y, w * 0.46, f ? f.rgb : '0,0,0', f ? 0.55 : 0.45);
+    base2(x, y, w * 0.46, f ? f.rgb : '0,0,0', f ? 0.7 : 0.5);
     if (f) { cx.strokeStyle = `rgba(${f.rgb},.95)`; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y + 6, w * 0.46, w * 0.19, 0, 0, 7); cx.stroke(); }
-    const h = sprite('city-' + c.lv, x, y, w);
+    const h = sprite(c.gate ? 'city-gate' : 'city-' + c.lv, x, y, w);
     if (!h) { const s2 = [0, 11, 15, 21][c.lv], col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2'; cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath(); cx.rect(x - s2, y - s2 * 0.75, s2 * 2, s2 * 1.5); cx.fill(); cx.stroke(); }
-    plate(x, y + w * 0.3, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : f ? '#fff' : '#efe4c9');
+    if (Z > 0.5 || c.lv > 1) plate(x, y + w * 0.3, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : f ? '#fff' : '#efe4c9');
     // 被打過的城：名字下面有一條城防
     const st = R.cityState(N.live, key(c.c, c.r), ZL.now()); if (st) { const q = st.hp / R.CITY_HP[c.lv], bw = w * 0.8, by = y - w * 0.5 - 7; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = q > 0.6 ? '#7fd6a2' : q > 0.3 ? '#f0c45a' : '#ff6a4d'; cx.fillRect(x - bw / 2, by, bw * q, 4); }
   }
   function plate(x, y, text, size, color) {
-    const fs = size / cam.z * Math.min(1.3, Math.max(0.85, cam.z));
+    const fs = size / Z * Math.min(1.3, Math.max(0.85, Z));
     cx.font = `700 ${fs}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    const tw = cx.measureText(text).width + 12 / cam.z, ty = y + fs + 5 / cam.z;
-    cx.fillStyle = 'rgba(6,7,11,.72)'; cx.beginPath(); cx.roundRect(x - tw / 2, ty - fs - 1 / cam.z, tw, fs * 1.45, 4 / cam.z); cx.fill();
+    const tw = cx.measureText(text).width + 12 / Z, ty = y + fs + 5 / Z;
+    cx.fillStyle = 'rgba(6,7,11,.74)'; cx.beginPath(); cx.roundRect(x - tw / 2, ty - fs - 1 / Z, tw, fs * 1.45, 4 / Z); cx.fill();
     cx.fillStyle = color; cx.fillText(text, x, ty);
   }
   function homeIcon(at, o, t) {
-    const [x, y] = center(...at), mine = o.o === N.uid, f = ZL.FACTIONS[o.f], w = mine ? 58 : 44;
+    const [x, y] = center(...at), mine = o.o === N.uid, f = ZL.FACTIONS[o.f], w = (mine ? 58 : 44) * Math.max(1, Math.min(1.9, 0.7 / Z));
     if (mine) { const g = cx.createRadialGradient(x, y, 2, x, y, 44); g.addColorStop(0, 'rgba(255,220,150,.5)'); g.addColorStop(1, 'rgba(255,220,150,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 44 + 3 * Math.sin(t * 3), 0, 7); cx.fill(); }
     base2(x, y, w * 0.46, f.rgb, 0.6);
     cx.strokeStyle = mine ? '#ffd98a' : `rgba(${f.rgb},1)`; cx.lineWidth = mine ? 2.4 : 1.8; cx.beginPath(); cx.ellipse(x, y + 6, w * 0.46, w * 0.19, 0, 0, 7); cx.stroke();
     if (!sprite('camp', x, y, w)) {
       cx.fillStyle = '#0b0c10'; cx.strokeStyle = mine ? '#ffd98a' : f.color; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 12, 0, 7); cx.fill(); cx.stroke();
     }
-    const L = R.lordOf(o.o); if (L) lordMark(x + w * 0.3, y - w * 0.3, L, f);
+    const B = R.lordOf(o.o); if (B && Z > 0.5) lordMark(x + w * 0.3, y - w * 0.3, B, f);
     if (o.np > ZL.now() || o.rs > ZL.now()) { cx.strokeStyle = 'rgba(150,220,255,.75)'; cx.lineWidth = 1.6; cx.beginPath(); cx.arc(x, y - 4, w * 0.52, 0, 7); cx.stroke(); }     // 保護中
     if (mine) plate(x, y + 16, '主城', 11, '#ffe7a8');
-    else if (cam.z > (L ? 0.95 : 1.15)) plate(x, y + 12, o.a, 10.5, L ? '#ffd9a0' : '#e6dcc4');
+    else if (Z > (B ? 0.8 : 0.95)) plate(x, y + 12, o.a, 10.5, B ? '#ffd9a0' : '#e6dcc4');
   }
   /** 著火的地 */
   function flame(x, y, t) { for (const [dx, h, c] of [[-5, 13, 'rgba(255,110,40,.85)'], [4, 16, 'rgba(255,150,50,.9)'], [0, 10, 'rgba(255,225,130,.95)']]) { const w = Math.sin(t * 7 + dx) * 1.6; cx.fillStyle = c; cx.beginPath(); cx.moveTo(x + dx - 4.5, y); cx.quadraticCurveTo(x + dx - 5, y - h * 0.5, x + dx + w, y - h); cx.quadraticCurveTo(x + dx + 5, y - h * 0.4, x + dx + 4.5, y); cx.closePath(); cx.fill(); } }
   /** 諸侯的徽章：一個字 */
-  const LI = {}; const lordImg = L => { if (!ZL.art('lord', L.id)) return LI; if (!LI[L.id]) { const i = LI[L.id] = new Image(); i.onload = () => { i.ok = true; if (ready) { drawBase(); kick(); } }; i.src = `assets/lord/${L.id}-s.webp`; } return LI[L.id]; };
+  const LI = {}; const lordImg = L => { if (!ZL.art('lord', L.id)) return LI; if (!LI[L.id]) { const i = LI[L.id] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/lord/${L.id}-s.webp`; } return LI[L.id]; };
   function lordMark(x, y, L, f) {
     const im = lordImg(L); if (im.ok) { const r = 12; const oct = q => { cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } cx.closePath(); }; cx.save(); oct(r); cx.fillStyle = '#12141c'; cx.fill(); cx.clip(); cx.drawImage(im, x - r, y - r, r * 2, r * 2); cx.restore(); oct(r); cx.strokeStyle = f.color; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = '#f0d08a'; cx.lineWidth = 1.2; cx.stroke(); return; }
     const r = 9.5; cx.fillStyle = 'rgba(8,8,12,.95)'; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; cx[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } cx.closePath(); cx.fill(); cx.strokeStyle = '#e9c47a'; cx.lineWidth = 1.3; cx.stroke();
@@ -365,13 +452,13 @@
   let homed = false, sig = '';
   ZL.Map = {
     defend: (c, r) => { lookAt(c, r); defend(byKey[key(c, r)]); }, attack: (c, r, i) => { lookAt(c, r); const t = byKey[key(c, r)]; select(t); if (!why(t)) { if (i != null) dlgSq = i; openDlg(t); } },
-    show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); if (ready) drawBase(); kick(); },
+    show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); redo(); },
     refresh() {
       hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render();
-      const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
-      if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
+      const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.poi, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
+      if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; stale = true; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
     },
     screenOf: (c, r) => { const [x, y] = center(c, r); return [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2]; },
-    mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
+    perf, mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
   };
 })();

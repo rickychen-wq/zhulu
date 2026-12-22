@@ -24,7 +24,7 @@ assert.equal(R.TRIALS.length, 40);
 for (const S of R.TRIALS) { const E = R.trialFoes(S); assert.ok(E.length >= 1 && E.every(u => u.troops > 0 && u.atk > 0 && u.tac.every(t => R.TAC[t.id])), S.name); assert.equal(R.trialGoal(S).filter(Boolean).length, 3, S.name); for (const i of [1, 2, 3]) { const r = R.trialReward(S, i); if (r.form) assert.ok(R.FORMS[r.form]); if (r.tac) assert.ok(R.TAC[r.tac] && !R.TAC[r.tac].innate, S.name); } }
 assert.deepEqual([...new Set(R.TRIALS.map(s => s.rw && s.rw.form).filter(Boolean))].sort(), R.FORM_IDS.filter(f => !['fangyuan', 'fengshi'].includes(f)).sort(), '六種陣形都拿得到');
 /* 守軍：每一格都組得出來 */
-for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) { const t = R.tile(c, r), g = R.guard(t, false, 0); assert.ok(g.units.length === 3 && g.units.every(u => u.troops > 0 && Number.isFinite(u.atk))); }
+for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) { const t = R.tile(c, r); if (t.no) continue; const g = R.guard(t, false, 0); assert.ok(g.units.length === 3 && g.units.every(u => u.troops > 0 && Number.isFinite(u.atk))); }
 /* 天氣：每 3 小時一段、同一段時間大家看到的一樣 */
 const w = R.wxAt(Date.UTC(2026, 11, 23, 4)); assert.ok(R.WX[w.id] && w.to - w.from === 3 * 3600e3); assert.equal(R.wxNext(Date.now(), 4).length, 4);
 /* 舊角色可以遷移 */
@@ -34,13 +34,13 @@ R.settle(old, Date.now(), 1); assert.deepEqual([old.v, old.squads[0].fm, old.gen
 {
   const day = Date.parse('2026-12-25T19:00:00+08:00'), night = Date.parse('2026-12-26T03:00:00+08:00'), S = { speed: 20, siegeAlways: false, start: day - 864e5 };
   assert.deepEqual([R.curfew(day), R.curfew(night), R.inClass(Date.parse('2026-12-25T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-26T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-25T10:00:00+08:00'), { cls: false })], [false, true, true, false, false]);
-  const mk = (uid, f, home) => { const p = R.newPlayer(uid, uid, f, home, day); p.last = day; p.bld.palace = 5; return p; }, a = mk('a', 'wei', [10, 5]), b = mk('b', 'shu', [15, 5]), map = { t: { '10,5': { o: 'a', f: 'wei', a: 'a', h: 1, np: day + 9e9 }, '15,5': { o: 'b', f: 'shu', a: 'b', h: 1 } } }, live = { m: {} };
+  const mk = (uid, f, home) => { const p = R.newPlayer(uid, uid, f, home, day); p.last = day; p.bld.palace = 5; return p; }, a = mk('a', 'wei', [30, 5]), b = mk('b', 'shu', [35, 5]), map = { t: { '30,5': { o: 'a', f: 'wei', a: 'a', h: 1, np: day + 9e9 }, '35,5': { o: 'b', f: 'shu', a: 'b', h: 1 } } }, live = { m: {} };
   const ctx = (p, now) => ({ now, speed: 20, season: S, uid: p.uid, p, map, live, meta: {}, others: { a, b }, rnd: R.rng(5), reports: [], notes: [] });
-  assert.match(R.whyNot(a, map, '15,5', day, S), /3 格以內/); a.land.push('12,5'); map.t['12,5'] = { o: 'a', f: 'wei', a: 'a' }; assert.equal(R.whyNot(a, map, '15,5', day, S), ''); assert.match(R.whyNot(a, map, '15,5', night, S), /宵禁/); assert.match(R.whyNot(b, map, '10,5', day, S), /新手保護/);
+  assert.match(R.whyNot(a, map, '35,5', day, S), /3 格以內/); a.land.push('32,5'); map.t['32,5'] = { o: 'a', f: 'wei', a: 'a' }; assert.equal(R.whyNot(a, map, '35,5', day, S), ''); assert.match(R.whyNot(a, map, '35,5', night, S), /宵禁/); assert.match(R.whyNot(b, map, '30,5', day, S), /新手保護/);
   a.res.糧 = 1e5; a.squads[0].tr = [20000, 20000, 20000]; b.res = { 糧: 50000, 木: 50000, 鐵: 50000, 石: 5000 };
-  const c1 = ctx(a, day), r = R.ops.march(c1, { i: 0, to: [15, 5] }); assert.ok(r.t1 - day >= 10 * 60e3, '劫掠真人主城至少走 10 分鐘'); assert.equal(c1.notes[0].k, 'warn'); assert.ok(!map.t['10,5'].np, '主動攻擊就結束新手保護');
+  const c1 = ctx(a, day), r = R.ops.march(c1, { i: 0, to: [35, 5] }); assert.ok(r.t1 - day >= 10 * 60e3, '劫掠真人主城至少走 10 分鐘'); assert.equal(c1.notes[0].k, 'warn'); assert.ok(!map.t['30,5'].np, '主動攻擊就結束新手保護');
   const c2 = ctx(a, r.t1), o = R.ops.resolve(c2, { id: r.id }); assert.equal(o.raid, true); const rep = c2.reports.find(x => x.uid === 'b').r; assert.equal(rep.kind, 'raided');
-  if (o.win) { const keep = R.raidKeep(b); assert.equal(rep.stolen.糧, Math.floor((50000 - keep) * R.RAID_TAKE)); assert.ok(!rep.stolen.石, '保護量以下搶不走'); assert.ok(map.t['15,5'].rs > r.t1 && map.t['15,5'].o === 'b', '主城不會被佔領'); assert.ok(b.foes.a.n === 1 && R.grudge(b, 'a', r.t1)); assert.match(R.whyNot(a, map, '15,5', r.t1, S), /剛被劫掠過/); }
+  if (o.win) { const keep = R.raidKeep(b); assert.equal(rep.stolen.糧, Math.floor((50000 - keep) * R.RAID_TAKE)); assert.ok(!rep.stolen.石, '保護量以下搶不走'); assert.ok(map.t['35,5'].rs > r.t1 && map.t['35,5'].o === 'b', '主城不會被佔領'); assert.ok(b.foes.a.n === 1 && R.grudge(b, 'a', r.t1)); assert.match(R.whyNot(a, map, '35,5', r.t1, S), /剛被劫掠過/); }
   else assert.fail('兩萬兵應該打得贏新手');
   // 全軍出門：只剩城防軍
   b.squads.forEach(s => { s.st = 'out'; }); assert.equal(R.homeSquad(b, day), -1); const weak = R.militia(b).units[0].troops; b.bld.wall = 10; assert.ok(R.militia(b).units[0].troops > weak * 3, '城牆越高城防軍越強');
@@ -79,17 +79,17 @@ for (let i = 0; i < 40; i++) {
 /* ---------- 錦囊 ---------- */
 {
   let now = Date.parse('2026-12-25T19:00:00+08:00'); while (R.wxAt(now).id === 'rain' || R.curfew(now + 3600e3)) now += 3 * 3600e3;
-  const S = { speed: 20, start: now - 864e5 }, mk = (uid, f, home) => { const p = R.newPlayer(uid, uid, f, home, now); p.bld.palace = 5; p.last = now; return p; }, a = mk('a', 'wei', [10, 5]), b = mk('b', 'shu', [15, 5]), map = { t: { '10,5': { o: 'a', f: 'wei', a: 'a', h: 1 }, '15,5': { o: 'b', f: 'shu', a: 'b', h: 1 } } }, live = { m: {} };
-  const fk = R.nbrs(15, 5).map(x => R.key(...x)).find(k => R.tile(...R.unkey(k)).terr !== '河岸'); map.t[fk] = { o: 'b', f: 'shu', a: 'b', gd: 1 }; b.land.push(fk); Object.assign(b.squads[0], { st: 'gar', at: fk, arr: now - 1, amb: false });
+  const S = { speed: 20, start: now - 864e5 }, mk = (uid, f, home) => { const p = R.newPlayer(uid, uid, f, home, now); p.bld.palace = 5; p.last = now; return p; }, a = mk('a', 'wei', [30, 5]), b = mk('b', 'shu', [35, 5]), map = { t: { '30,5': { o: 'a', f: 'wei', a: 'a', h: 1 }, '35,5': { o: 'b', f: 'shu', a: 'b', h: 1 } } }, live = { m: {} };
+  const fk = R.nbrs(35, 5).map(x => R.key(...x)).find(k => R.tile(...R.unkey(k)).terr !== '河岸'); map.t[fk] = { o: 'b', f: 'shu', a: 'b', gd: 1 }; b.land.push(fk); Object.assign(b.squads[0], { st: 'gar', at: fk, arr: now - 1, amb: false });
   const run = (p, o, t, r) => { const c = { now: t || now, speed: 20, season: S, uid: p.uid, p, map, live, meta: {}, others: { a, b }, rnd: r || (() => 0.05), reports: [], notes: [] }; const out = R.ops.plot(c, o); return Object.assign(c, { out }); };
   a.bld.strat = 2; a.pl = null; R.settle(a, now + 1000, 20); R.settle(a, now + 40 * 3600e3, 20); assert.equal(R.plotN(a), 5, '軍機處會慢慢寫出錦囊，最多 5 張'); a.last = now; a.pl = { n: { fire: 1, lure: 1, borrow: 1, feint: 1, shadow: 1, empty: 1 }, t: now, k: 0 };
-  assert.throws(() => run(a, { c: 'fire', to: [15, 5] }), /對土地用/); const pr = R.prod(b), tr = b.squads[0].tr[0]; const f = run(a, { c: 'fire', to: R.unkey(fk) }); assert.equal(f.out.ok, true); assert.ok(b.squads[0].tr[0] < tr); const res = R.tile(...R.unkey(fk)).res; assert.ok(R.prod(b)[res] < pr[res], '停產'); assert.ok(map.t[fk].fi > now); assert.throws(() => run(a, { c: 'fire', to: R.unkey(fk) }), /沒有「火攻」/);
+  assert.throws(() => run(a, { c: 'fire', to: [35, 5] }), /對土地用/); const pr = R.prod(b), tr = b.squads[0].tr[0]; const f = run(a, { c: 'fire', to: R.unkey(fk) }); assert.equal(f.out.ok, true); assert.ok(b.squads[0].tr[0] < tr); const res = R.tile(...R.unkey(fk)).res; assert.ok(R.prod(b)[res] < pr[res], '停產'); assert.ok(map.t[fk].fi > now); assert.throws(() => run(a, { c: 'fire', to: R.unkey(fk) }), /沒有「火攻」/);
   const b2 = JSON.parse(JSON.stringify(b)); R.settle(b2, now + 5 * 3600e3, 20); assert.ok(!b2.fi[fk] && R.prod(b2)[res] === pr[res], '四小時後火滅了恢復產量');
   run(a, { c: 'lure', to: R.unkey(fk) }); assert.equal(b.squads[0].st, 'out'); assert.ok(!map.t[fk].gd);
-  b.res.糧 = 30000; a.res.糧 = 100; const w0 = a.res.糧, bo = run(a, { c: 'borrow', to: [15, 5] }); assert.equal(bo.out.got.糧, 1500); assert.ok(a.res.糧 > w0); assert.equal(bo.reports.length, 2);
-  const ft = run(a, { c: 'feint', to: [15, 5] }); assert.equal(ft.notes.length, 1); const fm = Object.values(live.m)[0]; assert.ok(fm.fake && fm.v === 'b'); const c = { now: fm.t1 + 1, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: { b }, rnd: R.rng(1), reports: [] }; assert.ok(R.ops.resolve(c, { id: fm.id }).feint); assert.equal(Object.keys(live.m).length, 0); assert.equal(c.reports.length, 2);
-  run(a, { c: 'shadow' }); a.land.push('12,5'); map.t['12,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [15, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(Object.values(live.m)[0].hid && !a.sh);
-  b.pl = { n: { empty: 1 }, t: now, k: 0 }; run(b, { c: 'empty' }); b.squads.forEach(q => { q.st = 'out'; }); a.bld.spy = 1; const sc = R.ops.scout({ now, p: a, map, others: { b } }, { to: [15, 5] }); assert.ok(sc.gar && sc.gar.troops > 5000 && sc.out === 0, '空城計：偵查看到重兵');
+  b.res.糧 = 30000; a.res.糧 = 100; const w0 = a.res.糧, bo = run(a, { c: 'borrow', to: [35, 5] }); assert.equal(bo.out.got.糧, 1500); assert.ok(a.res.糧 > w0); assert.equal(bo.reports.length, 2);
+  const ft = run(a, { c: 'feint', to: [35, 5] }); assert.equal(ft.notes.length, 1); const fm = Object.values(live.m)[0]; assert.ok(fm.fake && fm.v === 'b'); const c = { now: fm.t1 + 1, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: { b }, rnd: R.rng(1), reports: [] }; assert.ok(R.ops.resolve(c, { id: fm.id }).feint); assert.equal(Object.keys(live.m).length, 0); assert.equal(c.reports.length, 2);
+  run(a, { c: 'shadow' }); a.land.push('32,5'); map.t['32,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [35, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(Object.values(live.m)[0].hid && !a.sh);
+  b.pl = { n: { empty: 1 }, t: now, k: 0 }; run(b, { c: 'empty' }); b.squads.forEach(q => { q.st = 'out'; }); a.bld.spy = 1; const sc = R.ops.scout({ now, p: a, map, others: { b } }, { to: [35, 5] }); assert.ok(sc.gar && sc.gar.troops > 5000 && sc.out === 0, '空城計：偵查看到重兵');
 }
 /* ---------- 主線：八局棋 ---------- */
 {
@@ -104,8 +104,8 @@ for (let i = 0; i < 40; i++) {
 }
 /* ---------- 維護中：諸侯不打登不進來的人 ---------- */
 {
-  const now = Date.parse('2026-12-26T15:00:00+08:00'), S = { speed: 20, siegeAlways: true, start: now - 9 * 864e5, cls: false }, map = { t: {} }, P = {}, h = P.h = R.newPlayer('h', '同學', 'shu', [12, 8], now); h.seen = now; Object.assign(h.bld, { palace: 12, barracks: 12 }); for (const g in h.gens) h.gens[g].exp = R.expFor(25); map.t['12,8'] = { o: 'h', f: 'shu', a: '同學', h: 1 }; for (const [x, y] of R.nbrs(12, 8).filter(x => !R.tile(...x).city)) { h.land.push(R.key(x, y)); map.t[R.key(x, y)] = { o: 'h', f: 'shu', a: '同學' }; }
-  const go = gate => { let n = 0; for (let i = 0; i < 40; i++) { const mp = JSON.parse(JSON.stringify(map)), rnd = R.rng(100 + i), L = R.newLord(R.LORDS.find(l => l.id === 'gongsunzan'), mp, now, rnd, R.benchOf({ h }, now, S)); delete mp.t[R.key(...L.home)]; for (const k of L.land) delete mp.t[k]; const spot = R.nbrs(12, 8).flatMap(x => R.nbrs(...x)).find(x => !mp.t[R.key(...x)] && !R.tile(...x).city); L.home = spot; L.land = []; mp.t[R.key(...spot)] = { o: L.uid, f: 'wei', a: L.alias, h: 1 }; L.res.糧 = 1e6;
+  const now = Date.parse('2026-12-26T15:00:00+08:00'), S = { speed: 20, siegeAlways: true, start: now - 9 * 864e5, cls: false }, map = { t: {} }, P = {}, h = P.h = R.newPlayer('h', '同學', 'shu', [57, 37], now); h.seen = now; Object.assign(h.bld, { palace: 12, barracks: 12 }); for (const g in h.gens) h.gens[g].exp = R.expFor(25); map.t['57,37'] = { o: 'h', f: 'shu', a: '同學', h: 1 }; for (const [x, y] of R.nbrs(57, 37).filter(x => !R.tile(...x).city)) { h.land.push(R.key(x, y)); map.t[R.key(x, y)] = { o: 'h', f: 'shu', a: '同學' }; }
+  const go = gate => { let n = 0; for (let i = 0; i < 40; i++) { const mp = JSON.parse(JSON.stringify(map)), rnd = R.rng(100 + i), L = R.newLord(R.LORDS.find(l => l.id === 'gongsunzan'), mp, now, rnd, R.benchOf({ h }, now, S)); delete mp.t[R.key(...L.home)]; for (const k of L.land) delete mp.t[k]; const spot = R.nbrs(57, 37).flatMap(x => R.nbrs(...x)).find(x => !mp.t[R.key(...x)] && !R.tile(...x).city); L.home = spot; L.land = []; mp.t[R.key(...spot)] = { o: L.uid, f: 'wei', a: L.alias, h: 1 }; L.res.糧 = 1e6;
     const live = { m: {} }, c = { now, speed: 20, season: S, uid: L.uid, p: L, map: mp, live, meta: { gate }, others: P, rnd, reports: [], notes: [], bench: R.benchOf({ h }, now, S) }; R.aiTurn(c); n += Object.values(live.m).filter(m => m.v === 'h').length; } return n; };
   assert.ok(go(null) > 0, '平常會打'); assert.equal(go({ on: true, allow: ['x'] }), 0, '維護中不打名單外的人'); assert.ok(go({ on: true, allow: ['h'] }) > 0, '名單內的照打');
 }
@@ -130,9 +130,25 @@ for (let i = 0; i < 40; i++) {
   // 乙的隊伍晚 0.7 秒到：城已經是自己國家的，原路返回
   const x2 = ctx(b, r2.t1), o2 = R.ops.resolve(x2, { id: r2.id }); assert.ok(o2.miss);
   // 俸祿：佔城的國家每天多領；城池不算土地上限
-  assert.deepEqual([R.salary(map, b).coin, R.salary(map, c).n], [120, 0]); assert.equal(R.landN(a), a.land.length - 1);
+  assert.deepEqual([R.salary(map, b).coin, R.salary(map, c).n], [48, 0]); assert.equal(R.landN(a), a.land.length - 1);
   // 諸侯響應集結
   const L = R.newLord(R.LORDS.find(l => l.f === 'wei' && l.k === 3), map, now, R.rng(4), R.benchOf({ a, b }, now, S)); P[L.uid] = L; L.home = nb[3] || nb[1]; const C2 = R.CITIES.find(x => x.lv === 1), n2 = R.nbrs(C2.c, C2.r).find(x => !R.tile(...x).city && !map.t[R.key(...x)]); a.land.push(R.key(...n2)); map.t[R.key(...n2)] = { o: 'a', f: 'wei', a: '甲' }; a.squads[1].st = 'home'; live.m = {}; live.ra = {};
   const r5 = R.ops.rally(ctx(a, now), { to: [C2.c, C2.r], i: 1, min: 20 }), c5 = ctx(L, now + 30e3); assert.equal(R.aiRally(c5, live.ra[r5.id]), true); assert.deepEqual([live.ra[r5.id].n, live.ra[r5.id].ai, live.ra[r5.id].us[L.uid].ai], [2, 1, 1]); assert.equal(R.aiRally(ctx(L, now + 31e3), live.ra[r5.id]), false, '同一位只跟一次');
+}
+/* ---------- 新地圖：走得到、壓縮存檔、特別地點 ---------- */
+{
+  let n = 0; const seen = new Set([R.key(...R.CAPITALS.wei)]), q = [R.CAPITALS.wei]; while (q.length) for (const x of R.nbrs(...q.pop())) { const k = R.key(...x); if (!seen.has(k) && !R.wall(...x)) { seen.add(k); q.push(x); } }
+  for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) if (!R.tile(c, r).no) { n++; assert.ok(seen.has(R.key(c, r)), '走不到 ' + c + ',' + r); }
+  assert.ok(n > 2300 && n < 2700, '可以佔的格子 ' + n); for (const c of R.CITIES) { assert.ok(!R.wall(c.c, c.r), c.name); assert.ok(R.CITY_GUARD[c.name], c.name + ' 沒有守將'); }
+  const now = Date.now(), m = { rev: 7, t: {} }, rnd = R.rng(3), who = []; for (const f of ['wei', 'shu', 'wu']) for (let i = 0; i < 14; i++) { const h = R.pickHome(f, m, rnd), u = f + i; who.push(u); m.t[R.key(...h)] = { o: u, f, a: '玩家' + u, h: 1, np: now }; for (const x of R.nbrs(...h)) if (!R.wall(...x) && !m.t[R.key(...x)]) m.t[R.key(...x)] = { o: u, f, a: '玩家' + u }; }
+  const pk = R.packMap(m); assert.deepEqual(R.unpackMap(pk), m); assert.ok(JSON.stringify(pk).length < 9000, '壓縮後 ' + JSON.stringify(pk).length); assert.equal(R.unpackMap(m), m, '舊格式照樣讀得到');
+  assert.throws(() => { const p = R.newPlayer('z', 'z', 'wei', [30, 5], now), w = [32, 22]; R.ops.march({ now, speed: 1, season: {}, uid: 'z', p, map: { t: {} }, live: { m: {} }, others: {}, rnd, reports: [], notes: [] }, { i: 0, to: (() => { for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) if (R.wall(c, r)) return [c, r]; })() }); }, /過不去/);
+  // 村落、古戰場第一次佔領有東西，再佔一次沒有；古寺加士氣
+  for (const [k, chk] of [['v', x => x.loot.tokens === 2], ['g', x => (x.loot.gear || []).length > 0 && R.GEAR[x.loot.gear[x.loot.gear.length - 1]].q >= 3]]) {
+    const at = R.POI[k][0], h = R.nbrs(...at).find(x => !R.tile(...x).no && !R.tile(...x).city), p = R.newPlayer('z', 'z', 'wei', h, now), map = { t: { [R.key(...h)]: { o: 'z', f: 'wei', a: 'z', h: 1 } } }; p.bld.palace = 9; for (const g in p.gens) p.gens[g].exp = 1e6;
+    const go = () => { p.squads[0].st = 'home'; p.squads[0].tr = [60000, 60000, 60000]; p.res.糧 = 1e8; const live = { m: {} }, c = { now, speed: 20, season: {}, uid: 'z', p, map, live, meta: {}, others: {}, rnd: R.rng(5), reports: [], notes: [] }, r = R.ops.march(c, { i: 0, to: at }); c.now = r.t1 + 1; const o = R.ops.resolve(c, { id: r.id }); return c.reports[0].r; };
+    const r1 = go(); assert.ok(r1.taken && r1.find === k && chk(r1), k + ' ' + JSON.stringify(r1.loot)); p.land = []; delete map.t[R.key(...at)]; const r2 = go(); assert.ok(r2.taken && !r2.find, k + ' 只送一次');
+  }
+  const p = R.newPlayer('z', 'z', 'wei', [30, 5], now); assert.equal(R.shrine(p), 0); p.land = R.POI.t.map(x => R.key(...x)); assert.equal(R.shrine(p), 6);
 }
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

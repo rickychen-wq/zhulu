@@ -28,3 +28,6 @@ jobs:
         run: node test/rules.test.js && node test/server.test.js
       - name: 部署
         run: npx -y firebase-tools@latest deploy --only firestore,functions --project zhulu-5768a --non-interactive --force
+      - name: 舊的部署檔只留一天（省儲存費）
+        continue-on-error: true
+        run: npx -y firebase-tools@latest functions:artifacts:setpolicy --location asia-east1 --days 1 --force --project zhulu-5768a --non-interactive

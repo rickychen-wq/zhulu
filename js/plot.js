@@ -44,11 +44,11 @@
     if (id === 'shadow') { p.sh = 1; return { ok: true, id }; } if (id === 'empty') { p.em = now + 2 * HOUR; return { ok: true, id, until: p.em }; }
     const T = R.tile(...to), name = own.h ? `${own.a}的主城` : R.tileName(T), mine = ctx.map.t[R.key(...p.home)]; if (mine && mine.np) delete mine.np;
     if (id === 'feint') {
-      const g = Object.keys(p.gens), lead = g[Math.floor(ctx.rnd() * g.length)], dist = R.hd(p.home, to), t1 = now + Math.max(Math.round(dist * 90e3 / ctx.speed), R.warnMs(R.isAI(own.o), !!own.h, ctx.season)), mid = 'f' + now.toString(36) + Math.floor(ctx.rnd() * 1e5).toString(36); if (R.curfew(t1)) { R.addPlot(p, id); fail('抵達時已經宵禁了'); }
+      const g = Object.keys(p.gens), lead = g[Math.floor(ctx.rnd() * g.length)], dist = R.way(p.home, to), t1 = now + Math.max(Math.round(R.wayD(dist) * 90e3 / ctx.speed), R.warnMs(R.isAI(own.o), !!own.h, ctx.season)), mid = 'f' + now.toString(36) + Math.floor(ctx.rnd() * 1e5).toString(36); if (R.curfew(t1)) { R.addPlot(p, id); fail('抵達時已經宵禁了'); }
       ctx.live.m = ctx.live.m || {}; const m = ctx.live.m[mid] = { id: mid, u: p.uid, a: p.alias, f: p.fac, sq: -1, lead, from: p.home, to, t0: now, t1, t2: t1 + 1000, ph: 'go', tr: 6000 + Math.floor(ctx.rnd() * 90) * 100, v: own.o, fake: 1 }; if (own.h) m.raid = 1;
       (ctx.notes = ctx.notes || []).push({ uid: own.o, k: 'warn', a: p.alias, f: p.fac, raid: !!own.h, name: own.h ? '主城' : name, t1 }); return { ok: true, id, t1 };
     }
-    const rate = R.plotRate(p, id, R.wit(foe), { dist: R.hd(p.home, to), wx: R.wxAt(now).id }), ok = ctx.rnd() < rate, seen = !ok || ctx.rnd() < .25 + (foe.bld.spy || 0) * .05, by = { a: p.alias, f: p.fac, u: p.uid }; let text = '', them = '', got = null;
+    const rate = R.plotRate(p, id, R.wit(foe), { dist: R.way(p.home, to), wx: R.wxAt(now).id }), ok = ctx.rnd() < rate, seen = !ok || ctx.rnd() < .25 + (foe.bld.spy || 0) * .05, by = { a: p.alias, f: p.fac, u: p.uid }; let text = '', them = '', got = null;
     if (ok) {
       if (id === 'fire') {
         own.fi = now + 4 * HOUR; foe.fi = foe.fi || {}; foe.fi[k] = own.fi; const gi = R.garAt(foe, k, now); let d = 0; if (gi >= 0) { const s = foe.squads[gi]; s.tr = s.tr.map(x => { const y = Math.floor(x * .12); d += y; return x - y; }); }

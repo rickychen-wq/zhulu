@@ -93,7 +93,7 @@
     arrange({ p, now, rnd }); p.squads.forEach((s, i) => { if (i < R.squadSlots(p)) s.tr = s.g.map(id => id ? R.troopCap(p) : 0); });
     // 起手有幾塊地
     let n = clamp(Math.round(B.land * 0.6) + off * 2, 2, 12); const q = [home];
-    for (let g = 0; g < 200 && n > 0; g++) { const c = q[Math.floor(rnd() * q.length)], nb = R.nbrs(...c), x = nb[Math.floor(rnd() * nb.length)], k = R.key(...x); if (map.t[k] || R.tile(...x).city || nearAlly(map, x, p)) continue; map.t[k] = { o: uid, f: L.f, a: L.n }; p.land.push(k); q.push(x); n--; }
+    for (let g = 0; g < 200 && n > 0; g++) { const c = q[Math.floor(rnd() * q.length)], nb = R.nbrs(...c), x = nb[Math.floor(rnd() * nb.length)], k = R.key(...x); if (map.t[k] || R.wall(...x) || R.tile(...x).city || nearAlly(map, x, p)) continue; map.t[k] = { o: uid, f: L.f, a: L.n }; p.land.push(k); q.push(x); n--; }
     return p;
   };
   /** 同國玩家主城旁邊的地留給他，諸侯不搶 */
@@ -185,10 +185,10 @@
   /** 挑一個目標：在可行的格子裡選「價值 × 勝率」最高的 */
   function pickTarget(ctx, i, B) {
     const p = ctx.p, T = R.LORD_TY[p.ai.ty], map = ctx.map, live = ctx.live, now = ctx.now, U = R.squadUnits(p, i), pw = R.power(U), s = p.squads[i], out = [], days = ctx.season ? (now - ctx.season.start) / 864e5 : 0;
-    const full = R.landN(p) >= Math.min(R.landMax(p) - 1, 8 + p.ai.k * 4 + Math.floor(days)), going = new Set(Object.values(live.m || {}).filter(m => m.ph === 'go').map(m => R.key(...m.to))), foes = p.foes || {}, war = !R.curfew(now + 12 * MIN);
+    const full = R.landN(p) >= Math.min(R.landMax(p) - 1, 10 + p.ai.k * 6 + Math.floor(days * 1.5)), going = new Set(Object.values(live.m || {}).filter(m => m.ph === 'go').map(m => R.key(...m.to))), foes = p.foes || {}, war = !R.curfew(now + 12 * MIN);
     for (const k of R.frontier(p, map)) {
       if (going.has(k)) continue; const c = R.unkey(k), t = R.tile(...c), own = map.t[k]; if (own && (own.f === p.fac || own.h)) continue;
-      if (R.hd(p.home, c) > 11) continue;
+      if (R.way(p.home, c) > 16) continue;
       if (!own) { if (full && !t.city) continue; if (t.city && (!R.siegeOpen(now, ctx.season, t.city.lv) || ctx.rnd() < 0.6)) continue; if (!t.city && nearAlly(map, c, p)) continue; out.push({ k, c, t, v: t.city ? 9 + t.city.lv * 3 : t.lv, g: R.guardNow(R.guard(t), live, k, now) }); continue; }
       if (!war || ctx.rnd() > T.atk + (foes[own.o] ? 0.7 : 0)) continue;
       const f = foes[own.o]; out.push({ k, c, t, own, v: t.lv * 1.2 + (f ? 4 + f.n * 2 + (f.k === k ? 6 : 0) : 0), g: R.guard(t, true, Math.round(B.pal * 0.6)), gd: own.gd });
@@ -205,7 +205,7 @@
       if (n >= 6) break; if (x.own && !canHit(ctx, x.own.o, B, pw)) continue; n++;
       let w; if (x.raid) w = 0.45 + x.away * 0.12; else {
         const dp = R.power(x.g.units); if (dp > pw * 2.2 && !x.t.city) continue;
-        const fd = R.field(x.t, now); w = R.simulate(U, x.g.units, { form: [s.fm, x.g.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.hd(p.home, x.c)), 100] }, 8, (ctx.rnd() * 1e9) | 0).win; if (x.gd) w *= p.ai.ty === 'mad' || foes[x.own.o] ? 0.8 : 0.5;
+        const fd = R.field(x.t, now); w = R.simulate(U, x.g.units, { form: [s.fm, x.g.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(p.home, x.c)) + R.shrine(p), 100] }, 8, (ctx.rnd() * 1e9) | 0).win; if (x.gd) w *= p.ai.ty === 'mad' || foes[x.own.o] ? 0.8 : 0.5;
       }
       if (w < (x.t.city && !x.raid ? 0.12 : T.risk * (x.own && foes[x.own.o] ? 0.75 : 1))) continue;
       const v = x.v * w; if (!best || v > best.s) best = Object.assign(x, { s: v, w });

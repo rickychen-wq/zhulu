@@ -107,11 +107,14 @@
       done('p'); emit('p');
       if (N.p && N.p.fac !== chatFac) { chatFac = N.p.fac; db.doc('chat/' + chatFac).onSnapshot(c => { N.chat = c.exists ? c.data() : { m: [] }; emit('chat'); }, e => console.warn(e)); }
     }, e => console.error(e));
-    db.doc('world/map').onSnapshot(s => { base.map = s.exists ? s.data() : { t: {} }; rebuild(); done('map'); emit('map'); });
+    db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(s.data())) || { t: {} }; rebuild(); done('map'); emit('map'); });
     db.doc('world/live').onSnapshot(s => { const d = s.exists ? s.data() : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
     db.doc('world/meta').onSnapshot(s => {
       N.meta = s.exists ? s.data() : {};
       const g = N.meta.gate; if (g && g.on && !(g.allow || []).includes(uid)) { location.replace('index.html'); return; }   // 維護中：回到公告畫面
+      N.moving = (N.meta.mapv || 1) < R.MAPV; document.documentElement.classList.toggle('moving', N.moving);      // 伺服器正在換地圖：蓋一層說明
+      // 伺服器已經是更新的地圖，這支手機還停在舊版：清掉快取重開一次
+      if ((N.meta.mapv || 1) > R.MAPV) { let c = 0; try { c = +sessionStorage.getItem('zl-stale') || 0; sessionStorage.setItem('zl-stale', c + 1); } catch (e) { c = 9; } if (c < 2) { const go = () => location.reload(); if (window.caches) caches.keys().then(k => Promise.all(k.filter(x => /^zhulu-v/.test(x)).map(x => caches.delete(x)))).then(go, go); else go(); return; } }
       done('meta'); emit('meta');
     });
     let first = true;
@@ -132,7 +135,7 @@
   }
 
   /* ================= 示範模式（本機） ================= */
-  const KEY = 'zl-demo-v3';
+  const KEY = 'zl-demo-v4';
   let db = null;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
   const demoBench = () => R.benchOf(db.p ? { me: db.p } : {}, Date.now(), db.meta.season);

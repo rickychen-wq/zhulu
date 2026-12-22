@@ -22,6 +22,7 @@
     return r.gar ? `打不過 ${r.name} 的駐守部隊` : `打不過 ${r.name} 的${r.guard || '守軍'}`;
   };
   const extra = r => {
+    if (r.find && r.kind === 'attack') return r.find === 'v' ? '佔下村落，鄉親送來招募令' : r.find === 'g' ? '在古戰場挖出一件兵器' : '古寺在手，出征士氣 +3';
     if (r.kind === 'raid' || r.kind === 'raided') { const x = resTxt(r.stolen); return !r.win ? '' : x ? `${r.kind === 'raid' ? '搶到' : '損失'} ${x}` : r.kind === 'raid' ? '他的倉庫幾乎是空的，沒搶到什麼' : '倉庫沒有多餘的資源，沒被搶走東西'; }
     if (!r.stolen && !r.chase) return '';
     const ch = r.chase ? (r.kind === 'defend' ? `敵軍被追殺 ${fmt(r.chase)} 兵，` : `被追殺 ${fmt(r.chase)} 兵，`) : '';
@@ -90,7 +91,7 @@
     const it = e.target.closest('.ri'); if (it) { SFX.tap(); cur = it.dataset.id; list(); detail(); $('#rpt .det').scrollTop = 0; return; }
     const a = e.target.closest('[data-a]'), r = (N.reports || []).find(x => x._id === cur); if (!a || !r) return; SFX.tap();
     if (a.dataset.a === 'rev') { close(); ZL.Alarm.strike(foeOf(r), R.key(...r.tile)); return; }
-    if (a.dataset.a === 'map') { close(); ZL.go('map'); ZL.Map.lookAt(...r.tile); } else if (a.dataset.a === 'fall') { close(); ZL.Siege.fall(r); } else ZL.Battle.play(r);
+    if (a.dataset.a === 'map') { if (r.t < (N.meta.mapAt || 0)) { ZL.toast('這是換地圖之前的戰報，那塊地已經不在了'); return; } close(); ZL.go('map'); ZL.Map.lookAt(...r.tile); } else if (a.dataset.a === 'fall') { close(); ZL.Siege.fall(r); } else ZL.Battle.play(r);
   });
   N.on(w => { if (w === 'reports' && $('#rpt').classList.contains('on')) { list(); detail(); } });
   ZL.Report = { open, close, arrive, sub, title };
