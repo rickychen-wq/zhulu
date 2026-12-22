@@ -1174,15 +1174,36 @@
     const ids = g.filter(Boolean), bond = R.bondFx(ids);
     return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id) }, j); }).filter(Boolean);
   };
+  R.TRIAL_FREE = 20; R.TRIAL_FAILS = 10;
+  /** 今天在第三章以後輸了幾次 */
+  R.trialFail = (p, now) => { const d = R.day(now), x = (p.trial || {}).fd; return x && x.d === d ? x : { d, n: 0 }; };
+  /** 修羅場：打本週這座塔的下一層。ctx.as＝world/asura 文件 */
+  O.asura = (ctx, a) => {
+    const p = needP(ctx), doc = ctx.as; if (!R.asOpen(p)) fail(`通過百戰試煉第 ${R.AS.open} 關就開放`); if (!doc || doc.wk !== R.week(ctx.now)) fail('修羅場剛換新，請重新整理');
+    const me = R.asMe(p, ctx.now), f = me.n + 1, S = R.asuraS(doc.wk, f), g = [0, 1, 2].map(i => (a.g || [])[i] || null); if (a.n && (a.n | 0) !== f) fail('這一層已經通過了');
+    if (me.f >= R.AS.tries) fail(`今天的 ${R.AS.tries} 次戰敗機會用完了，明天再來`);
+    const why = R.trialBan(p, S, g); if (why) fail(why); if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
+    const b = R.battle(R.trialUnits(p, g, S.tr), R.trialFoes(S), Math.floor(ctx.rnd() * 2 ** 31), R.trialOpt(S, a.fm)), got = [], exp = b.win ? 100 + f * 20 : 15 + f * 2; if (me.sk) { const r = R.asSkip(me.sk); R.giveReward(p, r); got.push(r); me.sk = 0; }
+    if (b.win) { me.n = f; const r = R.asReward(f); R.giveReward(p, r); got.push(r); doc.s[p.uid] = { a: p.alias, f: p.fac, n: f, t: ctx.now, g }; } else me.f++;
+    p.as = me; R.dqAdd(p, ctx.now, 'trial'); g.forEach(id => { if (id) p.gens[id].exp = (p.gens[id].exp || 0) + exp; }); const l = R.asRank(doc);
+    return { as: 1, n: f, win: b.win, draw: b.draw, star: 0, got, exp, left: R.AS.tries - me.f, rank: l.findIndex(x => x.u === p.uid) + 1, of: l.length, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
+  };
+  /** 領上週修羅場的名次獎勵 */
+  O.asClaim = ctx => {
+    const p = needP(ctx), v = ctx.as && ctx.as.last, rk = v && v.s[p.uid]; if (!rk) fail('上週沒有參加修羅場'); const me = R.asMe(p, ctx.now); if (me.cl === v.wk) fail('上週的名次獎勵領過了');
+    const r = R.asRankReward(rk, v.n); me.cl = v.wk; p.as = me; R.giveReward(p, r); return { rank: rk, of: v.n, r };
+  };
   O.trial = (ctx, a) => {
     const p = needP(ctx), n = a.n | 0, S = R.TRIALS[n - 1], g = [0, 1, 2].map(i => (a.g || [])[i] || null);
     if (!S) fail('沒有這一關');
     if (n > R.trialTop(p) + 1) fail('要先通過前一關');
+    // 第三章起每天只有 10 次戰敗的機會（打贏不扣）：靠換隊伍、練功過關，不是靠一直重打
+    const TD = R.trialFail(p, ctx.now); if (n > R.TRIAL_FREE && TD.n >= R.TRIAL_FAILS) fail(`第三章以後，今天的 ${R.TRIAL_FAILS} 次戰敗機會用完了。先去練功，明天再來`);
     const why = R.trialBan(p, S, g); if (why) fail(why);
     if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
     const A = R.trialUnits(p, g, S.tr), E = R.trialFoes(S), seed = Math.floor(ctx.rnd() * 2 ** 31);
     const b = R.battle(A, E, seed, R.trialOpt(S, a.fm)), star = R.trialStar(S, b, g), T = p.trial, old = T.s[n] || 0, got = [];
-    R.dqAdd(p, ctx.now, 'trial'); T.c = (T.c || 0) + 1;
+    R.dqAdd(p, ctx.now, 'trial'); T.c = (T.c || 0) + 1; if (!b.win && n > R.TRIAL_FREE) { TD.n++; T.fd = TD; }
     if (star > old) { for (let i = old + 1; i <= star; i++) { const r = R.trialReward(S, i); R.giveReward(p, r); got.push(r); } T.s[n] = star; }
     // 每一場都有一點經驗，第一次通關給很多
     const exp = b.win ? (old ? 20 : 120) + n * (old ? 6 : 40) : 10 + n * 2;

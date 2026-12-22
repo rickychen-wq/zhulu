@@ -2,7 +2,7 @@
  * 示範模式在這支手機上跑同一份規則（rules.js），不用連線也能玩。 */
 (function () {
   const R = window.ZLR;
-  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, day: null, ready: false, busy: 0 };
+  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, day: null, as: null, ready: false, busy: 0 };
   const subs = [];
   N.on = f => subs.push(f);
   const emit = what => subs.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
@@ -51,6 +51,7 @@
     if (d.p && rev(d.p) >= rev(base.p)) base.p = d.p;
     if (d.live && rev(d.live) >= rev(base.live)) base.live = d.live;
     if (d.day) { N.day = d.day; emit('day'); }
+    if (d.as) { N.as = d.as; emit('as'); }
   }
   /** 每日戰局的題目與排行：打開那一頁才開始聽 */
   let dayOn = false;
@@ -58,6 +59,13 @@
     if (N.mode !== 'live') { demoDay(); N.day = db.day; emit('day'); return; }
     if (dayOn) return; dayOn = true;
     N.fb().firestore().doc('world/daily').onSnapshot(s => { const d = s.exists ? s.data() : null; if (d && (!N.day || N.day.day !== d.day || rev(d) >= rev(N.day))) { N.day = d; emit('day'); } }, e => { dayOn = false; console.warn(e); });
+  };
+  /** 修羅場的排行：打開那一頁才開始聽 */
+  let asOn = false;
+  N.watchAs = () => {
+    if (N.mode !== 'live') { N.as = db.as = R.asRoll(db.as, R.week(Date.now())); emit('as'); return; }
+    if (asOn) return; asOn = true;
+    N.fb().firestore().doc('world/asura').onSnapshot(s => { const d = R.asRoll(s.exists ? s.data() : null, R.week(ZL.now())); if (!N.as || N.as.wk !== d.wk || rev(d) >= rev(N.as)) { N.as = d; emit('as'); } }, e => { asOn = false; console.warn(e); });
   };
   async function post(op, a) {
     N.fb(); const t0 = Date.now();
@@ -156,9 +164,9 @@
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
-    if (op === 'dayPlay' || op === 'dayClaim') demoDay();
+    if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now));
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -229,7 +237,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally') emit('live'); if (op === 'rally') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally') emit('live'); if (op === 'rally') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); }
     return res;
   };
   let syncing = false;

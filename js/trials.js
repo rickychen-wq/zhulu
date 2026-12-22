@@ -3,17 +3,26 @@
   const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view, NC = ['一', '二', '三', '四'];
   const POS = [[8, 26], [27, 16], [46, 28], [65, 16], [86, 27], [86, 65], [66, 73], [48, 60], [28, 73], [9, 63]];
   let ch = 0, sel = 0, g = [null, null, null], fm = null, pick = null, sim = null, busy = false, wide = false;
-  let ST = null; const CUR = () => ST || R.TRIALS[sel - 1], head = S => ST ? `第${ZL.Story.NC[S.n - 1]}局　${S.name}` : `第 ${S.n} 關　${S.name}`;      // ST＝正在下的主線棋局
+  const AV = 4, WK = () => R.week(ZL.now()), asMe = () => R.asMe(JSON.parse(JSON.stringify({ as: V().as || null })), ZL.now()), isAs = () => ch === AV && !ST;      // 第五個分頁：修羅場
+  let ST = null; const CUR = () => ST || (isAs() ? R.asuraS(WK(), asMe().n + 1) : R.TRIALS[sel - 1]), head = S => ST ? `第${ZL.Story.NC[S.n - 1]}局　${S.name}` : S.as ? `修羅場 第 ${S.n} 層　${S.name}` : `第 ${S.n} 關　${S.name}`;      // ST＝正在下的主線棋局
   const fails = n => { try { return +(JSON.parse(localStorage.getItem('zl-tf-' + N.uid) || '{}')[n] || 0); } catch (e) { return 0; } };
   const setFail = (n, v) => { try { const o = JSON.parse(localStorage.getItem('zl-tf-' + N.uid) || '{}'); o[n] = v; localStorage.setItem('zl-tf-' + N.uid, JSON.stringify(o)); } catch (e) {} };
   const stars = n => (V().trial.s || {})[n] || 0, st3 = n => `<span class="st3">${[1, 2, 3].map(i => n >= i ? '<u>★</u>' : '★').join('')}</span>`;
 
   function chaps() {
-    const bg = $('#pg-trial .bg'), src = `assets/ch/${ch + 1}.webp`; if (bg._c !== src) { bg._c = src; bg.style.backgroundImage = `linear-gradient(90deg,rgba(6,7,11,.3),rgba(6,7,11,.5) 55%,rgba(6,7,11,.86) 80%),url(${src})`; }
+    const bg = $('#pg-trial .bg'), src = isAs() ? (ZL.art('ui', 'asura') ? 'assets/ui/asura.webp' : 'assets/bg-battle.webp') : `assets/ch/${ch + 1}.webp`; if (bg._c !== src) { bg._c = src; bg.style.backgroundImage = `linear-gradient(90deg,rgba(6,7,11,.3),rgba(6,7,11,.5) 55%,rgba(6,7,11,.86) 80%),url(${src})`; }
     const top = R.trialTop(V());
-    ZL.setHTML($('#tchap'), R.CHAPS.map((c, i) => { const got = R.TRIALS.slice(i * 10, i * 10 + 10).reduce((a, s) => a + stars(s.n), 0); return `<button data-c="${i}" class="${i === ch ? 'on' : ''}" ${top < i * 10 ? 'disabled' : ''}>${c.n.split(' · ')[1]}<small>${top < i * 10 ? `第 ${i * 10} 關後開放` : `★ ${got}/30`}</small></button>`; }).join(''));
+    ZL.setHTML($('#tchap'), R.CHAPS.map((c, i) => { const got = R.TRIALS.slice(i * 10, i * 10 + 10).reduce((a, s) => a + stars(s.n), 0); return `<button data-c="${i}" class="${i === ch ? 'on' : ''}" ${top < i * 10 ? 'disabled' : ''}>${c.n.split(' · ')[1]}<small>${top < i * 10 ? `第 ${i * 10} 關後` : `★ ${got}/30`}</small></button>`; }).join('') + `<button data-c="${AV}" class="as${ch === AV ? ' on' : ''}" ${top < R.AS.open ? 'disabled' : ''}>修羅場<small>${top < R.AS.open ? `第 ${R.AS.open} 關後` : `第 ${asMe().n + 1} 層`}</small></button>`);
+  }
+  /** 修羅場：左邊是塔，右邊是本週排行 */
+  function tower() {
+    const m = asMe(), n = m.n + 1, wk = WK(), fl = []; for (let f = n + 3; f >= Math.max(1, n - 2); f--) fl.push(f); const l = R.asRank(N.as && N.as.wk === wk ? N.as : null), mi = l.findIndex(x => x.u === N.uid), last = N.as && N.as.last, claim = last && last.s[N.uid] && m.cl !== last.wk;
+    const left = Math.max(0, Date.parse(wk + 'T00:00:00+08:00') + 7 * 864e5 - ZL.now()), row = (x, i) => `<div class="rk${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i><b>${ZL.esc(x.a)}</b><span class="tm">${(x.g || []).filter(Boolean).slice(0, 1).map(id => `<img src="${ZL.face(id)}" alt="">`).join('')}</span><strong>${x.n}<small>層</small></strong></div>`;
+    ZL.setHTML($('#tpath'), `<div class="asw"><div class="tw">${fl.map(f => { const S = R.asuraS(wk, f), u = S.E[0]; return `<div class="fl${f === n ? ' now' : f < n ? ' done' : ''}${S.boss ? ' boss' : ''}"><em>${f}</em><img src="${ZL.face(u.id)}" alt=""><span><b>${S.name}</b><small>${f < n ? '已通過' : `Lv${S.lv}${S.lim ? ' · ' + R.trialLim(S, V()) : ''}`}</small></span></div>`; }).join('')}</div>
+      <div class="asr"><h5>本週排行<small>${Math.floor(left / 864e5) ? Math.floor(left / 864e5) + ' 天後' : ZL.fmtT(left / 1000) + ' 後'}換新塔</small></h5>${claim ? `<button class="btn gold sm" data-a="asclaim">領上週第 ${last.s[N.uid]} 名的獎勵</button>` : ''}<div class="scy">${l.length ? l.slice(0, 20).map(row).join('') + (mi >= 20 ? row(l[mi], mi) : '') : '<p class="none">這週還沒有人上榜，你可以當第一個</p>'}</div></div></div>`);
   }
   function path() {
+    if (isAs()) { tower(); return; }
     const top = R.trialTop(V()), seg = POS.map((p, i) => [p, ch * 10 + i + 1]), H = $('#tpath').clientHeight || 220, up = 1500 / H, Y = p => (p[1] - up).toFixed(1);   // 圓圈的中心比整塊（圓圈＋名稱＋星星）的中心高 15px
     const d = a => a.map((p, i) => { if (!i) return `M${p[0]} ${Y(p)}`; const q = a[i - 1]; if (i === 5) return `C${p[0] + 13} ${Y(q)} ${p[0] + 13} ${Y(p)} ${p[0]} ${Y(p)}`; const mx = (p[0] + q[0]) / 2, my = (+Y(p) + +Y(q)) / 2 + (i % 2 ? -5 : 5); return `Q${mx} ${my} ${p[0]} ${Y(p)}`; }).join(' ');
     const done = seg.filter(([, n]) => n <= top + 1).map(x => x[0]);
@@ -23,12 +32,20 @@
   }
   const envOf = S => `<div class="env">${ZL.envHTML(S.terr, S.wx, S.night)}${S.teach ? `<span class="teach">教學：${S.teach}</span>` : ''}${S.lim ? `<span class="lim">${R.trialLim(S, V())}</span>` : ''}${S.mor && S.mor[1] < 100 ? `<span>敵軍士氣 ${S.mor[1]}</span>` : ''}</div>`;
   function detail() {
+    if (isAs()) {
+      const S = CUR(), E = R.trialFoes(S), m = asMe(), l = R.AS.tries - m.f, rw = R.asReward(S.n);
+      ZL.setHTML($('#tdet'), `<h2>修羅場 第 ${S.n} 層<small>${S.name}</small></h2><div class="sc">${envOf(S)}
+        <div class="gd"><div class="h">敵軍<small>Lv${S.lv} · 每人 ${fmt(E[1].troops)} 兵 · ${R.FORMS[S.form].n}</small>${ZL.formI(S.form)}</div><div class="us">${E.map((u, i) => ZL.unitChip(u, i, { short: 1 })).join('')}</div></div>
+        <p class="tip3">${S.tip}</p><div class="goal"><div><span class="y">★</span><span>通過這一層</span><span class="rw">${ZL.rw(rw)}</span></div>${m.sk ? `<div><span class="y">★</span><span>上週實力，從第 ${m.sk + 1} 層開始</span><span class="rw">第一場一起領</span></div>` : ''}</div>
+        <p class="hint2">全服面對同一座塔，每週一換新。越往上越強，沒有盡頭；打贏不扣次數，每天只有 ${R.AS.tries} 次戰敗的機會。</p></div>
+        <div class="ft"><button class="btn red" data-a="prep" ${l > 0 ? '' : 'disabled'}>${l > 0 ? `配將出戰（還能輸 ${l} 次）` : '今天的機會用完了，明天再來'}</button></div>`); return;
+    }
     const S = R.TRIALS[sel - 1], v = V(), top = R.trialTop(v), n = stars(sel), E = R.trialFoes(S), goal = R.trialGoal(S), f = fails(sel);
     ZL.setHTML($('#tdet'), `<h2>第 ${S.n} 關　${S.name}</h2><div class="sc">${envOf(S)}
       <div class="gd"><div class="h">敵軍<small>Lv${S.lv} · 每人 ${fmt(E[0].troops)} 兵 · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}</small>${S.form ? ZL.formI(S.form) : ''}</div><div class="us">${E.map((u, i) => ZL.unitChip(u, i, { short: 1 })).join('')}</div></div>
       <p class="tip3">${S.tip}</p>
       <div class="goal">${goal.map((t, i) => `<div><span class="${n > i ? 'y' : 'n'}">★</span><span>${t}</span><span class="rw">${n > i ? '<em class="dim">已領取</em>' : ZL.rw(R.trialReward(S, i + 1))}</span></div>`).join('')}</div>
-      <p class="hint2">${n > 0 || f >= 3 ? `<b class="au">軍師提示</b>　${S.hint}` : f ? `再輸 ${3 - f} 次，軍師會給你提示` : '連輸 3 次，軍師會給你提示'}</p></div>
+      ${sel > R.TRIAL_FREE ? `<p class="hint2">第三章以後，每天有 ${R.TRIAL_FAILS} 次戰敗的機會（打贏不扣），今天還能輸 <b class="au">${R.TRIAL_FAILS - R.trialFail(v, ZL.now()).n}</b> 次</p>` : ''}<p class="hint2">${n > 0 || f >= 3 ? `<b class="au">軍師提示</b>　${S.hint}` : f ? `再輸 ${3 - f} 次，軍師會給你提示` : '連輸 3 次，軍師會給你提示'}</p></div>
       <div class="ft"><button class="btn red" data-a="prep" ${sel > top + 1 ? 'disabled' : ''}>${sel > top + 1 ? '先通過前一關' : n ? '再次挑戰' : '配將出戰'}</button></div>`);
   }
 
@@ -64,8 +81,8 @@
   async function fight() {
     if (busy) return; busy = true; keep(); prep(); SFX.drum();
     const S = CUR(), story = ST; let r;
-    try { r = await N.call(story ? 'story' : 'trial', { n: sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
-    busy = false; ZL.apply(); if (!story) setFail(sel, r.win ? 0 : fails(sel) + 1);
+    try { r = await N.call(story ? 'story' : S.as ? 'asura' : 'trial', { n: S.as ? S.n : sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
+    busy = false; ZL.apply(); if (!story && !S.as) setFail(sel, r.win ? 0 : fails(sel) + 1);
     const b = Object.assign({ kind: 'trial', name: S.name, title: head(S) }, r);
     if (!ZL.SET.tskip) await ZL.Battle.play(Object.assign({}, b, story ? { win: r.real } : null), { silent: true });
     if (story && r.win) { closePrep(); ZL.renderRes(); await ZL.Story.win(S, r); return; }
@@ -73,22 +90,24 @@
   }
   function result(S, b) {
     document.querySelectorAll('.res').forEach(x => x.remove());
-    const x = Object.assign({}, b, R.unpackBattle(b)), el = document.createElement('div'), story = ST, last = story || S.n >= R.TRIALS.length; el.className = 'res ' + (b.win ? 'win' : 'lose');
+    const x = Object.assign({}, b, R.unpackBattle(b)), el = document.createElement('div'), story = ST, last = story || (!S.as && S.n >= R.TRIALS.length); el.className = 'res ' + (b.win ? 'win' : 'lose');
     b.got = b.got || []; const got = {}; b.got.forEach(r => { for (const k in r) if (k === 'bag') { got.bag = got.bag || {}; for (const i in r.bag) got.bag[i] = (got.bag[i] || 0) + r.bag[i]; } else if (typeof r[k] === 'number') got[k] = (got[k] || 0) + r[k]; else got[k] = r[k]; });
-    el.innerHTML = `<div class="bx glass"><h2 class="br">${story ? '落敗' : b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${story ? `<p class="xsay">？？？：「${ZL.Story.lose(S.n - 1)}」</p>` : ''}${b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
-      ${b.got.length ? `<div class="rw">${ZL.rw(got)}</div>` : ''}<p class="dim" style="font-size:13px;margin-top:3px">出戰武將經驗 +${b.exp}${b.win && b.star < 3 ? `　·　三星條件：${R.trialGoal(S)[b.star]}` : ''}</p>
+    el.innerHTML = `<div class="bx glass"><h2 class="br">${story ? '落敗' : b.win ? '通關' : b.draw ? '僵持' : '敗北'}</h2>${story ? `<p class="xsay">？？？：「${ZL.Story.lose(S.n - 1)}」</p>` : ''}${b.win && S.as ? `<p class="xsay">目前第 ${b.rank} 名${b.rank > 1 ? '，再往上爬' : '，沒有人比你高'}</p>` : b.win ? `<div class="stx">${[1, 2, 3].map(i => b.star >= i ? `<u style="animation-delay:${0.15 + i * 0.22}s">★</u>` : '★').join('')}</div>` : ''}
+      ${b.got.length ? `<div class="rw">${ZL.rw(got)}</div>` : ''}<p class="dim" style="font-size:13px;margin-top:3px">出戰武將經驗 +${b.exp}${S.as && !b.win ? `　·　今天還能輸 ${b.left} 次` : ''}${b.win && !S.as && b.star < 3 ? `　·　三星條件：${R.trialGoal(S)[b.star]}` : ''}</p>
       <div class="an"><p class="why">${ZL.verdict(x, 0)}</p><div class="ana" style="margin-top:9px"><div>${ZL.dmgHTML(b.a, x.stat[0], '我軍傷害')}</div><div>${ZL.factorHTML(x, 0)}</div></div></div>
-      <div class="row"><button class="btn ghost" data-r="replay">看戰鬥</button><button class="btn ghost" data-r="adj">調整隊伍</button>${b.win && !last ? '<button class="btn ghost" data-r="again">再打一次</button><button class="btn gold" data-r="next">下一關</button>' : '<button class="btn gold" data-r="again">再戰</button>'}</div></div>`;
+      <div class="row"><button class="btn ghost" data-r="replay">看戰鬥</button><button class="btn ghost" data-r="adj">調整隊伍</button>${b.win && S.as ? '<button class="btn gold" data-r="next">再上一層</button>' : S.as && b.left <= 0 ? '<button class="btn gold" data-r="next">明天再來</button>' : b.win && !last ? '<button class="btn ghost" data-r="again">再打一次</button><button class="btn gold" data-r="next">下一關</button>' : '<button class="btn gold" data-r="again">再戰</button>'}</div></div>`;
     $('#stage').appendChild(el);
     if (b.win) { SFX.gong(); for (let i = 1; i <= b.star; i++) setTimeout(() => { SFX.chime(i + 1); const [mx, my] = ZL.mid(); FX.spark(mx + (i - 2) * 34, my - 110, 30, '255,214,120', [3, 11]); }, 200 + i * 220); FX.shake = 8; } else SFX.bad();
     el.onclick = e => { const a = e.target.closest('[data-r]'); if (!a) return; SFX.tap(); el.remove(); const k = a.dataset.r;
       if (k === 'again') fight(); else if (k === 'adj') { sim = null; prep(); } else if (k === 'replay') ZL.Battle.play(b, { silent: true }).then(() => result(S, Object.assign({}, b, { got: [] })));
+      else if (S.as) { closePrep(); all(); }
       else { sel = S.n + 1; ch = Math.floor((sel - 1) / 10); closePrep(); all(); } };
     chaps(); path(); detail();
   }
 
-  $('#tchap').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; ch = +b.dataset.c; sel = Math.min(ch * 10 + 10, Math.max(ch * 10 + 1, R.trialTop(V()) + 1)); SFX.tap(); all(); };
-  $('#tpath').onclick = e => { const b = e.target.closest('.nd'); if (!b) return; sel = +b.dataset.n; SFX.tap(); path(); detail(); };
+  $('#tchap').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; ch = +b.dataset.c; if (ch === AV) { N.watchAs(); SFX.tap(); all(); return; } sel = Math.min(ch * 10 + 10, Math.max(ch * 10 + 1, R.trialTop(V()) + 1)); SFX.tap(); all(); };
+  $('#tpath').onclick = e => { const b = isAs() ? null : e.target.closest('.nd'); if (!b) return; sel = +b.dataset.n; SFX.tap(); path(); detail(); };
+  $('#tpath').addEventListener('click', e => { if (!e.target.closest('[data-a=asclaim]')) return; SFX.tap(); N.call('asClaim', {}).then(x => { ZL.apply(); SFX.gong(); FX.spark(...ZL.mid(), 90, '255,214,140', [4, 15]); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>上週的修羅場</h3><div class="scy" style="text-align:center;padding:14px 0"><p style="font:900 44px var(--serif);color:var(--gold2)">第 ${x.rank} 名</p><p class="dim">${x.of} 人上榜</p><div class="rw" style="justify-content:center;margin-top:10px;font-size:15px">${ZL.rw(x.r)}</div></div>`); all(); }).catch(er => ZL.toast(er.message)); });
   $('#tdet').addEventListener('click', e => { if (e.target.closest('[data-a=prep]')) openPrep(); });
   $('#tprep').addEventListener('click', e => {
     const eq = e.target.closest('[data-eq]'); if (eq) { const [id, k] = eq.dataset.eq.split(','); SFX.tap(); if (V().squads.some(s => s.st !== 'home' && s.g.includes(id))) ZL.toast('他正在外面，回城才能換戰法'); else ZL.pickTac(id, +k, () => { sim = null; prep(); }); return; }
@@ -103,7 +122,8 @@
   });
   $('#tprep').addEventListener('change', e => { if (e.target.id === 'tSkip') { ZL.SET.tskip = e.target.checked; ZL.saveSet(); $('#tprep')._h = ''; } });
   let sig = '';
-  const signature = () => { const v = V(); return JSON.stringify([ch, sel, v.trial.s, v.fac]); };
-  const all = () => { if (!V()) return; if (!sel) { sel = Math.min(R.TRIALS.length, R.trialTop(V()) + 1); ch = Math.floor((sel - 1) / 10); } sig = signature(); chaps(); path(); detail(); };
-  ZL.Trial = { show(on) { if (on) { N.watchDay(); all(); ZL.Day.card(); } else { closePrep(); ZL.Day.close(); } }, refresh() { if (signature() !== sig) all(); ZL.Day.card(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); }, story(S) { ZL.go('trial'); ST = S; openPrep(); } };
+  const signature = () => { const v = V(); return JSON.stringify([ch, sel, v.trial.s, v.fac, v.as, v.trial.fd]); };
+  const all = () => { if (!V()) return; if (!sel) { sel = Math.min(R.TRIALS.length, R.trialTop(V()) + 1); if (ch !== AV) ch = Math.floor((sel - 1) / 10); } sig = signature(); chaps(); path(); detail(); };
+  N.on(w => { if (w === 'as' && ZL.page === 'trial' && isAs()) all(); });
+  ZL.Trial = { show(on) { if (on) { N.watchDay(); if (ch === AV) N.watchAs(); all(); ZL.Day.card(); } else { closePrep(); ZL.Day.close(); } }, refresh() { if (signature() !== sig) all(); ZL.Day.card(); }, asura() { ch = AV; N.watchAs(); ZL.go('trial'); all(); }, open(n) { sel = n; ch = Math.floor((n - 1) / 10); ZL.go('trial'); }, story(S) { ZL.go('trial'); ST = S; openPrep(); } };
 })();

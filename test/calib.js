@@ -36,7 +36,10 @@ function mut(t, acc, S, rnd) {
   }
   return t;
 }
-const units = (t, acc, S) => { const bond = R.bondFx(t.g), q = R.ptsOf(S.lv); return t.g.map((id, j) => R.mkUnit(id, { lv: S.lv, up: acc.up(id), il: acc.tl, pt: PT[t.pt[j]].map(v => v * q), tac: t.tac[j].map(x => [x, acc.tac[x]]), troops: S.tr, bond }, j)); };
+/** 走到這一關的人大概穿什麼（兵器系統上線後的實際進度） */
+const { kit } = require('./gearsim.js'), KIT = [[5, 'loose1', 0], [10, 'loose1', 3], [15, 'loose2', 5], [20, 'loose3', 5], [25, 'loose3', 8], [30, 'set', 5], [35, 'set', 8], [99, 'set', 10]], KC = {};
+const gearFor = (n, id, j) => { const [, k, l] = KIT.find(x => n <= x[0]), kk = n > 35 && j === 0 ? 'art' : k, key = kk + l + id; return KC[key] || (KC[key] = kit(kk, l)(id)); };
+const units = (t, acc, S) => { const bond = R.bondFx(t.g), q = R.ptsOf(S.lv); return t.g.map((id, j) => R.mkUnit(id, { lv: S.lv, up: acc.up(id), il: acc.tl, pt: PT[t.pt[j]].map(v => v * q), tac: t.tac[j].map(x => [x, acc.tac[x]]), troops: S.tr, bond, gear: gearFor(S.n, id, j) }, j)); };
 const wr = (t, acc, S, n) => { const A = units(t, acc, S), E = R.trialFoes(S), o = Object.assign(R.trialOpt(S, t.form), { fast: true }); let w = 0; for (let i = 0; i < n; i++) if (R.battle(A, E, sd += 7919, o).win) w++; return w / n; };
 /** 認真配：隨機 24 隊挑最好的 3 隊再爬山 */
 function best(acc, S, seed) {
@@ -57,14 +60,14 @@ if (require.main === module) {
   for (let n = from; n <= to; n++) {
     const S = R.TRIALS[n - 1], A = Array.from({ length: NA }, (_, i) => account(S, i + 1));
     // 目標：教學關很寬鬆，後面越來越緊，王關更緊
-    const goal = n <= 3 ? .93 : n <= 9 ? .85 : n <= 20 ? .72 : n <= 30 ? .64 : .56, tg = goal - (S.boss ? .08 : 0);
+    const goal = n <= 3 ? .93 : n <= 9 ? .85 : n <= 10 ? .74 : n <= 15 ? .62 : n <= 20 ? .52 : n <= 25 ? .42 : n <= 30 ? .34 : n <= 35 ? .27 : n < 40 ? .2 : .15, tg = goal - (S.boss ? .07 : 0);
     let lo = .35, hi = n < 10 ? 1.6 : 2.4, info;
     for (let k = 0; k < 7; k++) {
       const m = (lo + hi) / 2; R.TRIAL_EM[n - 1] = m;
-      const w = A.map((a, i) => best(a, S, i + 1).w).sort((x, y) => x - y), md = w[Math.floor(NA / 2)]; info = { md, w, nv: A.reduce((x, a) => x + wr(naive(a, S), a, S, 60), 0) / NA };
-      if (md > tg) lo = m; else hi = m; if (Math.abs(md - tg) < .03) break;
+      const w = A.map((a, i) => best(a, S, i + 1).w).sort((x, y) => x - y), h = NA >> 1, md = (w[h - 1] + w[h] + w[h + 1]) / 3; info = { md, w, nv: A.reduce((x, a) => x + wr(naive(a, S), a, S, 60), 0) / NA };
+      if (md > tg) lo = m; else hi = m; if (Math.abs(md - tg) < .035) { lo = hi = m; break; }
     }
-    const em = Math.round(R.TRIAL_EM[n - 1] * 100) / 100; out.push(em);
+    R.TRIAL_EM[n - 1] = (lo + hi) / 2; const em = Math.round(R.TRIAL_EM[n - 1] * 100) / 100; out.push(em);
     console.log(`${n} ${S.name} 倍率 ${em} 認真配 中位 ${(info.md * 100).toFixed(0)}%（${info.w.map(x => (x * 100).toFixed(0)).join(' ')}）隨便配 ${(info.nv * 100).toFixed(0)}%`);
   }
   console.log(JSON.stringify(out));

@@ -188,7 +188,7 @@
 
   /* ================= 戰功商店 ================= */
   R.MSHOP = [
-    { id: 'bp', n: '神兵圖紙 ×3', price: 120, limit: 3, r: { bp: 3 } }, { id: 'xt', n: '玄鐵 ×10', price: 80, limit: 3, r: { xt: 10 } }, { id: 'tok', n: '招募令', price: 90, limit: 2, r: { tokens: 1 } },
+    { id: 'bp', n: '神兵圖紙 ×2', price: 120, limit: 2, r: { bp: 2 } }, { id: 'xt', n: '玄鐵 ×10', price: 90, limit: 2, r: { xt: 10 } }, { id: 'tok', n: '招募令', price: 90, limit: 2, r: { tokens: 1 } },
     { id: 'plot', n: '隨機錦囊', price: 60, limit: 2, r: { plot: 1 } }, { id: 'tp', n: '戰法點 ×20', price: 80, limit: 3, r: { tp: 20 } }, { id: 'book', n: '兵法大全', price: 110, limit: 2, r: { bag: { bookL: 1 } } }, { id: 'box', n: '史詩兵器箱', price: 260, limit: 1, box: 1 }
   ];
   R.mshopLeft = (p, now, id) => { const it = R.MSHOP.find(x => x.id === id), b = p.ms && p.ms.day === R.day(now) ? p.ms.b : {}; return it ? it.limit - (b[id] || 0) : 0; };

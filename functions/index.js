@@ -15,7 +15,7 @@ const db = getFirestore();
 // 花費保護：最多同時開 4 台（一台能同時處理 80 個請求，四十個人一起玩也綽綽有餘），被人亂刷也不會無限長大
 setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura');
 const P = uid => db.doc('players/' + uid);
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: true });
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
@@ -109,7 +109,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, setQuiet: {}, setAdv: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, setQuiet: {}, setAdv: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -140,12 +140,12 @@ async function run(uid, op, args, list) {
     const season = meta.season || DEFAULT_SEASON(now), p = data(ps);
     check(meta, p, uid);
     if (p) { R.settle(p, now, season.speed); p.seen = now; }
-    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc;
+    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as);
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {};
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
     const CH = need.chat && p ? db.doc('chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, dseed, rnd: rnd(), reports: [], notes }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, as, dseed, rnd: rnd(), reports: [], notes }, res = { now };
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -157,6 +157,7 @@ async function run(uid, op, args, list) {
     if (live) { tx.set(LIVE, bump(live)); res.live = live; }
     if (CH) tx.set(CH, chat);
     if (day) { tx.set(DAY, bump(day)); if (DR.team) tx.set(DAYX, { day: day.day, team: DR.team }); res.day = day; }
+    if (as) { if (JSON.stringify(as) !== as0) tx.set(ASU, bump(as)); res.as = as; }      // 有打贏、名次變了才寫
     if (need.meta || (ms && !ms.exists)) { tx.set(META, Object.assign({ season }, ctx.meta)); metaVal = null; }
     return res;
   });

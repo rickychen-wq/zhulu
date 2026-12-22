@@ -98,8 +98,8 @@
   ];
   // 推薦等級：1 → 50
   const LV = [1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 50];
-  /** 敵軍兵力倍率（test/calib.js 校準） */
-  const EM = R.TRIAL_EM = [1.37, 0.94, 1.21, 1.13, 1.15, 1.25, 1.25, 1.3, 1.25, 0.86, 1.26, 1.2, 1.28, 0.99, 0.91, 0.99, 0.91, 1.18, 1.26, 1.07, 1.02, 1.12, 1.12, 1.05, 1.28, 1.1, 0.94, 1.17, 0.81, 1.05, 0.99, 1.1, 1.28, 1.07, 0.85, 1.1, 0.93, 1.23, 0.95, 0.99];
+  /** 敵軍兵力倍率（test/calib.js 校準，有算進兵器）。同等級、認真配隊的勝率：第二章 6 成降到 5 成、第三章 4 成降到 3 成、第四章 2 成多、最後一關不到一成 */
+  const EM = R.TRIAL_EM = [1.37, 0.94, 1.21, 1.13, 1.15, 1.25, 1.25, 1.3, 1.25, 0.86, 1.44, 1.38, 1.47, 1.22, 1.09, 1.17, 1.15, 1.44, 1.53, 1.25, 1.25, 1.36, 1.34, 1.25, 1.57, 1.6, 1.34, 1.7, 1.25, 1.5, 1.36, 1.55, 1.75, 1.54, 1.15, 1.78, 1.39, 1.89, 1.46, 1.63];
   R.TRIALS = ST.map((s, i) => Object.assign({ n: i + 1, ch: Math.floor(i / 10), lv: LV[i], tl: Math.max(1, Math.min(10, Math.round(LV[i] / 5))), tr: Math.round((3000 + i * 210) / 100) * 100, form: null }, s));
   R.trialFoes = S => {
     if (S.E) return S.E.map(u => Object.assign({}, u, { tac: u.tac.slice() }));      // 主線棋局：敵軍已經擺好了
@@ -142,4 +142,40 @@
     const w = S.rw || {}; r.xt = 2 + Math.floor(n / 4); if (n % 10 === 0) r.bp = 15; else if (n % 5 === 0) r.bp = 8; for (const k of ['tp', 'tokens']) if (w[k]) r[k] += w[k]; if (w.form) r.form = w.form; if (w.tac) r.tac = w.tac;
     return r;
   };
+
+  /* ================= 修羅場 =================
+   * 每週一換一座新的塔，全服面對一樣的敵人。一層比一層強，沒有盡頭；每天只有 5 次戰敗的機會（打贏不扣）。
+   * 文件 world/asura：{ wk, s:{ uid:{a,f,n,t,g} }, last:{ wk, n, top:[…], s:{uid:名次} } }，玩家身上 p.as＝{ wk, n 已通過幾層, d, f 今天敗幾次, cl 領過哪一週 } */
+  R.AS = { open: 10, tries: 5 };
+  R.asOpen = p => R.trialTop(p) >= R.AS.open;
+  /** 這一週是哪一週：用星期一的日期當代號（台灣時間） */
+  R.week = now => R.day(now - ((new Date(now + 8 * 3600e3).getUTCDay() + 6) % 7) * 864e5);
+  const ASN = ['血戰', '死局', '殺陣', '絕境', '鬼門', '刀山', '火海', '冥河', '無間', '修羅道'], AC = {}, BEAT = { cav: '弓兵', inf: '騎兵', arc: '步兵' };
+  const mage = id => R.GEN[id].st[1] > R.GEN[id].st[0], suit = (t, id) => { let v = 0; for (const f of R.TAC[t].fx) if (f.k === 'dmg' || f.k === 'det' || (f.k === 'st' && R.ST[f.s].dot)) v += (f.i || f.k !== 'dmg') === mage(id) ? 1 : -1; return v; };
+  /** 第 f 層的敵人（同一週每個人看到的都一樣） */
+  R.asuraS = (wk, f) => {
+    const key = wk + '/' + f; if (AC[key]) return AC[key]; if (Object.keys(AC).length > 80) for (const k in AC) delete AC[k];
+    const rnd = R.rng(R.seedOf('as' + key)), pk = a => a[Math.floor(rnd() * a.length)], boss = f % 10 === 0, lv = Math.min(50, 14 + f), tl = Math.min(10, 2 + Math.floor(f / 4)), up = Math.min(5, Math.floor(f / 7)), by = s => Object.keys(R.GEN).filter(id => R.GEN[id].s === s);
+    const n5 = f <= 4 ? 1 : f <= 12 ? 2 : 3, five = by(5), four = by(4), g = []; while (g.length < 3) { const id = pk(g.length < n5 ? five : four); if (!g.includes(id)) g.push(id); } if (!boss) g.sort((a, b) => R.GEN[b].st[2] - R.GEN[a].st[2]);
+    const T = R.LEARN.filter(t => R.TAC[t].q !== 'B'), used = new Set(), tac = g.map(id => [0, 1].slice(0, f < 3 ? 1 : 2).map(() => { const l = []; for (let i = 0; i < 9; i++) { const t = pk(T); if (!used.has(t)) l.push(t); } const t = l.sort((a, b) => suit(b, id) - suit(a, id) || (R.TAC[b].q === 'S' ? 1 : 0) - (R.TAC[a].q === 'S' ? 1 : 0))[0] || pk(T); used.add(t); return t; }));
+    const form = pk(R.FORM_IDS), terr = pk(['平原', '農田', '森林', '丘陵', '山地', '河岸', '城池']), wx = pk(['sun', 'sun', 'rain', 'fog', 'east', 'snow']), night = rnd() < 0.3, lim = f % 5 === 0 && !boss ? pk([{ tp: 'inf' }, { tp: 'cav' }, { tp: 'arc' }, { star: 4 }, { fac: 1 }, { cost: 12 }]) : null;
+    const tr = Math.round((3600 + Math.min(f, 40) * 170) / 100) * 100, m = R.asEM(f) * (lim ? (lim.star || lim.cost ? 0.66 : 0.84) : 1), q = R.ptsOf(lv), a = Math.round(q * 0.6), bond = R.bondFx(g), lead = R.GEN[g[0]];
+    const E = g.map((id, j) => R.mkUnit(id, { lv, up, il: tl, k: boss && !j ? 1.12 : 1, pt: mage(id) ? [0, a, q - a, 0] : [a, 0, q - a, 0], tac: tac[j].map(t => [t, tl]), troops: Math.round(tr * m * (boss && !j ? 1.25 : 1) / 10) * 10, bond }, j));
+    const cf = R.FORM_IDS.filter(x => R.formVs(x, form) > 0).map(x => R.FORMS[x].n);
+    return AC[key] = { as: 1, n: f, name: boss ? `修羅王・${lead.n}` : `${lead.n}・${ASN[(f - 1) % 10]}`, terr, wx, night, form, lv, tl, tr, E, boss, lim, tip: `主將${lead.n}帶著「${tac[0].map(t => R.TAC[t].n).join('」「')}」。他們擺${R.FORMS[form].n}，${cf.length ? '用' + cf.join('、') + '可以剋住' : '沒有陣形剋得住'}；主將是${TPN[lead.tp]}，${BEAT[lead.tp]}打他比較痛。` };
+  };
+  /** 敵軍兵力倍率：前面好爬，越後面漲越快 */
+  R.asEM = f => 0.8 + 0.021 * f + 0.0006 * f * f;
+  R.asReward = f => { const r = { coin: 60 + 12 * f, tp: 4 + Math.floor(f / 2) }; if (f % 5 === 0) { r.xt = 4; r.bp = 1; r.tokens = 1; } if (f % 10 === 0) { r.bp = 2; r.tokens = 3; r.bag = { bookL: 1 }; } return r; };
+  R.asRank = doc => Object.keys((doc && doc.s) || {}).map(u => Object.assign({ u }, doc.s[u])).sort((a, b) => b.n - a.n || a.t - b.t);
+  R.asRankReward = (rank, n) => rank === 1 ? { tokens: 8, bp: 5, coin: 2000 } : rank <= 3 ? { tokens: 5, bp: 3, coin: 1200 } : rank <= Math.ceil(n / 2) ? { tokens: 2, coin: 600 } : { coin: 300 };
+  /** 換週：把上週的名次收起來，開一座新的塔 */
+  R.asRoll = (doc, wk) => {
+    if (doc && doc.wk === wk) return doc; const out = { wk, s: {}, last: null, rev: (doc && doc.rev) || 0 };
+    if (doc && doc.wk) { const l = R.asRank(doc), s = {}; l.forEach((x, i) => { s[x.u] = i + 1; }); if (l.length) out.last = { wk: doc.wk, n: l.length, top: l.slice(0, 5), s }; } return out;
+  };
+  /** 新的一週從上次最高層的一半開始，跳過的樓層獎勵在第一場一起給 */
+  R.asHalf = p => Math.floor(((p.as || {}).n || 0) / 2);
+  R.asSkip = n => { const o = {}; for (let f = 1; f <= n; f++) { const r = R.asReward(f); for (const k in r) if (k === 'bag') { o.bag = o.bag || {}; for (const i in r.bag) o.bag[i] = (o.bag[i] || 0) + r.bag[i]; } else o[k] = (o[k] || 0) + r[k]; } return o; };
+  R.asMe = (p, now) => { const wk = R.week(now), d = R.day(now), x = p.as && p.as.wk === wk ? p.as : { wk, n: R.asHalf(p), sk: R.asHalf(p), d, f: 0, cl: (p.as || {}).cl || '' }; if (x.d !== d) { x.d = d; x.f = 0; } return x; };
 });
