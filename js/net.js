@@ -5,7 +5,9 @@
   const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, day: null, as: null, ready: false, busy: 0 };
   const subs = [];
   N.on = f => subs.push(f);
-  const emit = what => subs.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
+  /* 盟約掛在地圖上（能不能打、能不能借道都看它）；盟約一變，地圖的前線就要重算 */
+  let alSig = ''; const pact = () => { const R = window.ZLR; if (!R.pactNow || !N.map || !N.now) return; const a = R.pactNow(N.meta, N.now()); N.map.al = a; const s = a ? a.a + a.b + a.e : ''; if (s !== alSig) { alSig = s; setTimeout(() => emit('map'), 0); } };
+  const emit = what => { pact(); subs.forEach(f => { try { f(what); } catch (e) { console.error(e); } }); };
   const clone = o => JSON.parse(JSON.stringify(o));
   N.speed = () => (N.meta.season && N.meta.season.speed) || 1;
   N.season = () => N.meta.season || {};
@@ -37,6 +39,7 @@
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {
     const sp = N.speed(); if (st.p) R.settle(st.p, o.t, sp);
+    if (st.map) st.map.al = R.pactNow(N.meta, o.t);
     const ctx = { now: o.t, speed: sp, season: N.season(), uid: N.uid, p: st.p, map: st.map, live: st.live, meta: N.meta, others: {}, rnd: R.rng(o.seed), reports: [], notes: [] };
     const out = R.ops[o.op](ctx, o.a); st.p = ctx.p; return out;
   }
@@ -190,6 +193,7 @@
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
     if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
+    db.map.al = R.pactNow(db.meta, now);
     const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;

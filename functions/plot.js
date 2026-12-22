@@ -30,7 +30,7 @@
   /** 為什麼不能對這一格用 */
   R.plotNo = (p, map, id, k, now, season) => {
     const P = R.PLOTS[id], o = ((map && map.t) || {})[k]; if (!P) return '沒有這張錦囊'; if (!((p.pl || {}).n || {})[id]) return `沒有「${P.n}」`; if (P.to === 'me') return '';
-    if (!o || o.o === p.uid) return '要選敵方的地'; if (o.f === p.fac) return '不能對盟友用'; if (R.curfew(now)) return '宵禁中（00:00～07:00），大家都在睡覺';
+    if (!o || o.o === p.uid) return '要選敵方的地'; if (R.pal(map, o.f, p.fac)) return '不能對盟友用'; if (R.curfew(now)) return '宵禁中（00:00～07:00），大家都在睡覺';
     const h = R.homeOf(map, o.o); if (h && h.np > now) return `${o.a} 還在新手保護期`; if (P.to === 'home' && !o.h) return '這張要對主城用'; if (P.to === 'land' && o.h) return '這張要對土地用';
     if (id === 'fire') { if (R.tile(...R.unkey(k)).terr === '河岸') return '河岸燒不起來'; if (R.wxAt(now).id === 'rain') return '下雨天放不了火'; if (o.fi > now) return '這裡已經在燒了'; }
     return '';

@@ -54,6 +54,8 @@
     if (e.k === 'raid') return `${F[e.f]} ${e.a} 殺進 ${e.b} 的主城，搬走一批物資`;
     if (e.k === 'amb') return `${F[e.f]} ${e.a} 在${e.c}設伏，把 ${e.b} 打得落荒而逃`;
     if (e.k === 'rally') return `${F[e.f]} ${e.a} 號召攻打${e.c}`;
+    if (e.k === 'pact') return `${F[e.f]}和${F[e.g]}結盟，一起對付${F[e.c]}！24 小時內互不侵犯`;
+    if (e.k === 'unpact') return `${F[e.f]} ${e.a} 背棄盟約！${F[e.g]}上下同仇敵愾`;
     if (e.k === 'boss') return `${e.n > 1 ? `${e.n} 個人一起打倒了` : '打倒了'}${e.c} Lv${e.lv}！最後一擊：${F[e.f]} ${e.a}`;
     return e.x || '';
   };
@@ -65,7 +67,7 @@
   R.rallies = (live, fac, now) => Object.values((live && live.ra) || {}).filter(x => (!fac || x.f === fac) && x.t > now).sort((a, b) => a.t - b.t);
   R.rallyOf = (live, id) => ((live && live.ra) || {})[id] || null;
   R.RALLY_MORALE = 4;
-  R.canRally = (p, map, t, k) => { const o = (map.t || {})[k]; return !!(o ? o.f !== p.fac && !o.h : t.city); };
+  R.canRally = (p, map, t, k) => { const o = (map.t || {})[k]; return !!(o ? !R.pal(map, o.f, p.fac) && !o.h : t.city); };
   /** 發起集結：{ to, i, min } */
   O.rally = (ctx, a) => {
     const p = ctx.p; if (!p) fail('還沒建立角色');
@@ -111,7 +113,7 @@
   /** 為什麼不能把這座城指定成國家目標（空字串＝可以） */
   R.decreeNo = (meta, live, map, p, t, now) => {
     const r = R.titleOf(meta, p.uid), k = R.key(t.c, t.r), o = ((map && map.t) || {})[k], d = R.decree(live, p.fac, now);
-    if (!r || r > R.DEC.who) return '只有大將軍和軍師可以發布國家號令'; if (!t.city) return '國家號令只能指定城池'; if (o && o.f === p.fac) return '這座城已經是我們的了';
+    if (!r || r > R.DEC.who) return '只有大將軍和軍師可以發布國家號令'; if (!t.city) return '國家號令只能指定城池'; if (o && o.f === p.fac) return '這座城已經是我們的了'; if (o && R.allied(map, o.f, p.fac)) return '這座城是盟國的';
     if (d && d.k === k) return '這裡已經是國家目標了'; if (d && now - d.t < R.DEC.cd) return `${d.a} 剛指定了${d.n}，${Math.ceil((R.DEC.cd - now + d.t) / MIN)} 分鐘後才能改`;
     return '';
   };
@@ -139,7 +141,7 @@
   /** 攻城時段裡，諸侯偶爾會自己發起集結，邀玩家一起打 */
   R.aiCall = (ctx, ready) => {
     const p = ctx.p, L = ctx.live, now = ctx.now, last = (L.call || {})[p.fac] || 0, u = R.rallyUnit(ctx.season); if (!ready.length || now - last < R.AI_CALL * (u / MIN) || !R.lordHours(now, ctx.season) || R.rallies(L, p.fac, now).length) return false;
-    const c = R.CITIES.filter(x => { const k = R.key(x.c, x.r), o = ctx.map.t[k]; return !(o && o.f === p.fac) && R.siegeOpen(now + 11 * u, ctx.season, x.lv); }).map(x => [x, R.key(x.c, x.r)]), fr = c.length ? R.frontier(p, ctx.map) : null, od = R.decree(L, p.fac, now), ok = c.filter(x => fr.has(x[1])).sort((a, b) => (od ? (b[1] === od.k) - (a[1] === od.k) : 0) || a[0].lv - b[0].lv || ctx.rnd() - 0.5)[0];
+    const c = R.CITIES.filter(x => { const k = R.key(x.c, x.r), o = ctx.map.t[k]; return !(o && R.pal(ctx.map, o.f, p.fac)) && R.siegeOpen(now + 11 * u, ctx.season, x.lv); }).map(x => [x, R.key(x.c, x.r)]), fr = c.length ? R.frontier(p, ctx.map) : null, od = R.decree(L, p.fac, now), ok = c.filter(x => fr.has(x[1])).sort((a, b) => (od ? (b[1] === od.k) - (a[1] === od.k) : 0) || a[0].lv - b[0].lv || ctx.rnd() - 0.5)[0];
     if (!ok) return false; const r = run(ctx, 'rally', { to: [ok[0].c, ok[0].r], i: ready[0], min: 10 }); if (!r) return false;
     (L.call = L.call || {})[p.fac] = now; R.lordSay(ctx, 'call', { t: ok[0].name }, true); return true;
   };

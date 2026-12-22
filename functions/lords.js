@@ -187,7 +187,7 @@
     const p = ctx.p, T = R.LORD_TY[p.ai.ty], map = ctx.map, live = ctx.live, now = ctx.now, U = R.squadUnits(p, i), pw = R.power(U), s = p.squads[i], out = [], days = ctx.season ? (now - ctx.season.start) / 864e5 : 0;
     const full = R.landN(p) >= Math.min(R.landMax(p) - 1, 10 + p.ai.k * 6 + Math.floor(days * 1.5)), going = new Set(Object.values(live.m || {}).filter(m => m.ph === 'go').map(m => R.key(...m.to))), foes = p.foes || {}, war = !R.curfew(now + 12 * MIN);
     for (const k of R.frontier(p, map)) {
-      if (going.has(k)) continue; const c = R.unkey(k), t = R.tile(...c), own = map.t[k]; if (own && (own.f === p.fac || own.h)) continue;
+      if (going.has(k)) continue; const c = R.unkey(k), t = R.tile(...c), own = map.t[k]; if (own && (R.pal(map, own.f, p.fac) || own.h)) continue;
       if (R.way(p.home, c) > 16) continue;
       if (!own) { if (full && !t.city) continue; if (t.city && (!R.siegeOpen(now, ctx.season, t.city.lv) || ctx.rnd() < 0.6)) continue; if (!t.city && nearAlly(map, c, p)) continue; out.push({ k, c, t, v: t.city ? 9 + t.city.lv * 3 : t.lv, g: R.guardNow(R.guard(t), live, k, now) }); continue; }
       if (!war || ctx.rnd() > T.atk + (foes[own.o] ? 0.7 : 0)) continue;

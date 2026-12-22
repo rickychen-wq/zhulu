@@ -189,6 +189,7 @@
   R.whyNot = (p, map, k, now, season) => {
     const own = ((map && map.t) || {})[k]; if (!own || own.o === p.uid) return '';
     if (own.f === p.fac) return '不能攻擊同國的盟友';
+    if (R.allied(map, own.f, p.fac)) return `和${R.FAC_NAME[own.f]}結盟中，不能動手`;
     if (R.curfew(now)) return '宵禁中（00:00～07:00），不能攻打其他主公';
     const h = R.homeOf(map, own.o);
     if (h && h.np > now) return `${own.a} 還在新手保護期（到 ${R.dm(h.np)}）`;
@@ -557,7 +558,7 @@
    *  再往外一格就是前線（同國的地可以一起走，不會卡路線） */
   R.frontier = (p, map) => {
     const t = (map && map.t) || {}, seen = new Set(), out = new Set();
-    const ally = k => { const o = t[k]; return o && o.f === p.fac; };
+    const ally = k => { const o = t[k]; return o && R.pal(map, o.f, p.fac); };      // 結盟的時候也可以借道
     const q = p.land.concat([R.key(...p.home)]);
     q.forEach(k => seen.add(k));
     while (q.length) {
@@ -572,12 +573,12 @@
   };
   /** 劫掠得到的敵方主城：離自己（或相連盟友）的領地 3 格以內 */
   R.raidReach = (p, map) => {
-    const t = (map && map.t) || {}, seen = new Set(), q = p.land.concat([R.key(...p.home)]), out = new Set(), homes = Object.keys(t).filter(k => t[k].h && t[k].f !== p.fac).map(k => [k, R.unkey(k)]);
+    const t = (map && map.t) || {}, seen = new Set(), q = p.land.concat([R.key(...p.home)]), out = new Set(), homes = Object.keys(t).filter(k => t[k].h && !R.pal(map, t[k].f, p.fac)).map(k => [k, R.unkey(k)]);
     q.forEach(k => seen.add(k));
     while (q.length) {
       const c = R.unkey(q.pop());
       for (const [k, h] of homes) if (!out.has(k) && R.hd(c, h) <= R.RAID_REACH && R.way(h, c) <= R.RAID_REACH) out.add(k);
-      for (const [x, y] of R.nbrs(...c)) { const kk = R.key(x, y), o = t[kk]; if (!seen.has(kk) && o && o.f === p.fac) { seen.add(kk); q.push(kk); } }
+      for (const [x, y] of R.nbrs(...c)) { const kk = R.key(x, y), o = t[kk]; if (!seen.has(kk) && o && R.pal(map, o.f, p.fac)) { seen.add(kk); q.push(kk); } }
     }
     return out;
   };
@@ -919,7 +920,7 @@
     const no = R.whyNot(p, ctx.map, k, ctx.now, ctx.season); if (no) fail(no);
     const t = R.tile(...to);
     if (t.city && !ra && !R.siegeOpen(ctx.now, ctx.season, t.city.lv)) fail(`${t.city.name}的攻城時段是${R.SIEGE[t.city.lv].t}`);
-    if (!raid && !ra && !R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的同國盟友）領地相鄰的格子');      // 集結可以從盟友的前線出發
+    if (!raid && !ra && !R.frontier(p, ctx.map).has(k)) fail('只能進攻和你（或相連的盟友）領地相鄰的格子');      // 集結可以從盟友的前線出發
     if (!raid && !ra && !t.city && R.landN(p) >= R.landMax(p)) fail(`土地已達上限 ${R.landMax(p)} 格，先升級主城府`);
     if (!ra && Object.values(ctx.live.m || {}).some(m => m.u === p.uid && m.ph === 'go' && m.to[0] === to[0] && m.to[1] === to[1])) fail('已經有部隊在前往這一格');
     const hid = !!(own && p.sh && !ra), plan = R.marchPlan(p, i, to, ctx.now), ms = Math.round(plan.sec * 1000 / ctx.speed * (hid ? 1.3 : 1));
@@ -1005,7 +1006,7 @@
     const now = ctx.now, s = p.squads[m.sq], k = R.key(...m.to), t = R.tile(...m.to), map = ctx.map.t || {};
     const ownR = map[k], foe = ownR ? ctx.others[ownR.o] : null, raid = !!m.raid, name = raid ? `${ownR ? ownR.a : '敵軍'}的主城` : R.tileName(t);
     // 白跑一趟：盟友先拿下了、主城已經搬走、對方剛被別人搶過
-    const miss = ownR && (ownR.o === p.uid || ownR.f === p.fac) ? '盟友已經先拿下這裡了，部隊原路返回' : raid && (!ownR || !ownR.h || !foe) ? '對方的主城已經不在這裡，部隊原路返回' : raid && ownR.rs > now ? `${ownR.a} 剛被別人劫掠過，城門緊閉，部隊原路返回` : '';
+    const miss = ownR && (ownR.o === p.uid || ownR.f === p.fac) ? '盟友已經先拿下這裡了，部隊原路返回' : ownR && R.allied(ctx.map, ownR.f, p.fac) ? `已經和${R.FAC_NAME[ownR.f]}結盟了，部隊原路返回` : raid && (!ownR || !ownR.h || !foe) ? '對方的主城已經不在這裡，部隊原路返回' : raid && ownR.rs > now ? `${ownR.a} 剛被別人劫掠過，城門緊閉，部隊原路返回` : '';
     if (miss) {
       m.ph = 'back'; m.win = false; s.ok = true;
       ctx.reports.push({ uid: p.uid, r: { t: now, kind: 'miss', tile: m.to, name, lv: t.lv, text: miss, mid: m.id } });
@@ -1022,7 +1023,7 @@
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
@@ -1336,6 +1337,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

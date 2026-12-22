@@ -1,4 +1,4 @@
-/* 群英榜與朝堂：全服排行、每國的官職、國家號令 */
+/* 群英榜、朝堂、外交：全服排行、每國的官職、國家號令、三國的盟約 */
 (function () {
   const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, F = f => ZL.FACTIONS[f], esc = ZL.esc;
   let tab = 's', doc = null, at = 0, err = '';
@@ -26,11 +26,34 @@
     return `<div class="crt">${['wei', 'shu', 'wu'].map(f => { const d = f === mine && R.decree(N.live, f, ZL.now()); return `<section class="${f === mine ? 'on' : ''}" style="--f:${F(f).rgb}"><h4><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${F(f).full}</h4>${[1, 2, 3, 4].map(i => seat(f, i)).join('')}${d ? `<button class="odc" data-at="${d.to.join()}">國家號令：攻打${d.n}<small>${ZL.fmtT((d.e - ZL.now()) / 1000)}</small></button>` : ''}</section>`; }).join('')}</div>
       <p class="nt c">每國本季戰功前四名任官，每 30 分鐘重算，新賽季歸零。大將軍和軍師可以在地圖點一座城發布<b>國家號令</b>：8 小時內同國的人去打，士氣 +${R.DEC.mor}、戰功 ${R.DEC.mr} 倍、城防傷害 +15%，打下來出力的人再拿招募令 ×${R.DEC.tok}。${r ? `你是${R.TITLES[r]}，每天領補給多 ${R.TITLE_COIN[r]} 銅幣。` : `有官職的人每天領補給多 ${R.TITLE_COIN[4]}～${R.TITLE_COIN[1]} 銅幣。`}</p>`;
   }
+  /** 外交：三國站成三角形，最強的在上面；下面兩國之間那條線就是盟約 */
+  let sure = 0;
+  const pact = () => {
+    const v = ZL.view, m = N.meta || {}, now = ZL.now(), n = R.natLand(N.map), al = R.pactNow(m, now), s = al ? [R.pactThird(al), al.a, al.b] : R.natOrder(N.map), mine = v && v.fac, k = m.ask && m.ask.e > now ? m.ask : null, r = title(N.uid), of = r && r <= R.PACT.who, full = f => F(f).full, bt = m.bt && m.bt.e > now ? m.bt : null;
+    const lead = f => { const u = ((m.of || {})[f] || [])[0], x = u && rows().find(q => q.u === u); return x ? `大將軍 ${esc(x.a)}` : '諸侯作主'; };
+    const node = (f, c) => `<div class="pn ${c}${f === mine ? ' me' : ''}" style="--f:${F(f).rgb}"><img src="assets/ui/emb-${f}.webp" alt=""><b>${full(f)}</b><span>${n[f]} 格</span><small>${lead(f)}</small></div>`;
+    const inn = al && (al.a === mine || al.b === mine), no = v ? R.pactNo(m, N.map, v, now) : '', to = s.slice(1).find(f => f !== mine);
+    const act = k && k.to === mine ? `<div class="pk"><b>${full(k.f)}派使者來了</b><p>${esc(k.a)} 想和我們結盟 24 小時，一起對付${full(s[0])}。${ZL.fmtT((k.e - now) / 1000)} 內回覆</p>${of ? '<div class="row2"><button class="btn gold" data-p="yes">答應</button><button class="btn ghost" data-p="no">回絕</button></div>' : '<p class="dim">要等我們的大將軍或軍師決定</p>'}</div>`
+      : inn ? `<div class="pk ok"><b>和${full(R.pactOther(al, mine))}結盟中</b><p>不能互打，可以借道。打${full(s[0])}士氣 +${R.PACT.mor}</p>${of ? `<button class="btn ghost sm" data-p="brk">${sure > now ? `確定背盟？我們士氣 -${R.PACT.bad}、對方 +${R.PACT.bad}，8 小時` : '背棄盟約'}</button>` : ''}</div>`
+      : al ? `<div class="pk ng"><b>${full(al.a)}和${full(al.b)}聯手了</b><p>他們互不侵犯，打我們的時候士氣 +${R.PACT.mor}。撐過 ${ZL.fmtT((al.e - now) / 1000)}，或是等他們翻臉</p></div>`
+      : k && k.f === mine ? `<div class="pk"><b>使者正在${full(k.to)}</b><p>等他們的大將軍或軍師回覆，最多再等 ${ZL.fmtT((k.e - now) / 1000)}</p></div>`
+      : `<div class="pk"><b>${no ? '現在不能結盟' : `可以和${full(to)}結盟`}</b><p>${no || `一起對付最強的${full(s[0])}，24 小時互不侵犯`}</p>${no ? '' : `<button class="btn gold" data-p="ask">派使者去${full(to)}</button>`}</div>`;
+    const lg = (m.log || []).filter(e => e.k === 'pact' || e.k === 'unpact').slice(-4).reverse();
+    return `<div class="pctw"><div class="pcm${al ? ' on' : ''}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="w" d="M50 24 L19 74 M50 24 L81 74"/><path class="${al ? 'p' : 'n'}" d="M19 74 L81 74"/></svg>${node(s[0], 'a')}${node(s[1], 'b')}${node(s[2], 'c')}<em class="pwl">交戰</em><em class="pwr">交戰</em><em class="pl2${al ? ' on' : ''}">${al ? `盟約　<span data-pt="${al.e}">${ZL.fmtT((al.e - now) / 1000)}</span>` : '沒有盟約'}</em></div>
+      <div class="pcr">${act}${bt ? `<p class="pbt">${full(bt.f)}背過盟：打人士氣 -${R.PACT.bad}，${full(bt.o)}打他們士氣 +${R.PACT.bad}　${ZL.fmtT((bt.e - now) / 1000)}</p>` : ''}${lg.length ? `<h5>最近的外交</h5>${lg.map(e => `<div class="pl3"><small>${ZL.Siege.when(e.t)}</small>${esc(R.logText(e))}</div>`).join('')}` : ''}<p class="nt">最強的國家多出 10% 土地，另外兩國就能結盟，由大將軍或軍師談。一次 24 小時，結束後要隔 12 小時。</p></div></div>`;
+  };
+  /** 地圖「國力」視窗裡的一行 */
+  const pactRow = () => { const a = R.pactNow(N.meta, ZL.now()), k = (N.meta || {}).ask, me = (ZL.view || {}).fac; return `<button class="pctb${a ? ' on' : ''}" data-rank="pact">${a ? `<img src="assets/ui/emb-${a.a}.webp" alt=""><img src="assets/ui/emb-${a.b}.webp" alt=""><span>${F(a.a).name}${F(a.b).name}結盟　剩 ${ZL.fmtT((a.e - ZL.now()) / 1000)}</span>` : k && k.e > ZL.now() && k.to === me ? '<span class="au">有使者來訪</span>' : '<span>外交：沒有盟約</span>'}<i>›</i></button>`; };
+  async function deal(k) {
+    if (k === 'brk' && sure < ZL.now()) { sure = ZL.now() + 5000; draw(); return; } sure = 0; const op = k === 'ask' ? ['pactAsk', {}] : k === 'brk' ? ['pactBreak', {}] : ['pactAns', { ok: k === 'yes' }];
+    try { const x = await N.call(...op); ZL.apply(); draw(); const v = ZL.view; if (k === 'brk') ZL.Siege.fall({ k: 'unpact', f: v.fac, g: x.o, a: v.alias }); else if (x.ok) ZL.Siege.fall({ k: 'pact', f: v.fac, g: x.to, c: R.pactThird({ a: v.fac, b: x.to }) }); else ZL.toast(k === 'ask' ? '使者出發了，6 小時內會有回覆' : '回絕了'); } catch (e) { ZL.toast(e.message); draw(); }
+  }
+  setInterval(() => { const b = document.querySelector('#rank [data-pt]'); if (b) b.textContent = ZL.fmtT(Math.max(0, (+b.dataset.pt - ZL.now()) / 1000)); }, 1000);
   function draw() {
     const el = $('#rank'); if (!el) return;
     el.querySelectorAll('.rtab button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
-    el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : '');
-    el.querySelector('.bd').innerHTML = doc ? (tab === 'court' ? court() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
+    el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : '');
+    el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : doc ? (tab === 'court' ? court() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
     el.querySelector('.hd small').textContent = doc ? `${rows().length} 位主公 · ${R.hm(doc.t)} 更新` : '';
     ZL.fades();
   }
@@ -43,13 +66,13 @@
   function open(k) {
     document.querySelectorAll('#rank').forEach(x => x.remove()); tab = k || 's';
     const el = document.createElement('div'); el.id = 'rank';
-    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['court', '朝堂']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
+    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['court', '朝堂'], ['pact', '外交']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.gong(); draw(); load();
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.classList.contains('x')) return close();
-      if (b.dataset.k) { tab = b.dataset.k; draw(); return; } if (b.dataset.at) { close(); ZL.Profile.close && ZL.Profile.close(); ZL.go('map'); ZL.Map.lookAt(...b.dataset.at.split(',').map(Number), 1.2); }
+      if (b.dataset.k) { tab = b.dataset.k; draw(); return; } if (b.dataset.p) { deal(b.dataset.p); return; } if (b.dataset.at) { close(); ZL.Profile.close && ZL.Profile.close(); ZL.go('map'); ZL.Map.lookAt(...b.dataset.at.split(',').map(Number), 1.2); }
     };
   }
   N.on(w => { if (w === 'meta' && $('#rank')) draw(); });
-  ZL.Rank = { open, close };
+  ZL.Rank = { open, close, pactRow };
 })();

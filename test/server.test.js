@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -146,6 +146,9 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   assert.equal(F.logs.filter(x => x[0] === 'error').length, 0);
   await assert.rejects(act('u1', 'meet', { i: 'x' }), /過去了/); await assert.rejects(act('u1', 'meetBig', {}), /線索/);
   { const d = D('world/arena'); assert.ok(d.l.some(u => u.startsWith('ai_')) && d.l.every(u => d.u[u] && d.u[u].E.length), '普查會把諸侯排進演武場'); }
+  /* ---------- 外交：派使者、答應、背盟，都寫在 world/meta ---------- */
+  { const m = D('world/meta'), g = M(), fac = u => D('players/' + u).fac; m.of = { wei: [], shu: [], wu: [] }; for (const u of ['u1', 'u2', 'u3']) m.of[fac(u)].push(u); m.al = m.ask = null; m.alc = 0; const ord = R.natOrder(g), n = R.natLand(g), top = ord[0]; let need = Math.ceil(n[ord[1]] * 1.2) - n[top]; for (let r = 0; r < R.ROWS && need > 0; r++) for (let c = 0; c < R.COLS && need > 0; c++) { const t = R.tile(c, r), k = R.key(c, r); if (!t.no && !t.city && !g.t[k]) { g.t[k] = { o: m.of[top][0], f: top, a: 'x' }; need--; } } F.docs.set('world/map', R.packMap(g)); await new Promise(r => setTimeout(r, 5)); await admin({ op: 'season', speed: 100 });
+    const o2 = R.natOrder(M()), [x, y] = [m.of[o2[1]][0], m.of[o2[2]][0]]; await assert.rejects(act(m.of[o2[0]][0], 'pactAsk'), /最強的國家/); await act(x, 'pactAsk'); assert.equal(D('world/meta').ask.to, o2[2]); await act(y, 'pactAns', { ok: true }); assert.ok(R.pactNow(D('world/meta'), Date.now())); assert.equal(D('world/meta').log.slice(-1)[0].k, 'pact'); assert.ok(!('al' in D('world/map')), '盟約不會寫進地圖文件'); await act(y, 'pactBreak'); assert.ok(!D('world/meta').al && D('world/meta').bt.f === o2[2]); assert.ok(D('world/meta').season && D('world/meta').aliases, '其他設定都還在'); }
   /* ---------- 全服討伐：19:00 出現、共用血量、22:00 結算（把時鐘撥到明天晚上） ---------- */
   { const real = Date.now, b = real(), z = b - (b + 8 * 3600e3) % 864e5 + 864e5, clock = h => { Date.now = () => z + Math.round(h * 3600e3); }, bz = () => D('world/boss'), t0 = F.logs.length;
     try {

@@ -39,6 +39,7 @@
   function tick() { if (!isOn()) { clearInterval(timer); return; } const b = el.querySelector('[data-bzt]'); if (b) b.textContent = left(); const d = doc(); if (el._st !== state(d) || el._k !== d.k + d.day) draw(); }
 
   function draw() {
+    if (!isOn()) return;   // 等伺服器回覆的時候已經把頁面關掉了，就不要再把它打開
     const d = doc(), v = V(), B = R.BOSS[d.k], st = state(d), ph = d.hp <= 0 ? 2 : R.bzPhase(d.hp, d.max), m = me(); if (el._k && el._k !== d.k + d.day && isOn()) { el._k = d.k + d.day; open(tab); return; }
     el._st = st; el._k = d.k + d.day; el.className = `on ${st} ph${ph}`;
     ZL.setHTML(el.querySelector('.bzsk'), B.sk.map((id, i) => { const T = R.TAC['bz_' + id], on = i < 2 + ph; return `<button data-bz="sk" class="${on ? '' : 'off'}">${ZL.tacI('bz_' + id)}<span>${T.n}</span>${on ? '' : `<small>${PN[i - 1]}</small>`}</button>`; }).join(''));

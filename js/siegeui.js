@@ -43,7 +43,19 @@
     while (document.body.classList.contains('battling') || $('#burst') || $('#news') || $('#gacha').style.display === 'block') await new Promise(x => setTimeout(x, 600));
     await scene(r); next();
   }
+  /** 結盟：兩面國徽撞在一起；背盟：國徽從中間裂開 */
+  function treaty(e) {
+    return new Promise(done => {
+      const bad = e.k === 'unpact', A = F(e.f), B = F(e.g), m = me() || {}, us = m.fac === e.f || m.fac === e.g, el = document.createElement('div'), [cx, cy] = ZL.mid(), P = R.PACT; el.id = 'pfx'; el.className = bad ? 'bad' : ''; el.style.cssText = `--a:${A.rgb};--b:${B.rgb}`;
+      const line = !bad ? (us ? `24 小時互不侵犯，一起對付${F(e.c).full}` : m.fac === e.c ? '他們聯手對付我們了！撐過 24 小時' : `一起對付${F(e.c).full}`) : m.fac === e.g ? `我們上下同仇敵愾，打他們士氣 +${P.bad}` : m.fac === e.f ? `8 小時內我們打人士氣 -${P.bad}` : '他們拆夥了，機會來了';
+      el.innerHTML = `<i class="pry"></i><div class="ems"><img class="l" src="assets/ui/emb-${e.f}.webp" alt=""><img class="r" src="assets/ui/emb-${e.g}.webp" alt=""><i class="crk"></i></div><h2 class="br">${bad ? '背盟' : '結盟'}</h2><b>${bad ? `${A.full}${e.a ? ' ' + ZL.esc(e.a) : ''} 撕毀和${B.full}的盟約` : `${A.full} × ${B.full}`}</b><p>${line}</p>`;
+      $('#stage').appendChild(el); SFX.gong(); let end = 0; const off = () => { if (end) return; end = 1; el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 320); };
+      setTimeout(() => { if (end) return; SFX.boom(); FX.shake = bad ? 20 : 15; if (bad) FX.spark(cx, cy - 40, 150, '255,80,50', [5, 20]); else { FX.spark(cx, cy - 40, 80, A.rgb, [5, 18]); FX.spark(cx, cy - 40, 80, B.rgb, [5, 18]); FX.spark(cx, cy - 40, 50, '255,226,150', [3, 12]); } }, bad ? 620 : 430);
+      setTimeout(() => { el.onclick = () => { SFX.tap(); off(); }; }, 900); setTimeout(off, 4600);
+    });
+  }
   function scene(r) {
+    if (r.k) return treaty(r);
     return new Promise(done => {
       const f = F(r.f), my = me(), won = my && r.f === my.fac, el = document.createElement('div'); el.id = 'fall'; el.style.cssText = `--f:${f.rgb};--fc:${f.color}`;
       el.innerHTML = `<div class="bk"></div><div class="pic" style="background-image:url(assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp)"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
@@ -77,9 +89,9 @@
   }
   function news() {
     const l = (N.meta && N.meta.log) || []; if (!l.length || !me()) return; const t = l[l.length - 1].t; if (!last) last = Math.max(seenLog(), now() - 6 * 3600e3);
-    const f = l.filter(e => e.t > last && (e.k === 'fall' || e.k === 'boss') && !(e.a === me().alias)); last = Math.max(last, t); markLog(last);
+    const f = l.filter(e => e.t > last && (e.k === 'fall' || e.k === 'boss' || e.k === 'pact' || e.k === 'unpact') && !(e.a && e.a === me().alias)); last = Math.max(last, t); markLog(last);
     // 自己有出力的會看到完整的破城演出，這裡就不重複
-    const e = f.filter(x => !(x.top || []).some(y => y[0] === me().alias)).pop(); if (e) setTimeout(() => ribbon(e), 900);
+    const e = f.filter(x => !(x.top || []).some(y => y[0] === me().alias)).pop(); if (e) setTimeout(() => (/pact/.test(e.k) ? fall(e) : ribbon(e)), 900);
   }
   N.on(w => { if (w === 'meta' || w === 'ready') setTimeout(news, 400); });
   /** 頻道裡的「天下」分頁 */

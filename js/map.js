@@ -178,7 +178,7 @@
   /** 放大縮小停下來之後，用新的大小重畫一次疊層，字才會清楚 */
   function settle() { clearTimeout(setT); setT = setTimeout(() => { if (L && Math.abs(cam.z / L.z - 1) > 0.01) redo(); }, 130); }
   function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); settle(); kick(); }
-  $('#legend').addEventListener('click', e => { if (e.target.closest('[data-rank]')) { SFX.tap(); popClose(); ZL.Rank.open(); } });
+  $('#legend').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { SFX.tap(); popClose(); ZL.Rank.open(b.dataset.rank === 'pact' ? 'pact' : undefined); } });
   $('#zRank').onclick = () => { SFX.tap(); ZL.Rank.open(); };
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
@@ -187,11 +187,11 @@
     const v = me(), now = ZL.now(), w = R.wxAt(now); if (!v) return;
     ZL.setHTML($('#wx'), `${ZL.SVG[w.id]}<b>${R.WX[w.id].n}</b>${w.night ? ZL.SVG.moon : ''}<span class="dim">${fmtT((w.to - now) / 1000)}</span>`);
     const n = { wei: 0, shu: 0, wu: 0 }, by = {}; Object.values(N.map.t || {}).forEach(o => { n[o.f]++; const x = by[o.o] = by[o.o] || { a: o.a, f: o.f, n: 0, me: o.o === N.uid }; x.n++; });
-    ZL.setHTML($('#lgTog .mini'), ['wei', 'shu', 'wu'].map(f => `<i style="color:var(--${f})">${ZL.FACTIONS[f].name} ${n[f]}</i>`).join(''));
+    const al = R.pactNow(N.meta, now), ks = al ? [al.a, al.b, R.pactThird(al)] : ['wei', 'shu', 'wu'], ask = (N.meta || {}).ask, tr = R.titleOf(N.meta, N.uid); ZL.setHTML($('#lgTog .mini'), ks.map((f, i) => `<i style="color:var(--${f})">${ZL.FACTIONS[f].name} ${n[f]}</i>${al && !i ? '<u></u>' : ''}`).join('')); $('#lgTog').classList.toggle('dot', !!(ask && ask.e > now && ask.to === v.fac && tr && tr <= R.PACT.who));
     if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `<h4>天氣預報（每 3 小時換一次）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
     if ($('#legend').classList.contains('on')) {
       const s = N.season(), left = Math.max(0, Math.ceil((s.end - now) / 864e5)), top = Object.values(by).sort((a, b2) => b2.n - a.n), tot = Object.values(n).reduce((a, x) => a + x, 0);
-      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><button class="btn gold sm" data-rank="1" style="float:right;margin-top:-4px">群英榜</button><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div><h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
+      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天${N.speed() > 1 ? ` · 內測 ${N.speed()} 倍速` : ''}</div><button class="btn gold sm" data-rank="1" style="float:right;margin-top:-4px">群英榜</button><h4>天下形勢</h4>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div>${ZL.Rank.pactRow()}<h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
     }
   }
   function popClose() { $('#wxbox').classList.remove('on'); $('#legend').classList.remove('on'); }
@@ -203,10 +203,10 @@
   function why(t) {
     const v = me(), o = own(t.k); if (!v) return '';
     if (o && o.o === N.uid) return o.h ? '這是你的主城' : '這是你的領地';
-    if (o && o.f === v.fac) return '同國盟友的土地';
+    if (o && o.f === v.fac) return '同國盟友的土地'; if (o && R.allied(N.map, o.f, v.fac)) return `和${R.FAC_NAME[o.f]}結盟中，不能動手`;
     if (o) { const no = R.whyNot(v, N.map, t.k, ZL.now(), N.season()); if (no) return no; if (o.h) return ''; }
     if (ZL.Siege.at(t.k)) return '';          // 有人在集結，不用挨著也能加入
-    if (!fr.has(t.k)) return '只能打和你（或相連的同國盟友）領地相鄰的格子';
+    if (!fr.has(t.k)) return '只能打和你（或相連的盟友）領地相鄰的格子';
     if (t.city) { const lv = t.city.lv; return R.siegeOpen(ZL.now(), N.season(), lv) || R.siegeOpen(ZL.now() + 20 * 60e3, N.season(), lv) ? '' : `${t.city.name}的攻城時段：${R.SIEGE[lv].t}`; }
     if (R.landN(v) >= R.landMax(v)) return `土地已達上限 ${R.landMax(v)} 格，先升級主城府`;
     return '';
@@ -228,17 +228,17 @@
     if (land) {
       if (gi < 0) mid = '<div class="gd"><div class="h">屯田兵看守<small>可以派一隊駐守或埋伏</small></div></div>';
       else { const s = v.squads[gi], go = s.arr > ZL.now(); mid = `<div class="gd"><div class="h"><img class="rimg" src="assets/ui/${s.amb ? 'ic-amb' : 'ic-gar'}.webp" alt="">第${NUM[gi]}隊${s.amb ? '埋伏中' : '駐守中'}<small>${R.GEN[s.g[0]].n}${go ? ` · ${fmtT((s.arr - ZL.now()) / 1000)} 後就位` : ''}</small></div></div>`; }
-    } else if (o && o.h && !mine && o.f !== v.fac) {
+    } else if (o && o.h && !mine && !R.pal(N.map, o.f, v.fac)) {
       const out = Object.values(N.live.m || {}).filter(m => m.u === o.o && m.ph === 'go').length, F = (v.foes || {})[o.o];
       mid = `${sc && sc.gar ? scoutHTML(sc) : ''}<div class="gd"><div class="h">守備<small>${out ? `<b class="good">看到 ${out} 隊正在外面</b>` : '不知道誰在守'}</small></div>${sc && sc.loot ? `<div class="fxs" style="margin-top:5px">${R.RES.map(r => `<span>${ZL.ri(r, 'sm')}${short(sc.loot[r])}</span>`).join('')}</div>` : ''}<p>打贏搬走倉庫多出來的 ${R.RAID_TAKE * 100}%（不會佔領主城）。守城的是他留在家裡最強的那一隊，沒人在家就只剩城防軍</p>${F && R.grudge(v, o.o, ZL.now()) ? '<p class="good">你跟他有仇：士氣 +10，戰功 ×1.5</p>' : ''}</div>`;
-    } else if (!mine && !(o && o.f === v.fac) && !(o && o.h)) {
+    } else if (!mine && !(o && R.pal(N.map, o.f, v.fac)) && !(o && o.h)) {
       if (o && o.gd && !(sc && sc.gar)) mid = '<div class="gd"><div class="h"><img class="rimg" src="assets/ui/ic-gar.webp" alt="">有部隊駐守</div><p>不知道是誰守在這裡，先偵查再決定</p></div>';
       else if (sc && sc.gar) mid = scoutHTML(sc);
       else { const g = guardOf(t); mid = `<div class="gd"><div class="h">${g.name}${g.hurt ? `<small class="good">已受傷 ${Math.round(g.hurt * 100)}%，${fmtT((g.rest - ZL.now()) / 1000)} 後補滿</small>` : `<small>${g.form ? R.FORMS[g.form].n : ''}</small>`}${g.form ? ZL.formI(g.form) : ''}</div><div class="us">${g.units.map((u, i) => ZL.unitChip(u, i)).join('')}</div><p>${g.tip}</p></div>`; }
     }
-    if (t.city) mid = ZL.Siege.cityHTML(t) + (o && o.f === v.fac ? '' : mid);
+    if (t.city) mid = ZL.Siege.cityHTML(t) + (o && R.pal(N.map, o.f, v.fac) ? '' : mid);
     const L = o && R.lordOf(o.o); if (L && !mine) mid = lordHTML(L, o) + mid; const RAL = ZL.Siege.at(t.k);
-    const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [RAL ? '加入集結' : o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !(o.f === v.fac), plot = spy && R.plotN(v) > 0;
+    const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [RAL ? '加入集結' : o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !R.pal(N.map, o.f, v.fac), plot = spy && R.plotN(v) > 0;
     ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? (t.city.gate ? 'city-gate' : 'city-' + t.city.lv) : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
       <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? (t.city.gate ? '關隘' : ['', '縣城', '郡城', '天下之中'][t.city.lv]) + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
       <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span>${o && o.h ? '' : `<span>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</span>`}<span>${dist} 格</span></div>
@@ -247,7 +247,7 @@
     el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none';
   }
   /** 諸侯的個性和弱點 */
-  const lordHTML = (L, o) => { const T = R.LORD_TY[L.ty], ally = o.f === (me() || {}).fac; return `<div class="lord${ZL.art('lord', L.id) ? '' : ' np'}">${ZL.art('lord', L.id) ? `<img class="lp" src="assets/lord/${L.id}.webp" alt="${L.n}">` : ZL.lordI(o.o, 'big')}<div><b>${L.n}<span class="ty ${L.ty}">${T.n}</span></b><p>${T.d}${ally ? '' : `<br><span class="au">弱點</span>　${T.weak}`}</p></div></div>`; };
+  const lordHTML = (L, o) => { const T = R.LORD_TY[L.ty], ally = R.pal(N.map, o.f, (me() || {}).fac); return `<div class="lord${ZL.art('lord', L.id) ? '' : ' np'}">${ZL.art('lord', L.id) ? `<img class="lp" src="assets/lord/${L.id}.webp" alt="${L.n}">` : ZL.lordI(o.o, 'big')}<div><b>${L.n}<span class="ty ${L.ty}">${T.n}</span></b><p>${T.d}${ally ? '' : `<br><span class="au">弱點</span>　${T.weak}`}</p></div></div>`; };
   const scoutHTML = sc => { const g = sc.gar; return `<div class="gd"><div class="h"><img class="rimg" src="assets/ui/ic-gar.webp" alt="">${g.name || (sc.home ? '守城部隊' : '駐軍')} ${fmt(g.troops)} 兵<small>${g.form === undefined ? '' : g.form ? R.FORMS[g.form].n : '沒有陣形'}</small>${g.form ? ZL.formI(g.form) : ''}</div>${g.units ? `<div class="us">${g.units.map((u, i) => ZL.unitChip({ id: u.id, name: u.n || R.GEN[u.id].n, tp: u.tp || R.GEN[u.id].tp, lv: u.lv, troops: u.tr, tac: (u.tac || []).map(x => ({ id: x[0], lv: x[1] })) }, i)).join('')}</div>${g.deep ? '' : '<p>密探所 Lv3 以上才看得到戰法</p>'}` : `<p>大霧看不清楚，只認出主將是 ${R.GEN[g.lead].n}</p>`}</div>`; };
   $('#tile').addEventListener('click', async e => {
     if (e.target.closest('.x')) { SFX.tap(); select(null); return; }
@@ -286,7 +286,7 @@
   function oddsOf(v, t, A, foe) {
     if (!foe) return { t: '未知' };
     const n = R.simN(v), word = R.odds(R.power(A, v.starve), R.power(foe.units)); if (!n || !foe.exact) return { t: word };
-    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) + (t.city && R.decreeAt(N.live, v.fac, t.k, ZL.now()) ? R.DEC.mor : 0) - (v.starve ? 15 : 0), 100], starveA: v.starve };
+    const fd = R.field(t, ZL.now()), o = { form: [v.squads[dlgSq].fm, foe.form], terr: fd.terr, wx: fd.wx, night: fd.night, morale: [R.marchMorale(R.way(v.home, [t.c, t.r])) + R.shrine(v) + (t.city && R.decreeAt(N.live, v.fac, t.k, ZL.now()) ? R.DEC.mor : 0) - (v.starve ? 15 : 0) + (own(t.k) ? R.pactMor(N.meta, v.fac, own(t.k).f, ZL.now()) : 0), 100], starveA: v.starve };
     const sk = JSON.stringify([t.k, A.map(u => [u.id, u.troops, Math.round(u.atk + u.int + u.def + u.spd), u.tac]), foe.units.map(u => u.troops), o, n]); if (sk !== simK) { simK = sk; simV = R.simulate(A, foe.units, o, n, 777); } return { t: word, s: simV };
   }
   function renderDlg() {
@@ -306,7 +306,7 @@
         const RAL = D.ra && R.rallyOf(N.live, D.ra); if (D.ra && !(RAL && RAL.t > ZL.now())) D.ra = null;
         const late = D.ra && ZL.now() + pl.sec * 1000 / N.speed() > RAL.t; if (late) can = false; if (!D.ra && !D.mk && t.city && !R.siegeOpen(ZL.now(), N.season(), t.city.lv)) can = false;
         plan = `${ZL.Siege.modeHTML(t, D)}${late ? `<p class="warn">這一隊走過去要 ${fmtT(pl.sec / N.speed())}，趕不上這次集結。換近一點或快一點的隊伍</p>` : ''}<div class="odd">${S ? `<div class="big" style="color:${S.win >= 0.7 ? '#8ef0b8' : S.win >= 0.45 ? '#f0d98e' : '#ff9a80'}">${Math.round(S.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${S.win * 100}%;background:#58c98a"></i><i style="width:${S.draw * 100}%;background:#8d94a8"></i><i style="width:${S.lose * 100}%;background:#d8553f"></i></div><span>推演 ${S.n} 場 · 平均剩 ${Math.round(S.keep * 100)}% 兵${S.draw > 0.25 ? ' · 常常打不完' : ''}</span>` : `<div class="big" style="color:${OC[od.t]};font-size:23px">${od.t}</div><span>${g ? `我軍 ${fmt(R.power(A, v.starve))}　對方 ${fmt(R.power(g.units))}` : '不知道駐軍是誰'}</span><span>${g && !R.simN(v) ? '蓋「軍機處」可以推演勝率' : g && !g.exact ? '密探所 Lv3 可以推演勝率' : '先偵查再出兵'}</span>`}</div>
-          <div class="fxs">${g ? `<span class="${tr > 0 ? 'g' : tr < 0 ? 'b' : ''}">${tr > 0 ? '兵種剋制' : tr < 0 ? '兵種被剋' : '兵種持平'}</span><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${!s.fm ? '我方無陣形' : !g.form ? '對方無陣形' : vs > 0 ? '陣形剋制' : vs < 0 ? '陣形被剋' : '陣形持平'}</span>` : ''}<span>${ter}</span><span>${R.WX[fd.wx].n}：${R.WX[fd.wx].d}</span>${fd.night ? '<span class="g">夜襲 +5%</span>' : ''}${D.ra || D.mk ? `<span class="g">集結 不怕遠${RAL && RAL.n ? `，士氣 +${ZL.Siege.bonus(RAL.n + 1)}` : ''}</span>` : pl.dist > 4 ? `<span class="b">遠征士氣 ${R.marchMorale(pl.dist)}</span>` : ''}${v.starve ? '<span class="b">斷糧 傷害 -30%</span>' : ''}${rev ? '<span class="g">復仇 士氣 +10</span>' : ''}</div>${np ? '<p class="warn">主動攻打其他主公，你自己的新手保護會立刻結束</p>' : ''}
+          <div class="fxs">${g ? `<span class="${tr > 0 ? 'g' : tr < 0 ? 'b' : ''}">${tr > 0 ? '兵種剋制' : tr < 0 ? '兵種被剋' : '兵種持平'}</span><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${!s.fm ? '我方無陣形' : !g.form ? '對方無陣形' : vs > 0 ? '陣形剋制' : vs < 0 ? '陣形被剋' : '陣形持平'}</span>` : ''}<span>${ter}</span><span>${R.WX[fd.wx].n}：${R.WX[fd.wx].d}</span>${fd.night ? '<span class="g">夜襲 +5%</span>' : ''}${o ? (m => m ? `<span class="${m > 0 ? 'g' : 'b'}">${m < 0 ? '背盟' : R.pactNow(N.meta, ZL.now()) ? '聯軍' : '同仇敵愾'} 士氣 ${m > 0 ? '+' : ''}${m}</span>` : '')(R.pactMor(N.meta, v.fac, o.f, ZL.now())) : ''}${D.ra || D.mk ? `<span class="g">集結 不怕遠${RAL && RAL.n ? `，士氣 +${ZL.Siege.bonus(RAL.n + 1)}` : ''}</span>` : pl.dist > 4 ? `<span class="b">遠征士氣 ${R.marchMorale(pl.dist)}</span>` : ''}${v.starve ? '<span class="b">斷糧 傷害 -30%</span>' : ''}${rev ? '<span class="g">復仇 士氣 +10</span>' : ''}</div>${np ? '<p class="warn">主動攻打其他主公，你自己的新手保護會立刻結束</p>' : ''}
           <div class="fxs" style="margin-top:8px;align-items:center">${s.g.filter(Boolean).map(id => { const u = A.find(x => x.id === id); return `<span style="display:inline-flex;gap:5px;align-items:center;padding:3px 9px 3px 5px">${u.tac.map(x => ZL.tacI(x.id, { c: 'sm', a: `data-tip="${x.id}:${x.lv}"` })).join('')}${R.GEN[id].n}</span>`; }).join('')}<button class="btn ghost sm" data-a="army">調整部隊</button></div>
           ${g ? `<div class="gd" style="margin-top:9px"><div class="h">${g.name}<small>${g.form ? R.FORMS[g.form].n : '沒有陣形'}</small>${g.form ? ZL.formI(g.form) : ''}</div><div class="us">${g.units.map((u, i) => ZL.unitChip(u, i)).join('')}</div></div>` : ''}${raid ? '<p class="hint2" style="margin-top:7px">對方會先收到敵襲預警，可能把部隊叫回家。先偵查，或趁他部隊在外面的時候打</p>' : o ? '<p class="hint2" style="margin-top:7px">對方會先收到敵襲預警。敵國的每一格都可能藏著埋伏</p>' : ''}`;
       }
