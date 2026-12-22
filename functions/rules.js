@@ -1058,6 +1058,7 @@
         if (foe) R.foeAdd(foe, p, t.city && !taken ? 'try' : 'land', k, now);
       }
       p.wins = (p.wins || 0) + 1; R.dqAdd(p, now, 'win');
+      { const n = (l, k) => l.reduce((x, u) => x + (u[k] || 0), 0), sa = n(b.a, 'start'); if (sa < n(b.d, 'start') * .7) R.tally(p, 'few'); if (lv >= 4 && sa - n(b.a, 'end') <= sa * .02) R.tally(p, 'clean'); }
       A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill'))); });
       if (od) mr *= R.DEC.mr;
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
@@ -1066,13 +1067,14 @@
       R.giveReward(p, { xt: loot.xt, bp: loot.bp, gear: loot.gear, tokens: loot.tokens });
       mr = merit(p, mr);
     } else {
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * lv; });
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * lv; }); if (!b.draw) R.tally(p, 'lose');
       if (amb && !b.draw) {
         // 中了埋伏：被追殺折損兵力，資源也被搶走一部分
         s.tr = s.tr.map(x => { const d = Math.floor(x * R.AMB_CHASE); chase += d; return x - d; });
         stolen = {};
         for (const r of RES) { const n = Math.min(R.AMB_STEAL_MAX, Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { take(p, foe, n, r); stolen[r] = n; } }
       }
+      if (foe && !b.draw && gs) R.tally(foe, amb ? 'amb' : 'def');
       if (foe && !b.draw && gs) mrD = merit(foe, raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv));
       if (foe) R.foeAdd(foe, p, 'try', k, now);
     }
@@ -1111,8 +1113,9 @@
       let id;
       if (n === 10 && p.first10 && i === 9 && !out.some(x => R.GEN[x].s === 5)) { p.pity = R.PITY - 1; id = R.roll(p, ctx.rnd, false, bn.feat); }
       else id = R.roll(p, ctx.rnd, n === 10 && i === 9 && !out.some(x => R.GEN[x].s >= 4), bn.feat);
-      out.push(id);
+      out.push(id); if (p.pity > ((p.ct || {}).dry || 0)) { p.ct = p.ct || {}; p.ct.dry = p.pity; }
     }
+    if (out.filter(x => R.GEN[x].s === 5).length > 1) R.tally(p, 'gold2');
     if (n === 10) p.first10 = false;
     p.pulls = (p.pulls || 0) + n; R.dqAdd(p, ctx.now, 'pull', n);
     const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = R.newGen(); return { id, dup: had }; });
@@ -1125,7 +1128,7 @@
     if (!x) fail('請輸入內容');
     if (p.lastSay && ctx.now - p.lastSay < 3000) fail('發言太快了，等一下再說');
     p.lastSay = ctx.now;
-    const c = ctx.chat; c.m = (c.m || []).concat([Object.assign({ u: p.uid, a: p.alias, t: ctx.now, x }, R.titleOf(ctx.meta, p.uid) ? { r: R.titleOf(ctx.meta, p.uid) } : null)]).slice(-60);
+    const c = ctx.chat; c.m = (c.m || []).concat([Object.assign({ u: p.uid, a: p.alias, t: ctx.now, x }, R.titleOf(ctx.meta, p.uid) ? { r: R.titleOf(ctx.meta, p.uid) } : null, R.fameOf(p) ? { n: R.fameOf(p) } : null)]).slice(-60);
     return {};
   };
   O.awaken = (ctx, a) => {
@@ -1230,7 +1233,7 @@
     if (me.f >= R.AS.tries) fail(`今天的 ${R.AS.tries} 次戰敗機會用完了，明天再來`);
     const why = R.trialBan(p, S, g); if (why) fail(why); if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
     const b = R.battle(R.trialUnits(p, g, S.tr), R.trialFoes(S), Math.floor(ctx.rnd() * 2 ** 31), R.trialOpt(S, a.fm)), got = [], exp = b.win ? 100 + f * 20 : 15 + f * 2; if (me.sk) { const r = R.asSkip(me.sk); R.giveReward(p, r); got.push(r); me.sk = 0; }
-    if (b.win) { me.n = f; const r = R.asReward(f); R.giveReward(p, r); got.push(r); doc.s[p.uid] = { a: p.alias, f: p.fac, n: f, t: ctx.now, g }; } else me.f++;
+    if (b.win) { me.n = f; p.ct = p.ct || {}; p.ct.as = Math.max(p.ct.as || 0, f); const r = R.asReward(f); R.giveReward(p, r); got.push(r); doc.s[p.uid] = { a: p.alias, f: p.fac, n: f, t: ctx.now, g }; } else me.f++;
     p.as = me; R.dqAdd(p, ctx.now, 'trial'); g.forEach(id => { if (id) p.gens[id].exp = (p.gens[id].exp || 0) + exp; }); const l = R.asRank(doc);
     return { as: 1, n: f, win: b.win, draw: b.draw, star: 0, got, exp, left: R.AS.tries - me.f, rank: l.findIndex(x => x.u === p.uid) + 1, of: l.length, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
   };
@@ -1299,10 +1302,11 @@
   O.daily = ctx => {
     const p = needP(ctx), d = R.day(ctx.now);
     if (p.daily === d) fail('今天的補給已經領過了，明天再來');
+    p.ct = p.ct || {}; p.ct.ds = p.daily === R.day(ctx.now - 864e5) ? (p.ct.ds || 1) + 1 : 1; p.ct.log = Math.max(p.ct.log || 0, p.ct.ds);
     p.daily = d; p.tokens += R.DAILY.tokens; p.coin = (p.coin || 0) + R.DAILY.coin; p.bag = p.bag || {};
     for (const id in R.DAILY.items) p.bag[id] = (p.bag[id] || 0) + R.DAILY.items[id];
     const pay = R.salary(ctx.map, p); if (pay.n) { p.coin += pay.coin; p.res.糧 = Math.max(p.res.糧, Math.min(R.cap(p), p.res.糧 + pay.糧)); }
-    const ti = R.titleOf(ctx.meta, p.uid); if (ti) p.coin += R.TITLE_COIN[ti];
+    const ti = R.titleOf(ctx.meta, p.uid); if (ti) p.coin += R.TITLE_COIN[ti]; if (ti === 1) p.ct.t1 = 1;
     return Object.assign({ pay, ti }, R.DAILY);
   };
   O.buy = (ctx, a) => {
@@ -1337,6 +1341,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

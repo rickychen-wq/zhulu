@@ -57,7 +57,7 @@
         const gi = foe.squads.findIndex(s => s.st === 'gar' && s.at === k); if (gi < 0) { text = `${name} 本來就沒有部隊，白忙一場`; } else { const s = foe.squads[gi], amb = s.amb; R.sendHome(foe, s, now, R.travelMs(foe, gi, k, ctx.speed)); delete own.gd; text = `${name} 的${amb ? '伏兵' : '駐軍'}被騙走了，現在是空的`; them = `守在 ${name} 的部隊收到假命令，已經往主城撤退`; }
       } else if (id === 'borrow') { got = {}; const cap = R.cap(p); for (const r of RES) { const n = Math.min(1500, Math.floor(foe.res[r] * .08)); if (n > 0) { foe.res[r] -= n; p.res[r] = Math.min(Math.max(cap, p.res[r]), p.res[r] + n); got[r] = n; } } text = `從 ${own.a} 的倉庫借走一批資源`; them = '倉庫少了一批資源，帳對不起來'; }
     } else { text = `「${P.n}」被 ${own.a} 識破了`; them = `識破了 ${p.alias} 的「${P.n}」`; }
-    if (seen && them) R.foeAdd(foe, p, 'plot', k, now); if (foe.ai && R.aiHit && ok) R.aiHit(foe, p, now, ctx.rnd);
+    R.tally(ok ? p : foe, ok ? 'plotw' : 'seen'); if (seen && them) R.foeAdd(foe, p, 'plot', k, now); if (foe.ai && R.aiHit && ok) R.aiHit(foe, p, now, ctx.rnd);
     const base = { t: now, tile: to, name, lv: T.lv, c: id, stolen: got }; ctx.reports.push({ uid: p.uid, r: Object.assign({}, base, { kind: 'plot', win: ok, text }) }); if (them) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, base, { kind: 'plotted', dwin: !ok, text: them, by: seen ? by : null }) });
     return { ok, id, text, got, rate };
   };

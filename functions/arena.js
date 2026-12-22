@@ -27,7 +27,7 @@
   R.arCard = (p, i) => {
     let s = p.squads[i]; if (!s || !s.g[0]) { const l = p.squads.map((q, k) => [k, q.g[0] ? R.power(R.trialUnits(p, q.g, 1000).filter(Boolean)) : 0]).sort((a, b) => b[1] - a[1]); s = p.squads[l[0][0]]; } if (!s.g[0]) return null;
     const E = R.trialUnits(p, s.g, R.AR.tr).filter(Boolean); E.forEach((u, j) => { u.slot = j; for (const k of ['atk', 'int', 'def', 'spd']) u[k] = rd(u[k], 10); for (const k in u) if (u[k] === undefined) delete u[k]; });
-    return { a: p.alias, f: p.fac, g: s.g.filter(Boolean), fm: s.fm || null, w: R.power(E), E };
+    return Object.assign(R.fameOf(p) ? { h: R.fameOf(p) } : {}, { a: p.alias, f: p.fac, g: s.g.filter(Boolean), fm: s.fm || null, w: R.power(E), E });
   };
   R.arRank = (doc, uid) => doc.l.indexOf(uid) + 1;
   /** 現在能挑戰誰：前面三位，加一位更前面的 */

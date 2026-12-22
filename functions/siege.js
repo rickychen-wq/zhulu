@@ -101,7 +101,7 @@
   /** 榜上的一行：u 帳號、a 名字、f 國家、g 頭像、s 賽季分數、n 土地、c 城、m 戰功、t 試煉、w 最強一隊的戰力、b 那一隊是誰 */
   R.rankRow = p => {
     let w = 0, b = []; p.squads.forEach((s, i) => { if (!s.g[0]) return; const x = Math.round(R.power(R.squadUnits(p, i, true))); if (x > w) { w = x; b = s.g.filter(Boolean); } });
-    return { u: p.uid, a: p.alias, f: p.fac, g: p.avatar || b[0] || 'guanyu', s: R.seasonScore(p), n: p.land.length, c: p.land.filter(k => R.tile(...R.unkey(k)).city).length, m: p.mt || 0, t: R.trialTop(p), w, b };
+    return Object.assign(R.fameOf && R.fameOf(p) ? { h: R.fameOf(p) } : {}, { u: p.uid, a: p.alias, f: p.fac, g: p.avatar || b[0] || 'guanyu', s: R.seasonScore(p), n: p.land.length, c: p.land.filter(k => R.tile(...R.unkey(k)).city).length, m: p.mt || 0, t: R.trialTop(p), w, b });
   };
   R.rankDoc = (players, now, ai) => ({ t: now, l: Object.values(players).filter(p => p && p.alias && (ai || !p.ai) && !p.ban && now - (p.seen || p.last || 0) < 21 * DAY).map(R.rankRow) });
   R.BOARDS = [['s', '功業'], ['w', '戰力'], ['m', '戰功'], ['t', '試煉']];

@@ -148,7 +148,7 @@
     const got = [], add = r => { R.giveReward(p, r); got.push(r); }, lead = g[0]; if (!S.dead) doc.hp = Math.max(0, doc.hp - real);
     x.n++; g.forEach(id => { if (id) { x.g[id] = 1; p.gens[id].exp = (p.gens[id].exp || 0) + 300; } }); x.dm += dm;
     const u = doc.u[p.uid] = doc.u[p.uid] || { d: 0, n: 0, b: 0 }; Object.assign(u, { a: p.alias, f: p.fac, g: lead }); u.d += dm; u.n++; u.b = Math.max(u.b, dm);
-    if (kill) { doc.last = { u: p.uid, a: p.alias, f: p.fac, g: lead, t: now }; add(R.BZ_LAST); if (ctx.notes) ctx.notes.push({ k: 'bosskill', uid: p.uid, a: p.alias, n: P[doc.k].n, us: Object.keys(doc.u) }); if (R.worldLog) R.worldLog(ctx, { k: 'boss', c: P[doc.k].n, lv: doc.lv, f: p.fac, a: p.alias, at: P[doc.k].at, n: Object.keys(doc.u).length }); }
+    if (kill) { doc.last = { u: p.uid, a: p.alias, f: p.fac, g: lead, t: now }; add(R.BZ_LAST); R.tally(p, 'kill'); if (ctx.notes) ctx.notes.push({ k: 'bosskill', uid: p.uid, a: p.alias, n: P[doc.k].n, us: Object.keys(doc.u) }); if (R.worldLog) R.worldLog(ctx, { k: 'boss', c: P[doc.k].n, lv: doc.lv, f: p.fac, a: p.alias, at: P[doc.k].at, n: Object.keys(doc.u).length }); }
     const share = doc.max / doc.n; while (x.t < R.BZ_TIER.length && x.dm >= share * R.BZ_TIER[x.t][0]) add(R.BZ_TIER[x.t++][1]);
     doc.log = [{ t: now, u: p.uid, a: p.alias, f: p.fac, g: lead, d: dm, k: kill ? 1 : 0 }].concat(doc.log || []).slice(0, BZ.log); R.dqAdd(p, now, 'boss');
     return { bz: doc.k, dm, kill, dead: !!S.dead, hp: doc.hp, max: doc.max, tot: x.dm, share, tier: x.t, rank: board(doc).findIndex(y => y.u === p.uid) + 1, of: Object.keys(doc.u).length, left: BZ.tries - x.n, got, exp: 300, win: kill, draw: !kill && b.draw, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
@@ -163,7 +163,7 @@
   O.bzClaim = ctx => {
     const p = ctx.p; if (!p) fail('還沒建立角色'); const o = R.bzDue(p, ctx.bz), x = book(p, ctx.now), out = {}; if (!o.kill && !o.rank) fail('沒有可以領的獎勵');
     if (o.kill) { const r = R.bzKill(o.kill.k, o.kill.lv), t = R.bzLoot(o.kill.lv); x.kd = o.kill.day; R.giveReward(p, r); x.tr = x.tr || {}; const up = t > (x.tr[o.kill.k] || 0); if (up) x.tr[o.kill.k] = t; out.kill = { k: o.kill.k, lv: o.kill.lv, r, loot: up ? t : 0 }; }
-    if (o.rank) { const r = R.bzRank(o.rank.r, o.rank.k); x.rd = o.rank.day; R.giveReward(p, r); out.rank = { k: o.rank.k, n: o.rank.r, of: o.rank.of, r }; }
+    if (o.rank) { const r = R.bzRank(o.rank.r, o.rank.k); if (o.rank.r === 1 && o.rank.of >= 3) R.tally(p, 'bz1'); x.rd = o.rank.day; R.giveReward(p, r); out.rank = { k: o.rank.k, n: o.rank.r, of: o.rank.of, r }; }
     return out;
   };
 });

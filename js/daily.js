@@ -86,6 +86,6 @@
   O.dayClaim = ctx => {
     const p = ctx.p, v = ctx.day && ctx.day.prev, rk = v && v.s[p.uid]; if (!rk) fail('昨天沒有參加每日戰局');
     p.dl = p.dl || {}; if (p.dl.claim === v.day) fail('昨天的名次獎勵領過了');
-    const r = R.dayReward(rk, v.n); p.dl.claim = v.day; R.giveReward(p, r); return { rank: rk, of: v.n, r };
+    const r = R.dayReward(rk, v.n); if (rk <= 3 && v.n >= 4) R.tally(p, 'day3'); p.dl.claim = v.day; R.giveReward(p, r); return { rank: rk, of: v.n, r };
   };
 });

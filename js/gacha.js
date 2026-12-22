@@ -136,9 +136,9 @@
       else SFX.tap();
       await wait(g.star === 5 ? 520 : g.star === 4 ? 260 : 150);
     }
-    skipBtn.style.display = 'none'; gc.querySelector('.tapnext').style.display = 'block';
+    skipBtn.style.display = 'none'; gc.querySelector('.tapnext').style.display = 'block'; const sb = $('#gShare'); if (res.some(q => q.star === 5)) { sb.style.display = 'flex'; sb.onclick = e => { e.stopPropagation(); ZL.Share.open(ZL.Share.pull(res.map(q => q.id))); }; }
     await tap();
-    gc.querySelector('.tapnext').style.display = 'none';
+    gc.querySelector('.tapnext').style.display = sb.style.display = 'none';
   }
 
   $('#recbox').addEventListener('click', e => {

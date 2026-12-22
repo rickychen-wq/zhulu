@@ -57,7 +57,7 @@
     el.innerHTML = `<div class="scene"><div class="after"><canvas class="amb"></canvas>${SET.fx === 'low' ? '' : '<div class="rays2"></div>'}<div class="fc br">${SEAL[G.f]}</div><div class="rg"></div><div class="rg r2"></div>
         <div class="para"><div class="frm"><i></i></div><img class="gh" src="${img}" alt=""><img class="gh" src="${img}" alt=""><img class="hero" src="${img}" alt="${G.n}"></div><div class="fxh"></div>
         <div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div><div class="say">「${SAY[id] || G.n + '在此！'}」</div><div class="inf"></div></div></div>
-      <div class="pre"><canvas class="bgc"></canvas><i class="halo"></i><div class="cdw"><div class="cd"><img class="cb" src="assets/ui/cardback.webp" alt=""><div class="cf"></div></div></div></div><canvas class="gl"></canvas></div><div class="wh"></div><div class="nx">點擊繼續</div>`;
+      <div class="pre"><canvas class="bgc"></canvas><i class="halo"></i><div class="cdw"><div class="cd"><img class="cb" src="assets/ui/cardback.webp" alt=""><div class="cf"></div></div></div></div><canvas class="gl"></canvas></div><div class="wh"></div><div class="nx">點擊繼續</div>${ZL.Share.btn('bs')}`; el.querySelector('.shb').onclick = e => { e.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); };
     el.querySelectorAll('.para img').forEach(i => Object.assign(i.style, { width: w + 'px', height: h + 'px', left: 410 - sx * w + 'px', top: 360 - sy * h + 'px', transformOrigin: `${sx * 100}% ${sy * 100}%` }));
     $('#stage').appendChild(el); return el;
   }
@@ -115,7 +115,7 @@
     for (const [i, s] of [...el.querySelectorAll('.st i')].entries()) { An(s, [{ opacity: 0, transform: 'scale(4) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.5,0,.8,.6)' }); await wait(130); snd('anvil', i); quake(5); spark(848 + i * 58, 68, 12, '255,226,140', [3, 10]); }
     An($e('.sp'), [{ opacity: 0, transform: 'scale(3.2) rotate(14deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-7deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(210); snd('boom'); quake(14);
     An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(460);
-    el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block';
+    el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block'; $e('.shb').style.display = 'flex';
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
     on = false; const e = el; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.catch(() => {}); if (stop) stop(); unsway(); e.remove(); el = null; busy = false;
   }

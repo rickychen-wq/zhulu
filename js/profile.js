@@ -26,10 +26,11 @@
         <button class="face s${av.star}" data-m="avatar"><img src="assets/card/${av.img}.webp" alt=""><img class="frame" src="assets/frame.webp" alt="" onerror="this.remove()"><span>更換</span></button>
         <h2>${v.alias}</h2>
         <div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span> · 帳號 ${N.account || ''}</span>` : '<span> · 示範模式</span>'}</div>${ZL.tit(R.titleOf(N.meta, N.uid))}
+        <button class="btn ghost sm fbt${ZL.Fame.need() ? ' dot' : ''}" data-a="fame">${R.fameOf(v) ? ZL.nmk(R.fameOf(v)) : '名號'}<small>${Object.keys(v.fa || {}).length}/${R.FAME_IDS.length}</small></button>
         <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
       </div>
       <div class="right">
-        <h4>戰績<button class="btn ghost sm" data-a="rank">群英榜</button></h4>
+        <h4>戰績${ZL.Share.btn('in', 'data-a="card"')}<button class="btn ghost sm" data-a="rank">群英榜</button></h4>
         <div class="stats">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
         <h4>設定</h4>
         <div class="set">
@@ -78,6 +79,8 @@
     else if (a.dataset.a === 'battle') location.href = 'index.html#battle';
     else if (a.dataset.a === 'guide') { close(); ZL.Guide.start(); }
     else if (a.dataset.a === 'news') { close(); ZL.News.open(); }
+    else if (a.dataset.a === 'fame') { close(); ZL.Fame.open(); }
+    else if (a.dataset.a === 'card') ZL.Share.open(ZL.Share.card());
     else if (a.dataset.a === 'rank') { close(); ZL.Rank.open(); }
   });
   $('#prof').addEventListener('submit', async e => {

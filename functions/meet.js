@@ -68,7 +68,7 @@
     const p = ctx.p; if (!p) fail('還沒建立角色'); const e = R.meets(p, ctx.now).find(x => x.id === a.i); if (!e) fail('這件事已經過去了'); if (e.done != null) fail('這件事已經處理過了');
     const op = R.MEETS[e.k].o[a.o]; if (!op) fail('沒有這個做法'); if (!p.gens[a.g]) fail('你還沒有這位武將'); const m = book(p, R.day(ctx.now)); if (m.g[a.g]) fail(`${R.GEN[a.g].n}今天已經派過了`);
     const rate = R.meetRate(p, a.g, op[1], op[2]), u = ctx.rnd(), res = R.meetRes(u, rate), win = res > 1, r = win ? R.meetRw(p, op[3], op[2], res === 3 ? 2 : 1, ctx.rnd) : {}, exp = (win ? 160 : 60) + (r.exp || 0);
-    m.n[e.id] = res; m.g[a.g] = 1; m.tot = (m.tot || 0) + 1; if (win) m.clue = Math.min(9, (m.clue || 0) + (res === 3 ? 2 : 1));
+    if (!res) R.tally(p, 'bad'); m.n[e.id] = res; m.g[a.g] = 1; m.tot = (m.tot || 0) + 1; if (win) m.clue = Math.min(9, (m.clue || 0) + (res === 3 ? 2 : 1));
     if (win) R.giveReward(p, r); p.gens[a.g].exp = (p.gens[a.g].exp || 0) + exp; R.dqAdd(p, ctx.now, 'meet');
     return { i: e.id, k: e.k, o: a.o, g: a.g, rate, u, res, r, exp, clue: m.clue || 0 };
   };

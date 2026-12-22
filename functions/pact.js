@@ -34,7 +34,7 @@
   const need = ctx => { if (!ctx.p) fail('還沒建立角色'); if (!ctx.meta || !ctx.map) fail('資料還沒到齊，等一下再試'); return ctx.p; };
   /** 派使者去另一個比較弱的國家 */
   O.pactAsk = ctx => {
-    const p = need(ctx), m = ctx.meta, now = ctx.now, no = R.pactNo(m, ctx.map, p, now); if (no) fail(no); const to = R.natOrder(ctx.map).slice(1).find(f => f !== p.fac), ask = m.ask && m.ask.e > now ? m.ask : null;
+    const p = need(ctx), m = ctx.meta, now = ctx.now, no = R.pactNo(m, ctx.map, p, now); if (no) fail(no); R.tally(p, 'pact'); const to = R.natOrder(ctx.map).slice(1).find(f => f !== p.fac), ask = m.ask && m.ask.e > now ? m.ask : null;
     if ((ask && ask.f === to && ask.to === p.fac) || !human(m, to)) { R.worldLog(ctx, sign(m, p.fac, to, p.alias, now)); return { ok: true, to }; }
     m.ask = { f: p.fac, to, a: p.alias, u: p.uid, t: now, e: now + P.ask }; m.askAt = now; (ctx.notes = ctx.notes || []).push({ k: 'pactask', f: p.fac, to, a: p.alias }); return { to };
   };
@@ -42,12 +42,12 @@
   O.pactAns = (ctx, a) => {
     const p = need(ctx), m = ctx.meta, now = ctx.now, k = m.ask, r = R.titleOf(m, p.uid); if (!k || k.e <= now || k.to !== p.fac) fail('使者已經走了'); if (!r || r > P.who) fail('只有大將軍和軍師可以決定'); if (R.pactNow(m, now)) fail('已經有盟約了');
     if (!a.ok) { m.ask = null; m.alc = Math.max(m.alc || 0, now + 2 * HOUR); (ctx.notes = ctx.notes || []).push({ k: 'pactno', f: k.f, to: p.fac, a: p.alias, u: k.u }); return { ok: false, f: k.f }; }
-    R.worldLog(ctx, sign(m, k.f, p.fac, p.alias, now)); return { ok: true, to: k.f };
+    R.tally(p, 'pact'); R.worldLog(ctx, sign(m, k.f, p.fac, p.alias, now)); return { ok: true, to: k.f };
   };
   /** 背盟：馬上可以開打，但自己士氣低落、對方同仇敵愾 */
   O.pactBreak = ctx => {
     const p = need(ctx), m = ctx.meta, now = ctx.now, a = R.pactNow(m, now), r = R.titleOf(m, p.uid); if (!a || (a.a !== p.fac && a.b !== p.fac)) fail('現在沒有盟約'); if (!r || r > P.who) fail('只有大將軍和軍師可以背盟');
-    const o = R.pactOther(a, p.fac); m.al = null; m.ask = null; m.bt = { f: p.fac, o, e: now + P.badH }; m.alc = now + P.cd; R.worldLog(ctx, { k: 'unpact', f: p.fac, g: o, a: p.alias }); (ctx.notes = ctx.notes || []).push({ k: 'pactbreak', f: p.fac, to: o, a: p.alias, uid: p.uid }); return { o };
+    const o = R.pactOther(a, p.fac); m.al = null; m.ask = null; m.bt = { f: p.fac, o, e: now + P.badH }; m.alc = now + P.cd; R.tally(p, 'brk'); R.worldLog(ctx, { k: 'unpact', f: p.fac, g: o, a: p.alias }); (ctx.notes = ctx.notes || []).push({ k: 'pactbreak', f: p.fac, to: o, a: p.alias, uid: p.uid }); return { o };
   };
   /** 諸侯作主的外交，普查的時候跑一次。有變動就回傳要通知的事（沒有就 null） */
   R.pactAI = (meta, map, now, rnd) => {
