@@ -5,18 +5,21 @@
   const spark = (x, y, ...a) => FX.spark(...ZL.sc(x, y), ...a), rise = (x, y, ...a) => FX.rise(...ZL.sc(x, y), ...a);
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   const pool = s => G.filter(g => g.star === s);
-  let busy = false, bn = window.ZLR.BANNERS[0];
-  try { bn = window.ZLR.BANNERS.find(b => b.id === localStorage.getItem('zl-pool')) || bn; } catch (e) {}
+  const opens = k => window.ZLR.bannersAt(ZL.now(), k); let busy = false, bn = opens()[0];
+  try { bn = opens().find(b => b.id === localStorage.getItem('zl-pool')) || bn; } catch (e) {}
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  const left2 = () => { const s = Math.max(0, (window.ZLR.bannerEnd(ZL.now()) - ZL.now()) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return `還有 ${d ? d + ' 天 ' : ''}${d || h ? h + ' 小時' : Math.ceil(s / 60) + ' 分鐘'}換池`; };
   function ui() {
-    const R = window.ZLR, v = ZL.view; if (!v) return; const names = bn.feat.map(id => R.GEN[id].n), left = R.PITY - v.pity;
-    ZL.setHTML($('#recbox'), `<div class="pools">${R.BANNERS.map(b => `<button data-b="${b.id}" class="${b.id === bn.id ? 'on' : ''}">${b.name}</button>`).join('')}</div>
-      <p class="sub">五星出現時，${names.join('、')}各佔 25%。重複的武將會變成將魂，可以突破，或傳承學戰法。</p>
+    const R = window.ZLR, v = ZL.view; if (!v) return; if (!busy && !opens().some(b => b.id === bn.id)) { bn = opens()[0]; setPool(); } const names = bn.feat.map(id => R.GEN[id].n), left = R.PITY - v.pity;
+    ZL.setHTML($('#recbox'), `<div class="pools">${opens().map(b => `<button data-b="${b.id}" class="${b.id === bn.id ? 'on' : ''}">${b.name}</button>`).join('')}</div>
+      <p class="bnt">${left2()}</p>
+      <p class="sub">五星出現時，${names.join('、')}各佔 25%</p>
       <div class="odds"><div><span style="color:var(--s5)">★★★★★</span><b>2%</b></div><div><span style="color:var(--s4)">★★★★</span><b>10%</b></div><div><span style="color:var(--s3)">★★★</span><b>88%</b></div></div>
       <div class="pity">再 <b class="au">${left}</b> 抽必出五星<div class="pg"><i style="width:${v.pity / R.PITY * 100}%"></i></div></div>
       <div class="have"><span>持有招募令</span><b><img class="rimg" src="assets/item/token.webp" alt=""> ${v.tokens}</b></div>
       <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small>招募令 ×1</small></button><button class="btn gold" data-n="10">招募 10 次<small>招募令 ×10</small></button></div>
       <p class="note">${v.first10 ? '第一次十連必出五星' : '十連必出四星以上'}</p>`);
+    let nx = $('#pg-rec .bnn'); if (!nx) { nx = document.createElement('div'); nx.className = 'bnn'; $('#pg-rec').appendChild(nx); } ZL.setHTML(nx, `<span>下一檔</span>${opens(1).flatMap(b => b.feat).map(id => `<img src="${ZL.av(id)}" alt="${R.GEN[id].n}">`).join('')}`);
   }
   /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後 */
   let fast = false, wakes = [];
@@ -143,7 +146,7 @@
 
   $('#recbox').addEventListener('click', e => {
     const n = e.target.closest('[data-n]'), b = e.target.closest('[data-b]'); if (n) { pull(+n.dataset.n); return; }
-    if (!b || busy) return; bn = window.ZLR.BANNERS.find(x => x.id === b.dataset.b); try { localStorage.setItem('zl-pool', bn.id); } catch (er) {}
+    if (!b || busy) return; bn = opens().find(x => x.id === b.dataset.b) || opens()[0]; try { localStorage.setItem('zl-pool', bn.id); } catch (er) {}
     SFX.whoosh(0.4); setPool(); ui(); FX.spark(clash[0], clash[1], 60, '255,214,140', [3, 14]); $('#pg-rec .bg').animate([{ opacity: 0.2, filter: 'brightness(2)' }, { opacity: 1 }], { duration: 500 });
   });
   /* 刀戟交擊點：依背景圖 cover 縮放算出位置 */

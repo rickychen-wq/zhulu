@@ -263,4 +263,9 @@ for (let i = 0; i < 40; i++) {
     const [r1, a1, d1] = go(3000, 60), [r2, a2, d2] = go(60, 3000), [r3, , d3] = go(60, 3000, 1); assert.ok(r1.win && !a1.lose && !d1.def); assert.ok(!r2.win && a2.lose === 1 && d2.def === 1 && !d2.amb); assert.ok(!r3.win && d3.amb === 1 && !d3.def); }
   const q = R.newPlayer('g', '對手', 'wei', R.pickHome('wei', { t: {} }, () => .4), now); R.tally(q, 'seen'); assert.equal(R.FAME.seen10.cur(q), 1);
 }
+/* ---------- 輪換卡池：每兩天一檔，三檔剛好 12 位五星 ---------- */
+{
+  const D = 864e5, t0 = Date.UTC(2026, 11, 23, 4), s5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), all = [0, 1, 2].flatMap(k => R.bannersAt(t0, k).flatMap(b => b.feat)); assert.equal(new Set(all).size, 12); assert.ok(all.every(i => s5.includes(i)) && s5.length === 12); const end = R.bannerEnd(t0); assert.ok(end > t0 && end - t0 <= 2 * D && (end + 8 * 36e5) % D === 0); assert.deepEqual(R.bannersAt(end - 1), R.bannersAt(t0)); assert.deepEqual(R.bannersAt(end), R.bannersAt(t0, 1)); assert.deepEqual(R.bannersAt(end + 4 * D), R.bannersAt(t0)); assert.ok(R.bannersAt(t0).length === 2 && R.BANNERS.every(b => b.name.length === 4));
+  const p = R.newPlayer('b', '抽卡', 'wu', R.pickHome('wu', { t: {} }, () => .4), t0), go = (b, now) => R.ops.recruit({ now, uid: 'b', p, rnd: () => .3 }, { n: 1, b }); p.tokens = 9; go(R.bannersAt(t0)[1].id, t0); assert.throws(() => go(R.bannersAt(t0, 1)[0].id, t0), /剛結束/); assert.equal(p.tokens, 8, '被擋下來不會扣招募令'); go(undefined, t0); p.pity = R.PITY - 1; let i = 0; const f = R.bannersAt(t0)[1]; assert.ok(f.feat.includes(R.ops.recruit({ now: t0, uid: 'b', p, rnd: () => [.4, .7][i++ % 2] }, { n: 1, b: f.id }).res[0].id));
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

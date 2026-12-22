@@ -144,7 +144,7 @@
     for (const x of R.questState(p)) if (!x.done && x.cur >= x.q.need) run('claimQuest', { id: x.q.id });
     for (const x of R.dqState(p, now)) if (!x.done && x.cur >= x.q.need) run('claimDaily', { id: x.q.id });
     if ((p.coin || 0) > 900) run('buy', { id: 'token', n: Math.min(3, R.shopLeft(p, now, 'token')) });
-    if (p.tokens >= 10) { run('recruit', { n: 10, b: R.BANNERS[Math.floor(ctx.rnd() * R.BANNERS.length)].id }); A.arr = 0; }
+    if (p.tokens >= 10) { run('recruit', { n: 10, b: R.bannersAt(ctx.now)[Math.floor(ctx.rnd() * 2)].id }); A.arr = 0; }
     // 將魂：沒學過的戰法先學，主力有魂就突破
     const main = p.squads.flatMap(s => s.g).filter(Boolean);
     for (const id in p.gens) { const g = p.gens[id]; if (R.soulsOf(g) > 0 && !p.tac[R.INHERIT[id]]) { run('inherit', { g: id, n: 1 }); A.arr = 0; } if (main.includes(id) && (g.up || 0) < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[g.up || 0]) run('awaken', { g: id }); if (R.soulsOf(g) > 2) run('inherit', { g: id, n: R.soulsOf(g) - 1 }); }

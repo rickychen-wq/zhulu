@@ -595,11 +595,21 @@
   /* ================= 招募 ================= */
   R.PITY = 50;
   R.FEATURED = ['guanyu', 'lubu'];
-  /* 卡池：同時開放兩個限定卡池，五星出現時有一半機率是該池的兩位主打 */
+  /* 卡池：同時開放兩個限定卡池，五星出現時有一半機率是該池的兩位主打。六個池分三檔，每兩天換一檔，12 位五星都輪得到 */
   R.BANNERS = [
     { id: 'b1', name: '武聖飛將', feat: ['guanyu', 'lubu'], img: 'banner', clash: [0.215, 0.225] },
-    { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] }
+    { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] },
+    { id: 'b3', name: '臥龍冢虎', feat: ['zhugeliang', 'simayi'], img: 'banner3', clash: [0.35, 0.4] },
+    { id: 'b4', name: '赤壁之火', feat: ['zhouyu', 'caocao'], img: 'banner4', clash: [0.35, 0.4] },
+    { id: 'b5', name: '龍鳳呈祥', feat: ['sunshangxiang', 'liubei'], img: 'banner5', clash: [0.35, 0.4] },
+    { id: 'b6', name: '奇謀霸業', feat: ['guojia', 'sunquan'], img: 'banner6', clash: [0.35, 0.4] }
   ];
+  R.BN_DAYS = 2;
+  const bnNo = now => Math.floor((now + 8 * HOUR) / (24 * HOUR) / R.BN_DAYS);
+  /** 現在開放的兩個卡池（k＝1 看下一檔） */
+  R.bannersAt = (now, k) => { const g = (bnNo(now) + (k || 0)) % (R.BANNERS.length / 2); return R.BANNERS.slice(g * 2, g * 2 + 2); };
+  /** 什麼時候換池（台灣時間 00:00） */
+  R.bannerEnd = now => (bnNo(now) + 1) * R.BN_DAYS * 24 * HOUR - 8 * HOUR;
   const pool = s => Object.keys(R.GEN).filter(id => R.GEN[id].s === s);
   R.roll = (p, rnd, guarantee4, feat) => {
     feat = feat || R.FEATURED;
@@ -1105,7 +1115,8 @@
     for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
 
   O.recruit = (ctx, a) => {
-    const p = needP(ctx), n = a.n === 10 ? 10 : 1, bn = R.BANNERS.find(b => b.id === a.b) || R.BANNERS[0];
+    const p = needP(ctx), n = a.n === 10 ? 10 : 1, open = R.bannersAt(ctx.now), bn = open.find(b => b.id === a.b) || open[0];
+    if (a.b && bn.id !== a.b && R.BANNERS.some(b => b.id === a.b)) fail('這個卡池剛結束，換新的一檔了');
     if (p.tokens < n) fail('招募令不足');
     p.tokens -= n;
     const out = [];
