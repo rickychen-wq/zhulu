@@ -11,7 +11,7 @@
   const lay = document.createElement('div'); lay.id = 'mtL'; $('#mapcv').after(lay);
   const pill = document.createElement('button'); pill.id = 'mtBtn'; pill.className = 'pill'; pill.style.display = 'none'; $('#mapL').appendChild(pill);
   let list = [], sig = '', proj = null;
-  const left = () => { const v = V(); return v ? R.meets(v, ZL.now()).filter(x => x.done == null) : []; }, clue = () => (V().mt || {}).clue || 0, big = () => clue() >= R.MT_CLUE;
+  const left = () => { const v = V(); return v ? R.meets(v, ZL.now()).filter(x => x.done == null) : []; }, clue = () => (V().meet || {}).clue || 0, big = () => clue() >= R.MT_CLUE;
   function sync() {
     const v = V(); if (!v) return; const l = left(), s = l.map(x => x.id + x.k + x.at).join() + R.day(ZL.now());
     if (s !== sig) { sig = s; list = l; lay.innerHTML = l.map((x, i) => `<button class="mtm" data-i="${x.id}" style="--d:${i * 0.9}s" aria-label="奇遇：${R.MEETS[x.k].n}"><span style="background-image:url(${pics(x.k)})"></span><i></i></button>`).join(''); spot(); }

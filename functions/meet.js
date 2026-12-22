@@ -1,7 +1,7 @@
 /* 《逐鹿》奇遇：每天 07、12、18 點，主城附近各冒出兩件事，下一個時段就換掉。
  * 挑一位武將去處理，看他的能力決定機率，轉司南定吉凶。每位武將一天只能派一次。
  * 成功會得到線索，5 條線索湊成一張藏寶圖。
- * 進度在 p.mt＝{ d 哪一天, n: { 事件: 結果 0～3 }, g: { 今天派過的武將: 1 }, clue 線索, tot 總共處理幾件 }。 */
+ * 進度在 p.meet＝{ d 哪一天, n: { 事件: 結果 0～3 }, g: { 今天派過的武將: 1 }, clue 線索, tot 總共處理幾件 }。 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, HOUR = 3600e3, fail = m => { throw new R.Err(m); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   R.MT_ST = ['武力', '智力', '統率', '速度', '政治']; R.MT_CLUE = 5;
@@ -29,9 +29,9 @@
   const HRS = [7, 12, 18, 24], RES_K = { grain: '糧', wood: '木', iron: '鐵', stone: '石' };
   const slotOf = now => { const h = new Date(now + 8 * HOUR).getUTCHours(); return h < 7 ? -1 : h < 12 ? 0 : h < 18 ? 1 : 2; };
   const at = (now, h) => { const d = now + 8 * HOUR; return d - d % (24 * HOUR) + h * HOUR - 8 * HOUR; };
-  const book = (p, day) => { const m = p.mt = p.mt || { clue: 0, tot: 0 }; if (m.d !== day) { m.d = day; m.n = {}; m.g = {}; } return m; };
+  const book = (p, day) => { const m = p.meet = p.meet || { clue: 0, tot: 0 }; if (m.d !== day) { m.d = day; m.n = {}; m.g = {}; } return m; };
   /** 今天派過的武將、處理過的事（不會改到玩家資料） */
-  R.meetLog = (p, now) => { const m = p.mt || {}; return m.d === R.day(now) ? { n: m.n, g: m.g, clue: m.clue || 0, tot: m.tot || 0 } : { n: {}, g: {}, clue: m.clue || 0, tot: m.tot || 0 }; };
+  R.meetLog = (p, now) => { const m = p.meet || {}; return m.d === R.day(now) ? { n: m.n, g: m.g, clue: m.clue || 0, tot: m.tot || 0 } : { n: {}, g: {}, clue: m.clue || 0, tot: m.tot || 0 }; };
   /** 下一批什麼時候出現 */
   R.meetNext = now => { const s = slotOf(now); return s === 2 ? at(now, 24 + HRS[0]) : at(now, HRS[s + 1]); };
   /** 現在地圖上有哪些奇遇（同一個人、同一個時段，手機和伺服器算出來一樣） */

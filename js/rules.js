@@ -684,7 +684,7 @@
     { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 20, tp: 120 } },
     { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 40, tp: 200 } },
     { id: 'day1', n: '打一次每日戰局', need: 1, cur: p => p.dl || (p.ct || {}).day ? 1 : 0, r: { tp: 20, coin: 200 } },
-    { id: 'meet1', n: '處理一件奇遇（地圖上的驚嘆號）', need: 1, cur: p => (p.mt || {}).tot || 0, r: { tokens: 2 } },
+    { id: 'meet1', n: '處理一件奇遇（地圖上的驚嘆號）', need: 1, cur: p => (p.meet || {}).tot || 0, r: { tokens: 2 } },
     { id: 'plot1', n: '用一次錦囊（軍機處會給）', need: 1, cur: p => (p.ct || {}).plot || 0, r: { plot: 1, coin: 200 } },
     { id: 'raid1', n: '成功劫掠一次敵國主城', need: 1, cur: p => (p.ct || {}).raid || 0, r: { xt: 15, coin: 400 } },
     { id: 'rally1', n: '發起或加入一次集結', need: 1, cur: p => (p.ct || {}).rally || 0, r: { tokens: 5 } },
