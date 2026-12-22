@@ -73,7 +73,7 @@ const D = k => F.docs.get(k);
   // 把一位諸侯的主城搬到 u1 旁邊：劫掠
   const map = () => D('world/map').t, foe = ais().find(x => x.fac !== 'wei'), hk = Object.keys(map()).find(k => map()[k].h && map()[k].o === foe.uid), q1 = u1();
   const near = R.nbrs(...R.unkey(hk)).map(x => R.key(...x)).filter(k => !map()[k] || !map()[k].h)[0]; if (map()[near]) { const o = D('players/' + map()[near].o); o.land = o.land.filter(x => x !== near); }
-  map()[near] = { o: 'u1', f: 'wei', a: 'ADMIN' }; q1.land.push(near); q1.squads[0].st = 'home'; q1.squads[0].m = null; q1.squads[0].tr = [30000, 30000, 30000]; q1.res.糧 = 1e5; map()[hk].np = Date.now() + 1e6;
+  map()[near] = { o: 'u1', f: 'wei', a: 'ADMIN' }; q1.land.push(near); q1.squads[0].st = 'home'; q1.squads[0].m = null; q1.squads[0].tr = [30000, 30000, 30000]; q1.res.糧 = 1e8; map()[hk].np = Date.now() + 1e6;
   const S = D('world/meta').season; S.warn = 0.01; const day = R.curfew(Date.now()); await admin({ op: 'season', speed: 100 });
   if (!day) {
     await assert.rejects(act('u1', 'march', { i: 0, to: R.unkey(hk) }), /新手保護/); delete map()[hk].np; foe.res = { 糧: 90000, 木: 90000, 鐵: 90000, 石: 90000 };
@@ -82,7 +82,7 @@ const D = k => F.docs.get(k);
     u1().squads[0].st = 'home'; u1().squads[0].m = null; await assert.rejects(act('u1', 'march', { i: 0, to: R.unkey(hk) }), /剛被劫掠過/);
     // 換 u2 打 u1 的地：u1 收到敵襲預警（上課時段會先收著）
     u1().push = ['tok']; const p2 = D('players/u2'), nb = R.nbrs(...u1().home).map(x => R.key(...x)).find(k => !map()[k]) || near; if (!u1().land.includes(nb)) { u1().land.push(nb); map()[nb] = { o: 'u1', f: 'wei', a: 'ADMIN' }; }
-    const n2 = R.nbrs(...R.unkey(nb)).map(x => R.key(...x)).find(k => k !== R.key(...u1().home) && !(map()[k] || {}).h); if (map()[n2]) { const o = D('players/' + map()[n2].o); if (o) o.land = o.land.filter(x => x !== n2); } map()[n2] = { o: 'u2', f: 'shu', a: '玉米' }; p2.land.push(n2); delete map()[R.key(...u1().home)].np; p2.squads[0].tr = [9000, 9000, 9000]; p2.res.糧 = 1e5;
+    const n2 = R.nbrs(...R.unkey(nb)).map(x => R.key(...x)).find(k => k !== R.key(...u1().home) && !(map()[k] || {}).h); if (map()[n2]) { const o = D('players/' + map()[n2].o); if (o) o.land = o.land.filter(x => x !== n2); } map()[n2] = { o: 'u2', f: 'shu', a: '玉米' }; p2.land.push(n2); delete map()[R.key(...u1().home)].np; p2.squads[0].tr = [9000, 9000, 9000]; p2.res.糧 = 1e8;
     F.sent.length = 0; const mw = await act('u2', 'march', { i: 0, to: R.unkey(nb) }); assert.ok(F.sent.length === 1 || u1().pqn === 1, '有預警'); if (F.sent.length) assert.match(F.sent[0].webpush.notification.title, /敵襲/);
     assert.ok(!(map()[R.key(...p2.home)] || {}).np, '主動攻擊就結束自己的新手保護'); D('world/live').m[mw.out.id].t1 = Date.now() - 1; await act('u1', 'sync'); assert.equal(D('world/live').m[mw.out.id].ph, 'back', '守方也能觸發結算');
     if (!u1().land.includes(nb)) assert.ok(u1().foes.u2.n >= 1, '記仇');
