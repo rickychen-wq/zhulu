@@ -58,7 +58,7 @@
   function dots() {
     const v = ZL.view, now = ZL.now(); if (!v) return;
     const on = {
-      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need(),
+      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need() || ZL.Boss.need(),
       city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)),
       gen: Object.keys(v.gens).some(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && v.squads.some(s => s.g.includes(id)); }),
       shop: v.daily !== R.day(now), rec: v.tokens >= 10, trial: ZL.Day.need()
@@ -104,13 +104,13 @@
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
     go(location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    ZL.Guide.maybe(); ZL.News.maybe(); away(); ZL.Notice.check(); ZL.Push.start();
+    N.watchBz(); ZL.Guide.maybe(); ZL.News.maybe(); away(); ZL.Notice.check(); ZL.Push.start();
   });
   /* 有新版就自己換：手機會把遊戲留在背景好幾天，切回來時問一下版本；正在戰鬥、抽卡、打字就等一下 */
   if (location.protocol === 'https:') {
     let cur = 0, at = 0, want = false; const a = () => document.activeElement;
     const ver = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => +(/zhulu-v(\d+)/.exec(t) || [])[1] || 0).catch(() => 0);
-    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
+    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
     const swap = () => { if (busy()) { setTimeout(swap, 4000); return; } ZL.toast('有新版本，正在更新'); setTimeout(() => location.reload(), 900); };
     const look = async () => { if (want || document.hidden || Date.now() - at < 45e3) return; at = Date.now(); const v = await ver(); if (!cur) cur = v; else if (v > cur) { want = true; swap(); } };
     look(); document.addEventListener('visibilitychange', look); setInterval(look, 10 * 60e3);

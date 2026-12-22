@@ -2,6 +2,7 @@
 (function () {
   const { $, fmt, FX, SFX, SET } = ZL, R = window.ZLR, W = 240, H = 360;
   const POS = [{ x: 206, y: 268, s: 1.08, z: 3 }, { x: 6, y: 208, s: 0.92, z: 2 }, { x: 398, y: 208, s: 0.92, z: 1 }];
+  const BP = { x: 150, y: 288, s: 1.5, z: 3 };      // 全服討伐的頭目：一個人站一邊，放大
   const RC = { 3: '127,182,232', 4: '185,140,255', 5: '243,201,107' };
   /* 每位武將自己的刀光顏色 */
   const SL = { guanyu: 'jade', liubei: 'jade', liaohua: 'jade', zhoucang: 'jade', zhaoyun: 'azure', zhugeliang: 'azure', huangzhong: 'gold', zhangfei: 'crimson', caocao: 'violet', simayi: 'violet', zhangliao: 'azure', xiahoudun: 'crimson', yuejin: 'azure', yujin: 'azure', sunquan: 'crimson', zhouyu: 'crimson', ganning: 'crimson', taishici: 'gold', lingtong: 'crimson', dingfeng: 'crimson', lubu: 'gold', diaochan: 'violet', zhangjiao: 'violet', huaxiong: 'black',
@@ -30,7 +31,7 @@
   }
   const spd = () => { root.querySelector('[data-a=speed]').textContent = '速度 ×' + (SPD.indexOf(sp) + 1); };
   const imgOf = u => R.GEN[u.id] ? `assets/gen/${(ZL.GI[u.id] || { img: u.id }).img}.webp` : ZL.unitImg(u);
-  const px = (s, i) => { const p = POS[i] || POS[0]; return s ? 1280 - p.x - W : p.x; }, mid = x => [px(x.side, x.i) + W / 2, (POS[x.i] || POS[0]).y + H * 0.42];
+  const px = (s, i) => { const p = POS[i] || POS[0]; return s ? 1280 - p.x - W : p.x; }, mid = x => x.u.boss ? [1280 - BP.x - W / 2, BP.y + H - H * BP.s * 0.55] : [px(x.side, x.i) + W / 2, (POS[x.i] || POS[0]).y + H * 0.42];
 
   /** 立繪先畫成一張圖：底部淡出、外圈微光一次畫好，播放時不用每一格重算遮罩和陰影（手機才不會發燙） */
   function bake(el, u, side, flip, sc0) {
@@ -51,12 +52,12 @@
   function place(side, list) {
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
-      const p = POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = px(side, i), pl = document.createElement('div');
-      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
+      const p = u.boss ? BP : POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = u.boss ? 1280 - BP.x - W : px(side, i), pl = document.createElement('div');
+      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z }); el.style.setProperty('--sc', p.s);
       el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el); bake(el, u, side, side && !G && i === 2, p.s);
-      pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(pl.style, { left: x + W / 2 - 108 + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
-      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
-      return { el, pl, u, hp: u.start, max: u.start, sh: 0, side, i, st: {} };
+      pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.boss ? ' bz' : ''}`; Object.assign(pl.style, { left: x + W / 2 - (u.boss ? 190 : 108) + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
+      pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl); if (u.boss) pl.querySelector('.hb i').style.width = u.start / u.fl * 100 + '%';
+      return { el, pl, u, hp: u.start, max: u.boss ? u.fl : u.start, sh: 0, side, i, st: {} };
     });
   }
   function hud() {
@@ -81,7 +82,7 @@
   function hitFx(x, big) { A(x.el.querySelector('.fig'), [{ filter: 'brightness(2.2) saturate(.5)', transform: 'translateX(0)' }, { filter: 'brightness(1.4)', transform: `translateX(${x.side ? 16 : -16}px)`, offset: 0.3 }, { filter: 'none', transform: 'none' }], { duration: big ? 420 : 300, fill: 'none' }); shake(big ? 13 : 5); }
   function sprite(name, x, y, w, h, o) {
     o = o || {}; const im = document.createElement('img'); im.className = 'bfx' + (o.norm ? ' norm' : ''); im.src = `assets/fx-${name}.webp`;
-    Object.assign(im.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px', '--r': (o.rot || 0) + 'deg', '--fx': o.flip ? -1 : 1, filter: o.f || '' }); sc.appendChild(im); const d = o.dur || 650;
+    Object.assign(im.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px', filter: o.f || '' }); im.style.setProperty('--r', (o.rot || 0) + 'deg'); im.style.setProperty('--fx', o.flip ? -1 : 1); sc.appendChild(im); const d = o.dur || 650;
     if (o.wipe) A(im, [{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0% 0 0)', opacity: 1, offset: 0.35 }, { clipPath: 'inset(0 0 0 0)', opacity: 0 }], { duration: d, easing: 'ease-out' });
     else A(im, [{ opacity: 0, transform: `rotate(var(--r)) scale(${o.s0 || 0.6})` }, { opacity: 1, transform: 'rotate(var(--r)) scale(1)', offset: 0.25 }, { opacity: 0, transform: `rotate(var(--r)) scale(${o.s1 || 1.25})` }], { duration: d });
     setTimeout(() => im.remove(), d / sp + 80);
@@ -95,8 +96,8 @@
   ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13 };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
-    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');
-    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
+    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');
+    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
     c.classList.toggle('unx', !!x.u.sig); c.querySelector('small').textContent = x.u.name + (x.u.sig ? ' · 人器合一' : ''); { const b = c.querySelector('.sk b'); b.textContent = T.n; b.className = ZL.br(T.n).trim(); b.style.fontSize = T.n.length > 5 ? '84px' : ''; } SFX.whoosh(0.5);
     A(c.querySelector('.band'), [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1)', opacity: 1 }], { duration: 200 });
     A(im, [{ opacity: 0, transform: `translateX(${x.side ? 220 : -220}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 });
@@ -165,7 +166,7 @@
     if (e.k === 'atk') { mark(); if (el === 'arrow') { hits.slice(0, 1).forEach(t => arrow(att, U[t[0]][t[1]])); SFX.arrow(); await wait(330); } else { lunge(att); await wait(150); } await effs(att, e.t, el, 'atk'); await wait(110); return; }
     if (e.k === 'cast') {
       mark(); const inn = T.innate, key = e.a.join() + e.s, big = T.q === 'S' || inn;
-      if (inn && !seenCut.has(key) && R.GEN[att.u.id]) { seenCut.add(key); await cutIn(att, e.s); } else { title(att, e.s, big ? 'big' : ''); const [cx, cy] = mid(att); FX.gather(...P(cx, cy), 22, EC[el] || SLRGB[slOf(att.u)], 90); SFX.whoosh(0.35); await wait(330); }
+      if (((inn && R.GEN[att.u.id]) || T.boss) && !seenCut.has(key)) { seenCut.add(key); await cutIn(att, e.s); } else { title(att, e.s, big ? 'big' : ''); const [cx, cy] = mid(att); FX.gather(...P(cx, cy), 22, EC[el] || SLRGB[slOf(att.u)], 90); SFX.whoosh(0.35); await wait(330); }
       if (inn && SET.fx !== 'low' && ZL.Sig.has(att.u.id)) {
         const seen = {}, foes = hits.filter(t => !seen[t[0] + '-' + t[1]] && (seen[t[0] + '-' + t[1]] = 1)).map(t => mid(U[t[0]][t[1]])), n = seenCut.has('n' + key); seenCut.add('n' + key); if (el === 'phy') lunge(att, 110);
         await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: U[att.side].filter(x => x.hp > 0).map(mid), sp: sp / SPD[0] * (n ? 1.35 : 1) }); await effs(att, e.t, el, e.s, 'sig'); await wait(200); return;

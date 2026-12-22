@@ -54,6 +54,7 @@
     if (e.k === 'raid') return `${F[e.f]} ${e.a} 殺進 ${e.b} 的主城，搬走一批物資`;
     if (e.k === 'amb') return `${F[e.f]} ${e.a} 在${e.c}設伏，把 ${e.b} 打得落荒而逃`;
     if (e.k === 'rally') return `${F[e.f]} ${e.a} 號召攻打${e.c}`;
+    if (e.k === 'boss') return `${e.n > 1 ? `${e.n} 個人一起打倒了` : '打倒了'}${e.c} Lv${e.lv}！最後一擊：${F[e.f]} ${e.a}`;
     return e.x || '';
   };
 

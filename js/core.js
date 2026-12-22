@@ -43,7 +43,7 @@
   if ($('#rotGo')) $('#rotGo').onclick = () => { rotDismissed = true; fit(true); };
   ZL.fit = () => fit(true);
   /** 這串字能不能用毛筆字型（少數幾個字沒有，整串就維持原本字型，不混搭） */
-  ZL.br = s => /[褚龐郃櫬鎏鐮盔]/.test(s) ? '' : ' br';
+  ZL.br = s => /[吳姬櫬沉琊盔眾睜絕褚邳郃鄴鎏鐮龐]/.test(s) ? '' : ' br';
   /** 場景座標（1280×720）→ 舞台座標 */
   ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
   /** 元素中心在舞台上的位置 */
@@ -141,7 +141,7 @@
     moon: svg('<path d="M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lock: svg('<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'), eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'), swords: svg('<path d="M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3"/>'), sand: svg('<path d="M4 6h16v12H4z"/><path d="M4 12c3-3 5 2 8-1s5 1 8-1M9 6v3M15 15v3"/>')
   };
   /** 戰法圓章。圖：畫好的戰法圖 → 沒有就看是哪件兵器帶來的 → 都沒有才用字。外圈顏色＝類型，亮度＝品階 */
-  ZL.tacPic = id => { const R = window.ZLR, G = R.GEAR || {}, a = /^y_(.+)/.exec(id), b = /^x_(.+)/.exec(id), c = /^zz?_(.+)/.exec(id); if (ZL.art && ZL.art('tac', id)) return `assets/tac/${id}.webp`; const g = a ? 's_' + a[1] : b ? b[1] : c ? c[1] + '_t' : ''; return G[g] ? `assets/gear/${g}.webp` : ''; };
+  ZL.tacPic = id => { const R = window.ZLR; if (R.TAC[id] && R.TAC[id].pic) id = R.TAC[id].pic; const G = R.GEAR || {}, a = /^y_(.+)/.exec(id), b = /^x_(.+)/.exec(id), c = /^zz?_(.+)/.exec(id); if (ZL.art && ZL.art('tac', id)) return `assets/tac/${id}.webp`; const g = a ? 's_' + a[1] : b ? b[1] : c ? c[1] + '_t' : ''; return G[g] ? `assets/gear/${g}.webp` : ''; };
   ZL.tacI = (id, o) => { const t = window.ZLR.TAC[id]; o = o || {}; if (!t) return `<i class="ti nil ${o.c || ''}" ${o.a || ''}><b></b>${o.lock ? `<em class="lk">${o.lock}</em>` : ''}</i>`; const p = ZL.tacPic(id); return `<i class="ti t-${t.t} q-${t.q}${p ? ' pic' + (/gear/.test(p) ? ' gr' : '') : ''}${o.c ? ' ' + o.c : ''}" ${o.a || ''}><b${p ? ` style="background-image:url(${p})"` : ''}>${p ? '' : t.ic}</b>${o.lv ? `<em>${o.lv}</em>` : ''}</i>`; };
   /** 陣形圖：六種站位 */
   const FP = { fengshi: [[12, 4], [8, 10], [16, 10], [4, 16], [12, 16], [20, 16]], heyi: [[2, 5], [6, 9], [10, 13], [14, 13], [18, 9], [22, 5]], fangyuan: [[7, 5], [17, 5], [3, 11.5], [21, 11.5], [7, 18], [17, 18], [12, 11.5]], yulin: [[12, 4], [8, 9], [16, 9], [4, 14], [12, 14], [20, 14], [8, 19], [16, 19]], yanxing: [[4, 18], [8, 14.5], [12, 11], [16, 7.5], [20, 4]], changshe: [[3, 6], [8, 9], [12, 13], [8, 17], [14, 19], [20, 17]] };

@@ -24,7 +24,7 @@
     const mor = (opt.morale || [100, 100]).slice(), starve = [opt.starveA ? R.STARVE : 1, opt.starveD ? R.STARVE : 1];
     const fac = [{}, {}];
     const mk = (us, s) => us.map((u, i) => ({
-      id: u.id, name: u.name, tp: u.tp, lv: u.lv, s, i, hp: u.troops, start: u.troops, atk: u.atk, int: u.int, def: u.def, spd: u.spd, dmg: u.dmg || 0, grd: u.grd || 0,
+      id: u.id, name: u.name, tp: u.tp, lv: u.lv, s, i, hp: u.troops, start: u.troops, atk: u.atk, int: u.int, def: u.def, spd: u.spd, dmg: u.dmg || 0, grd: u.grd || 0, pw: u.pw || 0, fl: u.fl || u.troops,      // pw＝頭目：傷害照固定兵力算，不看血量；fl＝全服共用血量的上限
       tac: (u.tac || []).filter(x => x && T[x.id]).map(x => ({ id: x.id, t: T[x.id], K: R.tacK(x.lv) * (T[x.id].z || 1), w: byWhen(x.id), ready: false })),
       gm: u.gm || null, st: {}, dots: [], mods: [], sh: 0, guard: 0, res: {}, low: false, n: uidN++, turn: 0,
       S: { d: 0, tk: 0, h: 0, c: 0, by: {} }
@@ -69,7 +69,7 @@
     function cond(c, u, d) {
       if (c.st && !(d && (d.st[c.st] || d.dots.some(x => x.s === c.st)))) return false;
       if (c.ctl && !(d && (d.st.stun || d.st.confuse || d.st.silence || d.st.disarm))) return false;
-      if (c.hp && !(d && d.hp < d.start * c.hp)) return false;
+      if (c.hp && !(d && d.hp < d.fl * c.hp)) return false;
       if (c.tp && !(d && d.tp === c.tp)) return false;
       if (c.mt && u.tp !== c.mt) return false;
       if (c.wx && wx !== c.wx) return false;
@@ -79,7 +79,7 @@
       return true;
     }
     function setMorale(s, dv, out) {
-      const b = mor[s]; mor[s] = Math.max(0, Math.min(120, mor[s] + dv)); const c = Math.round(mor[s] - b);
+      const b = mor[s]; mor[s] = Math.max(X[s][0] && X[s][0].pw ? 40 : 0, Math.min(120, mor[s] + dv)); const c = Math.round(mor[s] - b);
       if (out && c) out.push([s, -1, 'm', c]);
       if (mor[s] <= 0 && !ended) ended = { lose: s, why: 'morale' };
     }
@@ -113,7 +113,7 @@
       const F = fac[a.s], add = (k, f) => { if (f !== 1) mul[k] = (mul[k] || 1) * f; };
       const mul = {};
       const sa = o.i ? stat(a, 'int') : Math.max(stat(a, 'atk'), stat(a, 'int') * 0.8), sd = o.i ? (stat(d, 'int') + stat(d, 'def')) / 2 : stat(d, 'def');
-      let x = (45 + a.hp * R.HITK) * m * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7)));
+      let x = (45 + (a.pw || a.hp) * R.HITK) * m * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7)));
       // 兵種相剋
       if (COUNTER[a.tp] === d.tp) add('troop', o.i ? 1.07 : 1.15); else if (COUNTER[d.tp] === a.tp) add('troop', o.i ? 0.94 : 0.87);
       // 陣形
@@ -144,6 +144,7 @@
       // 兵器：兵刃／計策／屬性增傷；藤甲怕火
       if (a.gm) { const g = (o.i ? a.gm.mi : a.gm.mw) || 0, e = (o.el && a.gm[o.el]) || 0; if (g || e) x *= 1 + g + e; }
       if (d.gm && d.gm.vfire && o.el === 'fire') x *= 1 + d.gm.vfire;
+      if (d.gm && d.gm.rw && !o.i) x *= 1 - d.gm.rw;      // 刀槍不入：兵刃傷害打折
       if (a.s !== d.s) for (const k in mul) F[k] = (F[k] || 0) + x * (mul[k] - 1) / mul[k];
       // 分擔：主將受到的傷害由副將一起扛
       if (d.i === 0 && share[d.s]) { const h = alive(d.s).filter(u => u !== d); if (h.length) { const z = x * share[d.s]; x -= z; h.forEach(u => hurt(u, z / h.length, a, o.tid, out)); } }
@@ -172,7 +173,7 @@
       if (f.s === 'soak') { if (terr === '河岸') n++; if (d.dots.some(x => x.s === 'burn')) d.dots = d.dots.filter(x => x.s !== 'burn'); }
       if (S.dot) {
         const sa = stat(u, 'int') > stat(u, 'atk') * 0.8 ? stat(u, 'int') : stat(u, 'atk') * 0.8, sd = (stat(d, 'int') + stat(d, 'def')) / 2;
-        const x = (45 + u.hp * R.HITK) * f.v * K * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7))) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s] * (f.s === 'burn' ? (1 + ((u.gm && u.gm.fire) || 0)) * (1 + ((d.gm && d.gm.vfire) || 0)) : 1);
+        const x = (45 + (u.pw || u.hp) * R.HITK) * f.v * K * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7))) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s] * (f.s === 'burn' ? (1 + ((u.gm && u.gm.fire) || 0)) * (1 + ((d.gm && d.gm.vfire) || 0)) : 1);
         const same = d.dots.find(y => y.s === f.s && y.u === u && y.tid === tid);
         if (same) { same.x = Math.max(same.x, x); same.n = Math.max(same.n, n); } else if (d.dots.filter(y => y.s === f.s).length < 3) d.dots.push({ s: f.s, x, n, u, tid });
       } else {
@@ -210,11 +211,11 @@
           }
           else if (f.k === 'heal') {
             const poison = d.dots.some(x => x.s === 'poison') ? 0.5 : 1;
-            let h = u.start * 0.08 * f.m * K * Math.pow(Math.max(20, stat(u, 'int')) / 90, 0.6) * Math.sqrt(Math.max(0.1, u.hp / u.start)) * (1 + mod(u, 'heal')) * poison * (wx === 'snow' ? 0.8 : 1) * (terr === '農田' ? 1.15 : 1);
+            let h = (u.pw || u.start) * 0.08 * f.m * K * Math.pow(Math.max(20, stat(u, 'int')) / 90, 0.6) * Math.sqrt(Math.max(0.1, u.hp / u.start)) * (1 + mod(u, 'heal')) * poison * (wx === 'snow' ? 0.8 : 1) * (terr === '農田' ? 1.15 : 1);
             h = Math.min(d.start - d.hp, Math.round(h)); if (h <= 0) continue;
             d.hp += h; u.S.h += h; u.S.by['+' + tid] = (u.S.by['+' + tid] || 0) + h; if (out) out.push([d.s, d.i, 'h', h]);
           }
-          else if (f.k === 'shield') { const v = Math.round(u.start * 0.1 * f.m * K * stat(u, f.i ? 'int' : 'def') / 90); d.sh = Math.max(d.sh, v) + Math.min(d.sh, v) * 0.5; if (out) out.push([d.s, d.i, 'g', v]); }
+          else if (f.k === 'shield') { const v = Math.round((u.pw || u.start) * 0.1 * f.m * K * stat(u, f.i ? 'int' : 'def') / 90); d.sh = Math.max(d.sh, v) + Math.min(d.sh, v) * 0.5; if (out) out.push([d.s, d.i, 'g', v]); }
           else if (f.k === 'cleanse') {
             let c = f.v; const bad = Object.keys(d.st).filter(k => ST[k].bad), kinds = [...new Set(d.dots.map(x => x.s))];
             for (const k of bad.concat(kinds)) { if (c-- <= 0) break; if (ST[k].dot) d.dots = d.dots.filter(x => x.s !== k); else delete d.st[k]; if (out) out.push([d.s, d.i, 'r', k]); }
@@ -330,7 +331,7 @@
     const draw = !ended, win = !!ended && ended.lose === 1;
     // 潰逃：輸的那邊剩下的兵再跑掉 12%
     if (ended) X[ended.lose].forEach(u => { u.hp = Math.floor(u.hp * 0.88); });
-    const res = s => X[s].map(u => { const o = { id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }; if (u.tac.some(t => t.id === 'y_' + u.id)) o.sig = 1; return o; });
+    const res = s => X[s].map(u => { const o = { id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }; if (u.tac.some(t => t.id === 'y_' + u.id)) o.sig = 1; if (u.pw) { o.boss = 1; o.fl = u.fl; } return o; });
     const rs = s => X[s].map(u => { const by = {}; for (const k in u.S.by) by[k] = Math.round(u.S.by[k]); return { d: Math.round(u.S.d), tk: Math.round(u.S.tk), h: Math.round(u.S.h), c: u.S.c, by }; });
     const fr = o => { const q = {}; for (const k in o) { const v = Math.round(o[k]); if (v) q[k] = v; } return q; };
     return { win, draw, why: ended ? ended.why : 'time', rounds, log: L || [], a: res(0), d: res(1), stat: [rs(0), rs(1)], fac: [fr(fac[0]), fr(fac[1])], mor: mor.map(Math.round), mor0, wx };

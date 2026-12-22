@@ -409,21 +409,22 @@
     for (const b of R.BONDS) if (b.need.every(n => ids.includes(n))) { for (const k of ['all', 'int', 'def', 'dmg', 'spd']) o[k] += b[k] || 0; o.names.push(b.name); }
     return o;
   };
-  /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率, gear 兵器加成 } */
+  /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率, gear 兵器加成, tro 討伐戰利品的加成 } */
+  const NOTRO = { atk: 0, int: 0, def: 0, spd: 0 }, tro = p => R.bzBuff ? R.bzBuff(p) : NOTRO;
   R.mkUnit = (id, o, slot) => {
-    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0];
-    const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * m + pt[0] + gs[0], int: G.st[1] * (m + bf.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
+    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0], tb = o.tro || NOTRO;
+    const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * (m + tb.atk) + pt[0] + gs[0], int: G.st[1] * (m + bf.int + tb.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def + tb.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5 + tb.spd) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
       dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] })), (E ? E.tac : []).map(t => ({ id: t[0], lv: t[1] }))) };
     if (E && Object.keys(E.m).length) U.gm = E.m;
     return U;
   };
   /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */
   R.squadUnits = (p, i, full) => {
-    const s = p.squads[i], ids = s.g.filter(Boolean), bond = R.bondFx(ids), cap = R.troopCap(p);
+    const s = p.squads[i], ids = s.g.filter(Boolean), bond = R.bondFx(ids), cap = R.troopCap(p), tb = tro(p);
     return s.g.map((id, j) => {
       if (!id) return null;
       const g = p.gens[id] || {}, lv = R.genLv(g.exp);
-      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id) }, j);
+      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id), tro: tb }, j);
     }).filter(Boolean);
   };
 
@@ -703,6 +704,7 @@
     { id: 'd_gear', n: '強化兵器 2 次', need: 2, key: 'gear', r: { xt: 3 } },
     { id: 'd_meet', n: '處理 2 件奇遇', need: 2, key: 'meet', r: { coin: 120 } },
     { id: 'd_arena', n: '在演武場挑戰 2 次', need: 2, key: 'arena', r: { tp: 10 } },
+    { id: 'd_boss', n: '參加 1 次全服討伐（晚上 7 點到 10 點）', need: 1, key: 'boss', r: { coin: 200 } },
     { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2, plot: 1 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
@@ -1214,8 +1216,8 @@
    * 單人關卡：雙方兵力由關卡指定，不會損兵，可以一直重打。等級、戰法、加點、陣形用自己的。 */
   R.trialTop = p => { const s = (p.trial || {}).s || {}; let n = 0; while (s[n + 1]) n++; return n; };
   R.trialUnits = (p, g, tr) => {
-    const ids = g.filter(Boolean), bond = R.bondFx(ids);
-    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id) }, j); }).filter(Boolean);
+    const ids = g.filter(Boolean), bond = R.bondFx(ids), tb = tro(p);
+    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id), tro: tb }, j); }).filter(Boolean);
   };
   R.TRIAL_FREE = 20; R.TRIAL_FAILS = 10;
   /** 今天在第三章以後輸了幾次 */
@@ -1334,6 +1336,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

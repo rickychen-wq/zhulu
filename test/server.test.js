@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -146,5 +146,15 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   assert.equal(F.logs.filter(x => x[0] === 'error').length, 0);
   await assert.rejects(act('u1', 'meet', { i: 'x' }), /過去了/); await assert.rejects(act('u1', 'meetBig', {}), /線索/);
   { const d = D('world/arena'); assert.ok(d.l.some(u => u.startsWith('ai_')) && d.l.every(u => d.u[u] && d.u[u].E.length), '普查會把諸侯排進演武場'); }
+  /* ---------- 全服討伐：19:00 出現、共用血量、22:00 結算（把時鐘撥到明天晚上） ---------- */
+  { const real = Date.now, b = real(), z = b - (b + 8 * 3600e3) % 864e5 + 864e5, clock = h => { Date.now = () => z + Math.round(h * 3600e3); }, bz = () => D('world/boss'), t0 = F.logs.length;
+    try {
+      assert.ok(bz() && bz().hp === bz().max && bz().n >= 1, '普查就會先準備好今天的頭目'); D('world/meta').season.end = z + 9e8; for (const u of ['u1', 'u2']) { const p = D('players/' + u); for (let i = 1; i <= 8; i++) p.trial.s[i] = 1; p.bld.palace = 14; p.seen = p.last = z; for (const g of ['zhaoyun', 'liaohua', 'zhoucang', 'madai', 'guanping', 'yujin']) p.gens[g] = Object.assign(R.newGen(), { exp: 40000 }); }
+      clock(12); await assert.rejects(act('u1', 'boss', { g: ['zhaoyun', 'liaohua', 'zhoucang'] }), /19:00 到 22:00/); clock(19.01); F.pushed && (F.pushed.length = 0); await fn.tick(); assert.equal(bz().an, 1, '19:00 通知過了'); const rv = bz().rev; await fn.tick(); assert.ok(bz().rev <= rv + 1, '不會每分鐘都寫');
+      const r = await act('u1', 'boss', { g: ['zhaoyun', 'liaohua', 'zhoucang'], fm: 'fangyuan' }); assert.ok(r.out.dm > 0 && r.bz.hp === bz().hp && bz().hp === bz().max - r.out.dm && r.p.bz.n === 1); await assert.rejects(act('u1', 'boss', { g: ['madai', 'zhaoyun', null] }), /已經出戰過/);
+      bz().hp = 200; const k = await act('u2', 'boss', { g: ['madai', 'guanping', 'yujin'] }); assert.ok(k.out.kill && bz().hp === 0 && bz().last.u === 'u2'); const c = await act('u1', 'bzClaim'); assert.ok(c.out.kill && c.out.kill.loot === 1 && c.p.bz.tr[bz().k] === 1); await assert.rejects(act('u1', 'bzClaim'), /沒有可以領/);
+      clock(22.02); await fn.tick(); assert.ok(bz().end && bz().ed && bz().snap.win && bz().snap.n === 2); assert.ok((await act('u1', 'bzClaim')).out.rank); clock(24 + 9); await fn.tick(); assert.ok(bz().day === R.day(Date.now()) && !bz().end && bz().lv > 1 && bz().snap.s.u2, '隔天換新的頭目');
+      assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300));
+    } finally { Date.now = real; } }
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });
