@@ -2,7 +2,7 @@
  *
  * R.battle(A, D, seed, opt) → { win, draw, why, rounds, log, a, d, stat, fac, mor }
  *   A、D：單位陣列 { id, name, tp, troops, max, atk, int, def, spd, dmg, lv, slot, tac:[{id, lv}] }，第 0 個是主將
- *   opt：{ form:[攻, 守], terr, wx, night, morale:[攻, 守], starveA, starveD, fast }
+ *   opt：{ form:[攻, 守], terr, wx, night, morale:[攻, 守], starveA, starveD, fast, duel 攻方要不要叫陣 }
  * 勝負：主將兵力歸零就輸；士氣歸零全隊潰逃也輸；8 回合沒分出勝負算僵持。 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const T = R.TAC, ST = R.ST;
@@ -16,6 +16,17 @@
   const nopC = new Map(), nop = f => { let g = nopC.get(f); if (!g) { g = Object.assign({}, f); delete g.p; nopC.set(f, g); } return g; };
   const BUFF = ['shield', 'taunt', 'insight', 'first', 'double', 'dodge', 'leech'];
   R.moraleK = m => m >= 70 ? 1 : 0.7 + 0.3 * Math.max(0, m) / 70;
+
+  /* ---------- 陣前單挑 ----------
+   * 攻方可以叫陣，兩邊各派武力最高的人。對方覺得沒勝算就不出來（士氣 -6），有些人天生受不了激，一定會應戰。
+   * 打贏：士氣 +10、前三回合傷害 +12%；打輸：折損 18% 的兵、全隊士氣 -15。 */
+  R.DUEL = { win: 10, lose: 15, no: 6, cut: .18, dmg: .12, n: 3, shy: .25 };
+  R.DUEL_PROUD = ['lubu', 'zhangfei', 'machao', 'sunce', 'dianwei', 'xuchu', 'xiahoudun', 'taishici', 'ganning', 'huaxiong', 'yanliang', 'wenchou', 'pangde'];
+  R.duelP = (a, d) => { const x = Math.pow(Math.max(1, a), 6), y = Math.pow(Math.max(1, d), 6); return Math.max(.08, Math.min(.92, x / (x + y))); };
+  /** p 攻方勝算、yes 對方會不會應戰 */
+  R.duelSay = (a, d) => { const p = R.duelP(a.atk, d.atk); return { p, yes: 1 - p >= R.DUEL.shy || R.DUEL_PROUD.includes(d.id) }; };
+  /** 出戰前先看看：誰對誰、勝算多少（沒有兵的人不能上） */
+  R.duelOdds = (A, D) => { const top = l => l.filter(u => u && u.troops > 0).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(A), d = top(D); return a && d && !d.pw ? Object.assign({ a, d }, R.duelSay(a, d)) : null; };
 
   R.battle = (A, D, seed, opt) => {
     opt = opt || {};
@@ -307,6 +318,15 @@
     /* ---------- 開戰 ---------- */
     if (opt.amb) { mor[0] = Math.max(10, mor[0] - 20); alive(1).forEach(u => { u.st.first = { n: 1, v: 0, t: 0 }; u.mods.push({ s: 'dmg', v: 0.15, n: 1, key: 'amb', c: 1, t: 0 }); }); }
     const mor0 = mor.map(Math.round);
+    if (opt.duel && !opt.amb) {      // 中了埋伏就沒有單挑的機會
+      const top = s => alive(s).reduce((b, u) => !b || u.atk > b.atk ? u : b, null), a = top(0), d = top(1), P = R.DUEL, o = a && d && !d.pw ? R.duelSay(a, d) : null, out = L ? [] : null, down = (s, v) => setMorale(s, -Math.min(v, Math.max(0, mor[s] - 10)), out);
+      if (o && !o.yes) { down(1, P.no); if (L) L.push({ r: 0, a: [0, a.i], k: 'duel', v: 0, d: d.i, p: Math.round(o.p * 100), t: out }); }
+      else if (o) {
+        const win = rnd() < o.p, w = win ? a : d, l = win ? d : a, n = 6 + Math.round((1 - Math.abs(o.p * 2 - 1)) * 40 * (.5 + rnd() * .5) + rnd() * 8);
+        hurt(l, l.hp * P.cut, null, null, out); down(l.s, P.lose); setMorale(w.s, P.win, out); w.mods.push({ s: 'dmg', v: P.dmg, n: P.n, key: 'duel', c: 1, t: 0 });
+        if (L) L.push({ r: 0, a: [0, a.i], k: 'duel', v: win ? 1 : 2, d: d.i, p: Math.round(o.p * 100), n, t: out });
+      }
+    }
     const order0 = all.slice().sort((a, b) => b.spd - a.spd);
     for (const kind of ['cmd', 'pas', 'act', 'chase']) for (const u of order0) for (const tac of u.tac) {
       if (tac.t.t !== kind || !tac.w.start) continue;

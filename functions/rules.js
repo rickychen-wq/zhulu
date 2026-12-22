@@ -595,11 +595,21 @@
   /* ================= 招募 ================= */
   R.PITY = 50;
   R.FEATURED = ['guanyu', 'lubu'];
-  /* 卡池：同時開放兩個限定卡池，五星出現時有一半機率是該池的兩位主打 */
+  /* 卡池：同時開放兩個限定卡池，五星出現時有一半機率是該池的兩位主打。六個池分三檔，每兩天換一檔，12 位五星都輪得到 */
   R.BANNERS = [
     { id: 'b1', name: '武聖飛將', feat: ['guanyu', 'lubu'], img: 'banner', clash: [0.215, 0.225] },
-    { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] }
+    { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] },
+    { id: 'b3', name: '臥龍冢虎', feat: ['zhugeliang', 'simayi'], img: 'banner3', clash: [0.35, 0.4] },
+    { id: 'b4', name: '赤壁之火', feat: ['zhouyu', 'caocao'], img: 'banner4', clash: [0.35, 0.4] },
+    { id: 'b5', name: '龍鳳呈祥', feat: ['sunshangxiang', 'liubei'], img: 'banner5', clash: [0.35, 0.4] },
+    { id: 'b6', name: '奇謀霸業', feat: ['guojia', 'sunquan'], img: 'banner6', clash: [0.35, 0.4] }
   ];
+  R.BN_DAYS = 2;
+  const bnNo = now => Math.floor((now + 8 * HOUR) / (24 * HOUR) / R.BN_DAYS);
+  /** 現在開放的兩個卡池（k＝1 看下一檔） */
+  R.bannersAt = (now, k) => { const g = (bnNo(now) + (k || 0)) % (R.BANNERS.length / 2); return R.BANNERS.slice(g * 2, g * 2 + 2); };
+  /** 什麼時候換池（台灣時間 00:00） */
+  R.bannerEnd = now => (bnNo(now) + 1) * R.BN_DAYS * 24 * HOUR - 8 * HOUR;
   const pool = s => Object.keys(R.GEN).filter(id => R.GEN[id].s === s);
   R.roll = (p, rnd, guarantee4, feat) => {
     feat = feat || R.FEATURED;
@@ -932,7 +942,7 @@
     if (own && R.curfew(t1)) fail('部隊抵達時已經宵禁了，早上 07:00 再出發');
     pay(p, { 糧: plan.grain });
     ctx.live.m = ctx.live.m || {};
-    const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops };
+    const m = ctx.live.m[id] = { id, u: p.uid, a: p.alias, f: p.fac, sq: i, lead: s.g[0], from: p.home, to, t0: ctx.now, t1, t2, ph: 'go', tr: plan.troops }; if (a.dl) m.dl = 1;
     if (ra) { R.tally(p, 'rally'); m.ra = ra.id; ra.n++; const u = ra.us[p.uid] = ra.us[p.uid] || { a: p.alias, n: 0 }; u.n++; if (p.ai) { u.ai = 1; if (u.n === 1) ra.ai = (ra.ai || 0) + 1; } }
     if (own) {
       m.v = own.o; if (raid) { m.raid = 1; const d = R.day(ctx.now); p.rd = { d, n: R.raidsOut(p, ctx.now) + 1 }; }
@@ -1023,7 +1033,8 @@
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: m.dl, morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    { const e = b.log.find(x => x.k === 'duel'); if (e && e.v === 1) R.tally(p, 'duel'); else if (e && e.v === 2 && gs) R.tally(foe, 'duel'); }
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
@@ -1105,7 +1116,8 @@
     for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
 
   O.recruit = (ctx, a) => {
-    const p = needP(ctx), n = a.n === 10 ? 10 : 1, bn = R.BANNERS.find(b => b.id === a.b) || R.BANNERS[0];
+    const p = needP(ctx), n = a.n === 10 ? 10 : 1, open = R.bannersAt(ctx.now), bn = open.find(b => b.id === a.b) || open[0];
+    if (a.b && bn.id !== a.b && R.BANNERS.some(b => b.id === a.b)) fail('這個卡池剛結束，換新的一檔了');
     if (p.tokens < n) fail('招募令不足');
     p.tokens -= n;
     const out = [];

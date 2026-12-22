@@ -77,7 +77,7 @@
   function logHTML(r, bt, m) {
     const nm = (s, i) => ((s ? r.d : r.a)[i] || {}).name, out = [];
     for (const e of bt.log) {
-      if (e.a[1] < 0) continue; const who = nm(...e.a), en = e.a[0] !== m, d = e.t.filter(t => t[2] === 'd').reduce((a, t) => a + t[3], 0), dead = e.t.filter(t => t[2] === 'x').map(t => nm(t[0], t[1])), ctl = e.t.filter(t => t[2] === 's' && R.ST[t[3]].ctl);
+      if (e.a[1] < 0 || e.k === 'duel') continue; const who = nm(...e.a), en = e.a[0] !== m, d = e.t.filter(t => t[2] === 'd').reduce((a, t) => a + t[3], 0), dead = e.t.filter(t => t[2] === 'x').map(t => nm(t[0], t[1])), ctl = e.t.filter(t => t[2] === 's' && R.ST[t[3]].ctl);
       const T = e.s && R.TAC[e.s] ? `【${R.TAC[e.s].n}】` : e.k === 'dot' ? R.ST[e.s].n : '普攻';
       if (dead.length) out.push([9e9, e.r, en, `${T}${e.k === 'dot' ? '' : `造成 ${fmt(d)}，`}${dead.join('、')} 倒下`, who]); else if (ctl.length) out.push([2500 * ctl.length + d, e.r, en, `${T}讓 ${ctl.map(t => nm(t[0], t[1])).join('、')} ${R.ST[ctl[0][3]].n}`, who]); else if (d > 0 && e.s && e.k !== 'dot') out.push([d, e.r, en, `${T}造成 ${fmt(d)} 傷害`, who]);
     }

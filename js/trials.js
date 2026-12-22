@@ -65,7 +65,7 @@
     ZL.setHTML($('#tprep'), `<div class="in"><div class="hd"><button class="bk2" data-a="back" aria-label="返回">‹</button><h3>${head(S)}</h3>${envOf(S)}${ST && S.rule ? `<p class="qrule">${S.rule}</p>` : ''}</div>
       <div class="duel"><div class="side"><h5>我軍 每人 ${fmt(S.tr)} 兵<span class="dim">不會損兵</span></h5><div class="tms" id="tMine">${g.map((id, i) => ZL.slotHTML(v, id, i, { pick: pick === i, rm: true })).join('')}</div></div><div class="vs">VS</div>
       <div class="side f"><h5>敵軍 Lv${S.lv} · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}${S.form ? ZL.formI(S.form) : ''}</h5><div class="tms" style="grid-template-columns:repeat(${E.length},1fr)">${S.bz ? bossSlot(S, E[0]) : E.map(foeSlot).join('')}</div></div></div>
-      <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}${S.form && fm && !(S.bz && !vs) ? `<div class="fxs"><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${vs > 0 ? '剋制敵陣' : vs < 0 ? '被敵陣剋制' : '陣形互不相剋'}</span></div>` : ''}${ZL.costHTML(c, mx)}
+      <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}${S.form && fm && !(S.bz && !vs) ? `<div class="fxs"><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${vs > 0 ? '剋制敵陣' : vs < 0 ? '被敵陣剋制' : '陣形互不相剋'}</span></div>` : ''}${ZL.costHTML(c, mx)}${S.duel ? ZL.duelHTML(R.trialUnits(v, g, S.tr).filter(Boolean), E) : ''}
         ${S.bz ? `<div class="bzwk">${R.bzWeak(v, S.bz, g, fm, S.ph).l.map(w => `<div class="${w.ok ? 'ok' : ''}"><i></i><span>${w.s}</span><em>+${Math.round(w.v * 100)}%</em></div>`).join('')}</div>` : ''}
         ${S.bz ? '' : sim ? `<div class="odd" style="margin:0"><div class="big" style="color:${oc(sim.win)}">${Math.round(sim.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${sim.win * 100}%;background:#58c98a"></i><i style="width:${sim.draw * 100}%;background:#8d94a8"></i><i style="width:${sim.lose * 100}%;background:#d8553f"></i></div><span>推演 ${sim.n} 場${S.survive ? ' · 守住也算贏' : ` · 剩 ${Math.round(sim.keep * 100)}% 兵`}${sim.win < 0.5 ? `<br>${sim.draw > 0.3 ? '常常打不完，傷害不夠' : sim.whyLose.morale > sim.whyLose.lead ? '多半是士氣先崩' : '多半是主將先倒'}` : ''}</span></div>` : ''}
         ${S.bz && sim ? `<button class="bzgs" data-a="sim"><b><small>平均打掉</small>${fmt(sim.d)}</b><span>一人份的 ${Math.round(sim.d / sim.share * 100)}% · 撐 ${sim.r.toFixed(1)} 回合</span></button>` : `<button class="btn ghost" data-a="sim" ${ban ? 'disabled' : ''}>${ZL.SVG.sand.replace('<svg', '<svg width="19" height="19"')}${S.bz ? '推演傷害' : sn ? `沙盤推演 ${sn} 場` : '沙盤推演'}</button>`}
@@ -90,7 +90,7 @@
   async function fight() {
     if (busy) return; busy = true; keep(); prep(); SFX.drum();
     const S = CUR(), story = ST && !S.duel && !S.bz ? ST : null; let r;
-    try { r = await N.call(S.bz ? 'boss' : S.duel ? 'arena' : story ? 'story' : S.as ? 'asura' : 'trial', S.bz ? { g, fm } : S.duel ? { to: S.duel, g, fm } : { n: S.as ? S.n : sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
+    try { r = await N.call(S.bz ? 'boss' : S.duel ? 'arena' : story ? 'story' : S.as ? 'asura' : 'trial', S.bz ? { g, fm } : S.duel ? { to: S.duel, g, fm, dl: ZL.SET.duel ? 1 : 0 } : { n: S.as ? S.n : sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
     busy = false; ZL.apply(); if (!story && !S.as && !S.duel && !S.bz) setFail(sel, r.win ? 0 : fails(sel) + 1);
     const b = Object.assign({ kind: 'trial', name: S.name, title: head(S) }, r);
     if (!ZL.SET.tskip) await ZL.Battle.play(Object.assign({}, b, story ? { win: r.real } : null), { silent: true });
@@ -138,7 +138,8 @@
     if (a.dataset.a === 'back') { SFX.tap(); const st = ST; closePrep(); if (st && st.bz) { ZL.go('map'); ZL.Boss.open('weak'); } else if (st && !st.duel) ZL.Story.open(); }
     else if (a.dataset.a === 'form') { SFX.tap(); ZL.pickForm(fm, f => { fm = f; sim = null; prep(); }, CUR().form); }
     else if (a.dataset.a === 'sim' && CUR().bz) { const v = V(), S = CUR(); sim = Object.assign(R.bzGuess(v, S, g, fm, Math.max(12, Math.min(60, R.simN(v))), (Math.random() * 1e9) | 0), { share: N.bz.max / N.bz.n }); SFX.chime(2); prep(); }
-    else if (a.dataset.a === 'sim') { const v = V(), S = CUR(), n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), R.trialOpt(S, fm), n, (Math.random() * 1e9) | 0); if (S.survive) { sim.win += sim.draw; sim.draw = 0; } SFX.chime(2); prep(); }
+    else if (a.dataset.a === 'sim') { const v = V(), S = CUR(), n = R.simN(v); if (!n) { ZL.toast('先在主城蓋「軍機處」，就能推演勝率'); return; } sim = R.simulate(R.trialUnits(v, g, S.tr), R.trialFoes(S), Object.assign(R.trialOpt(S, fm), S.duel ? { duel: ZL.SET.duel ? 1 : 0 } : null), n, (Math.random() * 1e9) | 0); if (S.survive) { sim.win += sim.draw; sim.draw = 0; } SFX.chime(2); prep(); }
+    else if (a.dataset.a === 'duel') { ZL.SET.duel = !ZL.SET.duel; ZL.saveSet(); if (ZL.SET.duel) { SFX.drum(); SFX.clang(); const P = R.DUEL; ZL.toast(`贏了士氣 +${P.win}、傷害 +${P.dmg * 100}%；輸了折兵 ${P.cut * 100}%、士氣 -${P.lose}`); } else SFX.tap(); sim = null; prep(); }
     else if (a.dataset.a === 'go') fight();
   });
   $('#tprep').addEventListener('change', e => { if (e.target.id === 'tSkip') { ZL.SET.tskip = e.target.checked; ZL.saveSet(); $('#tprep')._h = ''; } });
