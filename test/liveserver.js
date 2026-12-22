@@ -2,7 +2,7 @@
  * 讓 game.html 用「正式模式」跑完整流程。node test/liveserver.js [埠號] [延遲毫秒] */
 process.env.ZL_TEST = '1';
 const http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'lords', 'daily']) fs.copyFileSync(path.join(ROOT, 'js', f + '.js'), path.join(ROOT, 'functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'lords', 'daily']) fs.copyFileSync(path.join(ROOT, 'js', f + '.js'), path.join(ROOT, 'functions', f + '.js'));
 const F = require('./fakebase.js'), fn = require('../functions/index.js'), PORT = +process.argv[2] || 8766, LAG = +process.argv[3] || 120;
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', webmanifest: 'application/json' };
 const STUB = `

@@ -33,7 +33,7 @@
         return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(it.price) : '已售完'}</button></div></div>`;
       }).join('');
     } else if (tab !== 'bag') {
-      $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'); g.className = 'grid gx'; ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;
+      $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'), lock = tab !== 'gear' && v.bld.palace < R.FORGE_PALACE; g.className = 'grid gx'; if (lock) { ZL.setHTML(g, `<p class="none"><b>主城府 Lv${R.FORGE_PALACE} 開放</b><br>${tab === 'forge' ? '鍛造神器和套裝。神器給專屬的武將裝上，會「人器合一」' : '用戰功換圖紙、玄鐵、錦囊'}</p>`); return; } ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;
     } else {
       $('#shopbox .tip').textContent = '點「使用」立即生效，兵書要選一位武將';
       const ids = Object.keys(R.ITEMS).filter(id => bag[id]);
@@ -46,7 +46,7 @@
     const g = $('#shopbox .grid'); g.className = 'grid'; g._h = ''; g.innerHTML = html;
   }
   let sig = '';
-  const signature = () => { const v = V(); return JSON.stringify([tab, busy, v.coin, v.tokens, v.bag, v.shop, v.daily, (v.queue || []).length, tab !== 'shop' && tab !== 'bag' && [v.gear, v.bp, v.xt, v.mr, v.ms, Object.values(v.gens).map(g => g.eq)]]); };
+  const signature = () => { const v = V(); return JSON.stringify([tab, busy, v.bld.palace, v.coin, v.tokens, v.bag, v.shop, v.daily, (v.queue || []).length, tab !== 'shop' && tab !== 'bag' && [v.gear, v.bp, v.xt, v.mr, v.ms, Object.values(v.gens).map(g => g.eq)]]); };
   const all = () => { if (!V()) return; sig = signature(); daily(); purse(); grid(); };
 
   async function claim() {

@@ -19,6 +19,7 @@
   /* ---------- 試煉頁上面那一條 ---------- */
   function card() {
     const el = $('#dayCard'), v = V(); if (!el || !v) return; const c = C(), m = mine(), l = left(), rk = ready() ? rankOf() : 0, prev = D() && D().prev, claim = prev && prev.s[N.uid] && (v.dl || {}).claim !== prev.day;
+    if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b><small>未開放</small></span><span class="n">大家打同一題，比誰會配</span><span class="r"></span><em>通過第 3 關開放</em>'); return; }
     ZL.setHTML(el, `<span class="d"><b>每日戰局</b><small>${today().slice(5).replace('-', '/')}</small></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}${m.st > 1 ? ` · 連續 ${m.st} 天` : ''}` : '大家打同一題，比誰會配'}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
     el.classList.toggle('new', !m || !!claim);
   }
@@ -87,7 +88,7 @@
 
   function open() { const v = V(), p = D() && D().prev; if (!v) return; N.watchDay(); load(); on = true; $('#dprep').classList.add('on'); draw(); SFX.whoosh(0.3); if (p && p.s[N.uid] && (v.dl || {}).claim !== p.day) claim(); }
   function close() { on = false; $('#dprep').classList.remove('on'); $('#dprep')._h = ''; }
-  $('#dayCard').onclick = () => { SFX.tap(); open(); };
+  $('#dayCard').onclick = () => { SFX.tap(); if (!R.dayOpen(V())) { ZL.toast('先通過百戰試煉第 3 關'); return; } open(); };
   $('#dprep').addEventListener('click', e => {
     const eq = e.target.closest('[data-eq]'); if (eq) { const [i, k] = eq.dataset.eq.split(',').map(Number); SFX.tap(); pickTac(i, k); return; }
     const rm = e.target.closest('[data-rm]'); if (rm) { const i = +rm.dataset.rm; g[i] = null; tac[i] = [null, null]; pick = i; SFX.tap(); save(); draw(); return; }
@@ -98,5 +99,5 @@
     if (a.dataset.a === 'back') close(); else if (a.dataset.a === 'form') { const keep = V().forms; V().forms = R.FORM_IDS; ZL.pickForm(fm, f => { fm = f; save(); draw(); }, C().foe.form); V().forms = keep; } else if (a.dataset.a === 'rank') rank(); else if (a.dataset.a === 'go') fight();
   });
   N.on(w => { if (w === 'day' || w === 'ready') { card(); if (on && !busy) draw(); } });
-  ZL.Day = { open, close, card, show, need: () => { const v = V(); return !!v && (!mine() || (D() && D().prev && D().prev.s[N.uid] && (v.dl || {}).claim !== D().prev.day)); } };
+  ZL.Day = { open, close, card, show, need: () => { const v = V(); return !!v && R.dayOpen(v) && (!mine() || (D() && D().prev && D().prev.s[N.uid] && (v.dl || {}).claim !== D().prev.day)); } };
 })();

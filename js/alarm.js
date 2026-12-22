@@ -5,7 +5,7 @@
   const el = document.createElement('button'); el.id = 'alarm'; $('#stage').appendChild(el);
   const edge = document.createElement('div'); edge.id = 'edge'; $('#stage').appendChild(edge);
   let known = null;
-  const list = () => { const now = ZL.now(); return Object.values(N.live.m || {}).filter(m => m.v === N.uid && m.ph === 'go' && m.t1 > now).sort((a, b) => a.t1 - b.t1); };
+  const list = () => { const now = ZL.now(); return Object.values(N.live.m || {}).filter(m => m.v === N.uid && !m.hid && m.ph === 'go' && m.t1 > now).sort((a, b) => a.t1 - b.t1); };
   const where = m => m.raid ? '主城' : R.tileName(R.tile(...m.to));
   function render() {
     const l = list(), m = l[0]; el.classList.toggle('on', !!m); if (!m) return;

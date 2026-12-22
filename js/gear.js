@@ -183,13 +183,13 @@
   };
   /** 洗鍊：重抽一條詞條 */
   O.gearRe = (ctx, a) => { const p = needP(ctx), it = needI(p, a.id), i = a.i | 0; if (!it.x || !it.x[i]) fail('這條詞條還沒開啟'); free(p, a.id); pay(p, R.RE_COST); const old = it.x[i], rest = it.x.filter((_, j) => j !== i); it.x[i] = rollAff({ b: it.b, x: rest }, ctx.rnd); return { i, old, now: it.x[i] }; };
-  O.forge = (ctx, a) => { const p = needP(ctx), B = G[a.b]; if (!B || B.q < 4) fail('這件不能鍛造'); if (R.gearN(p) >= R.GEAR_MAX) fail('兵器庫滿了，先分解一些'); if (B.own && Object.values(p.gear || {}).some(x => x.b === a.b)) fail('已經有這件神器了，用圖紙升星'); pay(p, R.FORGE[B.q]); const id = R.addGear(p, a.b); p.forged = (p.forged || 0) + 1; return { id, b: a.b }; };
+  O.forge = (ctx, a) => { const p = needP(ctx), B = G[a.b]; if (!B || B.q < 4) fail('這件不能鍛造'); if (p.bld.palace < R.FORGE_PALACE) fail(`主城府 Lv${R.FORGE_PALACE} 開放鍛造`); if (R.gearN(p) >= R.GEAR_MAX) fail('兵器庫滿了，先分解一些'); if (B.own && Object.values(p.gear || {}).some(x => x.b === a.b)) fail('已經有這件神器了，用圖紙升星'); pay(p, R.FORGE[B.q]); const id = R.addGear(p, a.b); p.forged = (p.forged || 0) + 1; return { id, b: a.b }; };
   O.gearStar = (ctx, a) => { const p = needP(ctx), it = needI(p, a.id); if (!G[it.b].own) fail('只有神器可以升星'); const s = it.s || 1; if (s >= R.STAR_MAX) fail('已經五星了'); pay(p, { bp: R.STAR_COST[s], xt: s * 5 }); it.s = s + 1; return { s: it.s }; };
 
   /* ================= 戰功商店 ================= */
   R.MSHOP = [
     { id: 'bp', n: '神兵圖紙 ×3', price: 120, limit: 3, r: { bp: 3 } }, { id: 'xt', n: '玄鐵 ×10', price: 80, limit: 3, r: { xt: 10 } }, { id: 'tok', n: '招募令', price: 90, limit: 2, r: { tokens: 1 } },
-    { id: 'tp', n: '戰法點 ×20', price: 80, limit: 3, r: { tp: 20 } }, { id: 'book', n: '兵法大全', price: 110, limit: 2, r: { bag: { bookL: 1 } } }, { id: 'box', n: '史詩兵器箱', price: 260, limit: 1, box: 1 }
+    { id: 'plot', n: '隨機錦囊', price: 60, limit: 2, r: { plot: 1 } }, { id: 'tp', n: '戰法點 ×20', price: 80, limit: 3, r: { tp: 20 } }, { id: 'book', n: '兵法大全', price: 110, limit: 2, r: { bag: { bookL: 1 } } }, { id: 'box', n: '史詩兵器箱', price: 260, limit: 1, box: 1 }
   ];
   R.mshopLeft = (p, now, id) => { const it = R.MSHOP.find(x => x.id === id), b = p.ms && p.ms.day === R.day(now) ? p.ms.b : {}; return it ? it.limit - (b[id] || 0) : 0; };
   O.meritBuy = (ctx, a) => {

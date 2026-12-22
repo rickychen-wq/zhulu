@@ -32,7 +32,7 @@
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
   const MAPOP = { march: 1, garrison: 1, recall: 1 };
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'garrison', 'recall', 'setQuiet', 'setAdv', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {
@@ -154,7 +154,7 @@
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
     if (op === 'dayPlay' || op === 'dayClaim') demoDay();
-    if (op === 'march' || op === 'scout') { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
+    if ((op === 'march' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
@@ -216,7 +216,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march') emit('live'); if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot') emit('live'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); }
     return res;
   };
   let syncing = false;

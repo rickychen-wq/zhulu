@@ -67,7 +67,7 @@
   R.DAY_REF = { tokens: 1, bp: 5 };        // 贏過軍師
   /** 出戰。ctx.day＝world/daily 文件、ctx.dseed＝只有伺服器知道的亂數種子 */
   O.dayPlay = (ctx, a) => {
-    const p = ctx.p; if (!p) fail('還沒建立角色');
+    const p = ctx.p; if (!p) fail('還沒建立角色'); if (!R.dayOpen(p)) fail('通過百戰試煉第 3 關就開放');
     const today = R.day(ctx.now), doc = ctx.day; if (!doc || doc.day !== today) fail('題目剛換新，請重新整理');
     const C = R.dayMake(today), team = { g: (a.g || []).slice(0, 3), tac: [0, 1, 2].map(i => ((a.tac || [])[i] || []).filter(Boolean).slice(0, 2)), fm: a.fm }, why = R.dayBan(C, team); if (why) fail(why);
     const D = p.dl && p.dl.day === today ? p.dl : { day: today, n: 0, v: 0, got: 0, ref: 0, st: p.dl && p.dl.day === R.day(ctx.now - 864e5) ? (p.dl.st || 1) + 1 : 1, claim: (p.dl || {}).claim || null };

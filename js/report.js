@@ -1,15 +1,15 @@
 /* 戰報：抵達時的戰果橫幅、戰報清單與詳情 */
 (function () {
   const { $, fmt, FX, SFX } = ZL, N = ZL.Net, R = window.ZLR;
-  const DEF = { defend: 1, lost: 1, raided: 1 }, main = r => DEF[r.kind] ? 1 : 0;
+  const DEF = { defend: 1, lost: 1, raided: 1, plotted: 1 }, PLOT = { plot: 1, plotted: 1 }, main = r => DEF[r.kind] ? 1 : 0;
   const ago = t => { const s = (ZL.now() - t) / 1000; return s < 60 ? '剛剛' : s < 3600 ? Math.floor(s / 60) + ' 分鐘前' : s < 86400 ? Math.floor(s / 3600) + ' 小時前' : Math.floor(s / 86400) + ' 天前'; };
   const amb = r => !!(r.gar && r.gar.amb);
   const resTxt = o => Object.entries(o || {}).map(([k, n]) => `${k} ${fmt(n)}`).join('、');
-  const title = r => r.kind === 'miss' ? '撲空' : r.kind === 'raid' ? (r.win ? '劫掠成功' : r.draw ? '僵持' : '劫掠失敗') : r.kind === 'raided' ? (r.dwin ? '守住主城' : r.draw ? '僵持' : '被劫掠') : r.kind === 'lost' ? '失守' : r.kind === 'defend' ? (r.dwin ? (amb(r) ? '伏擊成功' : '守住了') : r.draw ? '僵持' : '失守') : r.win ? '大捷' : r.draw ? '僵持' : amb(r) ? '中伏' : '敗北';
-  const tone = r => r.kind === 'miss' ? 'draw' : r.kind === 'lost' ? 'lose' : r.kind === 'defend' || r.kind === 'raided' ? (r.dwin ? 'win' : r.draw ? 'draw' : 'lose') : r.win ? 'win' : r.draw ? 'draw' : 'lose';
+  const title = r => r.kind === 'plot' ? (r.win ? '計謀得逞' : '計謀敗露') : r.kind === 'plotted' ? (r.dwin ? '識破計謀' : r.c === 'feint' ? '虛驚一場' : '中計') : r.kind === 'miss' ? '撲空' : r.kind === 'raid' ? (r.win ? '劫掠成功' : r.draw ? '僵持' : '劫掠失敗') : r.kind === 'raided' ? (r.dwin ? '守住主城' : r.draw ? '僵持' : '被劫掠') : r.kind === 'lost' ? '失守' : r.kind === 'defend' ? (r.dwin ? (amb(r) ? '伏擊成功' : '守住了') : r.draw ? '僵持' : '失守') : r.win ? '大捷' : r.draw ? '僵持' : amb(r) ? '中伏' : '敗北';
+  const tone = r => r.kind === 'plot' ? (r.win ? 'win' : 'lose') : r.kind === 'plotted' ? (r.dwin ? 'win' : 'lose') : r.kind === 'miss' ? 'draw' : r.kind === 'lost' ? 'lose' : r.kind === 'defend' || r.kind === 'raided' ? (r.dwin ? 'win' : r.draw ? 'draw' : 'lose') : r.win ? 'win' : r.draw ? 'draw' : 'lose';
   const sub = r => {
     const by = r.by ? `${R.FAC_NAME[r.by.f]} · ${ZL.esc(r.by.a)}` : '';
-    if (r.kind === 'miss') return ZL.esc(r.text);
+    if (r.kind === 'miss' || PLOT[r.kind]) return ZL.esc(r.text) + (r.kind === 'plotted' && !r.dwin && !r.by ? '。查不出是誰做的' : r.kind === 'plotted' && !r.dwin && r.c !== 'feint' ? `。是 ${ZL.esc(r.by.a)} 幹的` : '');
     if (r.kind === 'raid') return r.win ? `殺進${ZL.esc(r.name)}，搬走一批物資` : r.draw ? `在${ZL.esc(r.name)}前打成僵持` : `${r.gar ? `${ZL.esc(r.gar.a)} 有部隊留守` : '城防軍守住了'}，沒能攻進去`;
     if (r.kind === 'raided') return r.dwin ? `${by} 來劫掠主城，${r.gar ? '留守的部隊' : '城防軍'}把他們擋下來了` : r.draw ? `${by} 來劫掠主城，雙方僵持，什麼都沒被搶走` : `${by} 闖進主城，搬走了一批物資`;
     if (r.kind === 'lost') return `${r.name} 被 ${by} 攻佔`;
@@ -50,13 +50,13 @@
   function list() {
     const rs = N.reports || [];
     const foes = Object.entries((ZL.view || {}).foes || {}).filter(([, x]) => x.w !== 'try').sort((a, b) => b[1].t - a[1].t).slice(0, 4);
-    $('#rpt .list').innerHTML = (foes.length ? `<h3>仇人</h3>${foes.map(([u, x]) => `<button class="fo" data-foe="${u}" data-fk="${x.k}">${R.isAI(u) ? ZL.lordI(u) : `<i class="lordi" style="--fc:${ZL.FACTIONS[x.f].color}">${ZL.esc(x.a[0])}</i>`}<span><b>${ZL.esc(x.a)}</b><small>${x.w === 'raid' ? '劫掠你的主城' : '搶了你的地'}${x.n > 1 ? ` · 欠你 ${x.n} 次` : ''}</small></span><em>反擊</em></button>`).join('')}` : '') + '<h3>戰報</h3>' + (rs.length ? rs.map(r => `<button class="ri ${tone(r)}${cur === r._id ? ' on' : ''}" data-id="${r._id}"><b>${title(r).slice(0, 2)}${title(r).length > 2 ? '<br>' + title(r).slice(2) : ''}</b><div><span>${r.name}</span><small>${ago(r.t)}</small></div></button>`).join('') : '<p class="none">還沒有戰報。到地圖點一格相鄰的土地出征吧</p>');
+    $('#rpt .list').innerHTML = (foes.length ? `<h3>仇人</h3>${foes.map(([u, x]) => `<button class="fo" data-foe="${u}" data-fk="${x.k}">${R.isAI(u) ? ZL.lordI(u) : `<i class="lordi" style="--fc:${ZL.FACTIONS[x.f].color}">${ZL.esc(x.a[0])}</i>`}<span><b>${ZL.esc(x.a)}</b><small>${x.w === 'raid' ? '劫掠你的主城' : x.w === 'plot' ? '對你用計' : '搶了你的地'}${x.n > 1 ? ` · 欠你 ${x.n} 次` : ''}</small></span><em>反擊</em></button>`).join('')}` : '') + '<h3>戰報</h3>' + (rs.length ? rs.map(r => `<button class="ri ${tone(r)}${cur === r._id ? ' on' : ''}" data-id="${r._id}"><b>${title(r).slice(0, 2)}${title(r).length > 2 ? '<br>' + title(r).slice(2) : ''}</b><div><span>${r.name}</span><small>${ago(r.t)}</small></div></button>`).join('') : '<p class="none">還沒有戰報。到地圖點一格相鄰的土地出征吧</p>');
   }
   const unit = u => { const lost = u.start - u.end, pct = u.start ? u.end / u.start * 100 : 0; return `<div class="un"><img src="${ZL.unitImg(u)}" alt=""><div><div class="nm"><b>${u.name}</b><small class="dim">Lv${u.lv}</small></div><span class="bar${pct < 40 ? ' low' : ''}"><i style="width:${pct.toFixed(0)}%"></i></span><div class="n">${fmt(u.end)} / ${fmt(u.start)}${lost ? `<em>-${fmt(lost)}</em>` : ''}</div></div></div>`; };
   function detail() {
     const r = (N.reports || []).find(x => x._id === cur), el = $('#rpt .det'); if (!r) { el.innerHTML = ''; return; }
     const m = main(r), bt = R.unpackBattle(r), x = bt && Object.assign({}, r, bt, { a: r.a, d: r.d }), def = r.kind === 'defend' || r.kind === 'raided', us = m ? r.d : r.a, them = m ? r.a : r.d, loss = l => l.reduce((a, u) => a + u.start - u.end, 0), fm = f => bt && bt.form[f] ? `${ZL.formI(bt.form[f])}<span class="dim" style="font:500 12.5px var(--sans)">${R.FORMS[bt.form[f]].n}</span>` : '';
-    if (r.kind === 'miss') { el.innerHTML = `<div class="top draw"><b>撲空</b><div><h4>${sub(r)}</h4><span>${ago(r.t)} · (${r.tile[0]}, ${r.tile[1]})</span></div></div><p class="none">部隊沒有損失，已經在回家的路上。</p><div class="row"><button class="btn ghost sm" data-a="map">到地圖看</button></div>`; return; }
+    if (r.kind === 'miss' || PLOT[r.kind]) { el.innerHTML = `<div class="top ${tone(r)}"><b>${title(r)}</b><div><h4>${sub(r)}</h4><span>${ago(r.t)} · (${r.tile[0]}, ${r.tile[1]})</span></div></div>${PLOT[r.kind] ? `<div class="pcd">${ZL.Plot.icon(r.c)}<div><b>${R.PLOTS[r.c].n}</b><p>${R.PLOTS[r.c].d}</p></div></div>${r.stolen ? `<p class="xtra ${r.kind === 'plot' ? 'good' : ''}">${r.kind === 'plot' ? '借到' : '少了'} ${resTxt(r.stolen)}</p>` : ''}${r.kind === 'plotted' && !r.dwin ? '<p class="hint2">密探所等級越高，越容易查出是誰做的；軍師智力越高，越不容易中計</p>' : ''}` : '<p class="none">部隊沒有損失，已經在回家的路上。</p>'}<div class="row"><button class="btn ghost sm" data-a="map">到地圖看</button>${foeOf(r) ? '<button class="btn red sm" data-a="rev">反擊</button>' : ''}</div>`; return; }
     const foe = def ? `${ZL.esc(r.by.a)} 的部隊` : r.gar && r.gar.home ? `${ZL.esc(r.gar.a)} 的守城部隊` : r.gar ? `${ZL.esc(r.gar.a)} 的${r.gar.amb ? '伏兵' : '駐軍'}` : r.guard || '守軍';
     el.innerHTML = `<div class="top ${tone(r)}"><b>${title(r)}</b><div><h4>${sub(r)}</h4><span>${ago(r.t)} · (${r.tile[0]}, ${r.tile[1]})${bt ? ` · ${r.rounds} 回合 · ${bt.terr} · ${R.WX[bt.wx].n}${bt.night ? '夜' : ''}` : ''}</span></div></div>
       ${quote(r)}${r.kind === 'lost' ? '<p class="none">對方打贏了屯田兵，佔走這塊地。去把它搶回來！</p>' : `${x ? `<p class="why">${ZL.verdict(x, m)}</p>` : ''}

@@ -82,6 +82,7 @@ function pushOfReports(reports, players) {
   return reports.map(({ uid, r }) => {
     const p = players[uid]; if (!p) return null;
     if (r.kind === 'attack') return { p, tag: 'atk', title: `【戰鬥打響】${r.name}`, body: `部隊抵達 ${r.name}，和${r.gar ? r.gar.a + '的部隊' : '守軍'}打起來了。點開看結果` };
+    if (r.kind === 'plotted') return { p, tag: 'plot', title: '【虛驚一場】', body: r.text };
     if (r.kind === 'raid') return { p, tag: 'atk', title: `【劫掠】${r.name}`, body: `部隊殺進 ${r.name} 了。點開看搶到什麼` };
     if (r.kind === 'raided') return { p, tag: 'def', title: r.dwin ? '【守住主城】' : r.draw ? '【主城激戰】' : '【主城被劫掠】', body: r.win ? `${r.by.a} 闖進主城搬走了一批物資。點開看損失，可以馬上反擊` : `${r.by.a} 來劫掠主城，被擋下來了` };
     if (r.kind === 'defend') return { p, tag: 'def', title: r.dwin ? `【${r.gar.amb ? '伏擊成功' : '守住了'}】${r.name}` : `【失守】${r.name}`, body: `${r.by.a} 來犯，${r.dwin ? '你的部隊把敵軍擊退了' : '你的駐守部隊被打敗了'}` };
@@ -102,7 +103,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: {}, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, setQuiet: {}, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, setQuiet: {}, setAdv: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -124,7 +125,7 @@ function check(meta, p, uid) {
 async function run(uid, op, args, list) {
   const need = list ? {} : NEED[op], cached = need.meta ? null : await metaNow();
   if (cached) check(cached, null, uid);
-  const dseed = need.day ? await daySeed(R.day(Date.now())) : 0; let notes = [];
+  const dseed = need.day ? await daySeed(R.day(Date.now())) : 0; let notes = [], held = [];
   const done = await db.runTransaction(async tx => {
     const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
@@ -144,6 +145,7 @@ async function run(uid, op, args, list) {
       for (let i = 0; i < list.length; i++) { const keep = JSON.stringify(ctx.p); try { res.outs.push(R.ops[list[i].op](ctx, list[i].a || {})); } catch (e) { ctx.p = JSON.parse(keep); if (!e.user) logger.error(list[i].op, e); res.err = { i, msg: e.user ? e.message : '伺服器忙碌，請再試一次' }; break; } }
     } else res.out = R.ops[op](ctx, args);
     if (ctx.p) { tx.set(P(uid), bump(ctx.p)); res.p = ctx.p; }
+    if (op === 'plot') { for (const f of Object.values(others)) tx.set(P(f.uid), bump(f)); for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r); held = ctx.reports.filter(r => r.uid !== uid).map(r => ({ p: others[r.uid], r: r.r })); }
     if (map && JSON.stringify(map.t) !== t0) { tx.set(MAP, bump(map)); res.mapRev = map.rev; }
     if (live) { tx.set(LIVE, bump(live)); res.live = live; }
     if (CH) tx.set(CH, chat);
@@ -152,6 +154,7 @@ async function run(uid, op, args, list) {
     return res;
   });
   if (notes.length) await pushWarn(notes).catch(e => logger.warn('warn', e.message));
+  if (held.length) await push(held.map(x => ({ p: x.p, tag: 'plot', title: x.r.dwin ? '【識破計謀】' : '【中計】', body: x.r.text }))).catch(e => logger.warn('plot', e.message));
   return done;
 }
 
