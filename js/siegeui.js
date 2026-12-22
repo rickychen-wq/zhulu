@@ -13,7 +13,7 @@
   /* ---------- 格子卡片上的城防 ---------- */
   function cityHTML(t) {
     const lv = t.city.lv, mx = R.CITY_HP[lv], st = R.cityState(N.live, t.k, now()), hp = st ? st.hp : mx, open = R.siegeOpen(now(), N.season(), lv), top = st ? Object.values(st.d).sort((a, b) => b.n - a.n).slice(0, 3) : [];
-    return `<div class="cty"><div class="h"><b>城防</b><span>${hp} / ${mx}</span>${open ? '<em class="good">可以攻城</em>' : `<em>${when(R.siegeNext(now(), lv))} 開打</em>`}</div><div class="cbar"><i style="width:${hp / mx * 100}%"></i></div>${top.length ? `<div class="ct3">${top.map(x => `<span style="--c:${F(x.f).color}">${ZL.esc(x.a)}<b>${x.n}</b></span>`).join('')}</div>` : ''}<p>打贏一場削一截，至少要 ${Math.ceil(1 / R.CITY_CAP[lv])} 場才會破。最後一擊的國家拿到城，有出力的人都分獎勵</p></div>`;
+    return `<div class="cty"><div class="h"><b>城防</b><span>${hp} / ${mx}</span>${open ? '<em class="good">可以攻城</em>' : `<em>${when(R.siegeNext(now(), lv))} 開打</em>`}</div><div class="cbar"><i style="width:${hp / mx * 100}%"></i></div>${top.length ? `<div class="ct3">${top.map(x => `<span style="--c:${F(x.f).color}">${ZL.esc(x.a)}<b>${x.n}</b></span>`).join('')}</div>` : ''}<p>打贏一場削一截，至少要 ${Math.ceil(1 / R.CITY_CAP[lv])} 場才會破。最後一擊的國家拿到城，出力的人都分獎勵</p></div>`;
   }
 
   /* ---------- 地圖左邊的集結卡片 ---------- */

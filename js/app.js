@@ -12,7 +12,7 @@
     ZL.BUILDINGS.forEach(b => b.lv = v.bld[b.id] || 0);
     return v;
   };
-  const html = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = s; } };
+  const html = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = s; ZL.fades(); } };
   ZL.setHTML = html;
   ZL.renderRes = () => {
     const v = ZL.view; if (!v) return;

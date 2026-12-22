@@ -14,7 +14,7 @@
     const rw = [['token', R.DAILY.tokens], ['coin', R.DAILY.coin]].concat(Object.entries(R.DAILY.items));
     $('#daily').innerHTML = `<div class="hd"><b>每日補給</b><span>${done ? `${ZL.fmtT(left)} 後可再領` : '每天 00:00 重置'}</span></div>
       <div class="rw4">${rw.map(([id, n]) => `<div><img src="${icon(id)}" alt=""><em>${id === 'coin' ? fmt(n) : '×' + n}</em></div>`).join('')}</div>
-      ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : `<div class="sal no"><b>國家俸祿</b><span>同國的人打下城池，每天都能多領</span></div>`; })()}
+      ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : `<div class="sal no"><b>國家俸祿</b><span>國家有城池，每天多領</span></div>`; })()}
       <button class="btn gold" id="dGet" ${done || busy ? 'disabled' : ''}>${done ? '今天已領取' : '領取'}</button>`;
     const b = $('#dGet'); if (b) b.onclick = claim;
   }
@@ -28,7 +28,7 @@
     document.querySelectorAll('#shopbox .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     let html = '';
     if (tab === 'shop') {
-      $('#shopbox .tip').textContent = '每項商品每天限購，00:00 重置';
+      $('#shopbox .tip').textContent = '每天限購，00:00 重置';
       html = R.SHOP.map(it => {
         const left = R.shopLeft(v, now, it.id), can = left > 0 && (v.coin || 0) >= it.price && !busy;
         return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(it.price) : '已售完'}</button></div></div>`;
@@ -36,7 +36,7 @@
     } else if (tab !== 'bag') {
       $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'), lock = tab !== 'gear' && v.bld.palace < R.FORGE_PALACE; g.className = 'grid gx'; if (lock) { ZL.setHTML(g, `<p class="none"><b>主城府 Lv${R.FORGE_PALACE} 開放</b><br>${tab === 'forge' ? '鍛造神器和套裝。神器給專屬的武將裝上，會「人器合一」' : '用戰功換圖紙、玄鐵、錦囊'}</p>`); return; } ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;
     } else {
-      $('#shopbox .tip').textContent = '點「使用」立即生效，兵書要選一位武將';
+      $('#shopbox .tip').textContent = '點「使用」立即生效';
       const ids = Object.keys(R.ITEMS).filter(id => bag[id]);
       html = ids.length ? ids.map(id => {
         const it = R.ITEMS[id], hint = it.min && !(v.queue || []).length ? '先在主城升級建築' : '';
@@ -44,7 +44,7 @@
           <div class="ft"><small>${hint}</small><button class="btn gold" data-use="${id}" ${hint || busy ? 'disabled' : ''}>使用</button></div></div>`;
       }).join('') : '<p class="none">背包是空的。打仗、每日補給和商店都能拿到道具。</p>';
     }
-    const g = $('#shopbox .grid'); g.className = 'grid'; g._h = ''; g.innerHTML = html;
+    const g = $('#shopbox .grid'); g.className = 'grid'; g._h = ''; g.innerHTML = html; ZL.fades();
   }
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([tab, busy, v.bld.palace, v.coin, v.tokens, v.bag, v.shop, v.daily, (v.queue || []).length, tab !== 'shop' && tab !== 'bag' && [v.gear, v.bp, v.xt, v.mr, v.ms, Object.values(v.gens).map(g => g.eq)]]); };

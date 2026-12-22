@@ -19,18 +19,18 @@
   /* ---------- 試煉頁上面那一條 ---------- */
   function card() {
     const el = $('#dayCard'), v = V(); if (!el || !v) return; const c = C(), m = mine(), l = left(), rk = ready() ? rankOf() : 0, prev = D() && D().prev, claim = prev && prev.s[N.uid] && (v.dl || {}).claim !== prev.day;
-    if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b><small>未開放</small></span><span class="n">大家打同一題，比誰會配</span><span class="r"></span><em>通過第 3 關開放</em>'); return; }
-    ZL.setHTML(el, `<span class="d"><b>每日戰局</b><small>${today().slice(5).replace('-', '/')}</small></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}${m.st > 1 ? ` · 連續 ${m.st} 天` : ''}` : '大家打同一題，比誰會配'}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
+    if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b><small>未開放</small></span><span class="n">全服打同一題</span><span class="r"></span><em>通過第 3 關開放</em>'); return; }
+    ZL.setHTML(el, `<span class="d"><b>每日戰局</b><small>${today().slice(5).replace('-', '/')}</small></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}${m.st > 1 ? ` · 連續 ${m.st} 天` : ''}` : '全服同一題'}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
     el.classList.toggle('new', !m || !!claim);
   }
 
   /* ---------- 配將 ---------- */
   const slot = (id, i) => {
-    if (!id) return `<button class="slot${pick === i ? ' pickd' : ''}" data-s="${i}"><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="add"><em>＋</em>${pick === i ? '從下面選武將' : '點這裡放武將'}</span></button>`;
+    if (!id) return `<button class="slot${pick === i ? ' pickd' : ''}" data-s="${i}"><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="add"><em>＋</em>${pick === i ? '從下面選' : '放武將'}</span></button>`;
     const G = R.GEN[id], T = R.DAY.tl;
-    return `<div class="slot fill s${G.s}${pick === i ? ' pickd' : ''}" data-s="${i}" role="button"><img class="im" src="${ZL.face(id)}" alt="${G.n}"><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><button class="rm" data-rm="${i}" aria-label="移出">×</button><span class="bt"><b>${G.n}</b><span class="tcs">${ZL.tacI(R.innate(id), { lv: T, a: `data-tip="${R.innate(id)}:${T}"` })}${[0, 1].map(k => tac[i][k] ? ZL.tacI(tac[i][k], { lv: T, a: `data-eq="${i},${k}"` }) : ZL.tacI(null, { a: `data-eq="${i},${k}"` })).join('')}</span><span class="n"><span>${ZL.TROOPS[G.tp]}</span><span>統御 ${G.cost}</span></span></span></div>`;
+    return `<div class="slot fill s${G.s}${pick === i ? ' pickd' : ''}" data-s="${i}" role="button"><img class="im" src="${ZL.face(id)}" alt="${G.n}"><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><button class="rm" data-rm="${i}" aria-label="移出">×</button><span class="bt"><b>${G.n}</b><span class="tcs">${ZL.tacI(R.innate(id), { lv: T, a: `data-tip="${R.innate(id)}:${T}"` })}${[0, 1].map(k => tac[i][k] ? ZL.tacI(tac[i][k], { lv: T, a: `data-eq="${i},${k}"` }) : ZL.tacI(null, { a: `data-eq="${i},${k}"` })).join('')}</span><span class="n"><span>${ZL.tyI(G.tp)}${ZL.TROOPS[G.tp]}</span>${ZL.csI(G.cost)}</span></span></div>`;
   };
-  const foe = (u, i) => `<div class="slot fill s${R.GEN[u.id].s}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.TROOPS[u.tp]}</span><span>${ZL.short(u.troops)}</span></span></span></div>`;
+  const foe = (u, i) => `<div class="slot fill s${R.GEN[u.id].s}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.tyI(u.tp)}${ZL.short(u.troops)}</span></span></span></div>`;
   function draw() {
     if (!on) return; const c = C(), d = D(), el = $('#dprep');
     if (!ready()) { ZL.setHTML(el, '<div class="in"><div class="hd"><button class="bk2" data-a="back">‹</button><h3>每日戰局</h3></div><p class="none">正在準備今天的題目…</p></div>'); return; }

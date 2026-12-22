@@ -1,5 +1,5 @@
 // 逐鹿 Service Worker：圖檔快取優先、網頁網路優先。更新素材時把版本號 +1。
-const V = 'zhulu-v26';
+const V = 'zhulu-v27';
 // 推播：用 Firebase Cloud Messaging，通知內容由伺服器送來，這裡負責顯示與點擊後打開遊戲
 try {
   self.window = self;

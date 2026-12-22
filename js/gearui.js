@@ -13,7 +13,7 @@
     const B = G[b], sk = B.own ? 0.5 + 0.06 * (s || 1) : 1, m = {}, out = []; for (const k in B.m || {}) m[k] = Math.round(B.m[k] * sk * 1000) / 1000;
     if (Object.keys(m).length) out.push(`<p class="ef">${R.gmText(m)}</p>`); if (B.x) out.push(`<p class="ef">${R.tacText(B.x, 10)}</p>`);
     if (B.own) out.push(`<div class="sig${gid === B.own ? ' on' : ''}"><b>人器合一</b><span>只有${R.GEN[B.own].n}裝上才會發動</span><p>${R.tacText('y_' + B.own, (s || 1) * 2)}</p></div>`);
-    if (B.set) { const S = R.SETS[B.set], n = gid ? R.gearOf(V(), gid).sets[B.set] || 0 : 0; out.push(`<div class="set"><b>${S.n}套裝${gid ? ` ${n}/4` : ''}</b><p class="${n >= 2 ? 'on' : ''}"><em>2 件</em>${R.setText(B.set, 2)}</p><p class="${n >= 4 ? 'on' : ''}"><em>4 件</em>${R.setText(B.set, 4)}</p><p class="dim">${S.at === '夜晚' ? '19:00～07:00 打 Lv5 以上的地會掉' : S.at === '城池' ? '攻下城池一定會掉' : `打 Lv5 以上的${S.at}會掉`}</p></div>`); }
+    if (B.set) { const S = R.SETS[B.set], n = gid ? R.gearOf(V(), gid).sets[B.set] || 0 : 0; out.push(`<div class="gset"><b>${S.n}套裝${gid ? ` ${n}/4` : ''}</b><p class="${n >= 2 ? 'on' : ''}"><em>2 件</em>${R.setText(B.set, 2)}</p><p class="${n >= 4 ? 'on' : ''}"><em>4 件</em>${R.setText(B.set, 4)}</p><p class="dim">${S.at === '夜晚' ? '19:00～07:00 打 Lv5 以上的地會掉' : S.at === '城池' ? '攻下城池一定會掉' : `打 Lv5 以上的${S.at}會掉`}</p></div>`); }
     return out.join('');
   }
 
@@ -63,7 +63,7 @@
   function sheet(id, gid) {
     const v = V(), it = (v.gear || {})[id]; if (!it) { ZL.pickClose(); return; } const B = G[it.b], o = R.gearOwner(v, id), max = (it.l || 0) >= R.GEAR_LV, c = max ? {} : R.gearUpCost(it), rate = R.gearRate(it), star = B.own && (it.s || 1) < R.STAR_MAX ? { bp: R.STAR_COST[it.s || 1], xt: (it.s || 1) * 5 } : null, mg = R.meltGain(it);
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><div class="gsh"><div class="lft"><div class="anv" id="anv">${ZL.gearOf(it, { c: 'xl' })}<div class="fl"></div></div>${qn(it.b)}<span><em class="qt q${B.q}">${Q(it.b).n}</em>${R.SLOT_N[B.s]}</span><span class="dim">${o ? R.GEN[o].n + '穿著' : '沒有人穿'}</span>
-        <div class="sm3"><button class="btn ghost sm" data-k="lock">${it.k ? '解鎖' : '上鎖'}</button><button class="btn ghost sm" data-k="wear">${o ? '換人穿' : '給人穿'}</button><button class="btn ghost sm out" data-k="melt" ${o || it.k ? 'disabled' : ''}>分解</button></div></div>
+        <div class="sm3"><button class="btn ghost sm" data-k="lock">${it.k ? '解鎖' : '上鎖'}</button><button class="btn ghost sm" data-k="wear">${o ? '換人穿' : '給人穿'}</button><button class="btn ghost sm mlt" data-k="melt" ${o || it.k ? 'disabled' : ''}>分解</button></div></div>
       <div class="rgt">${purse()}<div class="scy">${lines(it, gid || o, true)}</div>
         <div class="upb">${max ? '<span class="good">已經強化到最高 +15</span>' : `<div>${cost(c)}<small>成功率 <b class="${rate >= .8 ? 'good' : rate >= .5 ? 'au' : 'bad'}">${Math.round(rate * 100)}%</b>${it.f ? `　失敗 ${it.f} 次，下次比較容易` : (it.l || 0) >= 5 ? '　失敗不掉級' : ''}</small></div><button class="btn gold" data-k="up" ${can(c) && !busy ? '' : 'disabled'}>強化 +${(it.l || 0) + 1}</button>`}${star ? `<button class="btn red" data-k="star" ${can(star) && !busy ? '' : 'disabled'}>升星 ${ZL.bpI}${star.bp}</button>` : ''}</div></div></div>`, e => {
       const re = e.target.closest('[data-re]'), b = e.target.closest('[data-k]'); if (busy) return;
@@ -120,6 +120,6 @@
     else if (D.mb) call('meritBuy', { id: D.mb }, r => { SFX.chime(4); if (r.gear) { const [x, y] = ZL.mid(); FX.spark(x, y, 90, '190,150,255', [4, 14]); SFX.gong(); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>史詩兵器箱</h3><div style="display:grid;place-items:center;gap:8px;padding:12px">${ZL.gearI(r.gear[0], { c: 'xl' })}${qn(r.gear[0])}</div>`); } else ZL.toast('兌換成功'); redraw(); });
     return true;
   }
-  const tips = { gear: '點兵器可以強化、洗鍊、換人穿', forge: '神器只能鍛造，套裝可以指定部位', merit: '每天限量，00:00 重置' };
+  const tips = { gear: '點兵器可以強化', forge: '神器只能鍛造', merit: '每天限量，00:00 重置' };
   ZL.Gear = { tab, genClick, sheet, forgeSheet, arsenal, forge, merit, shopClick, tips, unite, openForge(b) { ff = String(G[b].q); ZL.go('shop'); forgeSheet(b); } };
 })();

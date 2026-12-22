@@ -35,10 +35,9 @@
   function stTab(id, g) {
     const lv = R.genLv(g.exp), mx = R.ptsOf(lv), pt = edit || g.pt, left = mx - pt.reduce((a, b) => a + b, 0), a = R.expFor(lv), b = R.expFor(lv + 1), bag = V().bag || {}, dirty = edit && edit.some((x, i) => x !== g.pt[i]), wash = edit && edit.some((x, i) => x < g.pt[i]);
     const ge = R.gearOf(V(), id), base = R.mkUnit(id, { lv, up: g.up, pt: [0, 0, 0, 0], troops: 1 }, 0), now = R.mkUnit(id, { lv, up: g.up, pt, troops: 1, gear: ge }, 0), top = Math.max(200, ...SK.map(k => now[k]));
-    return `<div class="ptb"><span><b class="au" style="font-size:16px">Lv${lv}</b>${lv >= R.LV_MAX ? ' 滿級' : `　經驗 ${fmt((g.exp || 0) - a)} / ${fmt(b - a)}`}</span>${['bookS', 'bookL'].filter(k => bag[k] && lv < R.LV_MAX).map(k => `<button class="btn ghost sm" data-book="${k}" style="margin-left:${k === 'bookS' ? 'auto' : '0'}"><img class="rimg" src="assets/item/${k}.webp" alt="">×${bag[k]}</button>`).join('')}</div>
-      <div class="pg"><i style="width:${lv >= R.LV_MAX ? 100 : (((g.exp || 0) - a) / (b - a) * 100).toFixed(1)}%"></i></div>
+    return `<div class="xpr"><div class="x1"><div><b>Lv${lv}</b><span>${lv >= R.LV_MAX ? '滿級' : `${fmt((g.exp || 0) - a)} / ${fmt(b - a)}`}</span></div><div class="pg"><i style="width:${lv >= R.LV_MAX ? 100 : (((g.exp || 0) - a) / (b - a) * 100).toFixed(1)}%"></i></div></div>${['bookS', 'bookL'].filter(k => bag[k] && lv < R.LV_MAX).map(k => `<button class="bk3" data-book="${k}" aria-label="讀${R.ITEMS[k].n}"><img src="assets/item/${k}.webp" alt=""><em>${bag[k]}</em></button>`).join('')}</div>
       ${SN.map((n, i) => `<div class="stat" title="${ST_D[i]}"><span>${n}</span><div class="b"><i style="width:${base[SK[i]] / top * 100}%"></i><u style="left:${base[SK[i]] / top * 100}%;width:${(now[SK[i]] - base[SK[i]]) / top * 100}%"></u></div><em>${Math.round(now[SK[i]])}</em><div class="pm"><button data-pt="${i},-1" ${pt[i] ? '' : 'disabled'}>－</button><b>${pt[i] || ''}</b><button data-pt="${i},1" ${left > 0 ? '' : 'disabled'}>＋</button></div></div>`).join('')}
-      <div class="ptb"><span>${mx ? `可用屬性點 <b>${left}</b> / ${mx}` : 'Lv5 開始有屬性點'}<br><span class="dim">每升 5 級得 10 點　政治 ${R.GEN[id].pol}</span></span>${mx ? `${dirty ? `<button class="btn ghost sm" data-a="undo">還原</button><button class="btn gold sm" data-a="save" style="margin-left:0">確定${wash ? ` <i class="coin"></i>${R.RESET_COIN}` : ''}</button>` : left > 0 ? '<button class="btn ghost sm" data-a="auto">推薦加點</button>' : ''}` : ''}</div>`;
+      <div class="ptb"><span>${mx ? `可用屬性點 <b>${left}</b> / ${mx}` : 'Lv5 開始有屬性點'}<br><span class="dim">每升 5 級 +10　政治 ${R.GEN[id].pol}</span></span>${mx ? `${dirty ? `<button class="btn ghost sm" data-a="undo">還原</button><button class="btn gold sm" data-a="save" style="margin-left:0">確定${wash ? ` <i class="coin"></i>${R.RESET_COIN}` : ''}</button>` : left > 0 ? '<button class="btn ghost sm" data-a="auto">推薦加點</button>' : ''}` : ''}</div>`;
   }
   function tacTab(id, g) {
     const v = V(), lv = R.genLv(g.exp), il = g.il || 1, gi = R.innate(id), cost = il < R.TAC_MAX ? R.tacUpCost(gi, il) : 0, busy = v.squads.some(s => s.st !== 'home' && s.g.includes(id));
@@ -49,7 +48,7 @@
   }
   function upTab(id, g) {
     const v = V(), up = g.up || 0, so = R.soulsOf(g), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t];
-    return `<div class="blk"><h5><img class="rimg" src="assets/ui/ic-soul.webp" alt="">將魂 ${so}<small class="dim" style="font:500 12.5px var(--sans)">重複招募到${R.GEN[id].n}就會得到</small></h5><p>將魂只能二選一：用來突破變強，或拿去傳承學戰法。</p></div>
+    return `<div class="blk"><h5><img class="rimg" src="assets/ui/ic-soul.webp" alt="">將魂 ${Math.max(0, so)}</h5><p>重複招募到${R.GEN[id].n}就會得到。只能二選一：突破變強，或傳承學戰法。</p></div>
       <div class="blk"><h5>突破 <span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${up < R.UP_MAX && so >= need ? 'gold' : 'ghost'} sm" data-a="up" ${up >= R.UP_MAX || so < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '滿階' : `突破（${need} 魂）`}</button></h5><p>目前 ${up} 階，全屬性 +${Math.round(up * R.UP_K * 100)}%${up < R.UP_MAX ? `；下一階 +${Math.round((up + 1) * R.UP_K * 100)}%` : ''}</p></div>
       ${ZL.tacCard(t, has || 1, { btn: `<button class="btn ${so ? (has ? 'ghost' : 'gold') : 'ghost'} sm" data-a="inh" ${so ? '' : 'disabled'}>${has ? `換 ${ZL.tpI}${R.TAC_PTS[T.q]}` : '傳承（1 魂）'}</button>`, extra: `<br><span class="dim">${has ? '已經學會，再傳承會換成戰法點' : `拆掉 1 個將魂，學會「${T.n}」，任何武將都能裝`}</span>` })}
       ${so > 1 && has ? `<button class="btn ghost sm" data-a="inhall">全部換掉：${so} 個將魂 → ${ZL.tpI}${so * R.TAC_PTS[T.q]}</button>` : ''}`;
@@ -60,7 +59,7 @@
     const id = cur, G = R.GEN[id], g = v.gens[id], f = F[G.f], bonds = ZL.BONDS.filter(b => b.need.includes(id));
     d.style.setProperty('--frgb', f.rgb);
     d.innerHTML = `<img class="art${g ? '' : ' lock'}" src="assets/gen/${GI[id].img}.webp" alt="${G.n}" style="${art(id)}"><div class="shade"></div>
-      <div class="cap"><h2 class="${ZL.br(G.n)}">${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> 「${GI[id].title}」<br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div>${g && ZL.Burst.has(id) ? '<button class="intro" data-a="intro">登場演出</button>' : ''}</div>
+      <div class="cap"><h2 class="${ZL.br(G.n)}">${G.n}</h2><div class="tt"><span class="stars s${G.s}">${'★'.repeat(G.s)}</span> <i>「${GI[id].title}」</i><br><span style="color:${f.color}">${f.full}</span> · ${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</div>${g && ZL.Burst.has(id) ? '<button class="intro" data-a="intro">登場演出</button>' : ''}</div>
       <div class="info">${g ? `<div class="tabs">${[['st', '屬性'], ['tac', '戰法'], ['eq', '兵器'], ['up', '突破']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="con">${tab === 'st' ? stTab(id, g) + (bonds.length ? `<div class="bonds">${bonds.map(b => `<span class="${b.need.every(n => v.gens[n]) ? 'on' : ''}">${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}（${b.eff}）</span>`).join('')}</div>` : '') : tab === 'eq' ? ZL.Gear.tab(id, g) : tab === 'tac' ? tacTab(id, g) : upTab(id, g)}</div>`
         : `<div class="con">${SN.map((n, i) => `<div class="stat" style="grid-template-columns:32px 1fr 42px"><span>${n}</span><div class="b"><i style="width:${G.st[i]}%"></i></div><em>${G.st[i]}</em></div>`).join('')}${ZL.tacCard(R.innate(id), 1)}<p class="hint2">還沒獲得，可以從「招募」取得</p><div class="bonds">${bonds.map(b => `<span>${b.name}：${b.need.filter(n => n !== id).map(n => R.GEN[n].n).join('、')}</span>`).join('')}</div></div>`}</div>`;
   }
@@ -96,7 +95,7 @@
   });
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([mode, filter, tf, cur, tab, tcur, v.gens, v.tac, v.tp, tab === 'eq' && [v.gear, v.bp], v.squads.map(s => s.g.join() + s.st), (v.bag || {}).bookS, (v.bag || {}).bookL]); };
-  const all = () => { if (!V()) return; bar(); list(); detail(); sig = signature(); };
+  const all = () => { if (!V()) return; bar(); list(); detail(); sig = signature(); ZL.fades(); };
   ZL.Gen = { show(on) { if (on) all(); else edit = null; }, refresh() { if (signature() !== sig) all(); }, open(id, t) { cur = id; mode = 'gen'; tab = t || tab; edit = null; if (ZL.page === 'gen') all(); else ZL.go('gen'); }, openTac(t) { tcur = t; mode = 'tac'; if (ZL.page === 'gen') all(); else ZL.go('gen'); } };
   ZL.onResize(() => { if (ZL.page === 'gen' && V()) detail(); });
 })();

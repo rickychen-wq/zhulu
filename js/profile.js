@@ -25,7 +25,7 @@
       <div class="left">
         <button class="face s${av.star}" data-m="avatar"><img src="assets/card/${av.img}.webp" alt=""><img class="frame" src="assets/frame.webp" alt="" onerror="this.remove()"><span>更換</span></button>
         <h2>${v.alias}</h2>
-        <div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span>帳號 ${N.account || ''}</span>` : '<span>示範模式</span>'}</div>
+        <div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${N.isLive() ? `<span> · 帳號 ${N.account || ''}</span>` : '<span> · 示範模式</span>'}</div>
         <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
       </div>
       <div class="right">
@@ -46,7 +46,7 @@
           <button class="btn ghost" data-a="guide">新手導覽</button>
           <button class="btn ghost" data-a="news">更新內容</button>
           ${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}
-          <button class="btn ghost out" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
+          <button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
         </div>
       </div>`;
   }

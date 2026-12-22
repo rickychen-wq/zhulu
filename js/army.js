@@ -7,13 +7,14 @@
     const v = V(), u = R.squadSlots(v);
     ZL.setHTML($('#sqtabs'), v.squads.map((s, i) => `<button class="${i === cur ? 'on' : ''}${s.st !== 'home' ? ' out' : ''}" data-i="${i}" ${i >= u ? 'disabled' : ''}><b>第${NUM[i]}隊</b><span>${i >= u ? `校場 Lv${i + 1}` : s.st === 'gar' ? (s.amb ? '埋伏中' : '駐守中') : s.st !== 'home' ? '出征中' : s.g[0] ? R.GEN[s.g[0]].n : '未編成'}</span></button>`).join(''));
   }
+  const csI = ZL.csI = n => `<em class="csi" title="統御 ${n}">${n}</em>`;
   /** 一個位置的卡片（部隊頁和試煉共用）：o＝{ role, troops, cap, rm, pick, cls } */
   ZL.slotHTML = (v, id, i, o) => {
-    if (!id) return `<button class="slot${o.pick ? ' pickd' : ''}" data-s="${i}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span><span class="add"><em>＋</em>${o.pick ? '從下面選武將' : '點這裡放武將'}</span></button>`;
+    if (!id) return `<button class="slot${o.pick ? ' pickd' : ''}" data-s="${i}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span><span class="add"><em>＋</em>${o.pick ? '從下面選' : '放武將'}</span></button>`;
     const G = R.GEN[id], g = v.gens[id], lv = R.genLv(g.exp), pct = o.cap ? o.troops / o.cap * 100 : 100;
     return `<div class="slot fill s${G.s}${o.pick ? ' pickd' : ''}" data-s="${i}" role="button"><img class="im" src="${ZL.face(id)}" alt="${G.n}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span>${o.rm ? `<button class="rm" data-rm="${i}" aria-label="移出">×</button>` : ''}
-      <span class="bt"><b>${G.n}<small>Lv${lv}</small></b><span class="tcs">${ZL.tacI(R.innate(id), { lv: g.il || 1, a: `data-tip="${R.innate(id)}:${g.il || 1}"` })}${[0, 1].map(k => { const t = (g.t || [])[k], ok = lv >= R.TAC_SLOT_LV[k]; return t && ok ? ZL.tacI(t, { lv: v.tac[t], a: `data-eq="${id},${k}"` }) : ZL.tacI(null, { lock: ok ? '' : 'Lv' + R.TAC_SLOT_LV[k], a: `data-eq="${id},${k}"` }); }).join('')}</span>
-      ${o.cap ? `<span class="bar${pct < 50 ? ' low' : ''}"><i style="width:${pct.toFixed(1)}%"></i></span><span class="n"><span>${ZL.TROOPS[G.tp]} · 統御 ${G.cost}</span><span>${fmt(o.troops)}</span></span>` : `<span class="n"><span>${ZL.TROOPS[G.tp]}</span><span>統御 ${G.cost}</span></span>`}</span></div>`;
+      ${o.cap && g.up ? ZL.upI(g.up) : ''}<span class="bt"><b>${G.n}<small>Lv${lv}</small></b><span class="tcs">${ZL.tacI(R.innate(id), { lv: g.il || 1, a: `data-tip="${R.innate(id)}:${g.il || 1}"` })}${[0, 1].map(k => { const t = (g.t || [])[k], ok = lv >= R.TAC_SLOT_LV[k]; return t && ok ? ZL.tacI(t, { lv: v.tac[t], a: `data-eq="${id},${k}"` }) : ZL.tacI(null, { lock: ok ? '' : 'Lv' + R.TAC_SLOT_LV[k], a: `data-eq="${id},${k}"` }); }).join('')}</span>
+      ${o.cap ? `<span class="bar${pct < 50 ? ' low' : ''}"><i style="width:${pct.toFixed(1)}%"></i></span><span class="n"><span>${ZL.tyI(G.tp)}${fmt(o.troops)}</span>${csI(G.cost)}</span>` : `<span class="n"><span>${ZL.tyI(G.tp)}${ZL.TROOPS[G.tp]}</span>${csI(G.cost)}</span>`}</span></div>`;
   };
   function slots() {
     const v = V(), s = v.squads[cur], cap = R.troopCap(v), out = s.st !== 'home';
@@ -28,15 +29,15 @@
     if (s.st === 'gar') { const [c, r] = R.unkey(s.at), t = R.tile(c, r); st = `<div class="stt"><img src="assets/ui/${s.amb ? 'ic-amb' : 'ic-gar'}.webp" alt=""><span>${s.amb ? '埋伏' : '駐守'} ${t.city ? t.city.name : t.terr + ' Lv' + t.lv}${s.arr > now ? `<br>${ZL.fmtT((s.arr - now) / 1000)} 後就位` : ''}</span><button class="btn ghost sm" data-a="look">地圖</button><button class="btn ghost sm" data-a="recall">撤回</button></div>`; }
     else if (out) st = `<div class="stt"><span>${m && m.ph === 'go' && now < m.t1 ? `行軍中 · ${ZL.fmtT((m.t1 - now) / 1000)} 後抵達` : m && m.ph === 'go' ? '交戰中…' : `回城中 · ${ZL.fmtT(((m ? m.t2 : s.back) - now) / 1000)}`}</span></div>`;
     const lack = rc.need && (v.res.糧 < rc.糧 || v.res.木 < rc.木), bs = ZL.BONDS.filter(b => b.need.some(n => ids.includes(n))).sort((a, b) => b.need.every(n => ids.includes(n)) - a.need.every(n => ids.includes(n))).slice(0, 4);
-    ZL.setHTML($('#sqsum'), `${ZL.formBtn(s.fm, `data-a="form" ${out ? 'disabled' : ''}`)}${ZL.costHTML(R.costOf(s.g), R.costMax(v))}
-      <dl class="kv"><dt>戰力</dt><dd class="${v.starve ? 'bad' : 'au'}"><b>${fmt(R.power(u, v.starve))}</b>${v.starve ? ' 斷糧' : ''}</dd><dt>兵力</dt><dd>${fmt(tr)}</dd><dt>軍糧</dt><dd>-${fmt(tr * R.UPKEEP)}/時</dd><dt>行軍</dt><dd>${ids.length ? `每格 ${ZL.fmtT(R.marchSecPerHex(v, cur) / N.speed())}` : '—'}</dd></dl>
-      ${st}${bs.length ? `<div class="bonds">${bs.map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} ${b.eff}</span>`).join('')}</div>` : ''}
+    ZL.setHTML($('#sqsum'), `<div class="scv">${ZL.formBtn(s.fm, `data-a="form" ${out ? 'disabled' : ''}`)}${ZL.costHTML(R.costOf(s.g), R.costMax(v))}
+      <div class="k4"><div><small>戰力${v.starve ? '（斷糧）' : ''}</small><b class="${v.starve ? 'bad' : 'au'}">${fmt(R.power(u, v.starve))}</b></div><div><small>兵力</small><b>${fmt(tr)}</b></div><div><small>軍糧／時</small><b>-${fmt(tr * R.UPKEEP)}</b></div><div><small>走一格</small><b>${ids.length ? ZL.fmtT(R.marchSecPerHex(v, cur) / N.speed()) : '—'}</b></div></div>
+      ${st}${bs.length ? `<div class="bonds">${bs.map(b => `<span class="${b.need.every(n => ids.includes(n)) ? 'on' : ''}">${b.name} ${b.eff}</span>`).join('')}</div>` : ''}</div>
       <div class="rfl"><div>${rc.need ? `<b>補兵 ${fmt(rc.need)}</b><span>${ZL.ri('糧', 'sm')}<i class="${v.res.糧 < rc.糧 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.糧)}</i> ${ZL.ri('木', 'sm')}<i class="${v.res.木 < rc.木 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.木)}</i></span>` : '<b class="good">兵力已滿</b>'}</div><button class="btn gold sm" data-a="refill" ${!rc.need || out || lack ? 'disabled' : ''}>補滿</button></div>`);
   }
   function pool() {
     const v = V(), own = Object.keys(v.gens).sort((a, b) => R.GEN[b].s - R.GEN[a].s || (v.gens[b].exp || 0) - (v.gens[a].exp || 0)), out = v.squads[cur].st !== 'home';
     ZL.setHTML($('#poolRow'), own.map(id => { const w = where(id); return ZL.cardOf(id, { cls: w >= 0 ? 'used' : '', tag: w === cur ? '隊中' : w >= 0 ? `第${NUM[w]}隊` : '' }); }).join(''));
-    ZL.setHTML($('#poolHint'), out ? '這一隊在外面，回城後才能調整' : pick === null ? '點位置再點武將可以換人；點戰法圓章換戰法。左上角數字是統御' : `選一位武將放進「${ROLE[pick]}」`);
+    ZL.setHTML($('#poolHint'), out ? '這一隊在外面，回城後才能調整' : pick === null ? '點位置再點武將就能換人；點圓章換戰法' : `選一位武將放進「${ROLE[pick]}」`);
   }
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([cur, pick, v.squads, v.starve, Math.floor(v.res.糧 / 300), Math.floor(v.res.木 / 300), v.gens, v.tac, v.bld.barracks, v.bld.drill, v.bld.palace]); };

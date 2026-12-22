@@ -1,7 +1,7 @@
 /* 百戰試煉：關卡路線、情報、配將、開戰、結果 */
 (function () {
   const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view, NC = ['一', '二', '三', '四'];
-  const POS = [[8, 26], [27, 16], [46, 28], [66, 16], [89, 27], [89, 65], [68, 73], [48, 60], [28, 73], [9, 63]];
+  const POS = [[8, 26], [27, 16], [46, 28], [65, 16], [86, 27], [86, 65], [66, 73], [48, 60], [28, 73], [9, 63]];
   let ch = 0, sel = 0, g = [null, null, null], fm = null, pick = null, sim = null, busy = false, wide = false;
   let ST = null; const CUR = () => ST || R.TRIALS[sel - 1], head = S => ST ? `第${ZL.Story.NC[S.n - 1]}局　${S.name}` : `第 ${S.n} 關　${S.name}`;      // ST＝正在下的主線棋局
   const fails = n => { try { return +(JSON.parse(localStorage.getItem('zl-tf-' + N.uid) || '{}')[n] || 0); } catch (e) { return 0; } };
@@ -13,7 +13,8 @@
     ZL.setHTML($('#tchap'), R.CHAPS.map((c, i) => { const got = R.TRIALS.slice(i * 10, i * 10 + 10).reduce((a, s) => a + stars(s.n), 0); return `<button data-c="${i}" class="${i === ch ? 'on' : ''}" ${top < i * 10 ? 'disabled' : ''}>${c.n.split(' · ')[1]}<small>${top < i * 10 ? `第 ${i * 10} 關後開放` : `★ ${got}/30`}</small></button>`; }).join(''));
   }
   function path() {
-    const top = R.trialTop(V()), seg = POS.map((p, i) => [p, ch * 10 + i + 1]), d = a => a.map((p, i) => { if (!i) return `M${p[0]} ${p[1]}`; const q = a[i - 1], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2 + (i % 2 ? -5 : 5); return `Q${mx} ${my} ${p[0]} ${p[1]}`; }).join(' ');
+    const top = R.trialTop(V()), seg = POS.map((p, i) => [p, ch * 10 + i + 1]), H = $('#tpath').clientHeight || 220, up = 1500 / H, Y = p => (p[1] - up).toFixed(1);   // 圓圈的中心比整塊（圓圈＋名稱＋星星）的中心高 15px
+    const d = a => a.map((p, i) => { if (!i) return `M${p[0]} ${Y(p)}`; const q = a[i - 1]; if (i === 5) return `C${p[0] + 13} ${Y(q)} ${p[0] + 13} ${Y(p)} ${p[0]} ${Y(p)}`; const mx = (p[0] + q[0]) / 2, my = (+Y(p) + +Y(q)) / 2 + (i % 2 ? -5 : 5); return `Q${mx} ${my} ${p[0]} ${Y(p)}`; }).join(' ');
     const done = seg.filter(([, n]) => n <= top + 1).map(x => x[0]);
     ZL.setHTML($('#tpath'), `<svg class="ln" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d(POS)}" fill="none" stroke="rgba(233,196,122,.28)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-dasharray="3 7" stroke-linecap="round"/>${done.length > 1 ? `<path d="${d(done)}" fill="none" stroke="#e9c47a" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : ''}</svg>`
       + seg.map(([p, n]) => { const S = R.TRIALS[n - 1]; return `<button class="nd${S.boss ? ' boss' : ''}${n === top + 1 ? ' now' : ''}${n === sel ? ' sel' : ''}${n > top + 1 ? ' lock' : ''}" data-n="${n}" style="left:${p[0]}%;top:${p[1]}%"><i>${n}</i><b>${S.name}</b>${st3(stars(n))}</button>`; }).join('')
@@ -23,7 +24,7 @@
   function detail() {
     const S = R.TRIALS[sel - 1], v = V(), top = R.trialTop(v), n = stars(sel), E = R.trialFoes(S), goal = R.trialGoal(S), f = fails(sel);
     ZL.setHTML($('#tdet'), `<h2>第 ${S.n} 關　${S.name}</h2><div class="sc">${envOf(S)}
-      <div class="gd"><div class="h">敵軍<small>Lv${S.lv} · 每人 ${fmt(E[0].troops)} 兵 · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}</small>${ZL.formI(S.form)}</div><div class="us">${E.map((u, i) => ZL.unitChip(u, i, { short: 1 })).join('')}</div></div>
+      <div class="gd"><div class="h">敵軍<small>Lv${S.lv} · 每人 ${fmt(E[0].troops)} 兵 · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}</small>${S.form ? ZL.formI(S.form) : ''}</div><div class="us">${E.map((u, i) => ZL.unitChip(u, i, { short: 1 })).join('')}</div></div>
       <p class="tip3">${S.tip}</p>
       <div class="goal">${goal.map((t, i) => `<div><span class="${n > i ? 'y' : 'n'}">★</span><span>${t}</span><span class="rw">${n > i ? '<em class="dim">已領取</em>' : ZL.rw(R.trialReward(S, i + 1))}</span></div>`).join('')}</div>
       <p class="hint2">${n > 0 || f >= 3 ? `<b class="au">軍師提示</b>　${S.hint}` : f ? `再輸 ${3 - f} 次，軍師會給你提示` : '連輸 3 次，軍師會給你提示'}</p></div>
@@ -31,14 +32,14 @@
   }
 
   /* ---------- 配將 ---------- */
-  const foeSlot = (u, i) => `<div class="slot fill ${/^影/.test(u.name) ? 'shade ' : ''}${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.TROOPS[u.tp]}</span><span>${ZL.short(u.troops)}</span></span></span></div>`;
+  const foeSlot = (u, i) => `<div class="slot fill ${/^影/.test(u.name) ? 'shade ' : ''}${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.tyI(u.tp)}${ZL.short(u.troops)}</span></span></span></div>`;
   function prep() {
     const S = CUR(), v = V(), c = R.costOf(g), mx = R.trialCost(S, v), ban = R.trialBan(v, S, g), E = R.trialFoes(S), vs = R.formVs(fm, S.form), sn = R.simN(v);
     const l = S.lim || {}, okG = id => { const G = R.GEN[id]; return !(l.tp && G.tp !== l.tp) && !(l.star && G.s > l.star) && !(l.fac && G.f !== v.fac); };
     const own = Object.keys(v.gens).filter(okG).sort((a, b) => R.GEN[b].s - R.GEN[a].s || (v.gens[b].exp || 0) - (v.gens[a].exp || 0));
     ZL.setHTML($('#tprep'), `<div class="in"><div class="hd"><button class="bk2" data-a="back" aria-label="返回">‹</button><h3>${head(S)}</h3>${envOf(S)}${ST ? `<p class="qrule">${S.rule}</p>` : ''}</div>
       <div class="duel"><div class="side"><h5>我軍 每人 ${fmt(S.tr)} 兵<span class="dim">不會損兵</span></h5><div class="tms" id="tMine">${g.map((id, i) => ZL.slotHTML(v, id, i, { pick: pick === i, rm: true })).join('')}</div></div><div class="vs">VS</div>
-      <div class="side f"><h5>敵軍 Lv${S.lv} · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}${ZL.formI(S.form)}</h5><div class="tms" style="grid-template-columns:repeat(${E.length},1fr)">${E.map(foeSlot).join('')}</div></div></div>
+      <div class="side f"><h5>敵軍 Lv${S.lv} · ${S.form ? R.FORMS[S.form].n : '沒有陣形'}${S.form ? ZL.formI(S.form) : ''}</h5><div class="tms" style="grid-template-columns:repeat(${E.length},1fr)">${E.map(foeSlot).join('')}</div></div></div>
       <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}${S.form && fm ? `<div class="fxs"><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${vs > 0 ? '剋制敵陣' : vs < 0 ? '被敵陣剋制' : '陣形互不相剋'}</span></div>` : ''}${ZL.costHTML(c, mx)}
         ${sim ? `<div class="odd" style="margin:0"><div class="big" style="color:${oc(sim.win)}">${Math.round(sim.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${sim.win * 100}%;background:#58c98a"></i><i style="width:${sim.draw * 100}%;background:#8d94a8"></i><i style="width:${sim.lose * 100}%;background:#d8553f"></i></div><span>推演 ${sim.n} 場${S.survive ? ' · 守住也算贏' : ` · 剩 ${Math.round(sim.keep * 100)}% 兵`}${sim.win < 0.5 ? `<br>${sim.draw > 0.3 ? '常常打不完，傷害不夠' : sim.whyLose.morale > sim.whyLose.lead ? '多半是士氣先崩' : '多半是主將先倒'}` : ''}</span></div>` : ''}
         <button class="btn ghost" data-a="sim" ${ban ? 'disabled' : ''}>${ZL.SVG.sand.replace('<svg', '<svg width="19" height="19"')}${sn ? `沙盤推演 ${sn} 場` : '沙盤推演'}</button>

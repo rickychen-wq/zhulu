@@ -8,7 +8,7 @@
   ZL.cardHTML = (id, o) => {
     o = o || {}; const g = GI[id], G = R.GEN[id];
     return `<button class="card s${G.s}${o.own === false ? ' lock' : ''}${o.cls ? ' ' + o.cls : ''}" data-id="${id}" style="--fc:${F[G.f].color}"><img src="assets/card/${g.img}.webp" alt="${G.n}" loading="lazy" decoding="async">
-      <span class="cs">${G.cost}</span><span class="tp">${ZL.SVG[G.tp]}</span><span class="nm">${G.n}</span><span class="lv">${o.own === false ? '未獲得' : 'Lv' + (o.lv || 1)}</span>${o.up ? `<span class="up">${'◆'.repeat(o.up)}</span>` : ''}${o.tag ? `<span class="tag">${o.tag}</span>` : ''}</button>`;
+      <span class="cs">${G.cost}</span><span class="tp">${ZL.SVG[G.tp]}</span><span class="nm">${G.n}</span><span class="lv">${o.own === false ? '未獲得' : 'Lv' + (o.lv || 1)}</span>${ZL.upI(o.up)}${o.tag ? `<span class="tag">${o.tag}</span>` : ''}</button>`;
   };
   ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0 }, o)); };
   ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
@@ -40,7 +40,7 @@
 
   /* ---------- 共用挑選視窗 ---------- */
   const el = $('#pick'); let on = null;
-  const open = ZL.pickOpen = (html, h) => { el.querySelector('.box').innerHTML = html; on = h || null; el.classList.add('on'); };
+  const open = ZL.pickOpen = (html, h) => { el.querySelector('.box').innerHTML = html; on = h || null; el.classList.add('on'); ZL.fades(); };
   const close = ZL.pickClose = () => { el.classList.remove('on'); on = null; };
   el.addEventListener('click', e => { if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; } if (on) on(e); });
   const FORM_AT = { yulin: 3, yanxing: 6, changshe: 9, heyi: 12 };

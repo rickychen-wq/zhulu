@@ -30,7 +30,8 @@
     Object.assign(stage.style, { width: V.VW + 'px', height: V.VH + 'px', transform: `scale(${s})` });
     const P = { sl: V.sl, sr: V.sr, st: V.st, sb: Math.min(V.sb, 16), sx: V.sx, sy: V.sy, ox: V.sx / V.sk, oy: V.sy / V.sk };
     for (const k in P) stage.style.setProperty('--' + k, P[k].toFixed(2) + 'px'); stage.style.setProperty('--sk', V.sk);
-    stage.classList.toggle('tall', V.VH > 520); stage.classList.toggle('wide', V.VW > 1080);
+    const use = V.VW - V.sl - V.sr;   // 扣掉瀏海留白之後真的能用的寬度
+    stage.classList.toggle('tall', V.VH > 520); stage.classList.toggle('wide', use > 1080); stage.classList.toggle('slim', use < 890); stage.classList.toggle('xslim', use < 790);
     const rt = $('#rotate'); if (rt) rt.classList.toggle('on', ih > iw && !rotDismissed);
     hooks.forEach(f => f(V));
   }
@@ -122,7 +123,7 @@
   ZL.toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), Math.max(1900, msg.length * 110)); };
   ZL.A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o));
   ZL.fmt = n => Math.round(n).toLocaleString('en-US');
-  ZL.short = n => { n = Math.round(n); const a = Math.abs(n); return a >= 1e5 ? (n / 1e4).toFixed(a >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : ZL.fmt(n); };
+  ZL.short = n => { n = Math.round(n); const a = Math.abs(n); return a >= 99995e3 ? (n / 1e8).toFixed(a >= 1e9 ? 0 : 1).replace(/\.0$/, '') + '億' : a >= 1e5 ? (n / 1e4).toFixed(a >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : ZL.fmt(n); };
   ZL.fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   ZL.esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   ZL.NUM = '一二三四五';
@@ -136,8 +137,18 @@
     moon: svg('<path d="M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lock: svg('<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'), eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'), swords: svg('<path d="M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3"/>'), sand: svg('<path d="M4 6h16v12H4z"/><path d="M4 12c3-3 5 2 8-1s5 1 8-1M9 6v3M15 15v3"/>')
   };
   /** 戰法圓章：一個字，顏色代表類型，外圈代表品階 */
-  ZL.tacI = (id, o) => { const t = window.ZLR.TAC[id]; o = o || {}; return t ? `<i class="ti t-${t.t} q-${t.q}${o.c ? ' ' + o.c : ''}" ${o.a || ''}><b>${t.ic}</b>${o.lv ? `<em>${o.lv}</em>` : ''}</i>` : `<i class="ti none ${o.c || ''}" ${o.a || ''}><b></b>${o.lock ? `<em class="lk">${o.lock}</em>` : ''}</i>`; };
+  ZL.tacI = (id, o) => { const t = window.ZLR.TAC[id]; o = o || {}; return t ? `<i class="ti t-${t.t} q-${t.q}${o.c ? ' ' + o.c : ''}" ${o.a || ''}><b>${t.ic}</b>${o.lv ? `<em>${o.lv}</em>` : ''}</i>` : `<i class="ti nil ${o.c || ''}" ${o.a || ''}><b></b>${o.lock ? `<em class="lk">${o.lock}</em>` : ''}</i>`; };
   /** 陣形圖：六種站位 */
   const FP = { fengshi: [[12, 4], [8, 10], [16, 10], [4, 16], [12, 16], [20, 16]], heyi: [[2, 5], [6, 9], [10, 13], [14, 13], [18, 9], [22, 5]], fangyuan: [[7, 5], [17, 5], [3, 11.5], [21, 11.5], [7, 18], [17, 18], [12, 11.5]], yulin: [[12, 4], [8, 9], [16, 9], [4, 14], [12, 14], [20, 14], [8, 19], [16, 19]], yanxing: [[4, 18], [8, 14.5], [12, 11], [16, 7.5], [20, 4]], changshe: [[3, 6], [8, 9], [12, 13], [8, 17], [14, 19], [20, 17]] };
-  ZL.formI = (f, c) => f && FP[f] ? `<svg class="fi ${c || ''}" viewBox="0 0 24 23">${FP[f].map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${(f === 'fangyuan' ? i === 6 : i === 0) ? 2.7 : 1.9}"/>`).join('')}</svg>` : `<svg class="fi none ${c || ''}" viewBox="0 0 24 23"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  ZL.formI = (f, c) => f && FP[f] ? `<svg class="fi ${c || ''}" viewBox="0 0 24 23">${FP[f].map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${(f === 'fangyuan' ? i === 6 : i === 0) ? 2.7 : 1.9}"/>`).join('')}</svg>` : `<svg class="fi nil ${c || ''}" viewBox="0 0 24 23" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 7.5v8M8 11.5h8"/><path d="M12 2.5a9 9 0 1 1 0 18 9 9 0 0 1 0-18" stroke-dasharray="2.6 2.6"/></svg>`;
+  /** 突破階數：固定大小的菱形小章，幾階都不會撞到旁邊的字 */
+  ZL.upI = n => n ? `<span class="upd${n >= window.ZLR.UP_MAX ? ' mx' : ''}" title="突破 ${n} 階"><b>${n}</b></span>` : '';
+  /* 還能往下（往右）捲的地方，邊緣淡出，才看得出來後面還有 */
+  const SCV = '#tile .in,#mdlg .plan,#mdlg .sqs,#sqsum .scv,#glist,#gdetail .con,#tdet .sc,:is(#tprep,#dprep) .ctl,#shopbox .grid,#rpt .list,#prof .right,.ql,.fgrid,.tgrid,.ggrid,.gpk .gl,.gd2 .scy,.gsh .scy,.pgr,#story .in2,#story .chs,.avs', SCH = '.rowx,#chat .quick';
+  let fq = 0;
+  const fade1 = (e, h) => { const m = h ? e.scrollWidth - e.scrollLeft - e.clientWidth > 5 : e.scrollHeight - e.scrollTop - e.clientHeight > 5, k = h ? 'mrt' : 'mdn'; if (m !== e.classList.contains(k)) e.classList.toggle(k, m); };
+  const fades = () => { fq = 0; stage.querySelectorAll(SCV).forEach(e => e.clientHeight && fade1(e)); stage.querySelectorAll(SCH).forEach(e => e.clientWidth && fade1(e, 1)); };
+  ZL.fades = () => { if (!fq) fq = requestAnimationFrame(fades); };
+  document.addEventListener('scroll', e => { const t = e.target; if (t.matches && t.matches(SCV)) fade1(t); else if (t.matches && t.matches(SCH)) fade1(t, 1); }, { capture: true, passive: true });
+  document.addEventListener('click', () => { setTimeout(ZL.fades, 90); setTimeout(ZL.fades, 420); }); hooks.push(() => ZL.fades());
 })();
