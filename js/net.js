@@ -258,8 +258,8 @@
     let demo = false;
     try { demo = localStorage.getItem('zl-mode') === 'demo'; } catch (e) {}
     if (/[?&]demo/.test(location.search)) demo = true;
-    // 維護中連示範模式也一起關（網址帶 ?demo 的是開發測試用）
-    if (demo && !/[?&]demo/.test(location.search) && N.fb()) N.fb().firestore().doc('pub/status').get().then(s => { const g = s.exists && s.data().gate; if (g && g.on) { try { localStorage.removeItem('zl-mode'); } catch (e) {} location.replace('index.html'); } }).catch(() => {});
+    // 維護中連示範模式也一起關（只有在自己電腦上開發測試時例外）
+    if (demo && !/^(localhost|127\.|\[?::1)/.test(location.hostname) && N.fb()) N.fb().firestore().doc('pub/status').get().then(s => { const g = s.exists && s.data().gate; if (g && g.on) { try { localStorage.removeItem('zl-mode'); } catch (e) {} location.replace('index.html'); } }).catch(() => {});
     if (demo || !N.fb()) {
       N.mode = 'demo'; demoLoad();
       if (!db.p) { let alias = '赤壁孤狼'; try { alias = localStorage.getItem('zl-alias') || alias; } catch (e) {} demoRun('register', { alias: db.meta.aliases[alias] ? alias + '2' : alias, fac: 'shu' }); }
