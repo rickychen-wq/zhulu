@@ -1,43 +1,65 @@
-/* 主城：建築升級。按下去馬上生效（先在手機算好，伺服器再確認） */
+/* 主城：一座看得到的城。點建築，鏡頭拉近、右邊滑出升級面板；按升級馬上生效（先在手機算好，伺服器再確認） */
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net, B = ZL.BUILDINGS, byId = id => B.find(b => b.id === id), V = () => ZL.view;
-  let cur = 'palace';
+  /* 場景座標 1280×720：[中心 x, 底部 y, 寬]。地面圖四周多留了邊（-320～1860 × -90～810） */
+  const POS = { lumber: [300, 280, 178], strat: [476, 304, 178], palace: [684, 362, 280], store: [892, 304, 182], mine: [1070, 280, 186], barracks: [330, 456, 188], drill: [524, 494, 184], spy: [850, 490, 178], relay: [1040, 456, 188], farm: [345, 628, 192], wall: [682, 648, 262], quarry: [1022, 628, 192] };
+  let cur = null, last = 'palace', nt = null;
   const hm = s => s >= 3600 ? `${Math.floor(s / 3600)} 小時 ${Math.round(s % 3600 / 60)} 分` : s >= 60 ? `${Math.floor(s / 60)} 分 ${Math.round(s % 60)} 秒` : `${Math.max(1, Math.round(s))} 秒`;
   const lack = (v, c) => Object.keys(c).filter(k => v.res[k] < c[k]);
-  function grid() {
-    const v = V(), full = v.queue.length >= R.QUEUE;
-    ZL.setHTML($('#bgrid'), B.map(b => { const lv = v.bld[b.id], q = v.queue.find(x => x.id === b.id), can = !q && !full && lv < R.bldMax(v, b.id) && !lack(v, R.bldCost(b.id, lv)).length; return `<button class="bld${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}${can ? ' can' : ''}" data-id="${b.id}"><img src="assets/bld/${b.id}.webp" alt=""><span class="lv">${lv ? 'Lv' + lv : '未建'}${can ? ' ↑' : ''}</span><b>${b.name}</b><span class="pgx"><i data-pg="${b.id}"></i></span></button>`; }).join(''));
+  /** 建築的圖：有畫好的高階版就換（Lv7、Lv14 各換一次樣子） */
+  const tier = lv => lv >= 14 ? 3 : lv >= 7 ? 2 : 1, pic = (id, lv) => { for (let t = tier(lv); t > 1; t--) if (ZL.art('bld', id + '-' + t)) return `assets/bld/${id}-${t}.webp`; return `assets/bld/${id}.webp`; };
+  const HAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 4.500 20 10l-2.500 2.500L12 7zM13 8 4.500 16.500a1.800 1.800 0 0 0 0 2.500l.5.500a1.800 1.800 0 0 0 2.500 0L16 11"/></svg>';
+
+  function scene() {
+    const v = V(), full = v.queue.length >= R.QUEUE, night = R.wxAt(ZL.now()).night; nt = night;
+    ZL.setHTML($('#cscene'), `<img class="gr" src="assets/city/ground${night ? '-n' : ''}.webp" alt="">` + B.map(b => {
+      const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = !q && !full && lv < R.bldMax(v, b.id) && !lack(v, R.bldCost(b.id, lv)).length, k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
+      return `<button class="cb${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}" data-id="${b.id}" style="left:${x}px;top:${y}px;width:${k.toFixed(0)}px;z-index:${y}" aria-label="${b.name}"><img src="${pic(b.id, lv)}" alt=""></button>
+        <span class="ct${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}"><b>${b.name}</b><em>${lv ? lv : '未建'}</em>${can ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
+    }).join('')); $('#cscene').classList.toggle('nt', night);
+  }
+  /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
+  function cam() {
+    const S = ZL.V, el = $('#cscene'), L = S.sl + 66, T = S.st + 46, W = S.VW - L - S.sr, H = S.VH - T - Math.min(S.sb, 16) - 4, fit = Math.min(W / 965, H / 566), P = cur && POS[cur], s = P ? fit * 1.2 : fit, aw = P ? W - 312 : W, cx = P ? P[0] : 685, cy = P ? P[1] - P[2] * 0.34 : 384;
+    let x = L + aw / 2 - cx * s, y = T + H / 2 - cy * s; x = Math.min(320 * s, Math.max(S.VW - 1860 * s, x)); y = Math.min(90 * s, Math.max(S.VH - 810 * s, y)); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
   }
   function queue() {
-    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<div class="q"><span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></div>` : `<div class="q"><span class="dim">建造佇列 ${i + 1}</span><span class="dim">空閒</span></div>`; }).join('')); tick();
+    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<button class="q on" data-id="${q.id}">${HAM}<span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></button>` : `<div class="q">${HAM}<span class="dim">工匠 ${i + 1}</span><span class="dim">閒著</span></div>`; }).join('')); tick();
   }
   function detail() {
+    const el = $('#bdet'); el.classList.toggle('on', !!cur); if (!cur) return;
     const v = V(), b = byId(cur), lv = v.bld[b.id], c = R.bldCost(b.id, lv), q = v.queue.find(x => x.id === b.id), max = R.bldMax(v, b.id), no = lack(v, c);
-    const warn = q ? '升級中' : lv >= max ? (b.id === 'palace' || max === (R.BLD[b.id].max || 0) ? '已達最高等級' : `先把主城府升到 Lv${lv + 1}`) : v.queue.length >= R.QUEUE ? '兩個佇列都在使用' : no.length ? `${no.join('、')}不足` : '';
-    ZL.setHTML($('#bdet'), `<div class="hd"><img src="assets/bld/${b.id}.webp" alt=""><div><h2>${b.name}</h2><span>${lv ? '目前 Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div></div><p>${b.desc}</p>
+    const warn = q ? '升級中' : lv >= max ? (b.id === 'palace' || max === (R.BLD[b.id].max || 0) ? '已達最高等級' : `先把主城府升到 Lv${lv + 1}`) : v.queue.length >= R.QUEUE ? '兩位工匠都在忙' : no.length ? `${no.join('、')}不足` : '';
+    ZL.setHTML(el, `<button class="x" aria-label="關閉">×</button><div class="hd"><img src="${pic(b.id, lv)}" alt=""><div><h2>${b.name}</h2><span>${lv ? '目前 Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div></div><p>${b.desc}</p>
       <dl class="ef"><dt>現在</dt><dd>${b.eff(lv)}</dd>${lv < (R.BLD[b.id].max || 20) ? `<dt>升級後</dt><dd class="nx">${b.eff(lv + 1)}</dd>` : ''}</dl>
       <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}">${ZL.ri(k)}${fmt(x)}</div>`).join('')}</div><div class="tm"><span>需要 ${hm(R.bldSec(b.id, lv) / N.speed())}</span>${q && (v.bag || {}).spd15 ? `<button class="btn ghost sm" data-a="spd"><img class="rimg" src="assets/item/spd15.webp" alt="">加速 15 分 ×${v.bag.spd15}</button>` : ''}</div>
       <button class="btn gold" data-a="up" ${warn ? 'disabled' : ''}>${warn || (lv ? '升級到 Lv' + (lv + 1) : '建造')}</button>`);
   }
+  const elOf = id => $(`.cb[data-id="${id}"]`);
   $('#bdet').onclick = e => {
+    if (e.target.closest('.x')) { SFX.tap(); pick(null); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
-    if (b.dataset.a === 'spd') { const i = V().queue.findIndex(q => q.id === cur); if (i > 0) { ZL.toast('加速令只對佇列第一項有效'); return; } N.call('useItem', { id: 'spd15', n: 1 }).then(() => { SFX.whoosh(0.4); ZL.apply(); all(); }).catch(er => ZL.toast(er.message)); return; }
-    N.call('build', { id: cur }).then(() => { SFX.drum(); const el = $(`.bld[data-id="${cur}"]`); if (el) FX.spark(...ZL.stagePos(el), 30, '255,214,140', [2, 8]); ZL.apply(); all(); ZL.renderRes(); }).catch(er => ZL.toast(er.message || '升級失敗'));
+    if (b.dataset.a === 'spd') { const i = V().queue.findIndex(q => q.id === cur); if (i > 0) { ZL.toast('加速令只對第一位工匠有效'); return; } N.call('useItem', { id: 'spd15', n: 1 }).then(() => { SFX.whoosh(0.4); ZL.apply(); all(); }).catch(er => ZL.toast(er.message)); return; }
+    N.call('build', { id: cur }).then(() => { SFX.drum(); const el = elOf(cur); if (el) { const [x, y] = ZL.stagePos(el); FX.spark(x, y + 20, 46, '255,214,140', [2, 9]); FX.rise(x, y + 40, 16, '214,186,140', 60); } FX.shake = 4; ZL.apply(); all(); ZL.renderRes(); }).catch(er => ZL.toast(er.message || '升級失敗'));
   };
+  /** 選一棟建築（null＝回到全景） */
+  function pick(id) { cur = id; if (id) last = id; scene(); detail(); cam(); }
+  $('#cview').addEventListener('click', e => { const b = e.target.closest('.cb'); if (b) { SFX.tap(); pick(b.dataset.id === cur ? null : b.dataset.id); } else if (cur) { SFX.tap(); pick(null); } });
+  $('#queue').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { SFX.tap(); pick(b.dataset.id); } };
   let lvs = null;
   /** 完工特效：在任何頁面都會提示 */
   function celebrate() {
     const v = V(), now = Object.assign({}, v.bld);
-    if (lvs) for (const id in now) if (now[id] > lvs[id]) { ZL.toast(`${byId(id).name} 升級到 Lv${now[id]}！`); SFX.chime(4); const el = $(`.bld[data-id="${id}"]`); if (el && ZL.page === 'city') { const [x, y] = ZL.stagePos(el); FX.spark(x, y, 80, '255,224,150', [4, 14], [0.6, 1.2]); FX.rise(x, y + 30, 30, '255,214,140', 50); FX.shake = 5; } }
+    if (lvs) for (const id in now) if (now[id] > lvs[id]) { ZL.toast(`${byId(id).name} 升級到 Lv${now[id]}！`); SFX.chime(4); const el = elOf(id); if (el && ZL.page === 'city') { const [x, y] = ZL.stagePos(el); FX.spark(x, y, 90, '255,224,150', [4, 15], [0.6, 1.3]); FX.rise(x, y + 40, 40, '255,214,140', 70); FX.shake = 6; el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 700); } }
     lvs = now;
   }
   function tick() {
-    const now = ZL.now();
-    V().queue.forEach((q, i) => { const p = Math.min(1, (now - q.start) / (q.end - q.start)) * 100 + '%', t = $(`[data-q="${i}"]`), b = $(`[data-qb="${i}"]`), g = $(`[data-pg="${q.id}"]`); if (t) t.textContent = ZL.fmtT((q.end - now) / 1000); if (b) b.style.width = p; if (g) g.style.width = p; });
+    const now = ZL.now(); if (nt !== null && ZL.page === 'city' && R.wxAt(now).night !== nt) scene();
+    V().queue.forEach((q, i) => { const p = Math.min(1, (now - q.start) / (q.end - q.start)) * 100 + '%', left = ZL.fmtT((q.end - now) / 1000), t = $(`[data-q="${i}"]`), b = $(`[data-qb="${i}"]`), g = $(`[data-pg="${q.id}"]`), s = $(`[data-t="${q.id}"]`); if (t) t.textContent = left; if (s) s.textContent = left; if (b) b.style.width = p; if (g) g.style.width = p; });
   }
-  $('#bgrid').onclick = e => { const b = e.target.closest('.bld'); if (!b) return; cur = b.dataset.id; SFX.tap(); grid(); detail(); };
-  const all = () => { if (V()) { grid(); queue(); detail(); } };
-  ZL.City = { show(on) { if (on) all(); }, refresh: all, watch: celebrate, open(id) { cur = id; ZL.go('city'); } };
+  const all = () => { if (V()) { scene(); queue(); detail(); cam(); } };
+  ZL.onResize(() => { if (V() && ZL.page === 'city') cam(); });
+  ZL.City = { show(on) { if (on) all(); else if (cur) { cur = null; detail(); } }, refresh: all, watch: celebrate, open(id) { cur = id; ZL.go('city'); all(); } };
   N.on(w => { if (w === 'p' || w === 'ready') setTimeout(() => V() && celebrate(), 0); });
-  setInterval(() => { if (V() && !document.hidden) celebrate(); }, 1000);
+  setInterval(() => { if (V() && !document.hidden) { celebrate(); if (ZL.page === 'city') tick(); } }, 1000);
 })();

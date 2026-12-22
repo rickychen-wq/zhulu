@@ -16,7 +16,7 @@
   ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
   /* 守軍、關卡裡的小兵：先看名字，再看地圖上是哪一種營寨，最後看兵種 */
   /* 已經畫好的圖。沒列到的先用舊的，圖到了把名字加進來就好 */
-  const ART = { ui: '', tac: '', st: '', form: '', npc: '', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao', bt: '' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);
+  const ART = { ui: '', bld: '', tac: '', st: '', form: '', npc: '', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao', bt: '' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);
   const NPC_N = { 張寶: 'zhangbao', 張梁: 'zhangliang', 李儒: 'liru', 陳宮: 'chengong', 法正: 'fazheng', 黃巾力士: 'yt_brute', 符水道人: 'yt_priest', 黃巾渠帥: 'yt_arc', 黃巾弓手: 'yt_arc', 守城校尉: 'officer', 并州狼騎: 'wolf', 西涼騎: 'xiliang', 屯田兵: 'farmer', 屯田校尉: 'farmer' };
   const NPC_R = [[/黃巾/, 'yt_inf'], [/刀盾/, 'shield'], [/弩手/, 'xbow'], [/火/, 'fire'], [/夜襲/, 'night'], [/毒/, 'poison']], NPC_K = { qi: 'xiliang', dao: 'shield', gong: 'xbow', yao: 'yt_priest', man: 'man', du: 'poison' }, NPC_T = { inf: 'shield', cav: 'xiliang', arc: 'xbow' };
   ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
