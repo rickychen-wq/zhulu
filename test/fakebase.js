@@ -40,7 +40,10 @@ function col(path) {
 const db = { doc, collection: col,
   getAll: async (...rs) => rs.map(r => { reads++; return snap(r, docs.get(r.path)); }),
   batch: () => { const ops = []; const b = { set: (r, d, o) => (ops.push(() => r.set(d, o)), b), update: (r, d) => (ops.push(() => r.update(d)), b), delete: r => (ops.push(() => r.delete()), b), commit: async () => { for (const f of ops) await f(); } }; return b; },
-  runTransaction: async fn => {
+  /** 真的資料庫會讓搶同一份資料的交易排隊，這裡就一個做完才做下一個 */
+  runTransaction: fn => { const r = line.then(() => one(fn)); line = r.catch(() => {}); return r; } };
+let line = Promise.resolve();
+const one = async fn => {
     const ops = []; let wrote = false;
     const tx = {
       get: async r => { if (wrote) throw new Error('交易裡寫入之後不能再讀：' + (r.path || '')); return r.get(); },
@@ -50,7 +53,7 @@ const db = { doc, collection: col,
       delete: r => { wrote = true; ops.push(() => r.delete()); return tx; }
     };
     const res = await fn(tx); for (const f of ops) await f(); return res;
-  } };
+  };
 class HttpsError extends Error { constructor(code, m) { super(m); this.code = code; } }
 const logs = [];
 const log = k => (...a) => { logs.push([k, ...a]); if (k === 'error') console.log('  [server error]', a.map(x => (x && x.stack) || x).join(' ')); };

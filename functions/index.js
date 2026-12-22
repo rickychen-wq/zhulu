@@ -15,7 +15,7 @@ const db = getFirestore();
 // 花費保護：最多同時開 4 台（一台能同時處理 80 個請求，四十個人一起玩也綽綽有餘），被人亂刷也不會無限長大
 setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), RANK = db.doc('world/rank');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank');
 const P = uid => db.doc('players/' + uid);
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: true });
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
@@ -102,6 +102,8 @@ async function pushWarn(notes) {
   for (const n of (notes || []).filter(x => x.k === 'arena')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'arena', title: '【演武場】名次被搶了', body: `${n.a} 打贏你的防守隊，你掉到第 ${n.r} 名。去搶回來！` }); }
   // 外交：使者、回絕、背盟，只通知當官的人
   for (const n of (notes || []).filter(x => /^pact/.test(x.k))) { const m = data(await META.get()) || {}, to = n.k === 'pactno' ? [n.u] : ((m.of || {})[n.to] || []).slice(0, R.PACT.who); for (const u of to) if (u) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'pact', title: n.k === 'pactask' ? `【使者來訪】${R.FAC_NAME[n.f]}想結盟` : n.k === 'pactno' ? `【外交】${R.FAC_NAME[n.to]}回絕了` : `【背盟】${R.FAC_NAME[n.f]}翻臉了`, body: n.k === 'pactask' ? '一起對付最強的那一國，24 小時互不侵犯。到群英榜的「外交」回覆，6 小時內有效' : n.k === 'pactno' ? `${n.a} 沒有答應結盟` : `${n.a} 撕毀了盟約，現在可以互相攻打了。你們打他們士氣 +${R.PACT.bad}` }); } }
+  // 拍賣：不在線上的人才通知（畫面開著的自己看得到）
+  for (const n of (notes || []).filter(x => x.k === 'outbid' || x.k === 'aucwin')) { const p = data(await P(n.uid).get()); if (p && Date.now() - (p.seen || 0) > 90e3) out.push({ p, tag: 'auc', title: n.k === 'outbid' ? '【拍賣會】有人超過你了' : `【得標】${n.n}是你的了`, body: n.k === 'outbid' ? `${n.a} 出 ${n.v.toLocaleString('en-US')} 搶${n.n}。你的錢已經退回來了，要不要再加？` : `你用 ${n.v.toLocaleString('en-US')} 銅幣標下${n.n}，已經放進你的背包` }); }
   for (const n of (notes || []).filter(x => x.k === 'bosskill')) for (const u of n.us) if (u !== n.uid) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'boss', title: `【擊破】${n.n}倒下了`, body: `${n.a} 打出最後一擊！你也有份，點開領擊破獎` }); }
   for (const n of (notes || []).filter(x => x.k === 'decree')) (await db.collection('players').where('fac', '==', n.f).get()).forEach(d => { const p = d.data(); if (p && !p.ai && p.uid !== n.uid) out.push({ p, tag: 'decree', title: `【國家號令】攻打${n.name}`, body: `${n.a} 下令攻打${n.name}，8 小時內去打有戰功加成。點開看地圖` }); });
   for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: n.ra ? `${n.a} 正在集結大軍，要打你的 ${n.name}，${R.hm(n.t1)} 抵達。快派兵駐守！` : `${n.a} 的部隊往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
@@ -114,7 +116,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -137,7 +139,7 @@ function check(meta, p, uid) {
 async function run(uid, op, args, list) {
   const need = list ? {} : NEED[op], cached = need.meta ? null : await metaNow();
   if (cached) check(cached, null, uid);
-  const dseed = need.day ? await daySeed(R.day(Date.now())) : 0; let notes = [], held = [];
+  const dseed = need.day || need.au ? await daySeed(R.day(Date.now())) : 0; let notes = [], held = [];
   const done = await db.runTransaction(async tx => {
     const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
@@ -145,12 +147,13 @@ async function run(uid, op, args, list) {
     const season = meta.season || DEFAULT_SEASON(now), p = data(ps);
     check(meta, p, uid);
     if (p) { R.settle(p, now, season.speed); p.seen = now; }
-    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz);
+    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au);
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {}; if (map) map.al = R.pactNow(meta, now);
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
+    if (au) for (const u of R.auUsers(au, op, args, uid, now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
     const CH = need.chat && p ? db.doc('chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, as, ar, bz, dseed, rnd: rnd(), reports: [], notes }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, as, ar, bz, au, dseed, rnd: rnd(), reports: [], notes }, res = { now };
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -165,6 +168,7 @@ async function run(uid, op, args, list) {
     if (as) { if (JSON.stringify(as) !== as0) tx.set(ASU, bump(as)); res.as = as; }      // 有打贏、名次變了才寫
     if (ar) { tx.set(ARE, bump(ar)); res.ar = ar; }
     if (bz) { if (JSON.stringify(bz) !== bz0) tx.set(BOS, bump(bz)); res.bz = bz; }
+    if (au) { if (JSON.stringify(au) !== au0) tx.set(AUC, bump(au)); res.au = au; for (const u of new Set(ctx.touched || [])) if (others[u]) tx.set(P(u), bump(others[u])); }
     if (ctx.wlog && need.meta) R.addLog(ctx.meta, ctx.wlog);
     if (ctx.wlog && !need.meta) { tx.update(META, { log: R.addLog(Object.assign({}, meta), ctx.wlog) }); metaVal = null; }
     if (need.meta || (ms && !ms.exists)) { tx.set(META, Object.assign({ season }, ctx.meta)); metaVal = null; }
@@ -543,6 +547,7 @@ async function beat() {
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   const stale = Object.values(live.m).some(m => m.ph === 'back' && m.t2 <= now) || Object.values(live.sg || {}).some(x => x.e <= now) || Object.values(live.ra || {}).some(x => x.t + 5 * 60e3 < now) || Object.values(live.ct || {}).some(x => now - x.t > R.CITY_REST);
   if (stale) await db.runTransaction(async tx => { const s = await tx.get(LIVE), l = data(s) || { m: {} }; R.ops.cleanLive({ now: Date.now(), live: l }); tx.set(LIVE, bump(l)); });
+  try { await auctionTick(now, meta); } catch (e) { logger.error('auction', e); }
   const min = Math.floor(now / 60e3);
   if (min % paceOf(now, !!(meta.gate && meta.gate.on)) && !R.rallies(live, null, now).length) return;      // 還沒輪到：這一分鐘就到這裡
   try { await lords(meta, now, live); } catch (e) { logger.error('lords', e); }
@@ -552,7 +557,25 @@ async function beat() {
   try { await bossTick(now); } catch (e) { logger.error('boss', e); }
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { logger.error('held', e); } }
 }
-let dayDone = '', bossDone = '';
+/** 拍賣會：20:30 開場通知大家；拍賣那半小時每分鐘看一次，讓諸侯喊價、時間到就落槌。其他時間不讀資料 */
+async function auctionTick(now, meta) {
+  const h = ((now + 8 * 3600e3) % 864e5) / 3600e3, day = R.day(now); if (!process.env.ZL_TEST && (h < R.AU.h0 || h > 21.25)) return; if (aucDone === day) return;
+  const dseed = await daySeed(day), season = meta.season || DEFAULT_SEASON(now); let notes = [];
+  const r = await db.runTransaction(async tx => {
+    notes = []; const au = R.auRoll(data(await tx.get(AUC)), now), au0 = JSON.stringify(au), others = {};
+    for (const u of R.auUsers(au, 'tick', null, '', now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+    const ctx = { now, uid: '', p: null, au, others, season, dseed, rnd: rnd(), notes }, first = !au.an && now >= au.t0; if (first) au.an = 1;
+    R.auSettle(ctx); R.auWarm(ctx);
+    for (const u of new Set(ctx.touched || [])) if (others[u]) tx.set(P(u), bump(others[u]));
+    if (JSON.stringify(au) !== au0) tx.set(AUC, bump(au));
+    if (ctx.wlog) { tx.update(META, { log: R.addLog(Object.assign({}, meta), ctx.wlog) }); metaVal = null; }
+    return { au, first };
+  });
+  if (r.au.done && r.au.day === day) aucDone = day;
+  if (r.first && !r.au.done) { const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban && R.auOpen(p)); await push(all.map(p => ({ p, tag: 'auc', title: '【拍賣會】開始了', body: `今晚拍${r.au.l.map(x => x.n).join('、')}。${R.hm(r.au.l[0].e)} 開始落槌，出價最高的人帶走` }))); }
+  if (notes.length) await pushWarn(notes);
+}
+let dayDone = '', bossDone = '', aucDone = '';
 /** 全服討伐：19:00 通知大家頭目出現了，22:00 結算並通知有打的人。一天只做這兩次 */
 async function bossTick(now) {
   const h = new Date(now + 8 * 3600e3).getUTCHours(), k = R.bzLive(now) ? 'an' : h >= R.BZ.h1 ? 'ed' : '', key = R.day(now) + k; if (!k || bossDone === key) return;

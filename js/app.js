@@ -94,7 +94,7 @@
   if (location.protocol === 'https:') {
     let cur = 0, at = 0, want = false; const a = () => document.activeElement;
     const ver = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => +(/zhulu-v(\d+)/.exec(t) || [])[1] || 0).catch(() => 0);
-    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Brief.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
+    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Brief.busy() || ZL.Auction.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
     const swap = () => { if (busy()) { setTimeout(swap, 4000); return; } ZL.toast('有新版本，正在更新'); setTimeout(() => location.reload(), 900); };
     const look = async () => { if (want || document.hidden || Date.now() - at < 45e3) return; at = Date.now(); const v = await ver(); if (!cur) cur = v; else if (v > cur) { want = true; swap(); } };
     look(); document.addEventListener('visibilitychange', look); setInterval(look, 10 * 60e3);

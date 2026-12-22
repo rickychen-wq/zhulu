@@ -57,6 +57,7 @@
     if (d.as) { N.as = d.as; emit('as'); }
     if (d.ar) { N.ar = d.ar; emit('ar'); }
     if (d.bz) { N.bz = d.bz; emit('bz'); }
+    if (d.au && (!N.au || d.au.day !== N.au.day || rev(d.au) >= rev(N.au))) { N.au = d.au; emit('au'); }
   }
   /** 每日戰局的題目與排行：打開那一頁才開始聽 */
   let dayOn = false;
@@ -86,6 +87,17 @@
     if (bzOn) return; bzOn = true;
     N.fb().firestore().doc('world/boss').onSnapshot(s => { const d = R.bzRoll(s.exists ? s.data() : null, ZL.now()); if (!N.bz || d.day !== N.bz.day || rev(d) >= rev(N.bz)) { N.bz = d; emit('bz'); } }, e => { bzOn = false; console.warn(e); });
   };
+  /** 拍賣會：打開那一頁，或是正在拍的那半小時才聽 */
+  let auOff = null;
+  N.watchAu = () => {
+    if (N.mode !== 'live') { demoAu(); emit('au'); return; }
+    if (auOff) return;
+    auOff = N.fb().firestore().doc('world/auction').onSnapshot(s => { const d = R.auRoll(s.exists ? s.data() : null, ZL.now()); if (!N.au || d.day !== N.au.day || rev(d) >= rev(N.au)) { N.au = d; emit('au'); } }, e => { auOff = null; console.warn(e); });
+  };
+  N.dropAu = () => { if (auOff) { auOff(); auOff = null; } };
+  const demoAu = () => { db.au = R.auRoll(db.au, Date.now()); N.au = db.au; };
+  /** 示範模式沒有伺服器：這裡代替它讓諸侯喊價、落槌 */
+  N.demoAuTick = () => { if (N.mode === 'live') return; demoAu(); const now = Date.now(), ctx = { now, uid: 'me', p: db.p, au: db.au, others: db.others, season: db.meta.season, dseed: R.seedOf('demo' + R.day(now)), rnd: Math.random, notes: [] }, s = JSON.stringify(db.au); R.auSettle(ctx); R.auWarm(ctx); if (ctx.wlog) R.addLog(db.meta, ctx.wlog); if (JSON.stringify(db.au) !== s) { db.au.rev = (db.au.rev || 0) + 1; save(); sync(); emit('p'); emit('au'); } };
   const demoBz = () => { db.bz = R.bzRoll(db.bz, Date.now()); N.bz = db.bz; };
   const demoAr = () => { const now = Date.now(), first = !db.ar; db.ar = R.arRoll(db.ar, now); if (first) R.arTidy(db.ar, Object.assign({}, db.others, db.p ? { me: db.p } : {}), now, R.rng(7), []); N.ar = db.ar; };
   /** 群英榜：打開才讀一次 */
@@ -191,10 +203,10 @@
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
-    if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz();
+    if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz(); if (op === 'bid' || op === 'auEnd') demoAu();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     db.map.al = R.pactNow(db.meta, now);
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p;
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -265,7 +277,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
     return res;
   };
   let syncing = false;

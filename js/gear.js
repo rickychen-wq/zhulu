@@ -123,8 +123,9 @@
   };
 
   /* ================= 取得 ================= */
-  /** 放進兵器庫；滿了就直接分解成玄鐵 */
-  R.addGear = (p, b) => { p.gear = p.gear || {}; if (R.gearN(p) >= R.GEAR_MAX) { p.xt = (p.xt || 0) + R.GQ[G[b].q].melt; return null; } p.gn = (p.gn || 0) + 1; const id = 'e' + p.gn.toString(36), it = { b, l: 0 }; if (G[b].own) it.s = 1; p.gear[id] = it; return id; };
+  R.rollAff = rollAff;
+  /** 放進兵器庫；滿了就直接分解成玄鐵（must：花錢標到的，滿了也要給） */
+  R.addGear = (p, b, must) => { p.gear = p.gear || {}; if (!must && R.gearN(p) >= R.GEAR_MAX) { p.xt = (p.xt || 0) + R.GQ[G[b].q].melt; return null; } p.gn = (p.gn || 0) + 1; const id = 'e' + p.gn.toString(36), it = { b, l: 0 }; if (G[b].own) it.s = 1; p.gear[id] = it; return id; };
   const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
   R.setAt = terr => Object.keys(R.SETS).find(k => R.SETS[k].at === terr);
   /** 打贏一塊地掉什麼兵器。o：{ lv, terr, city, night, raid } */

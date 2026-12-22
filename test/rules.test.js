@@ -279,4 +279,32 @@ for (let i = 0; i < 40; i++) {
   // 士氣見底也不會因為單挑直接潰逃
   const low = R.battle(A, D, 9, { form: F, duel: 1, morale: [12, 12] }); assert.ok(du(low).t.filter(x => x[2] === 'm' && x[3] < 0).every(x => x[3] >= -2)); const sim = R.simulate(A, D, { form: F, duel: 1 }, 60, 4); assert.ok(sim.win + sim.draw + sim.lose > .999);
 }
+/* ---------- 拍賣會 ---------- */
+{
+  const H = 36e5, now = Date.UTC(2026, 11, 23, 4), day = i => R.day(now + i * 864e5), wd = d => new Date(d + 'T12:00:00Z').getUTCDay();
+  // 每天三件：物資、兵器、武將；週三週六是五星，週五週日是傳說兵器；三件依序落槌
+  for (let i = 0; i < 14; i++) { const d = R.auLots(day(i)), [a, b, c] = d.l; assert.deepEqual(d.l.map(x => x.k), ['item', 'gear', 'gen']); assert.equal(c.q, [3, 6].includes(wd(d.day)) ? 5 : 4); assert.equal(b.q, [0, 5].includes(wd(d.day)) ? 5 : 4); assert.deepEqual([d.t0, a.e, b.e, c.e].map(R.hm), ['20:30', '20:50', '20:55', '21:00']); assert.equal(R.day(d.t0), d.day); assert.ok(d.l.every(x => x.p > 100 && x.p < x.v * .3)); assert.deepEqual(R.auLots(day(i)), d); }
+  const mk = (u, coin) => { const p = R.newPlayer(u, u, 'shu', R.pickHome('shu', { t: {} }, () => .4), now); p.coin = coin; for (let i = 1; i <= 3; i++) p.trial.s[i] = 1; return p; };
+  const P1 = mk('u1', 50000), P2 = mk('u2', 50000), all = { u1: P1, u2: P2 }; let au = R.auRoll(null, now); const T = au.t0, call = (u, op, a, t, rnd) => { const ctx = { now: t, uid: u, p: all[u], others: Object.fromEntries(R.auUsers(au, op, a, u, t).map(x => [x, all[x]])), au, dseed: 5, season: { start: now }, rnd: rnd || (() => .99), notes: [], wlog: null }; const out = R.ops[op](ctx, a || {}); return { out, ctx }; };
+  assert.throws(() => call('u1', 'bid', { i: 0, v: 9999 }, T - 1), /20:30 才開始/); const low = mk('u3', 9999); low.trial.s = {}; all.u3 = low; assert.throws(() => call('u3', 'bid', { i: 0, v: 9999 }, T + 1), /第 3 關/);
+  const L = au.l[0], L2 = au.l[2]; assert.throws(() => call('u1', 'bid', { i: 0, v: L.p - 1 }, T + 1), /至少要/);
+  // 出價先扣錢；被超過整筆退回；一個晚上只能領先一件
+  call('u1', 'bid', { i: 0, v: L.p }, T + 1); assert.equal(P1.coin, 50000 - L.p); assert.throws(() => call('u1', 'bid', { i: 0, v: 9000 }, T + 2), /就是你領先/); assert.throws(() => call('u1', 'bid', { i: 2, v: 9000 }, T + 2), /只能標一件/);
+  const m2 = R.auMin(L); assert.ok(m2 > L.p); const o2 = call('u2', 'bid', { i: 0, v: m2 }, T + 3); assert.equal(P1.coin, 50000); assert.equal(P2.coin, 50000 - m2); assert.deepEqual(o2.ctx.touched, ['u1']); assert.equal(o2.ctx.notes[0].uid, 'u1');
+  // 諸侯跟價：我的錢馬上退回來；出到他心裡的最高價以上，他就認輸
+  const ai = R.auAI(au, 2, 5, { start: now }), top = Math.max(...ai.map(x => x.max)); assert.equal(new Set(ai.map(x => x.u)).size, 2); const c1 = call('u1', 'bid', { i: 2, v: L2.p }, T + 4, () => .1); assert.ok(c1.out.ai && c1.out.ai.v > L2.p && R.isAI(L2.b.u) && c1.out.ai.x); assert.equal(P1.coin, 50000);
+  const big = Math.max(R.auMin(L2), top); const c2 = call('u1', 'bid', { i: 2, v: big }, T + 5, () => .1); assert.ok(!c2.out.ai && c2.out.quit && c2.out.quit.x); assert.equal(L2.b.u, 'u1'); assert.equal(P1.coin, 50000 - big);
+  // 最後 20 秒出價會延長，最多延長 3 分鐘
+  const e0 = L.e; call('u2', 'auEnd', {}, T + 6); assert.equal(L.x, undefined); const P3 = mk('u4', 1e6); all.u4 = P3; call('u4', 'bid', { i: 0, v: R.auMin(L) }, e0 - 5000); assert.equal(L.e, e0 + 15000); L.e = e0 + 179e3; call('u2', 'bid', { i: 0, v: R.auMin(L) }, e0 + 175e3); assert.equal(L.e, e0 + 180e3); assert.throws(() => call('u4', 'bid', { i: 0, v: 99999 }, L.e), /已經落槌/);
+  // 落槌：東西交出去、寫進天下大事；再叫一次不會重複給
+  const xt0 = P2.xt || 0, bp0 = P2.bp || 0, r1 = call('u1', 'auEnd', {}, L.e); assert.deepEqual(r1.out.got.map(x => [x.i, x.u]), [[0, 'u2']]); assert.ok((P2.xt || 0) - xt0 === (L.r.xt || 0) && (P2.bp || 0) - bp0 === (L.r.bp || 0)); assert.equal(P2.ct.auc, 1); assert.match(R.logText(r1.ctx.wlog[0]), /銅幣標下【/); assert.deepEqual(call('u1', 'auEnd', {}, L.e + 5).out.got, []);
+  // 搶輸的諸侯會記仇
+  { const z = R.auRival(L2); assert.ok(z && R.isAI(z.u)); all[z.u] = R.newPlayer(z.u, z.a, z.f, R.pickHome(z.f, { t: {} }, () => .4), now); }
+  // 換日的時候還沒結帳就先不換；結完才換新的一批
+  assert.equal(R.auRoll(au, now + 864e5), au); const had = P1.gens[L2.r.gen] ? P1.gens[L2.r.gen].n : 0; call('u2', 'auEnd', {}, L2.e + 1); assert.equal(P1.gens[L2.r.gen].n, had + 1); assert.ok(R.grudge(all[R.auRival(L2).u], 'u1', L2.e + 2)); assert.ok(au.done); assert.equal(R.auRoll(au, now), au); assert.notEqual(R.auRoll(au, now + 864e5).day, au.day);
+  // 兵器：兵器庫滿了也拿得到，等級和詞條跟拍的時候一樣
+  const Q = mk('u5', 0); Q.gear = {}; for (let i = 0; i < R.GEAR_MAX; i++) Q.gear['z' + i] = { b: 'c0', l: 0 }; const g = R.auLots(day(1)).l[1]; R.auGive(Q, g); const it = Object.values(Q.gear).find(x => x.b === g.r.gear[0]); assert.ok(it && it.l === 5 && it.x.length === 1 && it.x[0][0] === g.af[0][0]);
+  // 諸侯自己喊價：一直喊到心裡的最高價為止，不會超過
+  { const d = R.auRoll(null, now), rnd = R.rng(9); for (let k = 0; k < 400; k++) R.auWarm({ au: d, now: T + k * 100, dseed: 5, season: { start: now }, rnd }); d.l.forEach((x, i) => { const m = R.auAI(d, i, 5, { start: now }).map(y => y.max); assert.ok(x.b && x.b.v <= Math.max(...m) && x.b.v > x.p && x.h.length <= R.AU.log); }); }
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

@@ -89,9 +89,9 @@
   }
   function news() {
     const l = (N.meta && N.meta.log) || []; if (!l.length || !me()) return; const t = l[l.length - 1].t; if (!last) last = Math.max(seenLog(), now() - 6 * 3600e3);
-    const f = l.filter(e => e.t > last && (e.k === 'fall' || e.k === 'boss' || e.k === 'pact' || e.k === 'unpact') && !(e.a && e.a === me().alias)); last = Math.max(last, t); markLog(last);
+    const f = l.filter(e => e.t > last && (e.k === 'fall' || e.k === 'boss' || e.k === 'auc' || e.k === 'pact' || e.k === 'unpact') && !(e.a && e.a === me().alias)); last = Math.max(last, t); markLog(last);
     // 自己有出力的會看到完整的破城演出，這裡就不重複
-    const e = f.filter(x => !(x.top || []).some(y => y[0] === me().alias)).pop(); if (e && !ZL.Brief.busy()) setTimeout(() => (/pact/.test(e.k) ? fall(e) : ribbon(e)), 900);
+    const e = f.filter(x => !(x.top || []).some(y => y[0] === me().alias)).pop(); if (e && !ZL.Brief.busy() && !(e.k === 'auc' && ZL.Auction.busy())) setTimeout(() => (/pact/.test(e.k) ? fall(e) : ribbon(e)), 900);
   }
   N.on(w => { if (w === 'meta' || w === 'ready') setTimeout(news, 400); });
   /** 頻道裡的「天下」分頁 */

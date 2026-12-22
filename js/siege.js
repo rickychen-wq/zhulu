@@ -56,6 +56,7 @@
     if (e.k === 'rally') return `${F[e.f]} ${e.a} 號召攻打${e.c}`;
     if (e.k === 'pact') return `${F[e.f]}和${F[e.g]}結盟，一起對付${F[e.c]}！24 小時內互不侵犯`;
     if (e.k === 'unpact') return `${F[e.f]} ${e.a} 背棄盟約！${F[e.g]}上下同仇敵愾`;
+    if (e.k === 'auc') return `${F[e.f]} ${e.a} 花 ${e.v.toLocaleString('en-US')} 銅幣標下【${e.c}】`;
     if (e.k === 'boss') return `${e.n > 1 ? `${e.n} 個人一起打倒了` : '打倒了'}${e.c} Lv${e.lv}！最後一擊：${F[e.f]} ${e.a}`;
     return e.x || '';
   };

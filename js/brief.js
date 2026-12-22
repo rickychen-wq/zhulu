@@ -21,6 +21,7 @@
     const v = V(), now = ZL.now(), l = [], add = (img, t, d, go, hot) => l.push({ img, t, d, go, hot }), map = f => () => { ZL.go('map'); setTimeout(f, 260); };
     const P = N.meta && N.meta.ask, rk = N.meta && R.titleOf(N.meta, v.uid); if (P && P.to === v.fac && P.e > now && rk && rk <= 2) add('assets/ui/news-pact.webp', '使者', '等你回話', map(() => ZL.Rank.open('pact')), 1);
     const b = ZL.Boss.brief(); if (b && b.due) add(b.img, '討伐獎勵', '可以領了', map(() => ZL.Boss.open('prize')), 1); else if (b && b.live) add(b.img, `討伐${b.n}`, `還能打 ${b.left} 次`, map(() => ZL.Boss.open()), 1);
+    const au = ZL.Auction.brief(); if (au && au.st === 'live') add(au.img, '拍賣會', '正在喊價', map(() => ZL.Auction.open()), 1);
     const S = R.storyOf(v); if (ZL.Story.need()) add(ZL.Story.bg(Math.min(7, S.i)), '主線', S.end ? '選一位五星' : S.C.n, () => ZL.Story.open());
     const q = R.questState(v).concat(R.dqState(v, now)).filter(x => !x.done && x.cur >= x.q.need).length; if (q) add('assets/item/chest.webp', '目標', `${q} 個可以領`, map(() => ZL.Quest.open()));
     const m = ZL.Meet.left(); if (m) add(ZL.Meet.img(), '奇遇', `${m} 件`, map(() => $('#mtBtn').click()));
@@ -29,6 +30,7 @@
     const f = R.fameState(v).filter(x => x.ready).length; if (f) add('assets/ui/news-fame.webp', '名號', `${f} 個可以領`, () => ZL.Fame.open());
     if (v.tokens >= 10) add('assets/item/token.webp', '招募', `可以抽 ${Math.floor(v.tokens / 10)} 次十連`, () => ZL.go('rec'));
     if (b && b.wait && l.length < 4) add(b.img, `討伐${b.n}`, `今晚 ${R.BZ.h0}:00`, map(() => ZL.Boss.open()));
+    if (au && au.st === 'wait' && l.length < 4) add(au.img, '拍賣會', `${au.t} 拍${au.n}`, map(() => ZL.Auction.open()));
     if (R.arOpen(v) && l.length < 4) add('assets/ui/arena.webp', '演武場', '去挑戰', () => ZL.Trial.arena());
     return l.slice(0, 4);
   }
