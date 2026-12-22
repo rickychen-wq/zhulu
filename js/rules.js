@@ -3,7 +3,7 @@
  * 純函式：不碰網路、不碰畫面。所有時間都是毫秒時間戳。 */
 (function (root) {
   const R = {};
-  R.VERSION = 1;
+  R.VERSION = 2;
 
   /* ================= 基本工具 ================= */
   R.Err = class extends Error { constructor(msg) { super(msg); this.user = true; } };
@@ -100,9 +100,19 @@
   };
   R.rates = p => { const o = R.prod(p); o.糧 -= R.upkeep(p); return o; };
 
+  /** 舊版角色補上新系統的欄位 */
+  R.migrate = p => {
+    p.tac = p.tac || {}; if (p.tp == null) p.tp = 80;
+    p.forms = p.forms || ['fangyuan', 'fengshi']; p.trial = p.trial || { s: {} }; p.rev = p.rev || 0;
+    for (const id in p.gens) { const g = p.gens[id]; if (!g.t) g.t = [null, null]; if (!g.pt) g.pt = [0, 0, 0, 0]; if (!g.il) g.il = 1; }
+    p.squads.forEach(s => { if (s.fm === undefined) s.fm = 'fangyuan'; });
+    p.v = R.VERSION; return p;
+  };
+
   /** 把玩家狀態推進到 now：資源產出、軍糧消耗、建築完工、部隊回城 */
   R.settle = (p, now, speed) => {
     speed = speed || 1;
+    if ((p.v || 1) < R.VERSION) R.migrate(p);
     p.queue = p.queue || [];
     const finish = t => { for (let i = p.queue.length - 1; i >= 0; i--) { const q = p.queue[i]; if (q.end <= t) { p.bld[q.id] = q.to; p.queue.splice(i, 1); (p.done = p.done || []).push({ id: q.id, to: q.to, t: q.end }); } } };
     if (!p.last || now <= p.last) { p.last = Math.max(p.last || 0, now); finish(p.last); return p; }
@@ -129,56 +139,56 @@
   /* ================= 武將 ================= */
   // st：武力、智力、統率、速度
   R.GEN = {
-    guanyu: { n: '關羽', s: 5, f: 'shu', tp: 'cav', st: [98, 75, 95, 82], k: { t: 'act', rate: 0.4, hits: [1.2, 1.5, 2.2], name: '青龍斬' } },
-    zhugeliang: { n: '諸葛亮', s: 5, f: 'shu', tp: 'arc', st: [38, 100, 96, 74], k: { t: 'cmd', guard: 0.32, rounds: 4, name: '八陣圖' } },
-    liubei: { n: '劉備', s: 5, f: 'shu', tp: 'inf', st: [73, 78, 88, 72], k: { t: 'pas', heal: 0.06, name: '仁德' } },
-    caocao: { n: '曹操', s: 5, f: 'wei', tp: 'cav', st: [72, 91, 99, 70], k: { t: 'cmd', buff: 0.2, rounds: 4, name: '挾天子以令諸侯' } },
-    simayi: { n: '司馬懿', s: 5, f: 'wei', tp: 'inf', st: [62, 98, 93, 60], k: { t: 'pas', seal: 0.45, guard: 0.12, name: '鷹視狼顧' } },
-    sunquan: { n: '孫權', s: 5, f: 'wu', tp: 'arc', st: [76, 80, 92, 78], k: { t: 'cmd', buff: 0.12, spd: 15, rounds: 8, name: '江東之主' } },
-    zhouyu: { n: '周瑜', s: 5, f: 'wu', tp: 'arc', st: [71, 97, 92, 85], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.9], dot: 0.6, dur: 3, name: '赤壁烈焰' } },
-    lubu: { n: '呂布', s: 5, f: 'qun', tp: 'cav', st: [100, 26, 80, 95], k: { t: 'act', rate: 0.35, aoe: true, hits: [1.4, 1.4], name: '無雙亂舞' } },
-    zhangliao: { n: '張遼', s: 4, f: 'wei', tp: 'cav', st: [92, 70, 90, 80], k: { t: 'act', rate: 0.4, hits: [1.8], name: '突襲' } },
-    zhaoyun: { n: '趙雲', s: 4, f: 'shu', tp: 'cav', st: [94, 72, 86, 88], k: { t: 'chase', rate: 0.45, m: 1.1, name: '七進七出' } },
-    ganning: { n: '甘寧', s: 4, f: 'wu', tp: 'inf', st: [91, 62, 82, 86], k: { t: 'act', rate: 0.35, aoe: true, hits: [1.0], name: '百騎劫營' } },
-    diaochan: { n: '貂蟬', s: 4, f: 'qun', tp: 'arc', st: [26, 86, 70, 90], k: { t: 'act', rate: 0.4, int: true, hits: [0.9], stun: 2, name: '離間' } },
-    xiahoudun: { n: '夏侯惇', s: 4, f: 'wei', tp: 'cav', st: [90, 58, 88, 72], k: { t: 'counter', rate: 0.35, m: 1.2, name: '拔矢啖睛' } },
-    zhangfei: { n: '張飛', s: 4, f: 'shu', tp: 'inf', st: [97, 40, 84, 76], k: { t: 'act', rate: 0.4, aoe: true, hits: [0.9], silence: true, name: '據水斷橋' } },
-    taishici: { n: '太史慈', s: 4, f: 'wu', tp: 'arc', st: [90, 66, 84, 80], k: { t: 'act', rate: 0.4, hits: [2.0], name: '神射' } },
-    huangzhong: { n: '黃忠', s: 4, f: 'shu', tp: 'arc', st: [93, 60, 82, 64], k: { t: 'act', rate: 0.35, hits: [2.4], lead: true, name: '定軍斬將' } },
-    yuejin: { n: '樂進', s: 3, f: 'wei', tp: 'inf', st: [80, 50, 74, 66], k: { t: 'pas', buff: 0.1, self: true, name: '驍果' } },
-    liaohua: { n: '廖化', s: 3, f: 'shu', tp: 'inf', st: [74, 62, 72, 64], k: { t: 'cmd', buff: 0.1, rounds: 3, name: '先鋒' } },
-    lingtong: { n: '凌統', s: 3, f: 'wu', tp: 'inf', st: [82, 52, 70, 78], k: { t: 'chase', rate: 0.3, m: 1.0, name: '雙刃' } },
-    zhangjiao: { n: '張角', s: 3, f: 'qun', tp: 'arc', st: [40, 84, 68, 62], k: { t: 'act', rate: 0.4, aoe: true, int: true, hits: [0.95], name: '太平要術' } },
-    yujin: { n: '于禁', s: 3, f: 'wei', tp: 'inf', st: [76, 64, 80, 58], k: { t: 'pas', guard: 0.15, self: true, name: '嚴整' } },
-    zhoucang: { n: '周倉', s: 3, f: 'shu', tp: 'inf', st: [81, 38, 66, 70], k: { t: 'pas', protect: 0.4, guard: 0.1, self: true, name: '護主' } },
-    dingfeng: { n: '丁奉', s: 3, f: 'wu', tp: 'arc', st: [78, 66, 76, 68], k: { t: 'act', rate: 0.4, hits: [1.5], name: '短兵' } },
-    huaxiong: { n: '華雄', s: 3, f: 'qun', tp: 'cav', st: [86, 30, 70, 72], k: { t: 'pas', buff: 0.15, self: true, name: '猛攻' } },
-    sunce: { n: '孫策', s: 5, f: 'wu', tp: 'cav', st: [95, 70, 92, 90], k: { t: 'act', rate: 0.35, aoe: true, hits: [1.2], name: '霸王之怒' } },
-    machao: { n: '馬超', s: 5, f: 'shu', tp: 'cav', st: [97, 44, 86, 92], k: { t: 'act', rate: 0.4, hits: [1.4, 1.6], name: '西涼鐵騎' } },
-    guojia: { n: '郭嘉', s: 5, f: 'wei', tp: 'arc', st: [18, 98, 80, 74], k: { t: 'act', rate: 0.4, aoe: true, int: true, hits: [0.85], stun: 1, name: '十勝十敗' } },
-    dianwei: { n: '典韋', s: 4, f: 'wei', tp: 'inf', st: [95, 35, 80, 62], k: { t: 'counter', rate: 0.4, m: 1.3, name: '古之惡來' } },
-    xuchu: { n: '許褚', s: 4, f: 'wei', tp: 'inf', st: [96, 30, 78, 64], k: { t: 'act', rate: 0.35, hits: [1.9], name: '裸衣鬥' } },
-    weiyan: { n: '魏延', s: 4, f: 'shu', tp: 'inf', st: [92, 64, 84, 76], k: { t: 'act', rate: 0.4, hits: [1.7], name: '子午谷' } },
-    jiangwei: { n: '姜維', s: 4, f: 'shu', tp: 'cav', st: [88, 88, 90, 80], k: { t: 'act', rate: 0.35, int: true, hits: [1.6], name: '九伐中原' } },
-    luxun: { n: '陸遜', s: 4, f: 'wu', tp: 'arc', st: [64, 95, 90, 78], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.8], dot: 0.5, dur: 2, name: '火燒連營' } },
-    lumeng: { n: '呂蒙', s: 4, f: 'wu', tp: 'inf', st: [84, 86, 88, 74], k: { t: 'chase', rate: 0.4, m: 1.2, name: '白衣渡江' } },
-    dongzhuo: { n: '董卓', s: 4, f: 'qun', tp: 'cav', st: [86, 70, 82, 58], k: { t: 'pas', buff: 0.24, self: true, name: '暴虐' } },
-    xuhuang: { n: '徐晃', s: 3, f: 'wei', tp: 'inf', st: [84, 58, 80, 66], k: { t: 'act', rate: 0.4, hits: [1.5], name: '斷糧' } },
-    pangde: { n: '龐德', s: 3, f: 'wei', tp: 'cav', st: [87, 50, 74, 72], k: { t: 'pas', buff: 0.12, self: true, name: '抬櫬決死' } },
-    madai: { n: '馬岱', s: 3, f: 'shu', tp: 'cav', st: [80, 60, 72, 78], k: { t: 'chase', rate: 0.3, m: 1.0, name: '斬魏延' } },
-    guanping: { n: '關平', s: 3, f: 'shu', tp: 'inf', st: [82, 62, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.4], name: '父子同心' } },
-    huanggai: { n: '黃蓋', s: 3, f: 'wu', tp: 'inf', st: [80, 68, 76, 60], k: { t: 'act', rate: 0.35, aoe: true, int: true, hits: [0.6], dot: 0.4, dur: 2, name: '苦肉計' } },
-    chengpu: { n: '程普', s: 3, f: 'wu', tp: 'cav', st: [78, 70, 82, 64], k: { t: 'cmd', guard: 0.12, rounds: 3, name: '老成持重' } },
-    yanliang: { n: '顏良', s: 3, f: 'qun', tp: 'cav', st: [90, 40, 74, 70], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北槍王' } },
-    sunshangxiang: { n: '孫尚香', s: 5, f: 'wu', tp: 'arc', st: [86, 72, 78, 94], k: { t: 'act', rate: 0.4, aoe: true, hits: [0.75, 0.75], name: '弓腰姬' } },
-    caoren: { n: '曹仁', s: 4, f: 'wei', tp: 'inf', st: [84, 62, 94, 58], k: { t: 'cmd', guard: 0.16, rounds: 3, name: '樊城固守' } },
-    zhanghe: { n: '張郃', s: 4, f: 'wei', tp: 'cav', st: [89, 72, 86, 84], k: { t: 'chase', rate: 0.4, m: 1.2, name: '巧變' } },
-    huangyueying: { n: '黃月英', s: 4, f: 'shu', tp: 'arc', st: [52, 90, 76, 70], k: { t: 'act', rate: 0.4, aoe: true, int: true, hits: [1.0], name: '木牛流馬' } },
-    yuanshao: { n: '袁紹', s: 4, f: 'qun', tp: 'arc', st: [72, 74, 86, 62], k: { t: 'act', rate: 0.4, aoe: true, hits: [1.2], name: '亂擊' } },
-    huatuo: { n: '華佗', s: 4, f: 'qun', tp: 'arc', st: [20, 92, 72, 66], k: { t: 'pas', heal: 0.09, name: '青囊' } },
-    wenchou: { n: '文醜', s: 3, f: 'qun', tp: 'cav', st: [89, 36, 72, 74], k: { t: 'act', rate: 0.4, hits: [1.5], name: '河北虎將' } },
-    guanxing: { n: '關興', s: 3, f: 'shu', tp: 'cav', st: [82, 60, 72, 74], k: { t: 'act', rate: 0.4, hits: [1.4], name: '承父志' } },
-    zhoutai: { n: '周泰', s: 3, f: 'wu', tp: 'inf', st: [84, 44, 82, 62], k: { t: 'counter', rate: 0.35, m: 1.1, name: '不屈' } }
+    guanyu: { n: '關羽', s: 5, f: 'shu', tp: 'cav', st: [98, 75, 95, 82] },
+    zhugeliang: { n: '諸葛亮', s: 5, f: 'shu', tp: 'arc', st: [38, 100, 96, 74] },
+    liubei: { n: '劉備', s: 5, f: 'shu', tp: 'inf', st: [73, 78, 88, 72] },
+    caocao: { n: '曹操', s: 5, f: 'wei', tp: 'cav', st: [72, 91, 99, 70] },
+    simayi: { n: '司馬懿', s: 5, f: 'wei', tp: 'inf', st: [62, 98, 93, 60] },
+    sunquan: { n: '孫權', s: 5, f: 'wu', tp: 'arc', st: [76, 80, 92, 78] },
+    zhouyu: { n: '周瑜', s: 5, f: 'wu', tp: 'arc', st: [71, 97, 92, 85] },
+    lubu: { n: '呂布', s: 5, f: 'qun', tp: 'cav', st: [100, 26, 80, 95] },
+    zhangliao: { n: '張遼', s: 4, f: 'wei', tp: 'cav', st: [92, 70, 90, 80] },
+    zhaoyun: { n: '趙雲', s: 4, f: 'shu', tp: 'cav', st: [94, 72, 86, 88] },
+    ganning: { n: '甘寧', s: 4, f: 'wu', tp: 'inf', st: [91, 62, 82, 86] },
+    diaochan: { n: '貂蟬', s: 4, f: 'qun', tp: 'arc', st: [26, 86, 70, 90] },
+    xiahoudun: { n: '夏侯惇', s: 4, f: 'wei', tp: 'cav', st: [90, 58, 88, 72] },
+    zhangfei: { n: '張飛', s: 4, f: 'shu', tp: 'inf', st: [97, 40, 84, 76] },
+    taishici: { n: '太史慈', s: 4, f: 'wu', tp: 'arc', st: [90, 66, 84, 80] },
+    huangzhong: { n: '黃忠', s: 4, f: 'shu', tp: 'arc', st: [93, 60, 82, 64] },
+    yuejin: { n: '樂進', s: 3, f: 'wei', tp: 'inf', st: [80, 50, 74, 66] },
+    liaohua: { n: '廖化', s: 3, f: 'shu', tp: 'inf', st: [74, 62, 72, 64] },
+    lingtong: { n: '凌統', s: 3, f: 'wu', tp: 'inf', st: [82, 52, 70, 78] },
+    zhangjiao: { n: '張角', s: 3, f: 'qun', tp: 'arc', st: [40, 84, 68, 62] },
+    yujin: { n: '于禁', s: 3, f: 'wei', tp: 'inf', st: [76, 64, 80, 58] },
+    zhoucang: { n: '周倉', s: 3, f: 'shu', tp: 'inf', st: [81, 38, 66, 70] },
+    dingfeng: { n: '丁奉', s: 3, f: 'wu', tp: 'arc', st: [78, 66, 76, 68] },
+    huaxiong: { n: '華雄', s: 3, f: 'qun', tp: 'cav', st: [86, 30, 70, 72] },
+    sunce: { n: '孫策', s: 5, f: 'wu', tp: 'cav', st: [95, 70, 92, 90] },
+    machao: { n: '馬超', s: 5, f: 'shu', tp: 'cav', st: [97, 44, 86, 92] },
+    guojia: { n: '郭嘉', s: 5, f: 'wei', tp: 'arc', st: [18, 98, 80, 74] },
+    dianwei: { n: '典韋', s: 4, f: 'wei', tp: 'inf', st: [95, 35, 80, 62] },
+    xuchu: { n: '許褚', s: 4, f: 'wei', tp: 'inf', st: [96, 30, 78, 64] },
+    weiyan: { n: '魏延', s: 4, f: 'shu', tp: 'inf', st: [92, 64, 84, 76] },
+    jiangwei: { n: '姜維', s: 4, f: 'shu', tp: 'cav', st: [88, 88, 90, 80] },
+    luxun: { n: '陸遜', s: 4, f: 'wu', tp: 'arc', st: [64, 95, 90, 78] },
+    lumeng: { n: '呂蒙', s: 4, f: 'wu', tp: 'inf', st: [84, 86, 88, 74] },
+    dongzhuo: { n: '董卓', s: 4, f: 'qun', tp: 'cav', st: [86, 70, 82, 58] },
+    xuhuang: { n: '徐晃', s: 3, f: 'wei', tp: 'inf', st: [84, 58, 80, 66] },
+    pangde: { n: '龐德', s: 3, f: 'wei', tp: 'cav', st: [87, 50, 74, 72] },
+    madai: { n: '馬岱', s: 3, f: 'shu', tp: 'cav', st: [80, 60, 72, 78] },
+    guanping: { n: '關平', s: 3, f: 'shu', tp: 'inf', st: [82, 62, 74, 70] },
+    huanggai: { n: '黃蓋', s: 3, f: 'wu', tp: 'inf', st: [80, 68, 76, 60] },
+    chengpu: { n: '程普', s: 3, f: 'wu', tp: 'cav', st: [78, 70, 82, 64] },
+    yanliang: { n: '顏良', s: 3, f: 'qun', tp: 'cav', st: [90, 40, 74, 70] },
+    sunshangxiang: { n: '孫尚香', s: 5, f: 'wu', tp: 'arc', st: [86, 72, 78, 94] },
+    caoren: { n: '曹仁', s: 4, f: 'wei', tp: 'inf', st: [84, 62, 94, 58] },
+    zhanghe: { n: '張郃', s: 4, f: 'wei', tp: 'cav', st: [89, 72, 86, 84] },
+    huangyueying: { n: '黃月英', s: 4, f: 'shu', tp: 'arc', st: [52, 90, 76, 70] },
+    yuanshao: { n: '袁紹', s: 4, f: 'qun', tp: 'arc', st: [72, 74, 86, 62] },
+    huatuo: { n: '華佗', s: 4, f: 'qun', tp: 'arc', st: [20, 92, 72, 66] },
+    wenchou: { n: '文醜', s: 3, f: 'qun', tp: 'cav', st: [89, 36, 72, 74] },
+    guanxing: { n: '關興', s: 3, f: 'shu', tp: 'cav', st: [82, 60, 72, 74] },
+    zhoutai: { n: '周泰', s: 3, f: 'wu', tp: 'inf', st: [84, 44, 82, 62] }
   };
   R.BONDS = [
     { name: '桃園結義', need: ['liubei', 'guanyu', 'zhangfei'], all: 0.1 },
@@ -197,113 +207,118 @@
     { name: '虎子', need: ['guanping', 'guanxing'], all: 0.06 },
     { name: '孫氏', need: ['sunce', 'sunquan', 'sunshangxiang'], all: 0.1 }
   ];
-  /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +5% */
+  /* 統御值：一隊三位武將加起來不能超過上限，所以沒辦法三位五星隨便塞 */
+  const COST = { guanyu: 7, lubu: 7, zhugeliang: 7, caocao: 7, simayi: 7, zhouyu: 7, liubei: 6, sunquan: 6, sunce: 6, machao: 6, guojia: 6, sunshangxiang: 6,
+    zhangliao: 5, zhaoyun: 5, zhangfei: 5, luxun: 5, jiangwei: 5, dianwei: 5, lumeng: 5, xuchu: 5, huangzhong: 5, taishici: 5,
+    liaohua: 2, zhoucang: 2, dingfeng: 2, madai: 2, guanping: 2, guanxing: 2, yuejin: 2 };
+  const POL = { guanyu: 62, zhugeliang: 95, liubei: 90, caocao: 94, simayi: 88, sunquan: 88, zhouyu: 82, lubu: 10, zhangliao: 48, zhaoyun: 60, ganning: 30, diaochan: 72, xiahoudun: 64, zhangfei: 22, taishici: 50, huangzhong: 52,
+    yuejin: 40, liaohua: 58, lingtong: 36, zhangjiao: 70, yujin: 54, zhoucang: 20, dingfeng: 50, huaxiong: 18, sunce: 72, machao: 30, guojia: 84, dianwei: 20, xuchu: 18, weiyan: 40, jiangwei: 66, luxun: 86, lumeng: 70, dongzhuo: 30,
+    xuhuang: 48, pangde: 36, madai: 44, guanping: 52, huanggai: 56, chengpu: 66, yanliang: 30, sunshangxiang: 60, caoren: 60, zhanghe: 58, huangyueying: 80, yuanshao: 80, huatuo: 70, wenchou: 28, guanxing: 50, zhoutai: 40 };
+  for (const id in R.GEN) { const g = R.GEN[id]; g.cost = COST[id] || (g.s === 4 ? 4 : 3); g.pol = POL[id] || 50; }
+  /** 一隊的統御上限：主城府越高越能帶強將 */
+  R.costMax = p => Math.min(20, 13 + Math.floor(p.bld.palace / 2));
+  R.costOf = g => g.reduce((a, id) => a + (id ? R.GEN[id].cost : 0), 0);
+  /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +4% */
   R.UP_COST = [1, 1, 2, 2, 3];
-  R.UP_MAX = 5;
+  R.UP_MAX = 5; R.UP_K = 0.04;
   R.soulsOf = g => (g.n || 1) - 1 - R.UP_COST.slice(0, g.up || 0).reduce((a, b) => a + b, 0);
-  R.genLv = exp => Math.min(50, 1 + Math.floor(Math.sqrt((exp || 0) / 40)));
+  R.LV_MAX = 50;
+  R.genLv = exp => Math.min(R.LV_MAX, 1 + Math.floor(Math.sqrt((exp || 0) / 40)));
+  /** 每升 5 級得 10 點屬性點，自己分配 */
+  R.ptsOf = lv => Math.floor(lv / 5) * 10;
+  /** 戰法欄：第 2 格 Lv5 開、第 3 格 Lv15 開 */
+  R.TAC_SLOT_LV = [5, 15];
   R.STARTER = { shu: ['zhangfei', 'liaohua', 'zhoucang'], wei: ['xiahoudun', 'yuejin', 'yujin'], wu: ['taishici', 'lingtong', 'dingfeng'] };
   R.TROOP_SPEED = { cav: 0.8, inf: 1.15, arc: 1 };
-  const COUNTER = { cav: 'inf', inf: 'arc', arc: 'cav' };
+  R.TROOP_N = { cav: '騎兵', inf: '步兵', arc: '弓兵' };
 
-  /** 估算一隊的戰力（顯示用，也用來給勝算提示） */
-  R.power = (units, starve) => Math.round(units.reduce((a, u) => a + u.troops * (u.atk + u.int * 0.5 + u.def + u.spd * 0.3) / 100, 0) * (starve ? R.STARVE : 1));
+  /** 戰力（顯示用）：兵力 × 屬性，再加上戰法等級 */
+  R.power = (units, starve) => Math.round(units.reduce((a, u) => a + u.troops * (Math.max(u.atk, u.int) + Math.min(u.atk, u.int) * 0.3 + u.def + u.spd * 0.3) / 100 * (1 + (u.tac || []).reduce((x, t) => x + (t ? 0.04 + t.lv * 0.012 : 0), 0)), 0) * (starve ? R.STARVE : 1));
 
-  function bondFx(ids) {
+  R.bondFx = ids => {
     const o = { all: 0, int: 0, def: 0, dmg: 0, spd: 0, names: [] };
     for (const b of R.BONDS) if (b.need.every(n => ids.includes(n))) { for (const k of ['all', 'int', 'def', 'dmg', 'spd']) o[k] += b[k] || 0; o.names.push(b.name); }
     return o;
-  }
-  /** 把玩家的一隊轉成戰鬥單位 */
-  R.squadUnits = (p, i) => {
-    const s = p.squads[i], ids = s.g.filter(Boolean), bf = bondFx(ids);
+  };
+  /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率 } */
+  R.mkUnit = (id, o, slot) => {
+    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1);
+    return { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * m + pt[0], int: G.st[1] * (m + bf.int) + pt[1], def: G.st[2] * (m + bf.def) + pt[2], spd: G.st[3] * (1 + (m - 1) * 0.5) + pt[3] * 0.6 + bf.spd,
+      dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] }))) };
+  };
+  /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */
+  R.squadUnits = (p, i, full) => {
+    const s = p.squads[i], ids = s.g.filter(Boolean), bond = R.bondFx(ids), cap = R.troopCap(p);
     return s.g.map((id, j) => {
       if (!id) return null;
-      const G = R.GEN[id], pg = p.gens[id] || {}, lv = R.genLv(pg.exp), m = 1 + (lv - 1) * 0.012 + (pg.up || 0) * 0.05 + bf.all;
-      return { id, name: G.n, tp: G.tp, troops: s.tr[j], max: R.troopCap(p), atk: G.st[0] * m, int: G.st[1] * (m + bf.int), def: G.st[2] * (m + bf.def), spd: G.st[3] * m + bf.spd, k: G.k, dmg: bf.dmg, lv, slot: j };
+      const g = p.gens[id] || {}, lv = R.genLv(g.exp);
+      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond }, j);
     }).filter(Boolean);
   };
-  /** 野地守軍 */
-  R.npcUnits = (lv, city, owned) => {
-    const L = lv + (city ? 2 : 0), s = 45 + L * 6, tr = 300 + L * 450;
-    const names = city ? ['守將', '城防軍', '弓弩手'] : owned ? ['屯田校尉', '屯田兵', '屯田兵'] : ['山賊頭目', '山賊', '山賊'];
-    return [0, 1, 2].map(j => ({ id: 'npc' + j, name: names[j], tp: ['inf', 'arc', 'cav'][j], troops: tr, max: tr, atk: s, int: s * 0.7, def: s, spd: s * 0.8, k: null, dmg: 0, lv: L, slot: j }));
+
+  /* ================= 守軍 =================
+   * 每塊地的守軍都有自己的打法（兵種、陣形、戰法），看到之後換一隊去剋他，比硬打省很多兵 */
+  R.NPC = {
+    dao: { n: '刀盾營', tp: ['inf', 'inf', 'arc'], form: 'fangyuan', tac: ['huchi', 'gushou', 'ganglie'], tip: '很硬，會嘲諷和反擊。用計策傷害、持續傷害磨掉' },
+    gong: { n: '弓弩營', tp: ['arc', 'arc', 'inf'], form: 'yanxing', tac: ['lianzhu', 'wanjian', 'baibu'], tip: '箭雨很痛但很脆。騎兵衝過去、雨天去打' },
+    qi: { n: '遊騎', tp: ['cav', 'cav', 'cav'], form: 'fengshi', tac: ['tuji', 'chongzhen', 'yiqidangqian'], tip: '前兩回合爆發高。步兵撐住就贏，山地對牠們不利' },
+    yao: { n: '黃巾妖道', tp: ['arc', 'inf', 'arc'], form: 'heyi', tac: ['luolei', 'huoji', 'fanjian'], tip: '全是計策傷害。帶高智力或洞察的武將' },
+    man: { n: '山越蠻兵', tp: ['inf', 'cav', 'inf'], form: 'yulin', tac: ['paoxiao', 'duanliang', 'sizhan'], tip: '專門打士氣，殘血更兇。帶加士氣的指揮戰法' },
+    du: { n: '毒蠱營', tp: ['arc', 'arc', 'arc'], form: 'changshe', tac: ['dujian', 'liannu', 'guagu'], tip: '中毒會讓治療減半。速戰速決' }
+  };
+  const NPC_BY = { 平原: ['qi', 'dao', 'gong'], 農田: ['dao', 'gong', 'yao'], 森林: ['gong', 'du', 'man'], 丘陵: ['dao', 'man', 'gong'], 山地: ['man', 'dao', 'du'], 河岸: ['yao', 'gong', 'qi'] };
+  /** 城池守將：真的武將帶自己的戰法 */
+  R.CITY_GUARD = {
+    洛陽: { g: ['lubu', 'diaochan', 'dongzhuo'], form: 'fengshi', tac: [['yiqidangqian', 'baibu'], ['fanjian', 'meiren'], ['fencheng', 'sizhan']] },
+    許昌: { g: ['caocao', 'xuchu', 'guojia'], form: 'fangyuan', tac: [['wangmei', 'danshi'], ['huchi', 'ganglie'], ['fanjian', 'yiji']] },
+    鄴城: { g: ['yuanshao', 'yanliang', 'wenchou'], form: 'heyi', tac: [['wanjian', 'guwu'], ['tuji', 'xushi'], ['chongzhen', 'sizhan']] },
+    長安: { g: ['simayi', 'zhanghe', 'xuhuang'], form: 'changshe', tac: [['yinren', 'fanjian'], ['tuji', 'xushi'], ['duanliang', 'gushou']] },
+    成都: { g: ['zhugeliang', 'zhaoyun', 'huangzhong'], form: 'heyi', tac: [['jiedongfeng', 'huoji'], ['longdan', 'tuji'], ['laodang', 'lianzhu']] },
+    襄陽: { g: ['guanyu', 'guanping', 'zhoucang'], form: 'yulin', tac: [['shuiyan', 'xushi'], ['tuji', 'guwu'], ['gushou', 'dujian']] },
+    建業: { g: ['sunquan', 'zhouyu', 'taishici'], form: 'yanxing', tac: [['zhiheng', 'guwu'], ['huoji', 'fencheng'], ['lianzhu', 'baibu']] },
+    虎牢關: { g: ['huaxiong', 'dongzhuo', 'pangde'], form: 'fengshi', tac: [['tuji'], ['fencheng'], ['sizhan']] },
+    漢中: { g: ['weiyan', 'jiangwei', 'liaohua'], form: 'changshe', tac: [['chencang'], ['danshi'], ['guwu']] },
+    宛城: { g: ['zhanghe', 'yujin', 'yuejin'], form: 'yulin', tac: [['xushi'], ['gushou'], ['tuji']] },
+    濮陽: { g: ['zhangliao', 'yuejin', 'xuhuang'], form: 'fengshi', tac: [['weifeng'], ['tuji'], ['duanliang']] },
+    下邳: { g: ['caoren', 'chengpu', 'yujin'], form: 'fangyuan', tac: [['tiebi'], ['gushou'], ['ganglie']] },
+    江陵: { g: ['lumeng', 'lingtong', 'huanggai'], form: 'yanxing', tac: [['guamu'], ['xiejia'], ['dujian']] },
+    柴桑: { g: ['luxun', 'huanggai', 'dingfeng'], form: 'heyi', tac: [['huoji'], ['fencheng'], ['lianzhu']] },
+    天水: { g: ['machao', 'madai', 'pangde'], form: 'fengshi', tac: [['chongzhen'], ['tuji'], ['sizhan']] },
+    北平: { g: ['zhangjiao', 'wenchou', 'zhoucang'], form: 'heyi', tac: [['luolei'], ['tuji'], ['gushou']] },
+    吳郡: { g: ['ganning', 'zhoutai', 'lingtong'], form: 'changshe', tac: [['jieying'], ['ganglie'], ['tuji']] }
+  };
+  R.npcTroops = L => Math.round((260 + 130 * L * L) / 10) * 10;
+  /** 一塊地的守軍：{ units, form, name, tip }。wall＝地主的城牆等級（有主的地才算） */
+  R.guard = (t, owned, wall) => {
+    const L = t.lv + (t.city ? 2 : 0) + (owned ? Math.floor((wall || 0) / 2) : 0), tr = R.npcTroops(L), st = 48 + L * 7;
+    if (t.city) {
+      const C = R.CITY_GUARD[t.city.name], lv = Math.min(50, 8 + L * 4), tl = Math.min(10, L - 1);
+      const bond = R.bondFx(C.g);
+      return { units: C.g.map((id, j) => R.mkUnit(id, { lv, up: Math.max(0, L - 8), il: tl, tac: (C.tac[j] || []).map(x => [x, tl]), troops: tr, bond, pt: [L * 3, L * 3, L * 3, L] }, j)), form: C.form, name: t.city.name + '守軍', tip: '城池守軍是真的武將，而且兵力在攻城時段裡不會恢復，多派幾隊輪流磨', city: true };
+    }
+    const kinds = NPC_BY[t.terr], key = kinds[Math.floor(R.hash(t.c * 3 + 1, t.r * 5 + 2) * kinds.length)], N = R.NPC[key], n = L <= 2 ? 0 : L <= 4 ? 1 : L <= 6 ? 2 : 3, tl = Math.max(1, Math.min(10, L));
+    const nm = owned ? ['屯田校尉', '屯田兵', '屯田兵'] : ['頭目', '精兵', '精兵'];
+    return {
+      key, form: L >= 5 ? N.form : null, name: owned ? '屯田兵' : N.n, tip: N.tip,
+      units: [0, 1, 2].map(j => ({ id: 'npc' + j, k: key, name: owned ? nm[j] : N.n + nm[j], tp: N.tp[j], troops: tr, max: tr, atk: key === 'yao' ? st * 0.7 : st, int: key === 'yao' ? st * 1.1 : st * 0.7, def: st * (key === 'dao' ? 1.1 : key === 'gong' ? 0.9 : 1), spd: st * (key === 'qi' ? 1.05 : 0.8), dmg: 0, lv: L, slot: j, tac: j < n ? [{ id: N.tac[j], lv: tl }] : [] }))
+    };
   };
 
-  /* ================= 戰鬥模擬 ================= */
-  /** 回傳 {win, draw, log, a, d}；log 是之後播放戰鬥動畫用的腳本 */
-  R.battle = (A, D, seed, opt) => {
-    opt = opt || {};
-    const rnd = R.rng(seed), log = [];
-    const side = (us, s) => us.map((u, i) => Object.assign({}, u, { s, i, hp: u.troops, start: u.troops, dot: [], stun: 0, mute: 0 }));
-    const T = [side(A, 0), side(D, 1)];
-    const starve = [opt.starveA ? R.STARVE : 1, opt.starveD ? R.STARVE : 1];
-    const alive = s => T[s].filter(u => u.hp > 0);
-    const team = s => T[s].filter(u => u.hp > 0);
-    const seal = s => team(1 - s).some(u => u.k && u.k.seal) ? 1 - team(1 - s).find(u => u.k && u.k.seal).k.seal : 1;
-    function buffOf(u, rd) {
-      let b = u.dmg || 0;
-      for (const m of team(u.s)) if (m.k && m.k.buff && (m.k.self ? m === u : true) && (!m.k.rounds || rd <= m.k.rounds)) b += m.k.buff;
-      return b;
-    }
-    function guardOf(u, rd) {
-      let g = 0;
-      for (const m of team(u.s)) if (m.k && m.k.guard && (m.k.self ? m === u : true) && (!m.k.rounds || rd <= m.k.rounds)) g += m.k.guard;
-      return Math.min(0.6, g);
-    }
-    function hit(a, d, mult, int, aoe, rd) {
-      // 護主：主將被打時周倉代受
-      if (d.i === 0) { const pr = team(d.s).find(m => m.k && m.k.protect && m !== d); if (pr && rnd() < pr.k.protect) d = pr; }
-      // 謀士普攻也會用上智力（指揮部隊），避免智將只能靠戰法
-      const sa = int ? a.int : Math.max(a.atk, a.int * 0.8), sd = int ? (d.int + d.def) / 2 : d.def;
-      let x = (60 + a.hp * 0.1) * mult * clamp(Math.pow(sa / Math.max(10, sd), 0.7), 0.5, 2);
-      if (COUNTER[a.tp] === d.tp) x *= 1.15; else if (COUNTER[d.tp] === a.tp) x *= 0.87;
-      if (aoe) x *= 0.6;
-      x *= (1 + buffOf(a, rd)) * (1 - guardOf(d, rd)) * starve[a.s] * (0.92 + rnd() * 0.16);
-      x = Math.max(1, Math.round(Math.min(d.hp, x)));
-      d.hp -= x;
-      return [d.s, d.i, x];
-    }
-    const pick = s => { const a = alive(s); return a[Math.floor(rnd() * a.length)]; };
-    let rd = 0;
-    for (rd = 1; rd <= 8; rd++) {
-      const order = T[0].concat(T[1]).filter(u => u.hp > 0).map(u => ({ u, v: u.spd + buffSpd(u) + rnd() * 8 })).sort((a, b) => b.v - a.v).map(o => o.u);
-      for (const u of order) {
-        if (u.hp <= 0) continue;
-        if (!alive(1 - u.s).length) break;
-        // 持續傷害
-        if (u.dot.length) { for (const d of u.dot) { const x = Math.max(1, Math.round(Math.min(u.hp, d.v))); u.hp -= x; log.push({ r: rd, a: [d.from[0], d.from[1]], k: 'dot', s: d.name, t: [[u.s, u.i, x]] }); d.n--; } u.dot = u.dot.filter(d => d.n > 0); if (u.hp <= 0) continue; }
-        if (u.stun > 0) { u.stun--; log.push({ r: rd, a: [u.s, u.i], k: 'stun', t: [] }); continue; }
-        // 仁德
-        if (u.k && u.k.heal) { const low = team(u.s).sort((a, b) => a.hp / a.start - b.hp / b.start)[0]; if (low && low.hp < low.start) { const h = Math.round(Math.min(low.start - low.hp, low.start * u.k.heal)); low.hp += h; log.push({ r: rd, a: [u.s, u.i], k: 'heal', s: u.k.name, t: [[low.s, low.i, -h]] }); } }
-        const k = u.k;
-        if (k && k.t === 'act' && !u.mute && rnd() < k.rate * seal(u.s)) {
-          const ev = { r: rd, a: [u.s, u.i], k: 'skill', s: k.name, t: [] };
-          for (const m of k.hits) {
-            const targets = k.aoe ? alive(1 - u.s) : [k.lead ? (alive(1 - u.s).find(x => x.i === 0) || pick(1 - u.s)) : pick(1 - u.s)];
-            for (const d of targets) { if (d && d.hp > 0) ev.t.push(hit(u, d, m, k.int, k.aoe, rd)); }
-          }
-          if (k.dot) for (const d of alive(1 - u.s)) d.dot.push({ v: (60 + u.hp * 0.1) * k.dot * 0.6 * starve[u.s], n: k.dur, name: k.name, from: [u.s, u.i] });
-          if (k.stun) alive(1 - u.s).sort(() => rnd() - 0.5).slice(0, k.stun).forEach(d => { d.stun = 1; });
-          if (k.silence) alive(1 - u.s).forEach(d => { d.mute = 1; });
-          log.push(ev);
-        } else {
-          const d = pick(1 - u.s); if (!d) break;
-          const ev = { r: rd, a: [u.s, u.i], k: 'atk', t: [hit(u, d, 1, false, false, rd)] };
-          if (k && k.t === 'chase' && rnd() < k.rate && alive(1 - u.s).length) { ev.t.push(hit(u, pick(1 - u.s), k.m, false, false, rd)); ev.s = k.name; }
-          log.push(ev);
-          if (d.hp > 0 && d.k && d.k.t === 'counter' && rnd() < d.k.rate) log.push({ r: rd, a: [d.s, d.i], k: 'counter', s: d.k.name, t: [hit(d, u, d.k.m, false, false, rd)] });
-        }
-        if (u.mute) u.mute = 0;
-      }
-      if (!alive(0).length || !alive(1).length) break;
-    }
-    function buffSpd(u) { let s = 0; for (const m of team(u.s)) if (m.k && m.k.spd) s += m.k.spd; return s; }
-    const win = alive(1).length === 0 && alive(0).length > 0;
-    const draw = alive(0).length > 0 && alive(1).length > 0;
-    const out = s => T[s].map(u => ({ id: u.id, name: u.name, lv: u.lv, start: u.start, end: Math.max(0, Math.round(u.hp)) }));
-    return { win, draw, rounds: Math.min(rd, 8), log, a: out(0), d: out(1) };
+  /* 守軍受傷後要休息才補得滿：野地 10 分鐘、城池 45 分鐘。這段時間派第二隊接著打，就是接力 */
+  R.GUARD_REST = [10 * 60e3, 45 * 60e3];
+  /** 把守軍目前剩下的兵套進去（live.sg 記錄受傷狀況） */
+  R.guardNow = (g, live, k, now) => {
+    const w = ((live && live.sg) || {})[k];
+    if (!w || w.e <= now) return Object.assign(g, { hurt: 0 });
+    const full = g.units.reduce((a, u) => a + u.troops, 0);
+    g.units.forEach(u => { u.troops = Math.round(u.troops * (w.r[u.slot] == null ? 1 : w.r[u.slot])); });
+    g.units = g.units.filter(u => u.troops > 0); g.hurt = 1 - g.units.reduce((a, u) => a + u.troops, 0) / full; g.rest = w.e;
+    return g;
   };
+  /** 一場仗的環境：地形、天氣、日夜 */
+  R.field = (t, now) => { const w = R.wxAt(now); return { terr: t.city ? '城池' : t.terr, wx: w.id, night: w.night }; };
+  /** 出征距離越遠，抵達時士氣越低 */
+  R.marchMorale = dist => Math.max(64, 100 - Math.max(0, dist - 4) * 2);
 
   /* ================= 行軍 ================= */
   R.marchSecPerHex = (p, i) => {
@@ -384,7 +399,7 @@
   const RES_ITEM = { 糧: 'grain', 木: 'wood', 鐵: 'iron', 石: 'stone' };
   /** 打贏野地的戰利品 */
   R.loot = (t, rnd) => {
-    const o = { coin: 15 * t.lv + (t.city ? 120 : 0), items: {} };
+    const o = { coin: 15 * t.lv + (t.city ? 120 : 0), tp: 1 + Math.floor(t.lv / 2) + (t.city ? 30 : 0), items: {} };
     const add = (id, n) => o.items[id] = (o.items[id] || 0) + n;
     if (rnd() < 0.35 + t.lv * 0.05) {
       const x = rnd();
@@ -406,21 +421,31 @@
     { id: 'land1', n: '出征佔領第 1 塊土地', need: 1, cur: p => p.land.length, r: { tokens: 2 } },
     { id: 'farm3', n: '把農田升到 Lv3', need: 3, cur: p => p.bld.farm, r: { bag: { spd15: 2 } } },
     { id: 'pull1', n: '完成一次名將招募', need: 1, cur: p => p.pulls || 0, r: { coin: 200 } },
+    { id: 'trial1', n: '通過百戰試煉第 1 關', need: 1, cur: p => R.trialTop(p), r: { tp: 20, bag: { bookS: 1 } } },
     { id: 'sq2', n: '編成第二隊', need: 1, cur: p => sq(p, 1), r: { bag: { bookS: 2 } } },
+    { id: 'tac1', n: '傳承一個戰法（拆掉重複的武將）', need: 1, cur: p => Object.keys(p.tac || {}).length, r: { tp: 30 } },
     { id: 'refill1', n: '打完仗後補兵一次', need: 1, cur: p => p.refills || 0, r: { bag: { grain: 1, wood: 1 } } },
     { id: 'palace4', n: '主城府升到 Lv4', need: 4, cur: p => p.bld.palace, r: { tokens: 3 } },
     { id: 'land5', n: '擁有 5 塊土地', need: 5, cur: p => p.land.length, r: { tokens: 5, coin: 300 } },
     { id: 'book1', n: '讓武將讀一本兵書', need: 1, cur: p => p.books || 0, r: { coin: 150 } },
+    { id: 'trial5', n: '通過百戰試煉第 5 關', need: 5, cur: p => R.trialTop(p), r: { tokens: 5, tp: 20 } },
+    { id: 'equip1', n: '幫武將裝上一個戰法', need: 1, cur: p => Object.values(p.gens).some(g => (g.t || []).some(Boolean)) ? 1 : 0, r: { coin: 300 } },
     { id: 'barracks4', n: '兵營升到 Lv4，帶更多兵', need: 4, cur: p => p.bld.barracks, r: { bag: { spd60: 1 } } },
     { id: 'drill3', n: '校場升到 Lv3，解鎖第三隊', need: 3, cur: p => p.bld.drill, r: { tokens: 3 } },
     { id: 'win10', n: '累積打贏 10 場', need: 10, cur: p => p.wins || 0, r: { tokens: 5 } },
     { id: 'up1', n: '突破一位武將', need: 1, cur: p => Object.values(p.gens).some(g => g.up) ? 1 : 0, r: { coin: 500 } },
+    { id: 'trial10', n: '通過百戰試煉第 10 關', need: 10, cur: p => R.trialTop(p), r: { tokens: 10, tp: 40 } },
+    { id: 'tacup5', n: '把一個戰法升到 Lv5', need: 5, cur: p => Math.max(0, ...Object.values(p.tac || {}), ...Object.values(p.gens).map(g => g.il || 1)), r: { coin: 600 } },
     { id: 'land10', n: '擁有 10 塊土地', need: 10, cur: p => p.land.length, r: { tokens: 5, bag: { bookL: 1 } } },
     { id: 'palace6', n: '主城府升到 Lv6', need: 6, cur: p => p.bld.palace, r: { tokens: 10, coin: 1000 } },
     { id: 'col10', n: '收集 10 位武將', need: 10, cur: p => Object.keys(p.gens).length, r: { tokens: 5 } },
     { id: 'col20', n: '收集 20 位武將', need: 20, cur: p => Object.keys(p.gens).length, r: { tokens: 10 } },
+    { id: 'form6', n: '學會全部 6 種陣形', need: 6, cur: p => (p.forms || []).length, r: { tokens: 10 } },
+    { id: 'trial20', n: '通過百戰試煉第 20 關', need: 20, cur: p => R.trialTop(p), r: { tokens: 15, tp: 80 } },
     { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 2 } } },
     { id: 'col40', n: '收集 40 位武將', need: 40, cur: p => Object.keys(p.gens).length, r: { tokens: 20, bag: { bookL: 3 } } },
+    { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 20, tp: 120 } },
+    { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 40, tp: 200 } },
     { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
   ];
   /* 每日任務：每天 00:00（台灣時間）重置 */
@@ -430,7 +455,8 @@
     { id: 'd_build', n: '升級建築 1 次', need: 1, key: 'build', r: { coin: 100 } },
     { id: 'd_pull', n: '名將招募 1 次', need: 1, key: 'pull', r: { bag: { grain: 1 } } },
     { id: 'd_refill', n: '補兵 1 次', need: 1, key: 'refill', r: { bag: { bookS: 1 } } },
-    { id: 'd_all', n: '領完上面 5 個每日任務', need: 5, key: '_got', r: { tokens: 3 } }
+    { id: 'd_trial', n: '挑戰試煉 3 次', need: 3, key: 'trial', r: { tp: 15 } },
+    { id: 'd_all', n: '領完上面 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
   R.dqAdd = (p, now, key, n) => { const q = dqDay(p, now); q.c[key] = (q.c[key] || 0) + (n || 1); };
@@ -443,17 +469,21 @@
   R.giveReward = (p, r) => {
     if (r.coin) p.coin = (p.coin || 0) + r.coin;
     if (r.tokens) p.tokens += r.tokens;
+    if (r.tp) p.tp = (p.tp || 0) + r.tp;
+    if (r.form && !p.forms.includes(r.form)) p.forms.push(r.form);
+    if (r.tac) { if (p.tac[r.tac]) p.tp += R.TAC_PTS[R.TAC[r.tac].q]; else p.tac[r.tac] = 1; }
     if (r.bag) { p.bag = p.bag || {}; for (const id in r.bag) p.bag[id] = (p.bag[id] || 0) + r.bag[id]; }
   };
 
   /* ================= 新玩家 ================= */
+  R.newGen = () => ({ exp: 0, n: 1, t: [null, null], pt: [0, 0, 0, 0], il: 1 });
   R.newPlayer = (uid, alias, fac, home, now) => {
     const g = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']), gens = {};
-    g.forEach(id => gens[id] = { exp: 0, n: 1 });
+    g.forEach(id => gens[id] = R.newGen());
     const bld = { palace: 3, farm: 2, lumber: 2, mine: 1, quarry: 1, store: 2, barracks: 2, drill: 2, wall: 1, strat: 0, relay: 1, spy: 0 };
     const tc = 2000 + bld.barracks * 1000;
-    const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false }));
-    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, v: R.VERSION };
+    const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false, fm: 'fangyuan' }));
+    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION };
   };
   /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子 */
   R.pickHome = (fac, map, rnd) => {
@@ -508,7 +538,7 @@
       map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1 };
       const tc = R.troopCap(fresh);
       Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null });
-      p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false }));
+      p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false, fm: s.fm || 'fangyuan' }));
       // 校場重置成 Lv2，只保留前兩隊的編成
       p.squads.forEach((s, i) => { if (i >= R.squadSlots(p)) { s.g = [null, null, null]; s.tr = [0, 0, 0]; } });
     });
@@ -573,6 +603,9 @@
       if (seen.has(id)) fail('同一位武將不能放兩次'); seen.add(id);
       p.squads.forEach((o, k) => { if (k !== i && o.g.includes(id)) fail(`${R.GEN[id].n} 已經在第${'一二三四五'[k]}隊`); });
     });
+    const c = R.costOf(g), mx = R.costMax(p);
+    if (c > mx && c > R.costOf(s.g)) fail(`統御 ${c} 超過上限 ${mx}（升級主城府可以提高）`);
+    if (a.fm !== undefined) { if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形'); s.fm = a.fm || null; }
     // 換人時，那個位置的兵力保留給新武將；位置空了兵就退回兵營（不見了）
     g.forEach((id, j) => { if (!id) s.tr[j] = 0; });
     s.g = g;
@@ -602,7 +635,9 @@
     if (!s || i >= R.squadSlots(p)) fail('這一隊還沒解鎖');
     if (s.st !== 'home') fail('這一隊已經出征了');
     if (!s.g[0]) fail('這一隊沒有主將');
+    if (s.tr[0] <= 0) fail('主將沒有兵，先補兵');
     if (s.tr.reduce((x, y) => x + y, 0) < 100) fail('兵力太少，先補兵');
+    if (R.costOf(s.g) > R.costMax(p)) fail(`這一隊的統御超過上限 ${R.costMax(p)}，先換人`);
     if (to[0] < 0 || to[1] < 0 || to[0] >= R.COLS || to[1] >= R.ROWS) fail('目標超出地圖');
     const k = R.key(...to), own = (ctx.map.t || {})[k];
     if (own && own.o === p.uid) fail('這是你自己的土地');
@@ -639,7 +674,9 @@
     if (!s || i >= R.squadSlots(p)) fail('這一隊還沒解鎖');
     if (s.st !== 'home') fail('這一隊不在城內');
     if (!s.g[0]) fail('這一隊沒有主將');
+    if (s.tr[0] <= 0) fail('主將沒有兵，先補兵');
     if (s.tr.reduce((x, y) => x + y, 0) < 100) fail('兵力太少，先補兵');
+    if (R.costOf(s.g) > R.costMax(p)) fail(`這一隊的統御超過上限 ${R.costMax(p)}，先換人`);
     if (!p.land.includes(k)) fail('只能駐守自己的土地（主城不用駐守）');
     if (p.squads.some(o => o.st === 'gar' && o.at === k)) fail('這一格已經有部隊駐守了');
     if (amb && p.squads.filter(o => o.st === 'gar' && o.amb).length >= R.AMB_MAX) fail(`同時只能有 ${R.AMB_MAX} 隊埋伏，先撤回原本的埋伏`);
@@ -670,12 +707,19 @@
     const A = R.squadUnits(p, m.sq);
     // 有駐守／埋伏：跟對方的部隊打；沒有：跟屯田兵（會隨對方城牆等級變強）打
     const gi = foe ? R.garAt(foe, k, ctx.now) : -1, gs = gi >= 0 ? foe.squads[gi] : null, amb = !!(gs && gs.amb);
-    const D = gs ? R.squadUnits(foe, gi) : R.npcUnits(t.lv + (foe ? Math.floor((foe.bld.wall || 0) / 2) : 0), !!t.city, !!foe);
+    const G = gs ? null : R.guardNow(R.guard(t, !!foe, foe ? foe.bld.wall : 0), ctx.live, k, ctx.now);
+    const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, ctx.now), dist = R.hd(p.home, m.to);
     const seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, morale: [R.marchMorale(dist) - (p.starve ? 15 : 0), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
     if (gs) b.d.forEach(u => { const j = D.find(x => x.id === u.id).slot; gs.tr[j] = u.end; });
+    else {
+      // 沒打下來：守軍的傷亡會留一陣子，可以派下一隊接力
+      ctx.live.sg = ctx.live.sg || {};
+      if (b.win) delete ctx.live.sg[k];
+      else { const full = R.guard(t, !!foe, foe ? foe.bld.wall : 0).units, r = [0, 0, 0]; b.d.forEach((u, i) => { const j = D[i].slot; r[j] = Math.round(u.end / full[j].troops * 1000) / 1000; }); ctx.live.sg[k] = { e: ctx.now + R.GUARD_REST[t.city ? 1 : 0] / (t.city ? 1 : ctx.speed), r }; }
+    }
     let taken = false, loot = null, chase = 0, stolen = null;
     if (b.win) {
       if (ownR && ownR.f === p.fac) { /* 抵達時已變盟友的地，不搶 */ }
@@ -688,10 +732,10 @@
       p.wins = (p.wins || 0) + 1; R.dqAdd(p, ctx.now, 'win');
       A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 40 * t.lv * (gs ? 1.5 : 1); });
       loot = R.loot(t, ctx.rnd);
-      p.coin = (p.coin || 0) + loot.coin; p.bag = p.bag || {};
+      p.coin = (p.coin || 0) + loot.coin; p.tp = (p.tp || 0) + loot.tp; p.bag = p.bag || {};
       for (const id in loot.items) p.bag[id] = (p.bag[id] || 0) + loot.items[id];
     } else {
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + 10 * t.lv; });
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = (g.exp || 0) + (b.draw ? 20 : 10) * t.lv; });
       if (amb && !b.draw) {
         // 中了埋伏：被追殺折損兵力，資源也被搶走一部分
         s.tr = s.tr.map(x => { const d = Math.floor(x * R.AMB_CHASE); chase += d; return x - d; });
@@ -704,15 +748,21 @@
     s.ok = true;
     const name = t.city ? t.city.name : `${t.terr} Lv${t.lv}`;
     const gar = gs ? { amb, a: foe.alias, f: foe.fac } : null;
-    const rep = { t: ctx.now, kind: 'attack', tile: m.to, name, lv: t.lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f } : null, log: b.log, seed, mid: m.id, loot, city: !!t.city, gar, chase, stolen };
+    const rep = { t: ctx.now, kind: 'attack', tile: m.to, name, lv: t.lv, win: b.win, draw: b.draw, taken, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen };
     ctx.reports.push({ uid: p.uid, r: rep });
     if (foe && gs) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'defend', by: { a: p.alias, f: p.fac }, loot: null, dwin: !b.win && !b.draw }) });
-    else if (foe && taken) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'lost', by: { a: p.alias, f: p.fac }, log: [] }) });
+    else if (foe && taken) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, rep, { kind: 'lost', by: { a: p.alias, f: p.fac }, bt: null, loot: null }) });
     return { win: b.win, taken, name, loot };
   };
 
-  /** 清掉已經回城的行軍 */
-  O.cleanLive = ctx => { let n = 0; for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
+  /** 戰鬥過程壓成一個字串存（Firestore 不會幫每個欄位建索引，省空間也比較快） */
+  R.packBattle = (b, form, fd) => JSON.stringify({ log: b.log, stat: b.stat, fac: b.fac, mor: b.mor, why: b.why, rounds: b.rounds, form, terr: fd.terr, wx: fd.wx, wx2: b.wx, night: fd.night });
+  R.unpackBattle = rep => { try { return typeof rep.bt === 'string' ? JSON.parse(rep.bt) : null; } catch (e) { return null; } };
+
+  /** 清掉已經回城的行軍、已經養好傷的守軍 */
+  O.cleanLive = ctx => { let n = 0;
+    for (const k in (ctx.live.sg || {})) if (ctx.live.sg[k].e <= ctx.now) { delete ctx.live.sg[k]; n++; }
+    for (const id in (ctx.live.m || {})) { const m = ctx.live.m[id]; if (m.ph === 'back' && m.t2 <= ctx.now) { delete ctx.live.m[id]; n++; } } return n; };
 
   O.recruit = (ctx, a) => {
     const p = needP(ctx), n = a.n === 10 ? 10 : 1, bn = R.BANNERS.find(b => b.id === a.b) || R.BANNERS[0];
@@ -727,7 +777,7 @@
     }
     if (n === 10) p.first10 = false;
     p.pulls = (p.pulls || 0) + n; R.dqAdd(p, ctx.now, 'pull', n);
-    const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = { exp: 0, n: 1 }; return { id, dup: had }; });
+    const res = out.map(id => { const had = !!p.gens[id]; if (had) p.gens[id].n++; else p.gens[id] = R.newGen(); return { id, dup: had }; });
     return { res, pity: p.pity, tokens: p.tokens };
   };
 
@@ -759,10 +809,91 @@
     const foe = ctx.others[o.o]; if (!foe) fail('找不到這位主公');
     pay(p, { 糧: R.SCOUT_GRAIN });
     const pw = foe.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(foe, i), foe.starve) : 0);
-    const gi = R.garAt(foe, k, ctx.now), gs = gi >= 0 ? foe.squads[gi] : null;
-    const gar = gs && !gs.amb ? { power: R.power(R.squadUnits(foe, gi), foe.starve), lead: gs.g[0], troops: gs.tr.reduce((x, y) => x + y, 0) } : null;
+    const gi = R.garAt(foe, k, ctx.now), gs = gi >= 0 ? foe.squads[gi] : null, fog = R.wxAt(ctx.now).id === 'fog', deep = p.bld.spy >= 3 && !fog;
+    // 密探所 Lv3 以上可以看到戰法；大霧天只看得到主將
+    const gar = gs && !gs.amb ? {
+      power: R.power(R.squadUnits(foe, gi), foe.starve), lead: gs.g[0], troops: gs.tr.reduce((x, y) => x + y, 0), form: fog ? undefined : gs.fm || null, fog, deep,
+      units: fog ? null : R.squadUnits(foe, gi).map(u => ({ id: u.id, lv: u.lv, tr: u.troops, tac: deep ? u.tac.map(x => [x.id, x.lv]) : null, st: deep ? [u.atk, u.int, u.def, u.spd].map(Math.round) : null, dmg: u.dmg, slot: u.slot }))
+    } : null;
     return { tile: k, gar, alias: foe.alias, fac: foe.fac, land: foe.land.length, palace: foe.bld.palace, wall: foe.bld.wall, best: Math.max(0, ...pw), squads: pw.filter(Boolean).length, troops: R.troopsOf(foe), gens: Object.keys(foe.gens).length, starve: !!foe.starve, lead: (foe.squads[0] || {}).g ? foe.squads[0].g[0] : null };
   };
+
+  /* ================= 戰法、加點、傳承 ================= */
+  R.TAC_PTS = { S: 60, A: 25, B: 8 };      // 已經會的戰法再傳承一次，換成戰法點
+  R.RESET_COIN = 300;
+  const busy = (p, id) => p.squads.some(s => s.st !== 'home' && s.g.includes(id));
+  const needG = (p, id) => { const g = p.gens[id]; if (!g) fail('你還沒有這位武將'); if (busy(p, id)) fail(`${R.GEN[id].n}出征中，回城後才能調整`); return g; };
+  /** 這個戰法現在裝在誰身上 */
+  R.tacOwner = (p, t) => Object.keys(p.gens).find(id => (p.gens[id].t || []).includes(t)) || null;
+  /** 分配屬性點：a.pt＝[武, 智, 統, 速] 的新總量 */
+  O.addPt = (ctx, a) => {
+    const p = needP(ctx), g = needG(p, a.g), pt = [0, 1, 2, 3].map(i => Math.max(0, (a.pt || [])[i] | 0)), sum = pt.reduce((x, y) => x + y, 0), mx = R.ptsOf(R.genLv(g.exp));
+    if (sum > mx) fail(`屬性點不夠，目前只有 ${mx} 點`);
+    if (pt.some((v, i) => v < g.pt[i])) { if ((p.coin || 0) < R.RESET_COIN) fail(`洗點需要 ${R.RESET_COIN} 銅幣`); p.coin -= R.RESET_COIN; }
+    g.pt = pt; return { g: a.g, pt };
+  };
+  /** 裝上／卸下戰法。同一個戰法同時只能一位武將用，裝到別人身上會自動從原本的人卸下 */
+  O.equip = (ctx, a) => {
+    const p = needP(ctx), g = needG(p, a.g), i = a.i | 0, t = a.t || null;
+    if (i < 0 || i > 1) fail('沒有這個戰法欄');
+    if (R.genLv(g.exp) < R.TAC_SLOT_LV[i]) fail(`武將 Lv${R.TAC_SLOT_LV[i]} 才會開啟這個戰法欄`);
+    if (t) {
+      if (!p.tac[t]) fail('還沒學會這個戰法');
+      const o = R.tacOwner(p, t);
+      if (o) { if (o !== a.g && busy(p, o)) fail(`${R.TAC[t].n}正裝在出征中的${R.GEN[o].n}身上`); const og = p.gens[o]; og.t = og.t.map(x => x === t ? null : x); }
+    }
+    g.t = g.t || [null, null]; g.t[i] = t; return { g: a.g, i, t };
+  };
+  /** 戰法升級：a.t＝可學戰法，或 a.g＝武將的自帶戰法 */
+  O.tacUp = (ctx, a) => {
+    const p = needP(ctx), id = a.g ? R.innate(a.g) : a.t, T = R.TAC[id];
+    if (!T) fail('沒有這個戰法');
+    const g = a.g ? p.gens[a.g] : null; if (a.g && !g) fail('你還沒有這位武將'); if (!a.g && !p.tac[id]) fail('還沒學會這個戰法');
+    const lv = a.g ? g.il || 1 : p.tac[id]; if (lv >= R.TAC_MAX) fail('已經滿級了');
+    const c = R.tacUpCost(id, lv); if ((p.tp || 0) < c) fail(`戰法點不足，需要 ${c} 點`);
+    p.tp -= c; if (a.g) g.il = lv + 1; else p.tac[id] = lv + 1;
+    return { id, lv: lv + 1 };
+  };
+  /** 重置戰法：退回 80% 戰法點 */
+  O.tacReset = (ctx, a) => {
+    const p = needP(ctx), id = a.g ? R.innate(a.g) : a.t, g = a.g ? p.gens[a.g] : null;
+    if (!R.TAC[id] || (a.g ? !g : !p.tac[id])) fail('沒有這個戰法');
+    const lv = a.g ? g.il || 1 : p.tac[id]; if (lv <= 1) fail('這個戰法還沒升過級');
+    const back = Math.floor(R.tacSpent(id, lv) * 0.8); p.tp += back; if (a.g) g.il = 1; else p.tac[id] = 1;
+    return { id, back };
+  };
+  /** 傳承：拆一個將魂，學會那位武將的戰法；已經會了就換成戰法點 */
+  O.inherit = (ctx, a) => {
+    const p = needP(ctx), g = p.gens[a.g], n = Math.max(1, Math.min(50, a.n | 0 || 1)); if (!g) fail('你還沒有這位武將');
+    if (R.soulsOf(g) < n) fail('將魂不足（重複招募到同一位武將就會得到將魂）');
+    const t = R.INHERIT[a.g], q = R.TAC[t].q; let tp = 0, fresh = false;
+    for (let i = 0; i < n; i++) { g.n--; if (p.tac[t]) tp += R.TAC_PTS[q]; else { p.tac[t] = 1; fresh = true; } }
+    p.tp = (p.tp || 0) + tp; return { t, fresh, tp };
+  };
+
+  /* ================= 百戰試煉 =================
+   * 單人關卡：雙方兵力由關卡指定，不會損兵，可以一直重打。等級、戰法、加點、陣形用自己的。 */
+  R.trialTop = p => { const s = (p.trial || {}).s || {}; let n = 0; while (s[n + 1]) n++; return n; };
+  R.trialUnits = (p, g, tr) => {
+    const ids = g.filter(Boolean), bond = R.bondFx(ids);
+    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond }, j); }).filter(Boolean);
+  };
+  O.trial = (ctx, a) => {
+    const p = needP(ctx), n = a.n | 0, S = R.TRIALS[n - 1], g = [0, 1, 2].map(i => (a.g || [])[i] || null);
+    if (!S) fail('沒有這一關');
+    if (n > R.trialTop(p) + 1) fail('要先通過前一關');
+    const why = R.trialBan(p, S, g); if (why) fail(why);
+    if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
+    const A = R.trialUnits(p, g, S.tr), E = R.trialFoes(S), seed = Math.floor(ctx.rnd() * 2 ** 31);
+    const b = R.battle(A, E, seed, R.trialOpt(S, a.fm)), star = R.trialStar(S, b, g), T = p.trial, old = T.s[n] || 0, got = [];
+    R.dqAdd(p, ctx.now, 'trial'); T.c = (T.c || 0) + 1;
+    if (star > old) { for (let i = old + 1; i <= star; i++) { const r = R.trialReward(S, i); R.giveReward(p, r); got.push(r); } T.s[n] = star; }
+    // 每一場都有一點經驗，第一次通關給很多
+    const exp = b.win ? (old ? 20 : 120) + n * (old ? 6 : 40) : 10 + n * 2;
+    g.forEach(id => { if (id) p.gens[id].exp = (p.gens[id].exp || 0) + exp; });
+    return { n, win: b.win, draw: b.draw, star, old, got, exp, seed, rounds: b.rounds, a: b.a, d: b.d, fm: a.fm || null };
+  };
+
   O.claimDaily = (ctx, a) => {
     const p = needP(ctx), st = R.dqState(p, ctx.now).find(x => x.q.id === a.id);
     if (!st) fail('沒有這個每日任務');
@@ -839,6 +970,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) module.exports = R;
-  else root.ZLR = R;
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial']) require('./' + f + '.js')(R); }
+  else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js
 })(typeof window !== 'undefined' ? window : globalThis);
