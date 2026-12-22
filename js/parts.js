@@ -70,8 +70,8 @@
     const lv = R.genLv(g.exp); if (lv < R.TAC_SLOT_LV[i]) { ZL.toast(`${R.GEN[gid].n} Lv${R.TAC_SLOT_LV[i]} 才會開啟這個戰法欄（現在 Lv${lv}）`); return; }
     const cur = g.t[i], Q = { S: 0, A: 1, B: 2 }, ids = Object.keys(v.tac).sort((a, b) => Q[R.TAC[a].q] - Q[R.TAC[b].q] || v.tac[b] - v.tac[a]);
     open(`<button class="x" aria-label="關閉">×</button><h3>${R.GEN[gid].n} · 第 ${i + 2} 個戰法<small>同一個戰法同時只能一位武將用</small>${cur ? '<button class="btn ghost sm" data-off="1" style="margin-left:10px">卸下</button>' : ''}</h3>
-      ${ids.length ? `<div class="tgrid">${ids.map(t => { const o = R.tacOwner(v, t); return ZL.tacCard(t, v.tac[t], { tag: 'button', cls: t === cur ? 'on' : '', attr: `data-t="${t}"`, extra: o ? ` <span class="who">（${o === gid ? '自己裝著' : R.GEN[o].n + '裝著'}）</span>` : '' }); }).join('')}</div>` : '<p class="none">還沒有學會任何戰法。<br>到「武將」把重複的武將拿來「傳承」，或通過百戰試煉就會學到。</p>'}`,
-      e => { const b = e.target.closest('[data-t]'), off = e.target.closest('[data-off]'); if (!b && !off) return; const t = off ? null : b.dataset.t; N.call('equip', { g: gid, i, t }).then(() => { t ? SFX.gong() : SFX.tap(); close(); ZL.apply(); cb && cb(); }).catch(er => ZL.toast(er.message)); });
+      ${ids.length ? `<div class="tgrid">${ids.map(t => { const o = R.tacOwner(v, t); return ZL.tacCard(t, v.tac[t], { tag: 'button', cls: t === cur ? 'on' : '', attr: `data-t="${t}"`, extra: o ? ` <span class="who">（${o === gid ? '自己裝著' : R.GEN[o].n + '裝著'}）</span>` : '' }); }).join('')}</div>` : '<p class="none">還沒有學會任何戰法。<br>重複招募到同一位武將，可以「傳承」他的戰法；通過百戰試煉也會學到。</p><div class="row2"><button class="btn gold" data-go="trial">去百戰試煉</button><button class="btn ghost" data-go="gen">去傳承</button></div>'}`,
+      e => { const go = e.target.closest('[data-go]'); if (go) { SFX.tap(); close(); ZL.go(go.dataset.go); return; } const b = e.target.closest('[data-t]'), off = e.target.closest('[data-off]'); if (!b && !off) return; const t = off ? null : b.dataset.t; N.call('equip', { g: gid, i, t }).then(() => { t ? SFX.gong() : SFX.tap(); close(); ZL.apply(); cb && cb(); }).catch(er => ZL.toast(er.message)); });
   };
 
   /* ---------- 戰後分析 ---------- */

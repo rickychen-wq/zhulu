@@ -11,7 +11,7 @@
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
     const power = Math.max(0, ...v.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(v, i), v.starve) : 0));
     const days = Math.max(1, Math.ceil((ZL.now() - (v.created || ZL.now())) / 864e5));
-    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['百戰試煉', `第 ${R.trialTop(v)} 關`], ['本季戰功', fmt(v.mt || 0)], ['征戰天數', `${days} 天`]];
+    const st = [['領地', `${v.land.length} 格`], ['勝場', fmt(v.wins || 0)], ['武將', `${Object.keys(v.gens).length} / ${ZL.GENERALS.length}`], ['最強部隊戰力', fmt(power)], ['百戰試煉', `第 ${R.trialTop(v)} 關`], ['本季戰功', fmt(v.mt || 0)], ['演武場最高', (v.ar || {}).best ? `第 ${v.ar.best} 名` : '還沒報名'], ['奇遇', `${(v.meet || {}).tot || 0} 件`], ['征戰天數', `${days} 天`]];
     const box = $('#prof .box');
     if (mode === 'avatar') {
       const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);

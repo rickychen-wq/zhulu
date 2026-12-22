@@ -46,7 +46,7 @@
     cur = p; ZL.page = p;
     document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'pg-' + p));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
-    ZL.FX.ambient = 0;
+    ZL.FX.calm();
     if (pages[p]) pages[p].show(true);
     if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
   }

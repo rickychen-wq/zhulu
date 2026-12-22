@@ -47,7 +47,7 @@
         : t ? ZL.tacCard(t, v.tac[t] || 1, { btn: `<button class="btn ghost sm" data-eq="${i}">更換</button>` }) : `<button class="tcard" data-eq="${i}">${ZL.tacI(null)}<div class="h">裝上戰法<small>第 ${i + 2} 格</small></div><p class="dim">從戰法庫選一個來搭配</p></button>`; }).join('')}`;
   }
   function upTab(id, g) {
-    const v = V(), up = g.up || 0, so = R.soulsOf(g), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t];
+    const v = V(), up = g.up || 0, so = Math.max(0, R.soulsOf(g)), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t];
     return `<div class="blk"><h5><img class="rimg" src="assets/ui/ic-soul.webp" alt="">將魂 ${Math.max(0, so)}</h5><p>重複招募到${R.GEN[id].n}就會得到。只能二選一：突破變強，或傳承學戰法。</p></div>
       <div class="blk"><h5>突破 <span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${up < R.UP_MAX && so >= need ? 'gold' : 'ghost'} sm" data-a="up" ${up >= R.UP_MAX || so < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '滿階' : `突破（${need} 魂）`}</button></h5><p>目前 ${up} 階，全屬性 +${Math.round(up * R.UP_K * 100)}%${up < R.UP_MAX ? `；下一階 +${Math.round((up + 1) * R.UP_K * 100)}%` : ''}</p></div>
       ${ZL.tacCard(t, has || 1, { btn: `<button class="btn ${so ? (has ? 'ghost' : 'gold') : 'ghost'} sm" data-a="inh" ${so ? '' : 'disabled'}>${has ? `換 ${ZL.tpI}${R.TAC_PTS[T.q]}` : '傳承（1 魂）'}</button>`, extra: `<br><span class="dim">${has ? '已經學會，再傳承會換成戰法點' : `拆掉 1 個將魂，學會「${T.n}」，任何武將都能裝`}</span>` })}

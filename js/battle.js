@@ -32,12 +32,28 @@
   const imgOf = u => R.GEN[u.id] ? `assets/gen/${(ZL.GI[u.id] || { img: u.id }).img}.webp` : ZL.unitImg(u);
   const px = (s, i) => { const p = POS[i] || POS[0]; return s ? 1280 - p.x - W : p.x; }, mid = x => [px(x.side, x.i) + W / 2, (POS[x.i] || POS[0]).y + H * 0.42];
 
+  /** 立繪先畫成一張圖：底部淡出、外圈微光一次畫好，播放時不用每一格重算遮罩和陰影（手機才不會發燙） */
+  function bake(el, u, side, flip, sc0) {
+    const im = new Image(), shade = /^影/.test(u.name);
+    im.onload = () => {
+      const box = el.querySelector('.fig'); if (!box) return;
+      const k = Math.min(2, Math.max(1, ZL.V.sk * ZL.V.s * (window.devicePixelRatio || 1) * (sc0 || 1))), w = Math.round(W * k), h = Math.round(H * k), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h;
+      const s = Math.min(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s; let src = im, r = [(w - dw) / 2, h - dh, dw, dh];
+      if (shade) { const t = document.createElement('canvas'), y = t.getContext('2d'); t.width = w; t.height = h; y.drawImage(im, ...r); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(12,8,24,.6)'; y.fillRect(0, 0, w, h); src = t; r = [0, 0, w, h]; }
+      if (flip) { x.translate(w, 0); x.scale(-1, 1); }
+      const glow = (col, b) => { x.shadowColor = col; x.shadowBlur = b * 2 * k; x.drawImage(src, ...r); };
+      if (u.sig) { glow('rgba(255,170,80,.85)', 14); glow('rgba(255,235,190,.9)', 3); } else if (shade) glow('rgba(150,100,255,.9)', 10); else glow(side ? 'rgba(224,80,62,.28)' : 'rgba(88,224,160,.2)', 12);
+      x.shadowColor = 'transparent'; x.shadowBlur = 0; x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0.8, '#000'); g.addColorStop(0.98, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      box.replaceChildren(c);
+    };
+    im.src = imgOf(u);
+  }
   function place(side, list) {
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
       const p = POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = px(side, i), pl = document.createElement('div');
       el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z, '--sc': p.s });
-      el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el);
+      el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el); bake(el, u, side, side && !G && i === 2, p.s);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}`; Object.assign(pl.style, { left: x + W / 2 - 108 + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
       pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl);
       return { el, pl, u, hp: u.start, max: u.start, sh: 0, side, i, st: {} };
@@ -180,7 +196,7 @@
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
-      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`; root.querySelector('.bg').classList.toggle('lit', bgOf(B.terr) !== 'bg-battle');
+      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
       root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;
@@ -208,7 +224,7 @@
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
     if (good) { SFX.gong(); spark(640, 260, 120, '255,214,140', [5, 18], [0.6, 1.4]); shake(12); } else SFX.bad();
   }
-  function close() { run++; if (root) root.classList.remove('on'); document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
+  function close() { run++; if (root) { root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
   const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); };
   ZL.Battle = { play, close };

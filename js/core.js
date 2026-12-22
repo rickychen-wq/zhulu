@@ -54,22 +54,25 @@
   const cv = $('#fx'), cx = cv.getContext('2d');
   hooks.push(v => { cv.style.width = v.VW + 'px'; cv.style.height = v.VH + 'px'; const k = Math.min(1.5, v.k); cv.width = Math.round(v.VW * k); cv.height = Math.round(v.VH * k); cx.setTransform(k, 0, 0, k, 0, 0); });
   const parts = [];
-  const FX = ZL.FX = {}; let amb = 0, shake = 0, on = false, last = 0;
+  const FX = ZL.FX = {}; let amb = 0, shake = 0, on = false, last = 0, quick = 0;   // quick：畫面上還有快速火花的截止時間，過了就改成每秒 30 格省電
   const wake = () => { if (!on && !document.hidden) { on = true; last = performance.now(); requestAnimationFrame(frame); } };
   Object.defineProperty(FX, 'ambient', { get: () => amb, set: v => { amb = v; if (v) wake(); } });
   Object.defineProperty(FX, 'shake', { get: () => shake, set: v => { shake = v; if (v) wake(); } });
   const q = () => SET.fx === 'low' ? 0.35 : 1;
   FX.spark = (x, y, n, col, sp = [3, 12], life = [0.4, 1], g = 0.12) => {
-    n = Math.round(n * q());
+    n = Math.round(n * q()); quick = Math.max(quick, performance.now() + life[1] * 1000);
     for (let i = 0; i < n; i++) { const a = R(0, Math.PI * 2), s = R(sp[0], sp[1]) * 0.8; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: R(life[0], life[1]), r: R(0.9, 2.2), col, g, drag: 0.93, k: 's' }); }
     wake();
   };
   FX.ember = (x, y, col) => { parts.push({ x, y, vx: R(-0.3, 0.3), vy: R(-1.1, -0.35), t: 0, life: R(2.5, 6), r: R(0.8, 2.1), col: col || (Math.random() < 0.8 ? '255,186,104' : '150,240,200'), g: -0.004, drag: 0.996, k: 'e' }); wake(); };
-  FX.rise = (x, y, n, col, w = 90) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) parts.push({ x: x + R(-w, w), y: y + R(-14, 44), vx: R(-0.4, 0.4), vy: R(-5, -1.6), t: 0, life: R(0.8, 1.8), r: R(1, 2.5), col, g: -0.02, drag: 0.985, k: 'e' }); wake(); };
+  FX.rise = (x, y, n, col, w = 90) => { n = Math.round(n * q()); quick = Math.max(quick, performance.now() + 1800); for (let i = 0; i < n; i++) parts.push({ x: x + R(-w, w), y: y + R(-14, 44), vx: R(-0.4, 0.4), vy: R(-5, -1.6), t: 0, life: R(0.8, 1.8), r: R(1, 2.5), col, g: -0.02, drag: 0.985, k: 'e' }); wake(); };
   /** 從四周往中心收束（蓄力） */
-  FX.gather = (x, y, n, col, rad = 150) => { n = Math.round(n * q()); for (let i = 0; i < n; i++) { const a = R(0, 7), d = R(rad * 0.5, rad), l = R(0.35, 0.7); parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d / (l * 60), vy: -Math.sin(a) * d / (l * 60), t: 0, life: l, r: R(1, 2.4), col, g: 0, drag: 1, k: 's', inv: 1 }); } wake(); };
+  FX.gather = (x, y, n, col, rad = 150) => { n = Math.round(n * q()); quick = Math.max(quick, performance.now() + 700); for (let i = 0; i < n; i++) { const a = R(0, 7), d = R(rad * 0.5, rad), l = R(0.35, 0.7); parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d / (l * 60), vy: -Math.sin(a) * d / (l * 60), t: 0, life: l, r: R(1, 2.4), col, g: 0, drag: 1, k: 's', inv: 1 }); } wake(); };
   FX.clear = () => { parts.length = 0; };
+  /** 離開頁面：還在飄的火星半秒內淡掉，不要跟到下一頁繼續耗電 */
+  FX.calm = () => { amb = 0; for (const p of parts) if (p.k === 'e') p.life = Math.min(p.life, p.t + 0.5); };
   function frame(now) {
+    if (shake <= 0.3 && now > quick && now - last < 30) return requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000), f = dt * 60; last = now;
     cx.clearRect(0, 0, V.VW + 2, V.VH + 2);
     if (amb && Math.random() < amb * q()) FX.ember(R(0, V.VW), R(V.VH * 0.86, V.VH + 12));

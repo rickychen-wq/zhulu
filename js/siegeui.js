@@ -83,6 +83,6 @@
   }
   N.on(w => { if (w === 'meta' || w === 'ready') setTimeout(news, 400); });
   /** 頻道裡的「天下」分頁 */
-  function logHTML() { const l = ((N.meta && N.meta.log) || []).slice().reverse(); return l.length ? l.map(e => `<div class="wl"><i style="background:${F(e.f) ? F(e.f).color : '#999'}"></i><div><small>${when(e.t)}</small><p>${ZL.esc(R.logText(e))}</p></div></div>`).join('') : '<p class="none">還沒有大事發生。第一座城會被誰打下來？</p>'; }
+  function logHTML() { const l = ((N.meta && N.meta.log) || []).slice().reverse(); return l.length ? l.map(e => `<div class="wl"><i style="background:${F(e.f) ? F(e.f).color : '#999'}"></i><div><small>${when(e.t)}</small><p>${ZL.esc(R.logText(e))}</p></div></div>`).join('') : '<p class="none">還沒有大事發生。<br>第一座城會被誰打下來？</p>'; }
   ZL.Siege = { cityHTML, cards, modeHTML, at, mine, joined, fall, logHTML, when, bonus, FLAG };
 })();

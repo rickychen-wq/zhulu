@@ -39,7 +39,7 @@
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
     ZL.apply(); ui(); ZL.renderRes(); if (ZL.Sig) ZL.Sig.warm(); skipBtn.style.display = 'block';
     const top = Math.max(...res.map(g => g.star));
-    const gc = $('#gacha'); gc.style.display = 'block'; 
+    const gc = $('#gacha'); gc.style.display = 'block'; setTimeout(() => { if (busy) document.body.classList.add('pulling'); }, 340);
     const bk = gc.querySelector('.bk'), seal = gc.querySelector('.seal'), beam = gc.querySelector('.beam'), tn = gc.querySelector('.tapnext');
     tn.style.display = 'none';
     A(bk, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
@@ -68,6 +68,7 @@
     if (n > 1) await grid(res);
     for (const q of BQ) if (!had.includes(q) && full(q)) await bondUp(q);
     ZL.apply(); ZL.renderRes();
+    document.body.classList.remove('pulling');
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300));
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = '';
     gc.classList.remove('act'); gc.querySelector('.reveal').style.display = 'none'; gc.querySelector('.grid10').style.display = 'none';
