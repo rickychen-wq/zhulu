@@ -97,6 +97,6 @@
   ZL.Shop = {
     open(t) { tab = t; if (ZL.page === 'shop') all(); else ZL.go('shop'); },
     show(on) { if (on) all(); else closePick(); },
-    refresh() { if (!V()) return; if (signature() !== sig) all(); else { const v = V(), sp = $('#daily .hd span'); if (sp && v.daily === R.day(ZL.now())) { const n = new Date(ZL.now() + 8 * 3600e3); sp.textContent = ZL.fmtT(86400 - (n.getUTCHours() * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds())) + ' 後可再領'; } } }
+    refresh() { if (!V()) return; if (signature() !== sig) all(); else { const v = V(), b = $('#dGet'); if (b && v.daily === R.day(ZL.now())) { const n = new Date(ZL.now() + 8 * 3600e3); b.textContent = ZL.fmtT(86400 - (n.getUTCHours() * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds())) + ' 後再領'; } } }
   };
 })();

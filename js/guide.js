@@ -10,20 +10,23 @@
   ];
   let i = 0;
   const key = () => 'zl-guide-' + N.uid;
-  function home() { const v = ZL.view; return v ? ZL.Map.screenOf(...v.home) : ZL.mid(); }
-  function near() { const f = ZL.Map.frontier()[0]; return f ? ZL.Map.screenOf(...f.split(',').map(Number)) : home(); }
+  /** 先把地圖移到那一格再算位置，不然地圖滑到別的地方時，圈圈和說明會跑到畫面外按不到 */
+  const see = k => { ZL.Map.lookAt(...k, 1.15); return ZL.Map.screenOf(...k); };
+  function home() { const v = ZL.view; return v ? see(v.home) : ZL.mid(); }
+  function near() { const h = ZL.view ? ZL.view.home : [0, 0], f = ZL.Map.frontier().map(k => k.split(',').map(Number)).sort((a, b) => Math.hypot(a[0] - h[0], a[1] - h[1]) - Math.hypot(b[0] - h[0], b[1] - h[1]))[0]; return f ? see(f) : home(); }
   function show() {
     const s = STEPS[i], g = $('#guide');
     if (ZL.go) ZL.go(s.page);
     let x, y, w, h;
     if (s.sel) { const r = $(s.sel).getBoundingClientRect(), k = ZL.V.s; x = r.left / k - 5; y = r.top / k - 5; w = r.width / k + 10; h = r.height / k + 10; }
     else { const [cx, cy] = s.at(); x = cx - 42; y = cy - 42; w = 84; h = 84; }
-    const hole = g.querySelector('.hole'); Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.sel ? '18px' : '50%' });
+    x = Math.max(4, Math.min(ZL.V.VW - w - 4, x)); y = Math.max(4, Math.min(ZL.V.VH - h - 4, y)); const hole = g.querySelector('.hole'); Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.sel ? '18px' : '50%' });
     const tip = g.querySelector('.tip');
     tip.innerHTML = `<small>${i + 1} / ${STEPS.length}</small><b>${s.t}</b><p>${s.d}</p><div class="row"><button class="skip">跳過導覽</button><button class="btn gold nx">${i === STEPS.length - 1 ? '開始' : '下一步'}</button></div>`;
-    const V = ZL.V, side = h > V.VH * 0.6, below = y + h + 170 < V.VH, left = side ? x + w + 14 : Math.max(V.sl + 14, Math.min(V.VW - V.sr - 346, x + w / 2 - 165));
-    Object.assign(tip.style, { left: left + 'px', top: (side ? V.VH / 2 - 80 : below ? y + h + 12 : Math.max(12, y - 168)) + 'px' });
-    g.classList.add('on');
+    g.classList.add('on'); const V = ZL.V, tw = tip.offsetWidth, th = tip.offsetHeight, cl = (v, a, b) => Math.max(a, Math.min(b, v)), my = cl(y + h / 2 - th / 2, 12, V.VH - th - 12);      // 說明框用實際大小排：先放下面，再來上面，都放不下就放旁邊
+    let left = cl(x + w / 2 - tw / 2, V.sl + 14, V.VW - V.sr - tw - 14), top = y + h + 12;
+    if (h > V.VH * .6) { left = x + w + 14; top = my; } else if (top + th > V.VH - 8) { top = y - th - 12; if (top < 8) { top = my; left = x + w + 14 + tw < V.VW - V.sr ? x + w + 14 : x - tw - 14; } }
+    Object.assign(tip.style, { left: left + 'px', top: top + 'px' });
     tip.querySelector('.nx').onclick = () => { SFX.tap(); i++; if (i >= STEPS.length) done(); else show(); };
     tip.querySelector('.skip').onclick = () => { SFX.tap(); done(); };
   }

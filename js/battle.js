@@ -239,8 +239,8 @@
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
-      U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt)).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music) ZL.Music.set('war');
+      const demo = opt.demo; root.classList.toggle('demo', !!demo); root.querySelector('.ctl').style.display = ''; U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
+      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt)).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return; if (vr) { await Promise.race([vr, new Promise(f => setTimeout(f, 1500))]); if (my !== run) return; }      // 第一次打的時候等特效圖載好，最多多等一下下
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
@@ -248,24 +248,33 @@
         const am = document.createElement('div'); am.className = 'bamb'; am.innerHTML = `<div class="bg"></div><b>伏兵四起</b><span>${def ? '敵軍踏進了你的埋伏' : ZL.esc(r.gar.a) + ' 在這裡設了埋伏！'}</span>`; root.appendChild(am); SFX.gong(); setTimeout(() => SFX.boom(), 160 / sp); shake(18); spark(640, 360, 90, '190,140,255', [4, 14], [0.5, 1.3]);
         A(am, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1700, easing: 'linear' }); A(am.querySelector('b'), [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.22 }, { transform: 'scale(1.04)' }], { duration: 1700, easing: 'linear' }); await wait(1700); am.remove(); if (my !== run) return;
       }
+      if (demo && (bt.log[0].k !== 'cast' || bt.log[0].a[0])) { await cutIn(U[0][0], demo.s); if (my !== run) return; }      // 指揮、被動戰法平常沒有特寫，看大招的時候補上
       for (const e of bt.log) {
         if (my !== run) return;
         if (e.r !== round) { round = e.r; expire(); rd.textContent = `第 ${round} 回合`; A(rd, [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1.6,.4,1)' }); SFX.drum(); await wait(300); if (my !== run) return; }
         await ev(e);
       }
-      if (my !== run) return; await wait(260); if (my === run) finish();
+      if (my !== run) return; await wait(demo ? 900 : 260); if (my === run) finish();
     });
   }
   function finish() {
-    if (!rep) return; const r = rep, def = r.kind === 'defend' || r.kind === 'raided', good = def ? r.dwin : r.win;
+    if (!rep) return; if (opt.demo) { demoEnd(); return; } const r = rep, def = r.kind === 'defend' || r.kind === 'raided', good = def ? r.dwin : r.win;
     root.querySelectorAll('.bduel').forEach(x => x.remove()); U.forEach((us, s) => us.forEach((x, k) => { const e = (s ? r.d : r.a)[k].end; if (e <= 0) die(x); else setHp(x, e); })); hud();
     if (B.why === 'morale') { const s = B.mor[0] <= 0 ? 0 : 1; U[s].forEach(x => { if (x.hp > 0) { x.el.classList.add('flee'); } }); }
     if (opt.silent) { setTimeout(close, 650 / Math.min(2, sp)); return; }
     const t = ZL.Report.title(r), end = root.querySelector('.end'), x = Object.assign({}, r, B, { a: r.a, d: r.d }), side = def ? 1 : 0;
     end.className = 'end on ' + (good ? 'win' : 'lose');
     end.innerHTML = `<b>${t}</b><span>${ZL.Report.sub(r)}</span>${r.loot && !def ? `<div class="rw" style="justify-content:center">${ZL.rw(r.loot)}</div>` : ''}<p class="why">${ZL.verdict(x, side)}</p><div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn ghost" data-e="rep">詳細戰報</button><button class="btn gold" data-e="close">返回</button></div>`;
-    end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
+    endGo(end, r);
     if (good) { SFX.gong(); spark(640, 260, 120, '255,214,140', [5, 18], [0.6, 1.4]); shake(12); } else SFX.bad();
+  }
+  /** 看大招播完：下面一條，寫這招是什麼 */
+  function demoEnd() {
+    const D = opt.demo, T = R.TAC[D.s], G = R.GEN[D.id], end = root.querySelector('.end'); end.className = 'end on dm'; root.querySelector('.ctl').style.display = 'none';
+    end.innerHTML = `<div><b class="${ZL.br(T.n)}">${T.n}</b><span><i class="stars s${G.s}">${'★'.repeat(G.s)}</i> ${G.n}<br>${R.tacHead(D.s)}</span></div><p>${R.tacText(D.s, D.lv)}</p><div class="row"><button class="btn ghost" data-e="close">返回</button><button class="btn gold" data-e="again">再看一次</button></div>`; endGo(end, rep);
+  }
+  function endGo(end, r) {
+    end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
   }
   function close() { run++; if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */

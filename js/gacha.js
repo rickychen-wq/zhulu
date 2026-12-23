@@ -19,7 +19,7 @@
       <div class="have"><span>持有招募令</span><b><img class="rimg" src="assets/item/token.webp" alt=""> ${v.tokens}</b></div>
       <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small>招募令 ×1</small></button><button class="btn gold" data-n="10">招募 10 次<small>招募令 ×10</small></button></div>
       <p class="note">${v.first10 ? '第一次十連必出五星' : '十連必出四星以上'}</p>`);
-    let nx = $('#pg-rec .bnn'); if (R.BN_ON > 2) { if (!nx) { nx = document.createElement('div'); nx.className = 'bnn'; $('#pg-rec').appendChild(nx); } ZL.setHTML(nx, `<span>下一檔</span>${opens(1).flatMap(b => b.feat).map(id => `<img src="${ZL.av(id)}" alt="${R.GEN[id].n}">`).join('')}`); }
+    let nx = $('#pg-rec .bnn'); if (R.BN_ON > 2) { if (!nx) { nx = document.createElement('div'); nx.className = 'bnn'; $('#pg-rec').appendChild(nx); } ZL.setHTML(nx, [['看大招', bn.feat], ['下一檔', opens(1).flatMap(b => b.feat)]].map(([n, l]) => `<span>${n}</span>${l.map(id => `<button data-demo="${id}" aria-label="看${R.GEN[id].n}的大招"><img src="${ZL.av(id)}" alt=""></button>`).join('')}`).join('<i></i>')); }
   }
   /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後 */
   let fast = false, wakes = [];

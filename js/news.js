@@ -3,7 +3,7 @@
   const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.4';
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
-    { img: 'assets/ui/news-fx.webp', p: '40% 40%', t: '戰鬥特效', d: '大招全部重做', go: () => ZL.go('trial') },
+    { img: 'assets/ui/news-fx.webp', p: '40% 40%', t: '戰鬥特效', d: '武將頁按「看大招」', go: () => ZL.go('gen') },
     { img: 'assets/ui/news-summon.webp', t: '天書招募', d: '藍光、紫光、金光', go: () => ZL.go('rec') },
     { img: 'assets/banner3.webp', p: '24% 50%', t: '名將輪換', d: '每兩天換一檔', go: () => ZL.go('rec') },
     { img: 'assets/boss/lubu.webp', p: '30% 50%', t: '全服討伐', d: '每晚七點打頭目', go: () => { ZL.go('map'); ZL.Boss.open(); } },
