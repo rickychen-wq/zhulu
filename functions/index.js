@@ -524,10 +524,11 @@ const ADMIN_OPS = {
     return {};
   },
   async clearAnn() { await META.update({ ann: null }); return {}; },
-  /** 正式開服：測試的進度再清一次、第一季從現在開始算、入口打開。a.keep＝不要清（只把入口打開） */
+  /** 正式開服：測試的進度再清一次、第一季從現在開始算、入口打開。a.keep＝不要清（只把入口打開）；a.days＝第一季幾天 */
   async launch(a) {
-    if (String(a.sure || '') !== '開服') fail('請輸入「開服」兩個字確認'); let r = null;
-    if (!a.keep) { try { r = await wipe('before-open-' + R.day(Date.now())); } catch (e) { await META.update({ wiping: null, 'season.ending': null }).catch(() => {}); throw e; } if (!r) fail('正在清除資料，等一分鐘再試'); } else { const m = data(await META.get()) || {}, now = Date.now(), d = (m.season || {}).days || R.SEASON_DAYS; await META.update({ 'season.start': now, 'season.end': now + d * 864e5, 'season.ending': null }); metaVal = null; }
+    if (String(a.sure || '') !== '開服') fail('請輸入「開服」兩個字確認'); let r = null; const d = Math.min(90, Math.max(7, Math.floor(+a.days) || R.SEASON_DAYS));
+    if (!a.keep) { try { r = await wipe('before-open-' + R.day(Date.now())); } catch (e) { await META.update({ wiping: null, 'season.ending': null }).catch(() => {}); throw e; } if (!r) fail('正在清除資料，等一分鐘再試'); }
+    const now = Date.now(); await META.update({ 'season.start': now, 'season.end': now + d * 864e5, 'season.days': d, 'season.ending': null }); metaVal = null;
     await META.update({ open: Date.now() }); const gate = await setGate({ on: false }); await alog({ u: 'all', a: '全服', k: 'open' }); return { gate, wiped: r ? r.n : 0, tag: r ? r.tag : '' };
   },
   /** 開放或關閉遊戲入口 */
