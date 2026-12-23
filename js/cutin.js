@@ -48,7 +48,7 @@
   /** 開打前先把圖和著色器準備好 */
   let warmed = false;
   async function warm(list) {
-    if (SET.fx === 'low' || !GL.ok()) return; for (const [k, src] of list.slice(0, 8)) { await prep(k, src); await new Promise(r => setTimeout(r, 30)); }
+    if (SET.fx === 'low' || !GL.ok()) return; for (const [k, src] of list.slice(0, 8)) { const im = await prep(k, src); if (im && GL.idle && !GL.texs['c_' + k]) { await new Promise(r => setTimeout(r, 16)); if (GL.idle) GL.tex('c_' + k, im); } await new Promise(r => setTimeout(r, 24)); }
     if (warmed || !list.length || !cv[list[0][0]]) return; warmed = true; if (!await GL.warm(scene({ im: cv[list[0][0]], key: list[0][0], face: [.5, .2], c1: '120,180,255', side: 0, sp: 1, y0: 200, hh: 90, sl: 10 }), [.1, .5])) warmed = false;
   }
   ZL.Cut = { play, warm, scene, prep, clear() { while (order.length) { const k = order.shift(); delete cv[k]; GL.free('c_' + k); } } };

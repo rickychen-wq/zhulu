@@ -176,7 +176,7 @@
   let fq = 0;
   const fade1 = (e, h) => { const m = h ? e.scrollWidth - e.scrollLeft - e.clientWidth > 5 : e.scrollHeight - e.scrollTop - e.clientHeight > 5, k = h ? 'mrt' : 'mdn'; if (m !== e.classList.contains(k)) e.classList.toggle(k, m); };
   const fades = () => { fq = 0; stage.querySelectorAll(SCV).forEach(e => e.clientHeight && fade1(e)); stage.querySelectorAll(SCH).forEach(e => e.clientWidth && fade1(e, 1)); };
-  ZL.fades = () => { if (!fq) fq = requestAnimationFrame(fades); };
+  ZL.fades = () => { if (!fq && !document.body.classList.contains('battling')) fq = requestAnimationFrame(fades); };      // 戰鬥蓋在最上面，後面的清單不用量
   document.addEventListener('scroll', e => { const t = e.target; if (t.matches && t.matches(SCV)) fade1(t); else if (t.matches && t.matches(SCH)) fade1(t, 1); }, { capture: true, passive: true });
   document.addEventListener('click', () => { setTimeout(ZL.fades, 90); setTimeout(ZL.fades, 420); }); hooks.push(() => ZL.fades());
 })();
