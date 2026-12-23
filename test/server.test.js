@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢每天不同，會讓數字變來變去，這裡先關掉
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
@@ -176,5 +176,12 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
       clock(21.001); const e = await act('u1', 'auEnd'); assert.ok(e.out.got.length === 1 && au().done); assert.equal(D('players/u2').gens[g].n, had + 1); assert.deepEqual((await act('u2', 'auEnd')).out.got, []); assert.equal(D('world/meta').log.filter(x => x.k === 'auc').length, 2); const rv = au().rev; await fn.tick(); assert.equal(au().rev, rv, '結完就不再寫');
       assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300));
     } finally { Date.now = real; } }
+  /* ---------- 頻道、貼圖、傳貼圖給對手、頭像框 ---------- */
+  { const p1 = D('players/u1'), p2 = D('players/u2'); p1.lastSay = p1.lastTalk = 0; await act('u1', 'say', { s: 'zhangfei' }); const l = D('chat/' + p1.fac).m.slice(-1)[0]; assert.equal(l.s, 'zhangfei'); assert.ok(!D('world/talk'), '國家頻道不會跑到天下頻道');
+    await act('u1', 'say', { text: '三國的都給我聽好', w: 1 }); assert.deepEqual([D('world/talk').m[0].x, D('world/talk').m[0].f], ['三國的都給我聽好', p1.fac]); await assert.rejects(act('u1', 'say', { text: '再來', w: 1 }), /8 秒/);
+    F.docs.set('players/u1/reports/rr1', { kind: 'attack', t: Date.now(), win: true, name: '洛陽', tile: [1, 1], foe: { u: 'u2', a: p2.alias, f: p2.fac } }); const n0 = [...F.docs.keys()].filter(k => k.startsWith('players/u2/reports/')).length; p2.seen = 0;
+    await act('u1', 'poke', { id: 'rr1', s: 'zhangfei' }); const k = [...F.docs.keys()].filter(x => x.startsWith('players/u2/reports/')); assert.equal(k.length, n0 + 1); const g = k.map(D).find(x => x.kind === 'poke'); assert.deepEqual([g.s, g.by.u, g.w], ['zhangfei', 'u1', 1]); assert.equal(D('players/u1/reports/rr1').pk, 'zhangfei');
+    await assert.rejects(act('u1', 'poke', { id: 'rr1', s: 'liubei' }), /傳過了/); await assert.rejects(act('u1', 'poke', { id: '../u2', s: 'liubei' }), /找不到/); await assert.rejects(act('u1', 'poke', { id: 'nope', s: 'liubei' }), /找不到/);
+    D('players/u1').coin = 40000; const f = await act('u1', 'frame', { id: 'treasure' }); assert.ok(f.out.first && D('players/u1').avf === 'treasure'); assert.equal(F.logs.filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.filter(x => x[0] === 'error')).slice(0, 300)); }
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });

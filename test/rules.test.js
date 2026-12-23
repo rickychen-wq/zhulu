@@ -346,4 +346,22 @@ for (let i = 0; i < 40; i++) {
   assert.ok(JSON.stringify(n).length < 2600, '結算資料 ' + JSON.stringify(n).length); JSON.stringify(n, (k, v) => { assert.ok(v !== undefined && !Number.isNaN(v), k); return v; });
   const again = R.settleSeason(all, map, meta, now + 1, R.rng(4)); assert.equal(again.aw.length, 0, '沒打過仗就沒有獎'); assert.equal(A.seasonNote.ss, null);
 }
+/* ---------- 社交：貼圖、頻道、戰後傳貼圖、頭像框 ---------- */
+{
+  const now = Date.UTC(2026, 11, 23, 12), p = R.newPlayer('u1', '甲', 'wei', [10, 10], now), meta = { of: { wei: ['u1'] } }, C = (t, x) => Object.assign({ now: t, p, meta, chat: { m: [] }, reports: [], rnd: () => 0 }, x);
+  assert.equal(R.STK_IDS.length, 24); assert.ok(R.STK_IDS.every(id => R.GEN[id] && R.STK[id].n)); delete p.gens.lubu; assert.ok(R.stkOk(p, 'zhangfei') && !R.stkOk(p, 'lubu') && !R.stkOk(p, 'nope'));
+  const c = C(now); R.ops.say(c, { s: 'zhangfei' }); assert.deepEqual([c.chat.m[0].s, c.chat.m[0].x, c.chat.m[0].r], ['zhangfei', undefined, 1]); assert.throws(() => R.ops.say(C(now + 1000), { text: '快' }), /太快/); assert.throws(() => R.ops.say(C(now + 9000), { s: 'lubu' }), /招募到呂布/); assert.throws(() => R.ops.say(C(now + 9000), { text: '  ' }), /請輸入/);
+  const w = C(now + 20000); R.ops.say(w, { text: '三國的都給我聽好', w: 1 }); assert.equal(w.chat.m[0].f, 'wei'); assert.throws(() => R.ops.say(C(now + 24000), { text: '再', w: 1 }), /隔 8 秒/); R.ops.say(C(now + 24000), { text: '國家頻道不受影響' });
+  { const f = C(now + 90000); f.chat.m = Array.from({ length: 60 }, (_, i) => ({ t: i })); R.ops.say(f, { text: '滿' }); assert.equal(f.chat.m.length, 60); }
+  // 傳貼圖：對手、一份只能一次、諸侯會回、太久不行
+  const rep = { kind: 'attack', t: now, win: true, name: '洛陽', foe: { u: 'u2', a: '乙', f: 'shu' } }, q = C(now + 5000, { rep }); R.ops.poke(q, { s: 'zhangfei' }); assert.deepEqual([q.reports[0].uid, q.reports[0].r.kind, q.reports[0].r.w, q.reports[0].r.by.u, q.repSet.pk, q.notes[0].uid], ['u2', 'poke', 1, 'u1', 'zhangfei', 'u2']);
+  assert.throws(() => R.ops.poke(C(now, { rep: Object.assign({}, rep, { pk: 'liubei' }) }), { s: 'zhangfei' }), /傳過了/); assert.throws(() => R.ops.poke(C(now + 72 * 3600e3, { rep }), { s: 'zhangfei' }), /太久/); assert.throws(() => R.ops.poke(C(now, { rep: null }), { s: 'zhangfei' }), /找不到/); assert.throws(() => R.ops.poke(C(now, { rep: { kind: 'miss', t: now } }), { s: 'zhangfei' }), /沒有對手/);
+  const got = Object.assign({}, q.reports[0].r); assert.ok(R.canPoke(got, now + 6000)); const bk = C(now + 6000, { rep: got }); bk.p = R.newPlayer('u2', '乙', 'shu', [40, 40], now); R.ops.poke(bk, { s: 'liubei' }); assert.equal(bk.reports[0].r.re, 1); assert.ok(!R.canPoke(bk.reports[0].r, now + 7000), '回敬完就結束，不會一直來回');
+  const ai = C(now + 7000, { rep: Object.assign({}, rep, { foe: { u: 'ai_menghuo', a: '孟獲', f: 'shu' } }) }); R.ops.poke(ai, { s: 'zhangfei' }); assert.deepEqual([ai.reports[0].uid, ai.reports[0].r.by.a], ['u1', '孟獲']); assert.ok(R.STK[ai.reports[0].r.s] && !ai.notes);
+  p.pk = { d: R.day(now), n: R.POKE.day }; assert.throws(() => R.ops.poke(C(now, { rep }), { s: 'zhangfei' }), /今天已經傳了/);
+  // 頭像框：沒達成不能用；達成了就永遠是你的；賽季第一名解鎖金龍
+  assert.equal(R.FRAME_IDS.length, 12); assert.throws(() => R.ops.frame(C(now), { id: 'dragon' }), /還沒達成/); p.coin = 30000; assert.ok(R.ops.frame(C(now), { id: 'treasure' }).first); p.coin = 0; assert.equal(R.frameOf(p), 'treasure'); assert.ok(!R.ops.frame(C(now), { id: 'treasure' }).first); assert.equal(R.rankRow(p).v, 'treasure'); assert.equal(R.cardOf(p, meta).v, 'treasure');
+  p.md = [{ n: 1, k: 'r1' }]; assert.ok(R.frameState(p).find(x => x.x.id === 'dragon').ready && R.frameState(p).find(x => x.x.id === 'phoenix').ready); R.ops.frame(C(now), { id: '' }); assert.equal(R.frameOf(p), ''); assert.ok(!('v' in R.cardOf(p, meta)));
+  p.gens.guanyu = Object.assign(R.newGen(), { up: 3 }); p.avatar = 'guanyu'; assert.equal(R.avatarOf(p), 'guanyu:x'); assert.ok(!JSON.stringify(R.cardOf(p, meta)).includes('null'));
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

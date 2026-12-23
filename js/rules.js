@@ -1142,15 +1142,6 @@
     return { res, pity: p.pity, tokens: p.tokens };
   };
 
-  /** 國家頻道：同國才看得到 */
-  O.say = (ctx, a) => {
-    const p = needP(ctx), x = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    if (!x) fail('請輸入內容');
-    if (p.lastSay && ctx.now - p.lastSay < 3000) fail('發言太快了，等一下再說');
-    p.lastSay = ctx.now;
-    const c = ctx.chat; c.m = (c.m || []).concat([Object.assign({ u: p.uid, a: p.alias, t: ctx.now, x }, R.titleOf(ctx.meta, p.uid) ? { r: R.titleOf(ctx.meta, p.uid) } : null, R.fameOf(p) ? { n: R.fameOf(p) } : null)]).slice(-60);
-    return {};
-  };
   O.awaken = (ctx, a) => {
     const p = needP(ctx), g = p.gens[a.g];
     if (!g) fail('你還沒有這位武將');
@@ -1361,6 +1352,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

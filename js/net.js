@@ -2,7 +2,7 @@
  * 示範模式在這支手機上跑同一份規則（rules.js），不用連線也能玩。 */
 (function () {
   const R = window.ZLR;
-  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, day: null, as: null, ready: false, busy: 0 };
+  const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, talk: { m: [] }, day: null, as: null, ready: false, busy: 0 };
   const subs = [];
   N.on = f => subs.push(f);
   /* 盟約掛在地圖上（能不能打、能不能借道都看它）；盟約一變，地圖的前線就要重算 */
@@ -200,15 +200,16 @@
     if (!db || !db.meta) seed();
   }
   function sync() { db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
+  const demoTalk = () => db.talk || (db.talk = { m: [{ u: 'ai_zhangxiu', a: '張繡', f: 'wei', t: Date.now() - 2400e3, s: 'ganning' }, { u: 'ai_menghuo', a: '孟獲', f: 'shu', t: Date.now() - 1500e3, x: '北邊的，城門有沒有關好？' }, { u: 'ai_zulang', a: '祖郎', f: 'wu', t: Date.now() - 900e3, s: 'zhangfei' }] });
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
     if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz(); if (op === 'bid' || op === 'auEnd') demoAu();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     db.map.al = R.pactNow(db.meta, now);
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: db.chat || (db.chat = { m: [] }), others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
-    db.p = ctx.p;
+    db.p = ctx.p; if (ctx.rep && ctx.repSet) Object.assign(ctx.rep, ctx.repSet);
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
     db.reports = db.reports.slice(0, 30);
     if (ctx.wlog) { R.addLog(db.meta, ctx.wlog); setTimeout(() => emit('meta'), 0); }
@@ -263,6 +264,14 @@
     db.live = { m: {} }; save(); sync(); emit('p'); emit('map'); emit('meta'); emit('live');
   };
 
+  /** 天下頻道：打開那一頁才訂閱，關掉就停 */
+  let talkOff = null;
+  N.talkOpen = on => {
+    if (N.mode !== 'live') { if (on && db) { N.talk = demoTalk(); emit('talk'); } return; }
+    if (on && !talkOff) talkOff = N.fb().firestore().doc('world/talk').onSnapshot(s => { N.talk = s.exists ? s.data() : { m: [] }; emit('talk'); }, e => console.warn(e));
+    else if (!on && talkOff) { talkOff(); talkOff = null; }
+  };
+
   /** 新戰報只跳一次：記住最後跳過的時間，重新整理或重新登入都不會再跳舊的；同時好幾份只跳最新那份 */
   N.announce = list => {
     const key = 'zl-rban-' + N.uid;
@@ -277,7 +286,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
     return res;
   };
   let syncing = false;

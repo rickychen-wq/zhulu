@@ -1,13 +1,13 @@
 /* 個人頁：頭像、化名、戰績、設定、帳號 */
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR, N = ZL.Net;
-  let mode = 'main', tab = 0, busy = false;
+  let mode = 'main', tab = 0, atab = 0, busy = false;
   const G = id => ZL.GENERALS.find(g => g.id === id);
   ZL.avatarOf = v => v.avatar || v.squads[0].g[0] || Object.keys(v.gens)[0];
   const toggle = (k, on, a, b) => `<div class="tg" data-k="${k}"><button class="${on ? 'on' : ''}" data-v="1">${a}</button><button class="${on ? '' : 'on'}" data-v="0">${b}</button></div>`;
   const pushHint = () => ({ demo: '示範模式不能開', install: '先加入主畫面', unsupported: '此瀏覽器不支援', denied: '被手機封鎖了', on: '已開啟', off: '戰報、被攻擊時通知' })[ZL.Push.state()];
   /** 勳章：每一季拿過的名次和大獎，新的在前面 */
-  const NO = '〇一二三四五六七八九十', medals = v => { const l = (v.md || []).slice().reverse(); return l.length ? `<div class="mdl">${l.map(x => { const t = x.k === 'win' ? '勝利國' : /^r\d$/.test(x.k) ? `第${NO[+x.k[1]]}名` : (R.AWARDS[x.k] || {}).n; return t ? `<span class="k-${x.k}${ZL.br(t)}"><small>第${NO[x.n] || x.n}季</small>${t}</span>` : ''; }).join('')}</div>` : ''; };
+  const NO = '〇一二三四五六七八九十', medals = v => { const l = (v.md || []).slice().reverse(); return l.length ? `<div class="mdl">${l.map(x => { const t = x.k === 'win' ? '勝利國' : /^r\d$/.test(x.k) ? `第${NO[+x.k[1]]}名` : (R.AWARDS[x.k] || {}).n; return t ? `<span>${ZL.mdI(x.k, 52)}<b>${t}</b><small>第${NO[x.n] || x.n}季</small></span>` : ''; }).join('')}</div>` : ''; };
   function render() {
     const v = ZL.view; if (!v) return;
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
@@ -17,7 +17,9 @@
     const box = $('#prof .box');
     if (mode === 'avatar') {
       const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);
-      box.innerHTML = `<button class="x" aria-label="關閉">×</button>
+      const FR = R.frameState(v), cur = R.frameOf(v), ag = R.avatarOf(v), head = `<button class="x" aria-label="關閉">×</button><div class="avh"><button class="btn ghost sm" data-m="main">返回</button><div class="tabs">${['頭像', `頭像框 ${FR.filter(x => x.ready).length}/${FR.length}`].map((n, i) => `<button data-at="${i}" class="${i === atab ? 'on' : ''}">${n}</button>`).join('')}</div></div>`;
+      if (atab) { box.innerHTML = `${head}<div class="avs frs">${FR.map(({ x, cur: c, own: o, ready: r }) => `<button class="frb${r ? '' : ' no'}${x.id === cur ? ' on' : ''}" data-fr="${x.id}">${ZL.avf(ag, x.id, 50)}<b>${x.n}</b><small>${x.d}</small>${r ? `<em>${x.id === cur ? '使用中' : o ? '換上' : '可以用了'}</em>` : `<span class="fpg"><i style="width:${c / x.need * 100}%"></i></span>`}</button>`).join('')}</div>`; return; }
+      box.innerHTML = `${head}
         <div class="avs">${own.map(g => `<button class="av s${g.star}${g.id === av.id ? ' on' : ''}" data-av="${g.id}"><img src="${ZL.face(g.id, ZL.awake(g.id))}" alt=""><span>${g.name}</span></button>`).join('')}</div>
         `;
       return;
@@ -39,7 +41,7 @@
         <div class="row"><button class="btn ghost" data-a="guide">新手導覽</button><button class="btn ghost" data-a="film">開場動畫</button>${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}<button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button></div>
         <p class="crd">${N.isLive() ? `帳號 ${ZL.esc(N.account || '')}・` : ''}部分圖示改自 game-icons.net（CC BY 3.0）・部分戰鬥特效改自 00GameDevs（MIT）・配樂樂器取樣 FluidR3（MIT）</p></div>`;
     box.innerHTML = `<button class="x" aria-label="關閉">×</button>
-      <div class="phero" style="--t:${T.c1};--u:${T.c2}"><i class="gl"></i>${ZL.bust({ id: av.id, aw: aw ? 1 : 0 }, 158, 118, 640)}<div class="inf">${nm ? `<em class="${ZL.br(R.FAME[nm].n)}">${R.FAME[nm].n}</em>` : ''}<h2>${ZL.esc(v.alias)}</h2><div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${ZL.tit(ti)}${N.isLive() ? '' : '<span>示範模式</span>'}</div></div><button class="btn ghost sm chg" data-m="avatar">換頭像</button></div>
+      <div class="phero" style="--t:${T.c1};--u:${T.c2}"><i class="gl"></i>${ZL.bust({ id: av.id, aw: aw ? 1 : 0 }, 158, 118, 640)}<div class="inf">${nm ? `<em class="${ZL.br(R.FAME[nm].n)}">${R.FAME[nm].n}</em>` : ''}<h2>${ZL.esc(v.alias)}</h2><div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${ZL.tit(ti)}${N.isLive() ? '' : '<span>示範模式</span>'}</div></div><button class="btn ghost sm chg" data-m="avatar">頭像與框</button></div>
       <div class="right"><div class="tabs">${['戰績', '設定'].map((n, i) => `<button data-pt="${i}" class="${i === tab ? 'on' : ''}">${n}</button>`).join('')}</div>${tab ? set() : rec()}</div>`;
   }
   function open(t) { mode = 'main'; tab = t || 0; render(); $('#prof').classList.add('on'); }
@@ -47,6 +49,13 @@
   $('#prof').addEventListener('click', async e => {
     if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; }
     const pt = e.target.closest('[data-pt]'); if (pt) { SFX.tap(); tab = +pt.dataset.pt; render(); return; }
+    const at = e.target.closest('[data-at]'); if (at) { SFX.tap(); atab = +at.dataset.at; render(); return; }
+    const fr = e.target.closest('[data-fr]');
+    if (fr && !busy) {
+      const id = fr.dataset.fr, x = R.frameState(ZL.view).find(q => q.x.id === id); SFX.tap(); if (!x.ready) { ZL.toast(`${x.x.n}：${x.x.d}（${fmt(x.cur)}/${fmt(x.x.need)}）`); return; } busy = true;
+      try { const o = await N.call('frame', { id: R.frameOf(ZL.view) === id ? '' : id }); if (o.first) { SFX.gong(); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]); } else SFX.chime(3); } catch (err) { ZL.toast(err.message || '更換失敗'); }
+      busy = false; ZL.apply(); render(); return;
+    }
     const m = e.target.closest('[data-m]'); if (m) { SFX.tap(); mode = m.dataset.m; render(); return; }
     const av = e.target.closest('[data-av]');
     if (av && !busy) {

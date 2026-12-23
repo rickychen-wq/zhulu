@@ -12,9 +12,9 @@
   const title = u => R.titleOf(N.meta, u);
 
   function podium(l, k) {
-    return `<div class="pod">${[1, 0, 2].map(i => { const x = l[i]; if (!x) return '<div class="pd nil"></div>'; return `<div class="pd p${i + 1}${x.u === N.uid ? ' me' : ''}" style="--f:${F(x.f).rgb};--d:${i * 0.12}s"><img class="fig" src="${pic(x.g)}" alt=""><div class="st"><em>${i + 1}</em><b>${esc(x.a)}</b><div class="ln"><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${ZL.tit(title(x.u))}</div><strong>${val(x, k)}</strong></div></div>`; }).join('')}</div>`;
+    return `<div class="pod">${[1, 0, 2].map(i => { const x = l[i]; if (!x) return '<div class="pd nil"></div>'; return `<div class="pd p${i + 1}${x.u === N.uid ? ' me' : ''}" style="--f:${F(x.f).rgb};--d:${i * 0.12}s"><img class="fig" src="${pic(x.g)}" alt=""><div class="st">${ZL.mdI('r' + (i + 1), 50)}<b>${esc(x.a)}</b><div class="ln"><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${ZL.tit(title(x.u))}</div><strong>${val(x, k)}</strong></div></div>`; }).join('')}</div>`;
   }
-  const row = (x, i, k) => `<div class="rr${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em><img class="fc" src="${ZL.av(x.g)}" alt=""><div><b><span class="rnm">${esc(x.a)}</span>${ZL.tit(title(x.u))}${ZL.nmk(x.h)}</b><small><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${k === 'w' ? x.b.map(g => R.GEN[g] ? R.GEN[g].n : '').join('、') : k === 't' ? `戰力 ${ZL.short(x.w)}` : `${x.n} 格土地${x.c ? ` · ${x.c} 座城` : ''}`}</small></div><strong>${val(x, k)}</strong></div>`;
+  const row = (x, i, k) => `<div class="rr${x.u === N.uid ? ' me' : ''}"><em>${i + 1}</em>${x.v ? ZL.avf(x.g, x.v, 30) : `<img class="fc" src="${ZL.av(x.g)}" alt="">`}<div><b><span class="rnm">${esc(x.a)}</span>${ZL.tit(title(x.u))}${ZL.nmk(x.h)}</b><small><img class="emb" src="assets/ui/emb-${x.f}.webp" alt="">${k === 'w' ? x.b.map(g => R.GEN[g] ? R.GEN[g].n : '').join('、') : k === 't' ? `戰力 ${ZL.short(x.w)}` : `${x.n} 格土地${x.c ? ` · ${x.c} 座城` : ''}`}</small></div><strong>${val(x, k)}</strong></div>`;
   function board() {
     const l = R.boardOf(rows(), tab), me = l.findIndex(x => x.u === N.uid);
     return `${podium(l, tab)}<div class="rside"><p class="nt">${NOTE[tab]}</p><div class="rl">${l.slice(3).map((x, i) => row(x, i + 3, tab)).join('') || '<p class="none">第四名以後還沒有人</p>'}</div>${me >= 0 ? `<div class="mine">${row(l[me], me, tab)}</div>` : ''}</div>`;
@@ -22,7 +22,7 @@
   /** 大獎：現在誰領先，季末就是誰的 */
   function best() {
     const l = rows(), now = R.awardsOf(l), mine = l.find(x => x.u === N.uid) || {}, S = (N.meta || {}).season || {}, d = S.end ? Math.max(0, Math.ceil((S.end - ZL.now()) / 864e5)) : 0, hs = ((N.meta || {}).history || []).slice(-3).reverse();
-    return `<div class="awb">${R.AWARD.map(w => { const x = now.find(y => y.k === w.k), my = mine.z ? w.v(mine.z) : 0, me = x && x.u === N.uid; return x ? `<div class="awc${me ? ' me' : ''}" style="--f:${F(x.f).rgb}"><img src="${pic(x.g)}" alt=""><b class="${ZL.br(w.n)}">${w.n}</b><span>${esc(x.a)}　${w.t(x.v, x.x)}</span><small>${me ? '現在是你的' : my ? `你 ${w.t(my, (mine.z || {}).xg)}` : w.d}</small></div>` : `<div class="awc nil"><b class="${ZL.br(w.n)}">${w.n}</b><span>還沒有人</span><small>${w.d}</small></div>`; }).join('')}</div>
+    return `<div class="awb">${R.AWARD.map(w => { const x = now.find(y => y.k === w.k), my = mine.z ? w.v(mine.z) : 0, me = x && x.u === N.uid; return x ? `<div class="awc${me ? ' me' : ''}" style="--f:${F(x.f).rgb}"><img src="${pic(x.g)}" alt="">${ZL.mdI(w.k, 58)}<b class="${ZL.br(w.n)}">${w.n}</b><span>${esc(x.a)}　${w.t(x.v, x.x)}</span><small>${me ? '現在是你的' : my ? `你 ${w.t(my, (mine.z || {}).xg)}` : w.d}</small></div>` : `<div class="awc nil">${ZL.mdI(w.k, 58)}<b class="${ZL.br(w.n)}">${w.n}</b><span>還沒有人</span><small>${w.d}</small></div>`; }).join('')}</div>
       <div class="awf"><span>${d ? `還有 <b>${d}</b> 天結算。` : ''}季末領先的人得獎：招募令 ×${R.AWARD_RW.tokens} 和一枚勳章</span>${hs.length ? `<div class="hs">${hs.map(h => `<span><img src="assets/ui/emb-${h.winner}.webp" alt="">${esc(String(h.name).split(' · ')[0])}　${h.top && h.top[0] ? esc(h.top[0].a) : ''}</span>`).join('')}</div>` : ''}</div>`;
   }
   /** 朝堂：三國各四個官位 */

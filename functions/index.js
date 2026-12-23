@@ -104,6 +104,8 @@ async function pushWarn(notes) {
   for (const n of (notes || []).filter(x => /^pact/.test(x.k))) { const m = data(await META.get()) || {}, to = n.k === 'pactno' ? [n.u] : ((m.of || {})[n.to] || []).slice(0, R.PACT.who); for (const u of to) if (u) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'pact', title: n.k === 'pactask' ? `【使者來訪】${R.FAC_NAME[n.f]}想結盟` : n.k === 'pactno' ? `【外交】${R.FAC_NAME[n.to]}回絕了` : `【背盟】${R.FAC_NAME[n.f]}翻臉了`, body: n.k === 'pactask' ? '一起對付最強的那一國，24 小時互不侵犯。到群英榜的「外交」回覆，6 小時內有效' : n.k === 'pactno' ? `${n.a} 沒有答應結盟` : `${n.a} 撕毀了盟約，現在可以互相攻打了。你們打他們士氣 +${R.PACT.bad}` }); } }
   // 拍賣：不在線上的人才通知（畫面開著的自己看得到）
   for (const n of (notes || []).filter(x => x.k === 'outbid' || x.k === 'aucwin')) { const p = data(await P(n.uid).get()); if (p && Date.now() - (p.seen || 0) > 90e3) out.push({ p, tag: 'auc', title: n.k === 'outbid' ? '【拍賣會】有人超過你了' : `【得標】${n.n}是你的了`, body: n.k === 'outbid' ? `${n.a} 出 ${n.v.toLocaleString('en-US')} 搶${n.n}。你的錢已經退回來了，要不要再加？` : `你用 ${n.v.toLocaleString('en-US')} 銅幣標下${n.n}，已經放進你的背包` }); }
+  // 打完仗傳來的貼圖：不在線上的人才通知
+  for (const n of (notes || []).filter(x => x.k === 'poke')) { const p = data(await P(n.uid).get()); if (p && Date.now() - (p.seen || 0) > 90e3) out.push({ p, tag: 'poke', title: `【${n.a}】傳了一張貼圖給你`, body: `「${n.n}」　點開看看，還可以回敬一張` }); }
   for (const n of (notes || []).filter(x => x.k === 'bosskill')) for (const u of n.us) if (u !== n.uid) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'boss', title: `【擊破】${n.n}倒下了`, body: `${n.a} 打出最後一擊！你也有份，點開領擊破獎` }); }
   for (const n of (notes || []).filter(x => x.k === 'decree')) (await db.collection('players').where('fac', '==', n.f).get()).forEach(d => { const p = d.data(); if (p && !p.ai && p.uid !== n.uid) out.push({ p, tag: 'decree', title: `【國家號令】攻打${n.name}`, body: `${n.a} 下令攻打${n.name}，8 小時內去打有戰功加成。點開看地圖` }); });
   for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: n.ra ? `${n.a} 正在集結大軍，要打你的 ${n.name}，${R.hm(n.t1)} 抵達。快派兵駐守！` : `${n.a} 的部隊往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
@@ -116,7 +118,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, frame: {}, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -151,9 +153,10 @@ async function run(uid, op, args, list) {
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {}; if (map) map.al = R.pactNow(meta, now);
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
     if (au) for (const u of R.auUsers(au, op, args, uid, now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
-    const CH = need.chat && p ? db.doc('chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
+    const CH = need.chat && p ? db.doc(op === 'say' && args.w ? 'world/talk' : 'chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null;
+    const RP = need.rep && p && /^[\w-]{1,40}$/.test(String(args.id || '')) ? P(uid).collection('reports').doc(args.id) : null, rep = RP ? data(await tx.get(RP)) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, map, live, others, day, as, ar, bz, au, dseed, rnd: rnd(), reports: [], notes }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, dseed, rnd: rnd(), reports: [], notes }, res = { now };
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -161,6 +164,7 @@ async function run(uid, op, args, list) {
     } else res.out = R.ops[op](ctx, args);
     if (ctx.p) { tx.set(P(uid), bump(ctx.p)); res.p = ctx.p; }
     if (op === 'plot') { for (const f of Object.values(others)) tx.set(P(f.uid), bump(f)); for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r); held = ctx.reports.filter(r => r.uid !== uid).map(r => ({ p: others[r.uid], r: r.r })); }
+    if (RP && ctx.repSet) { tx.update(RP, ctx.repSet); for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r); }
     if (map && JSON.stringify(map.t) !== t0) { tx.set(MAP, mapDoc(map)); res.mapRev = map.rev; }
     if (live) { tx.set(LIVE, bump(live)); res.live = live; }
     if (CH) tx.set(CH, chat);

@@ -28,7 +28,7 @@
   function header() {
     const v = ZL.view; if (!v) return; const f = ZL.FACTIONS[v.fac], lead = ZL.avatarOf(v), av = $('#me .av');
     $('#alias').textContent = v.alias; $('#meSub').textContent = `領地 ${R.landN(v)}/${R.landMax(v)}`;
-    av.style.borderColor = f.color; { const u = lead && ZL.av(lead, ZL.awake(lead)); if (u && av._l !== u) { av._l = u; av.style.backgroundImage = `url(${u})`; } }
+    av.style.borderColor = f.color; { const u = lead && ZL.av(lead, ZL.awake(lead)); if (u && av._l !== u) { av._l = u; av.style.backgroundImage = `url(${u})`; } const fr = R.frameOf(v); if (av._f !== fr) { av._f = fr; av.classList.toggle('hasf', !!fr); av.innerHTML = fr ? `<i style="background-image:url(assets/fr/${fr}.webp)"></i>` : ''; } }
   }
 
   /* ---------- 戰報 ---------- */

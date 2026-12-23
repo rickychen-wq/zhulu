@@ -51,7 +51,7 @@
 
   /* ---------- 整頁 ---------- */
   function open(o) {
-    const v = V(), T = ZL.Report, rs = N.reports.filter(r => r.t > o.t && r.kind !== 'miss'), W = { lose: 0, draw: 2, win: 1 }, K = { raided: 0, lost: 1, defend: 2, plotted: 3, fall: 4 };
+    const v = V(), T = ZL.Report, rs = N.reports.filter(r => r.t > o.t && r.kind !== 'miss' && r.kind !== 'poke'), pk = N.reports.filter(r => r.t > o.t && r.kind === 'poke' && !r.re), W = { lose: 0, draw: 2, win: 1 }, K = { raided: 0, lost: 1, defend: 2, plotted: 3, fall: 4 };
     const rows = rs.slice().sort((a, b) => W[T.tone(a)] - W[T.tone(b)] || (K[a.kind] === undefined ? 9 : K[a.kind]) - (K[b.kind] === undefined ? 9 : K[b.kind]) || b.t - a.t).slice(0, 2);
     const g = gained(o), fu = g.filter(x => x.full), dl = R.landN(v) - (o.land === undefined ? R.landN(v) : o.land), wl = ((N.meta && N.meta.log) || []).filter(e => e.t > o.t && e.a !== v.alias).pop(), td = todo();
     const bad = rs.find(r => T.foeOf(r)), good = rs.find(r => (r.kind === 'defend' || r.kind === 'raided') && r.dwin), id = adviser(v), big = ZL.CUTY[id], h = new Date(ZL.now() + 8 * H).getUTCHours(), n = h >= 5 && h < 11 ? '晨報' : h >= 11 && h < 17 ? '午報' : '夜報';
@@ -60,7 +60,7 @@
       <div class="bfh"><h2 class="br">${n}</h2><span>離開 ${span(ZL.now() - o.t)}${dl ? `　<i class="${dl < 0 ? 'dn' : 'up'}">領地 ${dl > 0 ? '+' : ''}${dl}</i>` : ''}</span></div>
       <p class="bfs"><b>${R.GEN[id].n}</b>「${esc(say(o, bad, good, g.some(x => x.full)))}」</p>
       ${g.length ? `<div class="bfg">${g.filter(x => x.n > 0).map(x => `<span>${ZL.ri(x.k, 'sm')}+${num(x.n)}</span>`).join('')}${fu.length ? `<u>${fu.length === 4 ? '倉庫滿了' : fu.map(x => x.k).join('') + '滿了'}</u>` : ''}</div>` : ''}
-      ${rows.length || wl ? `<div class="bfw">${rows.map(r => `<button class="bfo ${T.tone(r)}" data-r="${r._id}"><b>${T.title(r)}</b><span>${T.sub(r)}</span>${T.foeOf(r) ? `<em class="btn red sm" data-v="${r._id}">反擊</em>` : ''}</button>`).join('')}${rs.length > 2 ? `<button class="bfm" data-r="">全部 ${rs.length} 份戰報</button>` : ''}${wl ? `<p class="bfn"><b>天下</b><span>${esc(R.logText(wl))}</span></p>` : ''}</div>` : ''}
+      ${rows.length || wl || pk.length ? `<div class="bfw">${rows.map(r => `<button class="bfo ${T.tone(r)}" data-r="${r._id}"><b>${T.title(r)}</b><span>${T.sub(r)}</span>${T.foeOf(r) ? `<em class="btn red sm" data-v="${r._id}">反擊</em>` : ''}</button>`).join('')}${rs.length > 2 ? `<button class="bfm" data-r="">全部 ${rs.length} 份戰報</button>` : ''}${pk.length ? `<button class="bfo pkr" data-r="${pk[0]._id}"><img src="${ZL.Chat.stk(pk[0].s)}" alt=""><span>${esc(pk[0].by.a)} 傳了一張貼圖給你${pk.length > 1 ? `，還有 ${pk.length - 1} 張` : ''}</span></button>` : ''}${wl ? `<p class="bfn"><b>天下</b><span>${esc(R.logText(wl))}</span></p>` : ''}</div>` : ''}
       <div class="bfe">${td.length ? `<div class="bft">${td.map((x, i) => `<button class="bfc${x.hot ? ' hot' : ''}" data-i="${i}" style="--i:${i}"><i style="background-image:url(${x.img})"></i><b>${x.t}</b><small>${x.d}</small></button>`).join('')}</div>` : ''}<button class="btn gold" data-x="1">出發</button></div></div>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el && el.classList.add('on')); SFX.gong(); setTimeout(() => SFX.whoosh(.3), 160);
     el.onclick = e => {
