@@ -1,28 +1,34 @@
-/* 《逐鹿》拍賣會：每晚 20:30 開始，三件東西依序落槌（20:50、20:55、21:00）。
+/* 《逐鹿》拍賣會：每晚四場，20:00、20:30、21:00、21:30，一場半小時拍一件。
  * 出價當下先扣錢，被別人超過就整筆退回來；最後 20 秒有人出價會再延長 20 秒，最多延長 3 分鐘。一個晚上只能得標一件。
  * 諸侯也會來搶：每位諸侯心裡有個最高價（只有伺服器知道），超過了他就放棄，但是會記仇，接下來一天比較會來找得標的人。
- * 資料放在 world/auction：{ day, t0 開始, l:[{ k 種類, r 獎勵, n 名字, q 品階, p 底價, e 落槌時間, b 最高價 { u, a, f, v, t }, h 出價紀錄, x 落槌了 }], done, an 通知過了 } */
+ * 資料放在 world/auction：{ day, t0 開始, l:[{ k 種類, r 獎勵, n 名字, q 品階, p 底價, s 開拍時間, z 原本的落槌時間, e 落槌時間（可能延長）, b 最高價 { u, a, f, v, t }, h 出價紀錄, x 落槌了 }], done, an 通知過了 } */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, MIN = 60e3, HOUR = 3600e3, DAY = 24 * HOUR, fail = m => { throw new R.Err(m); };
-  const A = R.AU = { open: 4, h0: 20.5, ends: [20 + 5 / 6, 20 + 11 / 12, 21], snipe: 20e3, ext: 3 * MIN, step: 0.05, log: 14 };
+  const A = R.AU = { open: 4, h0: 20, len: .5, n: 4, h1: 22, snipe: 20e3, ext: 3 * MIN, step: 0.05, log: 14 };
   const midnight = now => { const d = now + 8 * HOUR; return d - d % DAY - 8 * HOUR; }, nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; };
   R.auOpen = p => R.opn(p, 'auc') || R.trialTop(p) >= A.open;
 
   /* ================= 今晚拍什麼 ================= */
   const S5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), S4 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 4), GEN = Object.keys(R.GEAR), LEG = GEN.filter(i => R.GEAR[i].q === 5), SET = GEN.filter(i => R.GEAR[i].q === 4);
-  /** 物資：每天輪一種 */
+  /** 物資（第一場）：每天輪一種 */
   const GOODS = [['招募令 ×10', { tokens: 10 }, 3000, 'token'], ['兵法大全 ×5', { bag: { bookL: 5 } }, 2000, 'bookL'], ['玄鐵 ×25、圖紙 ×3', { xt: 25, bp: 3 }, 2000, 'xt'], ['戰法點 ×150', { tp: 150 }, 1700, 'tp']];
+  /* 兵法（第三場）：學得到的戰法，S 級平常要抽到那位武將才拿得到 */
+  const TS = R.LEARN.filter(t => R.TAC[t].q === 'S'), TA = R.LEARN.filter(t => R.TAC[t].q === 'A');
   /** v 大約值多少銅幣，底價是它的四分之一左右；諸侯心裡的最高價也照它算 */
   R.auLots = day => {
     const rnd = R.rng(R.seedOf('auction' + day)), w = new Date(day + 'T12:00:00Z').getUTCDay(), z = midnight(Date.parse(day + 'T12:00:00Z') - 8 * HOUR), pick = a => a[Math.floor(rnd() * a.length)], G = GOODS[Math.floor(Date.parse(day + 'T12:00:00Z') / DAY) % GOODS.length];
-    const big = w === 3 || w === 6, leg = w === 0 || w === 5, g = pick(big ? S5 : S4), b = pick(leg ? LEG : SET), lot = (k, n, q, r, v, o) => Object.assign({ k, n, q, r, v, p: nice(v * 0.26) }, o);
-    const l = [lot('item', G[0], 3, G[1], G[2], { i: G[3] }), lot('gear', R.GEAR[b].n, R.GEAR[b].q, { gear: [b] }, leg ? 7000 : 2200, leg ? { i: b } : { i: b, l: 5, af: [R.rollAff({ b, x: [] }, rnd)] }), lot('gen', R.GEN[g].n, R.GEN[g].s, { gen: g }, big ? 9000 : 2600, { i: g })];
-    l.forEach((x, i) => { x.e = z + A.ends[i] * HOUR; }); return { day, t0: z + A.h0 * HOUR, l };
+    const big = w === 3 || w === 6, leg = w === 0 || w === 5, top = w === 1 || w === 4, g = pick(big ? S5 : S4), b = pick(leg ? LEG : SET), t = pick(top ? TS : TA), lot = (k, n, q, r, v, o) => Object.assign({ k, n, q, r, v, p: nice(v * 0.26) }, o);
+    const l = [lot('item', G[0], 3, G[1], G[2], { i: G[3] }), lot('gear', R.GEAR[b].n, R.GEAR[b].q, { gear: [b] }, leg ? 7000 : 2200, leg ? { i: b } : { i: b, l: 5, af: [R.rollAff({ b, x: [] }, rnd)] }), lot('tac', '兵法・' + R.TAC[t].n, top ? 5 : 4, { tac: t }, top ? 4200 : 1800, { i: t }), lot('gen', R.GEN[g].n, R.GEN[g].s, { gen: g }, big ? 9000 : 2600, { i: g })];
+    l.forEach((x, i) => { x.s = z + (A.h0 + i * A.len) * HOUR; x.z = x.e = x.s + A.len * HOUR; }); return { day, t0: z + A.h0 * HOUR, l };
   };
   /** 換日就換一批；前一晚還沒結完帳的先不換，等伺服器把東西交出去 */
   R.auRoll = (doc, now) => { const day = R.day(now); if (doc && doc.day !== day && !doc.done && doc.l.some(x => x.b && !x.x)) return doc; return doc && doc.day === day ? doc : Object.assign(R.auLots(day), { rev: (doc && doc.rev) || 0 }); };
   /** wait 還沒開始、live 有東西在拍、over 今晚結束了 */
   R.auState = (doc, now) => now < doc.t0 ? 'wait' : doc.l.some(x => !x.x && now < x.e) ? 'live' : 'over';
+  /** 某一場的狀態：soon 還沒輪到、live 正在拍、end 結束了 */
+  R.auLot = (L, now) => L.x || now >= L.e ? 'end' : now < L.s ? 'soon' : 'live';
+  /** 現在輪到第幾場（-1 沒有） */
+  R.auNow = (doc, now) => doc.l.findIndex(x => !x.x && now >= x.s && now < x.e);
   /** 現在至少要出多少 */
   R.auMin = L => L.b ? nice(L.b.v + Math.max(20, L.b.v * A.step)) : L.p;
   /** 我現在領先哪一件（-1 沒有） */
@@ -64,10 +70,10 @@
   R.auUsers = (doc, op, a, uid, now) => { const s = new Set(); if (op === 'bid') { const L = doc.l[(a || {}).i | 0]; if (L && L.b) s.add(L.b.u); } else doc.l.forEach(L => { if (!L.x && (op === 'tick' || now >= L.e) && L.b) { s.add(L.b.u); if (now >= L.e && !R.isAI(L.b.u)) { const x = R.auRival(L); if (x) s.add(x.u); } } }); return [...s].filter(u => u !== uid && (op !== 'bid' || !R.isAI(u))); };
   O.bid = (ctx, a) => {
     const p = ctx.p, d = ctx.au, now = ctx.now, i = a.i | 0, L = d && d.l[i]; if (!p) fail('還沒建立角色'); if (!R.auOpen(p)) fail(`通過百戰試煉第 ${A.open} 關就開放`); if (!L) fail('沒有這件東西');
-    if (now < d.t0) fail(`${R.hm(d.t0)} 才開始`); if (L.x || now >= L.e) fail('已經落槌了'); if (L.b && L.b.u === p.uid) fail('現在就是你領先');
+    if (now < L.s) fail(`這一場 ${R.hm(L.s)} 才開始`); if (L.x || now >= L.e) fail('已經落槌了'); if (L.b && L.b.u === p.uid) fail('現在就是你領先');
     if (d.l.some((x, j) => j !== i && x.b && x.b.u === p.uid)) fail('一個晚上只能標一件，等別人超過你才能換');
     const min = R.auMin(L), v = Math.floor(+a.v || 0); if (v < min) fail(`有人先加價了，現在至少要 ${min.toLocaleString('en-US')}`); if ((p.coin || 0) < v) fail('銅幣不夠');
-    const old = L.b; p.coin -= v; back(ctx, old); put(L, { u: p.uid, a: p.alias, f: p.fac }, v, now); if (L.e - now < A.snipe) L.e = Math.min(d.t0 + (A.ends[i] - A.h0) * HOUR + A.ext, now + A.snipe);
+    const old = L.b; p.coin -= v; back(ctx, old); put(L, { u: p.uid, a: p.alias, f: p.fac }, v, now); if (L.e - now < A.snipe) L.e = Math.min(L.z + A.ext, now + A.snipe);
     if (old && !R.isAI(old.u) && ctx.notes) ctx.notes.push({ k: 'outbid', uid: old.u, a: p.alias, n: L.n, v, i });
     // 諸侯跟價：還沒超過心裡的最高價，多半會加；超過了就認輸
     const ai = R.auAI(d, i, ctx.dseed, ctx.season).filter(x => x.max > v * (1 + A.step)).sort((x, y) => y.max - x.max)[0], out = { v, i };
@@ -80,7 +86,7 @@
   R.auWarm = ctx => {
     const doc = ctx.au, now = ctx.now, rnd = ctx.rnd; if (now < doc.t0) return;
     doc.l.forEach((L, i) => {
-      const old = L.b, man = old && !R.isAI(old.u); if (L.x || now >= L.e || rnd() > (man ? 0.35 : 0.55)) return;
+      const old = L.b, man = old && !R.isAI(old.u); if (L.x || now < L.s || now >= L.e || rnd() > (man ? 0.35 : 0.55)) return;
       const c = R.auAI(doc, i, ctx.dseed, ctx.season).filter(x => !(old && old.u === x.u) && x.max >= R.auMin(L)); if (!c.length) return; const x = c[Math.floor(rnd() * c.length)];
       put(L, x, Math.min(x.max, nice(R.auMin(L) * (1 + rnd() * 0.12))), now, man || rnd() < 0.5 ? line(x.u, 'up', rnd, L) : ''); back(ctx, old); if (man && ctx.notes) ctx.notes.push({ k: 'outbid', uid: old.u, a: x.a, n: L.n, v: L.b.v, i });
     });

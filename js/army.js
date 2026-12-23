@@ -33,12 +33,12 @@
     ZL.setHTML($('#sqsum'), `<div class="scv">${ZL.formBtn(s.fm, `data-a="form" ${out ? 'disabled' : ''}`)}${ZL.costHTML(R.costOf(s.g), R.costMax(v))}
       <button class="k4" data-a="more" aria-label="詳細數字"><span><small>戰力${v.starve ? '（斷糧）' : ''}</small><b class="${v.starve ? 'bad' : 'au'}">${fmt(R.power(u, v.starve))}</b></span><span><small>兵力</small><b>${fmt(tr)}</b></span>${more ? `<span><small>軍糧／時</small><b>-${fmt(tr * R.UPKEEP)}</b></span><span><small>走一格</small><b>${ids.length ? ZL.fmtT(R.marchSecPerHex(v, cur) / N.speed()) : '—'}</b></span>` : ''}</button>
       ${st}${bd.length || nr ? `<div class="bonds">${bd.map(b => `<span class="on">${b.name} ${b.eff}</span>`).join('')}${nr ? `<small>再加${R.GEN[miss(nr)[0]].n}：${nr.name} ${nr.eff}</small>` : ''}</div>` : ''}</div>
-      <div class="rfl"><div>${rc.need ? `<b>補兵 ${fmt(rc.need)}</b><span>${ZL.ri('糧', 'sm')}<i class="${v.res.糧 < rc.糧 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.糧)}</i> ${ZL.ri('木', 'sm')}<i class="${v.res.木 < rc.木 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.木)}</i></span>` : '<b class="good">兵力已滿</b>'}</div><button class="btn gold sm" data-a="refill" ${!rc.need || out || lack ? 'disabled' : ''}>補滿</button></div>`);
+      <div class="rfl"><div>${rc.need ? `<b>補兵 ${fmt(rc.need)}</b><span>${ZL.ri('糧', 'sm')}<i class="${v.res.糧 < rc.糧 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.糧)}</i> ${ZL.ri('木', 'sm')}<i class="${v.res.木 < rc.木 ? 'no' : ''}" style="font-style:normal">${ZL.short(rc.木)}</i></span>` : ids.length ? '<b class="good">兵力已滿</b>' : '<span class="dim">先放武將，再補兵</span>'}</div><button class="btn gold sm" data-a="refill" ${!rc.need || out || lack ? 'disabled' : ''}>補滿</button></div>`);
   }
   function pool() {
     const v = V(), own = Object.keys(v.gens).sort((a, b) => R.GEN[b].s - R.GEN[a].s || (v.gens[b].exp || 0) - (v.gens[a].exp || 0)), out = v.squads[cur].st !== 'home';
     ZL.setHTML($('#poolRow'), own.map(id => { const w = where(id); return ZL.cardOf(id, { cls: w >= 0 ? 'used' : '', tag: w === cur ? '隊中' : w >= 0 ? `第${NUM[w]}隊` : '' }); }).join(''));
-    ZL.setHTML($('#poolHint'), out ? '這一隊在外面，回城後才能調整' : pick === null ? (v.squads[cur].g.includes(null) ? '點一個位置，再點武將' : '') : `選一位武將放進「${ROLE[pick]}」`);
+    ZL.setHTML($('#poolHint'), out ? '這一隊在外面，回城後才能調整' : pick === null ? (!Object.keys(v.gens).length ? '還沒有武將，先到「招募」抽幾位' : v.squads[cur].g.includes(null) ? '點一個位置，再點武將' : '') : `選一位武將放進「${ROLE[pick]}」`);
   }
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([cur, pick, more, v.squads, v.starve, Math.floor(v.res.糧 / 300), Math.floor(v.res.木 / 300), v.gens, v.tac, v.bld.barracks, v.bld.drill, v.bld.palace]); };
@@ -47,7 +47,7 @@
     const s = V().squads[cur], ok = l => ZL.BONDS.filter(b => b.need.every(n => l.includes(n))), old = ok(s.g).length;
     N.call('setSquad', { i: cur, g, fm }).then(() => {
       ZL.apply(); all(); const nb = ok(V().squads[cur].g);
-      if (i != null) { const el = document.querySelector(`#slots [data-s="${i}"]`); if (el) FX.spark(...ZL.stagePos(el), 36, '255,214,140', [3, 10]); if (!V().squads[cur].tr[i]) ZL.toast(`${R.GEN[g[i]].n} 還沒有兵，記得補兵`); }
+      if (i != null) { const el = document.querySelector(`#slots [data-s="${i}"]`); if (el) FX.spark(...ZL.stagePos(el), 36, '255,214,140', [3, 10]); if (!V().squads[cur].tr[i] && !ZL.Guide.active()) ZL.toast(`${R.GEN[g[i]].n} 還沒有兵，記得補兵`); }
       if (nb.length > old) { ZL.toast(`羈絆啟動：${nb[nb.length - 1].name}（${nb[nb.length - 1].eff}）`); SFX.gong(); FX.shake = 6; }
     }).catch(e => { ZL.toast(e.message || '調整失敗'); ZL.apply(); all(); });
   }

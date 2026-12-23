@@ -58,8 +58,8 @@
   function draw() {
     const el = $('#rank'); if (!el) return;
     el.querySelectorAll('.rtab button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
-    el.classList.toggle('pb', tab === 'pact' && ZL.art('ui', 'pact')); el.classList.toggle('pc', tab === 'pol'); el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : tab === 'pol' ? ' pol' : tab === 'best' ? ' best' : '');
-    el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : tab === 'pol' ? ZL.Policy.html() : doc ? (tab === 'court' ? court() : tab === 'best' ? best() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
+    el.classList.toggle('pb', tab === 'pact' && ZL.art('ui', 'pact')); el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : tab === 'best' ? ' best' : '');
+    el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : doc ? (tab === 'court' ? court() : tab === 'best' ? best() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
     el.querySelector('.hd small').textContent = doc ? `${rows().length} 位主公 · ${R.hm(doc.t)} 更新` : '';
     ZL.fades();
   }
@@ -70,13 +70,13 @@
   }
   function close() { const el = $('#rank'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 260); }
   function open(k) {
-    document.querySelectorAll('#rank').forEach(x => x.remove()); tab = k || 's';
+    if (k === 'pol' || k === 'keep') { ZL.Keep.open(k === 'pol' ? 'pol' : 'give'); return; } document.querySelectorAll('#rank').forEach(x => x.remove()); tab = k || 's';
     const el = document.createElement('div'); el.id = 'rank';
-    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['best', '大獎'], ['court', '朝堂'], ['pol', '國策'], ['pact', '外交']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
+    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['best', '大獎'], ['court', '朝堂'], ['pact', '外交']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.gong(); draw(); load();
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.classList.contains('x')) return close();
-      if (b.dataset.k) { tab = b.dataset.k; draw(); return; } if (tab === 'pol' && ZL.Policy.click(b, draw)) return; if (b.dataset.p) { deal(b.dataset.p); return; } if (b.dataset.at) { close(); ZL.Profile.close && ZL.Profile.close(); ZL.go('map'); ZL.Map.lookAt(...b.dataset.at.split(',').map(Number), 1.2); }
+      if (b.dataset.k) { tab = b.dataset.k; draw(); return; } if (b.dataset.p) { deal(b.dataset.p); return; } if (b.dataset.at) { close(); ZL.Profile.close && ZL.Profile.close(); ZL.go('map'); ZL.Map.lookAt(...b.dataset.at.split(',').map(Number), 1.2); }
     };
   }
   N.on(w => { if (w === 'meta' && $('#rank')) draw(); });

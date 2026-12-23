@@ -1,6 +1,6 @@
-/* 《逐鹿》國策：全國一起捐獻攢「國力」，由當官的決定推行哪一條。三條路線各四步，要照順序走，一季只夠走完一部分，所以先走哪條很重要。
+/* 《逐鹿》國策：大主堡升級（keep.js）和每天從軍會攢「國力」，由當官的決定推行哪一條。三條路線各四步，要照順序走，一季只夠走完一部分，所以先走哪條很重要。
  * 國家資料：meta.pol[國家]＝{ pt 國力, a, b, c 三條路線走到第幾步, n 算價錢用的人數, vt { 帳號: 路線 } 請願, d 今天, dn 今天捐獻次數, log 最近的事, last { b, s, a, t } 上一次推行, fe { d, a } 今天有沒有犒賞, ah 諸侯上次捐獻的鐘頭 }
- * 玩家資料：p.dn＝{ d 今天, c { coin, food, war } }、p.fe 領過哪一天的犒賞。
+ * 玩家資料：p.dn＝{ d 今天, c { war }, m 今天靠捐獻拿的戰功 }、p.fe 領過哪一天的犒賞。
  * 效果不抄到玩家身上：規則用 R.po(p, 種類) 直接查 R.npUse 記住的那一份（伺服器每次讀到 meta、手機每次收到 meta 都會更新）。 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, HOUR = 3600e3, fail = m => { throw new R.Err(m); }, needP = ctx => ctx.p || fail('還沒建立角色');
@@ -15,30 +15,29 @@
   const IDX = {}; for (const b in R.NPOL) R.NPOL[b].l.forEach((x, i) => { x.id = b + (i + 1); x.b = b; x.i = i + 1; IDX[x.k] = x; });
   R.NP_COST = [80, 160, 280, 420]; R.NP_FEAST = 200; R.NP_DN = 10; R.NP_PREF = { wei: 'acb', shu: 'cab', wu: 'bca' };
   let cur = null;
-  R.npUse = meta => { cur = (meta || {}).pol || null; };
+  R.npUse = meta => { cur = (meta || {}).pol || null; if (R.kpUse) R.kpUse(meta); };
   const blank = () => ({ pt: 0, a: 0, b: 0, c: 0, n: 7, vt: {}, log: [] });
   /** 一個國家的國策（只看不改） */
   R.npOf = (meta, f) => ((meta || {}).pol || {})[f] || blank();
-  /** 這位玩家的國家有沒有這個效果：有就回傳數值，沒有就是 0 */
-  R.po = (p, k) => { const x = IDX[k], P = cur && p && cur[p.fac]; return x && P && (P[x.b] || 0) >= x.i ? x.v : 0; };
+  /** 這位玩家的國家有沒有這個效果：國策加上大主堡，都沒有就是 0 */
+  R.po = (p, k) => { const x = IDX[k], P = cur && p && cur[p.fac]; return (x && P && (P[x.b] || 0) >= x.i ? x.v : 0) + (R.kpFx ? R.kpFx(p, k) : 0); };
   /** 人越多，要的國力越多，三國每個人要出的力差不多 */
   const scale = P => Math.max(5, Math.min(40, P.n || 7)) / 8, five = x => Math.round(x / 5) * 5;
   R.npCost = (P, step) => five(R.NP_COST[step - 1] * scale(P)); R.npFeast = P => five(R.NP_FEAST * scale(P));
   R.npNext = (P, b) => { const s = (P[b] || 0) + 1; return s > 4 ? null : Object.assign({ cost: R.npCost(P, s) }, R.NPOL[b].l[s - 1]); };
   const pol = (meta, f) => { meta.pol = meta.pol || {}; return meta.pol[f] = Object.assign(blank(), meta.pol[f]); }, note = (P, e) => { P.log = [e].concat(P.log || []).slice(0, 8); };
+  /** 加國力（大主堡升級時） */
+  R.npAdd = (meta, f, n) => { const P = pol(meta, f); P.pt = Math.round((P.pt + n) * 10) / 10; return P.pt; };
   const today = (P, now) => { const d = R.day(now); if (P.d !== d) { P.d = d; P.dn = 0; } };
 
-  /* ================= 捐獻：每天三種各一次 ================= */
-  R.DN = { coin: { n: '獻金', mr: 6 }, food: { n: '獻糧', mr: 6 }, war: { n: '從軍', mr: 10, need: 3 } }; R.DN_COIN = 500;
-  R.dnFood = p => 600 * Math.max(1, p.bld.palace);
-  R.dnUsed = (p, now) => p.dn && p.dn.d === R.day(now) ? p.dn.c : {};
+  /* ================= 從軍：每天一次（捐資源在大主堡，見 keep.js） ================= */
+  R.DN = { war: { n: '從軍', mr: 10, need: 3 } };
+  R.dnUsed = (p, now) => p.dn && p.dn.d === R.day(now) ? p.dn.c || {} : {};
   R.dnWins = (p, now) => p.dq && p.dq.day === R.day(now) ? (p.dq.c || {}).win || 0 : 0;
   O.donate = (ctx, a) => {
-    const p = needP(ctx), k = a.k, D = R.DN[k]; if (!D) fail('沒有這種捐獻'); const d = R.day(ctx.now); if (!p.dn || p.dn.d !== d) p.dn = { d, c: {} }; if (p.dn.c[k]) fail('今天這一項已經捐過了，明天再來');
-    if (k === 'coin') { if ((p.coin || 0) < R.DN_COIN) fail('銅幣不夠'); p.coin -= R.DN_COIN; }
-    else if (k === 'food') { const n = R.dnFood(p); for (const r of R.RES) if (p.res[r] < n) fail(`${r}不夠，四種各要 ${n}`); for (const r of R.RES) p.res[r] -= n; }
-    else if (R.dnWins(p, ctx.now) < D.need) fail(`今天出征打贏 ${D.need} 場才能從軍`);
-    p.dn.c[k] = 1; const P = pol(ctx.meta, p.fac); today(P, ctx.now); P.pt += R.NP_DN; P.dn++; note(P, { t: ctx.now, k: 'dn', a: p.alias, w: k }); R.addMerit(p, D.mr); R.dqAdd(p, ctx.now, 'donate'); return { pt: P.pt, mr: D.mr, k };
+    const p = needP(ctx), k = a.k, D = R.DN[k]; if (!D) fail('沒有這種捐獻'); const d = R.day(ctx.now); if (!p.dn || p.dn.d !== d) p.dn = { d, c: {} }; p.dn.c = p.dn.c || {}; if (p.dn.c[k]) fail('今天從軍過了，明天再來');
+    if (R.dnWins(p, ctx.now) < D.need) fail(`今天出征打贏 ${D.need} 場才能從軍`);
+    p.dn.c[k] = 1; const P = pol(ctx.meta, p.fac); today(P, ctx.now); P.pt += R.NP_DN; P.dn++; note(P, { t: ctx.now, k: 'dn', a: p.alias, w: k }); R.addMerit(p, D.mr); return { pt: P.pt, mr: D.mr, k };
   };
 
   /* ================= 請願、推行、犒賞 ================= */
@@ -57,7 +56,7 @@
 
   /* ================= 諸侯幫忙捐、沒有人當官就自己決定 =================
    * 每個鐘頭最多算一次。info＝{ 國家: { n 活躍人數（含諸侯）, ai 諸侯人數, of 有沒有常上線的真人官員 } } */
-  R.npInfo = (all, meta, now) => { const o = {}; for (const f of ['wei', 'shu', 'wu']) { const l = Object.values(all).filter(p => p.fac === f && !p.ban), ai = l.filter(p => p.ai).length, on = l.filter(p => !p.ai && now - (p.seen || 0) < 72 * HOUR), of = ((meta || {}).of || {})[f] || []; o[f] = { n: ai + on.length, ai, of: on.some(p => of.includes(p.uid) && now - p.seen < 36 * HOUR) }; } return o; };
+  R.npInfo = (all, meta, now) => { const o = {}; for (const f of ['wei', 'shu', 'wu']) { const l = Object.values(all).filter(p => p.fac === f && !p.ban), ai = l.filter(p => p.ai).length, on = l.filter(p => !p.ai && now - (p.seen || 0) < 72 * HOUR), of = ((meta || {}).of || {})[f] || []; o[f] = { n: ai + on.length, ai, pal: l.length ? l.reduce((a, p) => a + p.bld.palace, 0) / l.length : 3, of: on.some(p => of.includes(p.uid) && now - p.seen < 36 * HOUR) }; } return o; };
   R.npTick = (ctx, info) => {
     const h = Math.floor(ctx.now / HOUR); let ch = false;
     for (const f in info) { const I = info[f], P = pol(ctx.meta, f); today(P, ctx.now); if (P.n !== I.n) { P.n = I.n; ch = true; } if (P.ah == null) P.ah = h; const k = Math.min(24, h - P.ah); if (k > 0) { P.ah = h; P.pt = Math.round((P.pt + I.ai * .5 * k) * 10) / 10; ch = true; }

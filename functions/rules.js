@@ -89,8 +89,10 @@
   R.CAPITALS = { wei: [46, 9], shu: [9, 34], wu: [56, 33] };
   /** 地圖上的特別地點 */
   R.POI = {v: [[40, 13], [35, 37], [14, 1], [6, 9], [17, 39], [61, 14], [44, 2], [56, 17], [54, 38], [43, 7], [25, 8], [50, 7], [25, 42], [2, 19], [33, 8], [14, 44], [48, 23], [1, 24], [8, 43], [37, 18], [11, 9], [43, 41], [21, 11], [28, 34]], g: [[31, 2], [2, 44], [9, 17], [38, 5], [2, 2], [12, 31], [53, 25], [44, 17], [51, 46], [21, 16], [60, 26], [42, 23], [7, 38], [5, 23]], t: [[4, 29], [62, 36], [46, 46], [14, 14], [34, 42], [1, 34], [42, 31], [20, 45], [49, 37]]};
+  /** 戰爭迷霧：0＝整張地圖都看得到，1＝只看得到自己國家附近 */
+  R.FOG = 0;
   /** 地圖版本：伺服器看到舊版的地圖就自動搬家 */
-  R.MAPV = 2;
+  R.MAPV = 2; R.EPOCH = 1;      // EPOCH：全服歸零的版本，加一就會在下一分鐘備份、全部重來一次
   R.POI_D = { v: { n: '村落', d: '產量 ×3。第一次佔領送招募令 ×2' }, g: { n: '古戰場', d: '第一次佔領，一定挖到一件精品以上的兵器' }, t: { n: '古寺', d: '佔著的時候，出征的部隊開戰士氣 +3（最多算 2 座）' } };
   R.FAC_NAME = { wei: '魏國', shu: '蜀國', wu: '吳國', qun: '群雄' };
   const TN = { p: '平原', f: '農田', w: '森林', h: '丘陵', m: '山地', r: '河岸', b: '河岸', C: '平原', X: '峻嶺', '~': '大河', S: '海', L: '湖泊' };
@@ -145,8 +147,9 @@
   };
   /** 各國的起始勢力範圍（新玩家出生的區域） */
   R.zone = (c, r) => { const i = r * R.COLS + c; let fac = null, best = ZN + 0.5; for (const f in STEP) if (STEP[f][i] < best) { best = STEP[f][i]; fac = f; } return fac; };
-  /** 佔領一格每小時的產出 */
-  R.tileProd = t => ({ res: t.res, n: (40 + t.lv * 25) * (t.poi === 'v' ? 3 : 1) });
+  /** 佔領一格每小時的產出。平原四種都產一點（all＝1，n 是每一種的量）；山地、丘陵、森林比較少，所以產得多；城池加倍 */
+  const TK = { 平原: .35, 農田: 1.15, 河岸: .9, 森林: 1.4, 丘陵: 1.5, 山地: 2 };
+  R.tileProd = t => { const b = (30 + t.lv * 18) * (t.poi === 'v' ? 3 : 1) * (t.city ? 1 + t.city.lv : 1) * (TK[t.terr] || 0), o = { res: t.res, n: Math.round(b) }; if (t.terr === '平原') o.all = 1; return o; };
 
   /* ================= 攻城時段（台灣時間） =================
    * 縣城天天能打，郡城一週四個晚上，洛陽只有週六晚上。w＝星期幾（0＝日）、h＝幾點 */
@@ -176,7 +179,7 @@
   R.RAID_SAFE = 4 * HOUR;       // 被搶之後的保護時間
   R.RAID_DAY = 3;               // 一天最多被搶幾次
   R.RAID_OUT = 5;               // 一天最多出去搶幾次
-  R.raidKeep = p => Math.round((4000 + p.bld.store * 2000 * (1 + R.ofc(p, 'store'))) * (1 + R.po(p, 'kp')));                 // 倉庫保護量：這個數字以下搶不走
+  R.raidKeep = p => Math.min(R.cap(p), Math.round(R.cap(p) * .4 * (1 + R.po(p, 'kp'))));                 // 倉庫保護量：上限的四成，這個數字以下搶不走
   /** 打其他主公最少要走多久，讓對方有時間反應（毫秒）。目標是真人比較久，主城又比土地久 */
   R.warnMs = (ai, home, season) => season && season.warn != null ? season.warn * 1000 * (home ? 2 : 1) : (home ? (ai ? 4 : 10) : (ai ? 2 : 5)) * 60e3;
   /** 某位主公的主城那一格：{ k, o, f, a, np 新手保護到, rs 劫掠保護到 } */
@@ -224,13 +227,24 @@
   /** 這棟建築的內政官加成（0 表示沒有派人） */
   R.ofc = (p, b) => { const id = (p.of || {})[b]; return id ? R.OF[b].k * R.polOf(p, id) / 100 : 0; };
   R.bldMax = (p, id) => id === 'palace' ? 20 : Math.min(R.BLD[id].max || 20, p.bld.palace);
-  R.bldCost = (id, lv) => { const k = Math.pow(1.55, lv), m = id === 'palace' ? 1.6 : 1; return { 糧: Math.round(400 * k * m), 木: Math.round(500 * k * m), 鐵: Math.round(350 * k * m), 石: Math.round(280 * k * m) }; };
+  /* 花費、時間、倉庫上限都用表格寫死（第幾格＝現在幾級）。test/rules.test.js 會檢查：每一棟、每一級，跟主城府同級的倉庫一定裝得下。
+   * 數字是照「那個階段大概一小時產多少」排的：主城府 5 級升 6 級約半小時產量，10 級約 4 小時，14 級約 9 小時，19 級約一天 */
+  const CO = R.CO = [0, 400, 1200, 3000, 7500, 18000, 36000, 65000, 110000, 170000, 260000, 380000, 540000, 750000, 1000000, 1350000, 1800000, 2400000, 3100000, 4000000];
+  /* 主城府升級要幾秒（賽季倍速 20 的時候的真實時間）：前五級十幾分鐘，10 級半天，15 級三天，20 級兩個多禮拜 */
+  const BT = R.BT = [3, 8, 45, 180, 480, 1200, 2700, 5400, 9000, 14400, 21600, 30600, 43200, 57600, 79200, 108000, 144000, 194400, 259200, 345600];
+  R.CAPS = [6000, 20000, 40000, 75000, 120000, 180000, 250000, 340000, 450000, 580000, 740000, 930000, 1150000, 1400000, 1700000, 2100000, 2600000, 3300000, 4200000, 5200000, 6200000];
+  /* 每棟建築吃的東西不一樣：[糧, 木, 鐵, 石] */
+  const CK = { palace: [.9, 1, .8, .8], farm: [.3, .6, .3, .4], lumber: [.4, .35, .4, .45], mine: [.4, .6, .25, .4], quarry: [.4, .55, .45, .25], store: [.3, .6, .3, .6], barracks: [.5, .5, .6, .3], drill: [.5, .5, .6, .4], wall: [.3, .4, .4, .7], strat: [.45, .6, .35, .35], relay: [.5, .6, .3, .35], spy: [.4, .5, .5, .3] };
+  const nice = x => { if (x < 100) return Math.round(x / 10) * 10; const k = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / k) * k; };
+  R.bldCost = (id, lv) => { const n = CO[Math.min(lv, 19)] || (id === 'palace' ? 0 : 300), k = CK[id] || CK.farm; return { 糧: nice(n * k[0]), 木: nice(n * k[1]), 鐵: nice(n * k[2]), 石: nice(n * k[3]) }; };
   /** 升級需要的「遊戲秒數」（真實時間 = 遊戲秒數 ÷ 賽季倍速） */
-  R.bldSec = (id, lv, p, now) => Math.round(60 * Math.pow(2, lv) * (id === 'palace' ? 1.5 : 1) * (p ? (1 - R.ofc(p, 'palace')) * (1 - R.po(p, 'bl')) : 1) * R.tr(now, 'build'));
-  R.cap = p => 10000 + Math.round(p.bld.store * 6000 * (1 + R.ofc(p, 'store')));
-  R.troopCap = p => 2000 + p.bld.barracks * 1000;
+  R.bldSec = (id, lv, p, now) => Math.round(BT[Math.min(lv, 19)] * 20 * (id === 'palace' ? 1 : .6) * (p ? (1 - R.ofc(p, 'palace')) * (1 - R.po(p, 'bl')) : 1) * R.tr(now, 'build'));
+  R.cap = p => Math.round(R.CAPS[clamp(p.bld.store, 0, 20)] * (1 + R.ofc(p, 'store')));
+  /** 倉庫要幾級才裝得下這個花費（0＝現在就裝得下，21＝再高也裝不下，測試會保證不會發生） */
+  R.storeFor = (p, cost) => { const mx = Math.max(...RES.map(r => cost[r] || 0)); if (mx <= R.cap(p)) return 0; for (let l = 0; l <= 20; l++) if (R.CAPS[l] >= mx) return l; return 21; };
+  R.troopCap = p => Math.round((2000 + p.bld.barracks * 1000) * (1 + R.po(p, 'tc')) / 10) * 10;
   R.squadSlots = p => clamp(p.bld.drill, 1, 5);
-  R.landMax = p => 10 + p.bld.palace * 5;
+  R.landMax = p => { const l = p.bld.palace; return Math.round(3 + l * 2.2 + l * l * .34); };      // 1 級 6 塊、5 級 23、10 級 59、14 級 100、20 級 183
   /** 佔了幾塊地（城池不算在上限裡） */
   R.landN = p => (p.land || []).filter(k => !R.tile(...R.unkey(k)).city).length;
   R.QUEUE = 2;
@@ -240,18 +254,19 @@
   R.dayOpen = p => R.opn(p, 'day') || R.trialTop(p) >= 3 || p.bld.palace >= 6;     // 每日戰局：通過試煉第 3 關，或主城府 Lv6
 
   /* ================= 糧草 ================= */
-  R.UPKEEP = 0.02;      // 每 1 兵每小時吃 0.02 糧（5,000 兵 = 100 糧/時）
+  R.UPKEEP = 0.01;      // 每 1 兵每小時吃 0.01 糧（遊戲時間；賽季倍速 20 的話，10,000 兵實際上一小時吃 2,000）
   R.MARCH_GRAIN = 0.05; // 出征：每 1 兵每走 1 格（從主城算）吃 0.05 糧
   R.REFILL = { 糧: 0.5, 木: 0.3 }; // 補 1 兵的花費
   R.STARVE = 0.7;       // 斷糧時戰力只剩 70%
   R.troopsOf = p => p.squads.reduce((a, s) => a + s.tr.reduce((x, y) => x + y, 0), 0);
   R.upkeep = p => R.troopsOf(p) * R.UPKEEP + p.squads.reduce((a, s) => a + (s.st === 'gar' && s.amb ? s.tr.reduce((x, y) => x + y, 0) * R.UPKEEP * (R.AMB_UPKEEP - 1) : 0), 0);
   /** 每小時產量（還沒扣軍糧） */
+  R.BLD_PROD = 200;     // 農田、伐木場、礦場、採石場：每一級每小時多產多少（遊戲時間）
   R.po = () => 0; R.npUse = () => {};      // 國策的效果，真的內容在 policy.js
   R.prod = p => {
     const o = { 糧: 200, 木: 200, 鐵: 200, 石: 200 };
-    for (const id of ['farm', 'lumber', 'mine', 'quarry']) o[R.BLD[id].res] += Math.round(p.bld[id] * 300 * (1 + R.ofc(p, id)));
-    for (const k of p.land || []) { if (p.fi && p.fi[k]) continue; const t = R.tile(...R.unkey(k)), tp = R.tileProd(t); o[tp.res] += tp.n; }
+    for (const id of ['farm', 'lumber', 'mine', 'quarry']) o[R.BLD[id].res] += Math.round(p.bld[id] * R.BLD_PROD * (1 + R.ofc(p, id)));
+    for (const k of p.land || []) { if (p.fi && p.fi[k]) continue; const tp = R.tileProd(R.tile(...R.unkey(k))); if (tp.all) for (const r of RES) o[r] += tp.n; else o[tp.res] += tp.n; }
     const po = R.po(p, 'pr'); if (po) for (const r of RES) o[r] = Math.round(o[r] * (1 + po));      // 國策「屯田」
     return o;
   };
@@ -414,10 +429,12 @@
     return o;
   };
   /** 做出一個戰鬥單位。o：{ lv, up, pt:[武,智,統,速], tac:[[id, lv]…], il 自帶戰法等級, troops, max, bond, k 屬性倍率, gear 兵器加成, tro 討伐戰利品的加成 } */
+  /** 星級的差別：武力、智力、統率的底子，和每一級長多少。五星底子高、越養差越多；速度不乘，不然五星永遠先出手 */
+  R.STAR_K = { 5: 1.1, 4: 1, 3: 0.94 }; R.STAR_G = { 5: 0.015, 4: 0.012, 3: 0.01 };
   const NOTRO = { atk: 0, int: 0, def: 0, spd: 0 }, tro = p => R.bzBuff ? R.bzBuff(p) : NOTRO;
   R.mkUnit = (id, o, slot) => {
-    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0], tb = o.tro || NOTRO;
-    const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * (m + tb.atk) + pt[0] + gs[0], int: G.st[1] * (m + bf.int + tb.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def + tb.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5 + tb.spd) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
+    const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, sk = R.STAR_K[G.s], m = (1 + (lv - 1) * R.STAR_G[G.s] + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1) * sk, E = o.gear, gs = E ? E.st : [0, 0, 0, 0], tb = o.tro || NOTRO;
+    const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * (m + tb.atk) + pt[0] + gs[0], int: G.st[1] * (m + bf.int + tb.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def + tb.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m / sk - 1) * 0.5 + tb.spd) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
       dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] })), (E ? E.tac : []).map(t => ({ id: t[0], lv: t[1] }))) };
     if (E && Object.keys(E.m).length) U.gm = E.m; if (o.sk) U.aw = o.sk; else if ((o.up || 0) >= R.awakeAt(id)) U.aw = 1;
     return U;
@@ -551,7 +568,7 @@
   R.AMB_UPKEEP = 2;     // 埋伏部隊糧草消耗 ×2
   R.AMB_CHASE = 0.25;   // 中伏打輸：倖存兵力再折損 25%
   R.AMB_STEAL = 0.12;   // 中伏打輸：被搶走 12% 的資源
-  R.AMB_STEAL_MAX = 4000;
+  R.ambMax = p => Math.round(R.cap(p) * .04);     // 每一種最多被搶走倉庫上限的 4%
   /** 部隊回城：ms 毫秒後回到主城 */
   R.sendHome = (p, s, now, ms) => { s.st = 'out'; s.ok = true; s.m = null; s.back = now + Math.max(1000, ms); s.at = null; s.amb = false; s.arr = 0; };
   /** 這一格目前生效中的駐守部隊（抵達之後才算） */
@@ -624,22 +641,26 @@
   };
 
   /* ================= 道具、商店、每日補給 ================= */
+  /** 幾個小時（真實時間、賽季倍速 20）的產量。道具、奇遇、俸祿都用它當單位，這樣不管幾級拿到都有用 */
+  R.hourOf = (p, r, h) => Math.round(R.prod(p)[r] * 20 * h / 100) * 100;
   R.ITEMS = {
-    spd15: { n: '加速令', d: '建造佇列第一項縮短 15 分鐘', i: 1, min: 15 },
-    spd60: { n: '大加速令', d: '建造佇列第一項縮短 60 分鐘', i: 2, min: 60 },
-    grain: { n: '糧草車', d: '立即獲得糧草 5,000', i: 3, res: '糧', v: 5000 },
-    wood: { n: '木材', d: '立即獲得木材 5,000', i: 4, res: '木', v: 5000 },
-    iron: { n: '鐵礦', d: '立即獲得鐵礦 5,000', i: 5, res: '鐵', v: 5000 },
-    stone: { n: '石料', d: '立即獲得石材 5,000', i: 6, res: '石', v: 5000 },
+    spd15: { n: '加速令', d: '第一位工匠手上的工程縮短 15 分鐘', i: 1, min: 15 },
+    spd60: { n: '大加速令', d: '第一位工匠手上的工程縮短 60 分鐘', i: 2, min: 60 },
+    grain: { n: '糧草車', d: '立刻拿到你半小時的糧草產量（最少 5,000）', i: 3, res: '糧', v: 5000, h: .5 },
+    wood: { n: '木材', d: '立刻拿到你半小時的木材產量（最少 5,000）', i: 4, res: '木', v: 5000, h: .5 },
+    iron: { n: '鐵礦', d: '立刻拿到你半小時的鐵礦產量（最少 5,000）', i: 5, res: '鐵', v: 5000, h: .5 },
+    stone: { n: '石料', d: '立刻拿到你半小時的石材產量（最少 5,000）', i: 6, res: '石', v: 5000, h: .5 },
     bookS: { n: '兵書', d: '一位武將經驗 +400', i: 7, exp: 400 },
     bookL: { n: '兵法大全', d: '一位武將經驗 +2,500', i: 8, exp: 2500 }
   };
   R.SHOP = [
-    { id: 'token', price: 300, limit: 5 }, { id: 'spd15', price: 150, limit: 10 }, { id: 'spd60', price: 500, limit: 3 },
+    { id: 'token', price: 400, limit: 2 }, { id: 'spd15', price: 150, limit: 10 }, { id: 'spd60', price: 500, limit: 3 },
     { id: 'grain', price: 250, limit: 5 }, { id: 'wood', price: 250, limit: 5 }, { id: 'iron', price: 250, limit: 5 },
     { id: 'stone', price: 250, limit: 5 }, { id: 'bookS', price: 200, limit: 10 }, { id: 'bookL', price: 1000, limit: 2 }
   ];
-  R.DAILY = { tokens: 3, coin: 300, items: { spd15: 1, bookS: 1 } };
+  /** 這位玩家用一個資源道具會拿到多少 */
+  R.itemRes = (p, id) => { const it = R.ITEMS[id]; return Math.max(it.v, R.hourOf(p, it.res, it.h)); };
+  R.DAILY = { tokens: 2, coin: 300, items: { spd15: 1, bookS: 1 } };
   R.day = now => new Date(now + 8 * HOUR).toISOString().slice(0, 10);
   R.expFor = lv => 40 * (lv - 1) * (lv - 1);
   const RES_ITEM = { 糧: 'grain', 木: 'wood', 鐵: 'iron', 石: 'stone' };
@@ -685,26 +706,26 @@
     { id: 'up1', n: '突破一位武將', need: 1, cur: p => Object.values(p.gens).some(g => g.up) ? 1 : 0, r: { coin: 500 } },
     { id: 'gear5', n: '把一件兵器強化到 +5', need: 5, cur: p => Math.max(0, ...Object.values(p.gear || {}).map(x => x.l || 0)), r: { xt: 12, coin: 400 } },
     { id: 'forge1', n: '鍛造一件兵器', need: 1, cur: p => p.forged || 0, r: { bp: 10 } },
-    { id: 'trial10', n: '通過百戰試煉第 10 關', need: 10, cur: p => R.trialTop(p), r: { tokens: 10, tp: 40 } },
+    { id: 'trial10', n: '通過百戰試煉第 10 關', need: 10, cur: p => R.trialTop(p), r: { tokens: 6, tp: 40 } },
     { id: 'tacup5', n: '把一個戰法升到 Lv5', need: 5, cur: p => Math.max(0, ...Object.values(p.tac || {}), ...Object.values(p.gens).map(g => g.il || 1)), r: { coin: 600 } },
     { id: 'land10', n: '擁有 10 塊土地', need: 10, cur: p => p.land.length, r: { tokens: 5, bag: { bookL: 1 } } },
-    { id: 'palace6', n: '主城府升到 Lv6', need: 6, cur: p => p.bld.palace, r: { tokens: 10, coin: 1000 } },
+    { id: 'palace6', n: '主城府升到 Lv6', need: 6, cur: p => p.bld.palace, r: { tokens: 6, coin: 1000 } },
     { id: 'of3', n: '在主城派 3 位內政官', need: 3, cur: p => Object.keys(p.of || {}).length, r: { coin: 500, tp: 30 } },
     { id: 'col10', n: '收集 10 位武將', need: 10, cur: p => Object.keys(p.gens).length, r: { tokens: 5 } },
-    { id: 'col20', n: '收集 20 位武將', need: 20, cur: p => Object.keys(p.gens).length, r: { tokens: 10 } },
-    { id: 'form6', n: '學會全部 6 種陣形', need: 6, cur: p => (p.forms || []).length, r: { tokens: 10 } },
-    { id: 'trial20', n: '通過百戰試煉第 20 關', need: 20, cur: p => R.trialTop(p), r: { tokens: 15, tp: 80 } },
-    { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 2 } } },
-    { id: 'col40', n: '收集 40 位武將', need: 40, cur: p => Object.keys(p.gens).length, r: { tokens: 20, bag: { bookL: 3 } } },
-    { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 20, tp: 120 } },
-    { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 40, tp: 200 } },
+    { id: 'col20', n: '收集 20 位武將', need: 20, cur: p => Object.keys(p.gens).length, r: { tokens: 6 } },
+    { id: 'form6', n: '學會全部 6 種陣形', need: 6, cur: p => (p.forms || []).length, r: { tokens: 5 } },
+    { id: 'trial20', n: '通過百戰試煉第 20 關', need: 20, cur: p => R.trialTop(p), r: { tokens: 8, tp: 80 } },
+    { id: 'col30', n: '收集 30 位武將', need: 30, cur: p => Object.keys(p.gens).length, r: { tokens: 6, bag: { bookL: 2 } } },
+    { id: 'col40', n: '收集 40 位武將', need: 40, cur: p => Object.keys(p.gens).length, r: { tokens: 10, bag: { bookL: 3 } } },
+    { id: 'trial30', n: '通過百戰試煉第 30 關', need: 30, cur: p => R.trialTop(p), r: { tokens: 10, tp: 120 } },
+    { id: 'trial40', n: '通過百戰試煉第 40 關', need: 40, cur: p => R.trialTop(p), r: { tokens: 20, tp: 200 } },
     { id: 'day1', n: '打一次每日戰局', need: 1, cur: p => p.dl || (p.ct || {}).day ? 1 : 0, r: { tp: 20, coin: 200 } },
     { id: 'meet1', n: '處理一件奇遇（地圖上的驚嘆號）', need: 1, cur: p => (p.meet || {}).tot || 0, r: { tokens: 2 } },
     { id: 'plot1', n: '用一次錦囊（軍機處會給）', need: 1, cur: p => (p.ct || {}).plot || 0, r: { plot: 1, coin: 200 } },
     { id: 'raid1', n: '成功劫掠一次敵國主城', need: 1, cur: p => (p.ct || {}).raid || 0, r: { xt: 15, coin: 400 } },
     { id: 'rally1', n: '發起或加入一次集結', need: 1, cur: p => (p.ct || {}).rally || 0, r: { tokens: 5 } },
-    { id: 'city1', n: '出力攻破一座城池', need: 1, cur: p => (p.ct || {}).city || 0, r: { tokens: 10, bp: 10 } },
-    { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 10, bag: { bookL: 2, spd60: 2 } } }
+    { id: 'city1', n: '出力攻破一座城池', need: 1, cur: p => (p.ct || {}).city || 0, r: { tokens: 6, bp: 10 } },
+    { id: 'land20', n: '擁有 20 塊土地，稱霸一方', need: 20, cur: p => p.land.length, r: { tokens: 6, bag: { bookL: 2, spd60: 2 } } }
   ];
   /* 每日任務：每天 00:00（台灣時間）重置 */
   R.DQ = [
@@ -719,8 +740,8 @@
     { id: 'd_meet', n: '處理 2 件奇遇', need: 2, key: 'meet', r: { coin: 120 } },
     { id: 'd_arena', n: '在演武場挑戰 2 次', need: 2, key: 'arena', r: { tp: 10 } },
     { id: 'd_boss', n: '參加 1 次全服討伐（晚上 7 點到 10 點）', need: 1, key: 'boss', r: { coin: 200 } },
-    { id: 'd_dn', n: '捐獻國策 1 次', need: 1, key: 'donate', r: { coin: 100 } },
-    { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2, plot: 1 } }
+    { id: 'd_dn', n: '捐獻大主堡 1 次', need: 1, key: 'donate', r: { coin: 100 } },
+    { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 2, tp: 10, bp: 2, plot: 1 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };
   R.dqAdd = (p, now, key, n) => { const q = dqDay(p, now); q.c[key] = (q.c[key] || 0) + (n || 1); };
@@ -747,36 +768,46 @@
 
   /* ================= 新玩家 ================= */
   R.newGen = () => ({ exp: 0, n: 1, t: [null, null], pt: [0, 0, 0, 0], il: 1, eq: [null, null, null, null] });
+  /** 真人第一次進來的樣子：什麼都是零，東西由新手教學一步一步送（begin.js） */
+  R.bornPlayer = (uid, alias, fac, home, now) => {
+    const bld = {}; for (const id in R.BLD) bld[id] = 0;
+    return { uid, alias, fac, home, created: now, last: now, res: { 糧: 0, 木: 0, 鐵: 0, 石: 0 }, coin: 0, tokens: 0, pity: 0, first10: true, bld, queue: [], gens: {}, squads: [0, 1, 2, 3, 4].map(() => ({ g: [null, null, null], tr: [0, 0, 0], st: 'home', m: null, back: 0, ok: false, fm: 'fangyuan' })), land: [], starve: false, wins: 0, bag: {}, shop: null, daily: null, tac: {}, tp: 0, forms: ['fangyuan'], trial: { s: {} }, rev: 0, v: R.VERSION, gear: {}, gn: 0, xt: 0, bp: 0, quiet: false, gd: 0 };
+  };
+  /** 已經有底子的角色：AI 諸侯、換季重來、測試都用這個 */
   R.newPlayer = (uid, alias, fac, home, now) => {
     const g = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']), gens = {};
     g.forEach(id => gens[id] = R.newGen());
     const bld = { palace: 3, farm: 2, lumber: 2, mine: 1, quarry: 1, store: 2, barracks: 2, drill: 2, wall: 1, strat: 0, relay: 1, spy: 0 };
     const tc = 2000 + bld.barracks * 1000;
     const squads = [0, 1, 2, 3, 4].map(i => ({ g: i === 0 ? R.STARTER[fac].slice() : [null, null, null], tr: i === 0 ? [tc, tc, tc] : [0, 0, 0], st: 'home', m: null, back: 0, ok: false, fm: 'fangyuan' }));
-    const np = { uid, alias, fac, home, created: now, last: now, res: { 糧: 12000, 木: 12000, 鐵: 9000, 石: 8000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION, gear: {}, gn: 0, xt: 10, bp: 0 };
+    const np = { uid, alias, fac, home, created: now, last: now, res: { 糧: 20000, 木: 20000, 鐵: 16000, 石: 16000 }, coin: 1000, tokens: 30, pity: 0, first10: true, bld, queue: [], gens, squads, land: [], starve: false, wins: 0, bag: { spd15: 2, bookS: 3, grain: 1 }, shop: null, daily: null, tac: {}, tp: 40, forms: ['fangyuan', 'fengshi'], trial: { s: {} }, rev: 0, v: R.VERSION, gear: {}, gn: 0, xt: 10, bp: 0 };
     for (const b of ['c0', 'c6', 'c12']) R.addGear(np, b);      // 起手三件：刀、甲、馬，主將先穿上
     const L = np.gens[g[0]]; L.eq = Object.keys(np.gear).concat([null]); return np;
   };
-  /** 選出生點：自己國家的勢力範圍內、沒人、附近也沒人的低等級格子；擠滿了就慢慢放寬條件 */
-  R.pickHome = (fac, map, rnd) => {
-    const taken = map.t || {}, homes = Object.keys(taken).filter(k => taken[k].h).map(R.unkey);
-    for (const [lv, room, far] of [[4, 1, 3], [6, 1, 3], [6, 0, 3], [7, 0, 2]]) {
-      const cand = [];
-      for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) {
-        if (R.zone(c, r) !== fac || r < 2 || c < 2 || r > R.ROWS - 4 || c > R.COLS - 3) continue;
-        const t = R.tile(c, r); if (t.city || t.poi || t.pier || t.lv > lv || taken[R.key(c, r)]) continue;
-        if (R.CITIES.some(k => R.hd([k.c, k.r], [c, r]) < 2)) continue;
-        if (R.nbrs(c, r).some(([x, y]) => { const o = taken[R.key(x, y)]; return o && (room || o.f !== fac); })) continue;
-        if (homes.some(h => R.hd(h, [c, r]) < far)) continue;
-        cand.push([c, r]);
-      }
-      if (cand.length) return cand[Math.floor(rnd() * cand.length)];
+  /** 選出生點。同國的人住得近（大約隔四到六格），但每個人四周都要有地可以佔、資源種類要齊、旁邊要有好打的低等地。
+   * 每一格算一個分數，挑分數最高的那幾格裡的一格；諸侯（far）住在外圍，把靠近國都的地留給真人 */
+  R.SPAWN = 16;      // 從國都走過去最多幾步
+  R.pickHome = (fac, map, rnd, far) => {
+    const taken = map.t || {}, homes = Object.keys(taken).filter(k => taken[k].h).map(k => ({ at: R.unkey(k), f: taken[k].f, ai: R.isAI(taken[k].o) })), S = STEP[fac], cand = [];
+    for (let r = 2; r < R.ROWS - 3; r++) for (let c = 2; c < R.COLS - 2; c++) {
+      const i = r * R.COLS + c, d = S[i]; if (d > (far ? R.SPAWN : R.SPAWN - 2) || Object.keys(STEP).some(f => f !== fac && STEP[f][i] <= d + 4)) continue;
+      const t = R.tile(c, r), k = R.key(c, r); if (t.no || t.city || t.poi || t.pier || t.lv > 5 || taken[k] || R.CITIES.some(x => R.hd([x.c, x.r], [c, r]) < 2)) continue;
+      let mate = 99, foe = 99; for (const h of homes) { const n = R.hd(h.at, [c, r]); if (h.f === fac) mate = Math.min(mate, n); else foe = Math.min(foe, n); } if (mate < 4 || foe < 5) continue;
+      cand.push([c, r, d, mate, foe]);
     }
-    fail('這個國家的出生地已經滿了，換一國試試');
+    let best = []; const near = homes.map(h => h.at);
+    for (const [c, r, d, mate, foe] of cand) {
+      const F = flood([c, r]), res = {}; let room = 0, soft = 0;      // 走四步以內、離他最近的空地有幾塊；有幾種資源、幾塊好打的
+      for (let y = Math.max(0, r - 4); y <= Math.min(R.ROWS - 1, r + 4); y++) for (let x = Math.max(0, c - 5); x <= Math.min(R.COLS - 1, c + 5); x++) { const n = F[y * R.COLS + x]; if (!n || n > 4 || taken[R.key(x, y)]) continue; const t = R.tile(x, y); if (t.city || near.some(h => R.hd(h, [x, y]) < n)) continue; room++; res[t.res] = 1; if (t.lv <= 2 && n <= 2) soft++; }
+      const v = Math.min(room, 34) * 1.1 + Object.keys(res).length * 3 + Math.min(soft, 6) * 1.6 - (mate < 99 ? Math.max(0, mate - 6) * 5 : 0) - (far ? Math.abs(d - 12) * .8 : d * .55) + Math.min(foe, 12) * .4;
+      best.push([v, c, r]);
+    }
+    if (!best.length) fail('這個國家的出生地已經滿了，換一國試試');
+    best.sort((a, b) => b[0] - a[0]); best = best.filter(x => x[0] >= best[0][0] - 1.5).slice(0, 4); const x = best[Math.floor(rnd() * best.length)]; return [x[1], x[2]];
   };
 
   /* ================= 賽季 ================= */
-  R.SEASON_DAYS = 28;
+  R.SEASON_DAYS = 42;
   R.CITY_PTS = [0, 30, 60, 200];   // 縣城、郡城、洛陽（天下之中）
   R.SEASON_NAMES = ['群雄割據', '天下三分', '烽火連天', '逐鹿中原', '龍爭虎鬥', '赤壁風雲', '問鼎天下'];
   /** 個人賽季分數：每格土地 10 分，城池另外加分 */
@@ -790,7 +821,7 @@
   };
   /** 賽季結算：計分、發獎勵、重置土地與主城，回傳結果摘要。players 是 { uid: player } */
   R.settleSeason = (players, map, meta, now, rnd) => {
-    meta.pol = null;      // 國策每一季重新開始
+    meta.pol = null; meta.kp = null;      // 國策和大主堡每一季重新開始
     const season = meta.season || R.newSeason(null, now);
     const nat = { wei: 0, shu: 0, wu: 0 }, gone = [];
     Object.values(players).forEach(p => { nat[p.fac] = (nat[p.fac] || 0) + R.seasonScore(p); });
@@ -819,7 +850,7 @@
       const home = R.pickHome(p.fac, map, rnd);
       map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1, np: now + R.NEWBIE_MS };
       const tc = R.troopCap(fresh);
-      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, ss: null, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0, poi: {} });
+      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, ss: null, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0, poi: {}, kv: 0, kg: 0, dn: null });
       p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false, fm: s.fm || 'fangyuan' }));
       // 校場重置成 Lv2，只保留前兩隊的編成
       p.squads.forEach((s, i) => { if (i >= R.squadSlots(p)) { s.g = [null, null, null]; s.tr = [0, 0, 0]; } });
@@ -844,14 +875,14 @@
   O.register = (ctx, a) => {
     if (ctx.p) fail('你已經有角色了');
     const alias = String(a.alias || '').trim(), fac = a.fac;
-    if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('化名要 2 到 8 個字，不能有空白或符號');
+    if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('名字要 2 到 8 個字，不能有空白或符號');
     if (!R.CAPITALS[fac]) fail('請選擇國家');
     const meta = ctx.meta; meta.aliases = meta.aliases || {}; meta.count = meta.count || { wei: 0, shu: 0, wu: 0 };
-    if (meta.aliases[alias] || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個化名已經有人用了');
+    if (meta.aliases[alias] || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個名字已經有人用了');
     const min = Math.min(...Object.values(meta.count));
     if (meta.count[fac] > min) fail(R.FAC_NAME[fac] + '目前人數較多，暫時鎖住了，請先加入人少的國家');
     const home = R.pickHome(fac, ctx.map, ctx.rnd);
-    const p = R.newPlayer(ctx.uid, alias, fac, home, ctx.now);
+    const p = R.bornPlayer(ctx.uid, alias, fac, home, ctx.now);
     ctx.map.t = ctx.map.t || {};
     ctx.map.t[R.key(...home)] = { o: ctx.uid, f: fac, a: alias, h: 1, np: ctx.now + R.NEWBIE_MS };
     meta.aliases[alias] = ctx.uid; meta.count[fac]++;
@@ -880,7 +911,7 @@
     if (!p.gens[g]) fail('你還沒有這位武將'); if (p.squads.some(s => s.g.includes(g))) fail('他編在部隊裡，先換下來才能管內政');
     for (const k in p.of) if (p.of[k] === g) delete p.of[k]; p.of[b] = g; return { b, g, x: Math.round(R.ofc(p, b) * 100) };
   };
-  R.BQ.forEach((q, i) => { q.r.tokens = R.BONDS[i].need.reduce((a, id) => a + R.GEN[id].s - 2, 0); });
+  R.BQ.forEach((q, i) => { q.r.tokens = Math.max(1, Math.round(R.BONDS[i].need.reduce((a, id) => a + R.GEN[id].s - 2, 0) / 2)); });
   /** 被編進部隊的武將，自動卸下內政官 */
   const offDuty = p => { if (p.of) for (const k in p.of) if (p.squads.some(s => s.g.includes(p.of[k]))) delete p.of[k]; };
   O.setSquad = (ctx, a) => {
@@ -908,7 +939,7 @@
   R.refillCost = (p, i, now) => {
     const s = p.squads[i], cap = R.troopCap(p);
     const need = s.g.reduce((a, id, j) => a + (id ? Math.max(0, cap - s.tr[j]) : 0), 0);
-    const k = (1 - R.ofc(p, 'barracks')) * R.tr(now, 'levy'); return { need, 糧: Math.ceil(need * R.REFILL.糧 * k), 木: Math.ceil(need * R.REFILL.木 * k) };
+    const k = (1 - R.ofc(p, 'barracks')) * (1 - R.po(p, 'rf')) * R.tr(now, 'levy'); return { need, 糧: Math.ceil(need * R.REFILL.糧 * k), 木: Math.ceil(need * R.REFILL.木 * k) };
   };
   O.refill = (ctx, a) => {
     const p = needP(ctx), i = a.i | 0, s = p.squads[i];
@@ -1060,7 +1091,7 @@
     if (b.win) {
       if (raid) {
         // 搶走倉庫保護量以上的一部分，搬得走多少看剩下的兵
-        stolen = {}; let bag = s.tr.reduce((x, y) => x + y, 0) * 1.5;
+        stolen = {}; let bag = s.tr.reduce((x, y) => x + y, 0) * 4;
         for (const r of RES) { const n = Math.min(Math.floor(bag), Math.floor(Math.max(0, foe.res[r] - R.raidKeep(foe)) * R.RAID_TAKE)); if (n > 0) { take(foe, p, n, r); stolen[r] = n; bag -= n; } }
         const d = R.day(now); foe.rb = foe.rb && foe.rb.d === d ? { d, n: foe.rb.n + 1 } : { d, n: 1 };
         ownR.rs = foe.rb.n >= R.RAID_DAY ? now + (31 * HOUR - ((now + 8 * HOUR) % (24 * HOUR))) : now + R.RAID_SAFE;    // 搶滿三次就保護到隔天早上 07:00
@@ -1095,7 +1126,7 @@
         // 中了埋伏：被追殺折損兵力，資源也被搶走一部分
         s.tr = s.tr.map(x => { const d = Math.floor(x * R.AMB_CHASE); chase += d; return x - d; });
         stolen = {};
-        for (const r of RES) { const n = Math.min(R.AMB_STEAL_MAX, Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { take(p, foe, n, r); stolen[r] = n; } }
+        for (const r of RES) { const n = Math.min(R.ambMax(p), Math.floor(p.res[r] * R.AMB_STEAL)); if (n > 0) { take(p, foe, n, r); stolen[r] = n; } }
       }
       if (foe && !b.draw && gs) R.tally(foe, amb ? 'amb' : 'def');
       if (foe && !b.draw && gs) mrD = merit(foe, (raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv)) * R.tr(now, 'merit'));
@@ -1159,7 +1190,7 @@
     return { g: a.g, up: g.up };
   };
   /** 偵查敵方玩家：要有密探所，花一點糧草 */
-  R.SCOUT_GRAIN = 300;
+  R.SCOUT_GRAIN = 500;
   O.scout = (ctx, a) => {
     const p = needP(ctx), k = R.key(a.to[0] | 0, a.to[1] | 0), o = (ctx.map.t || {})[k];
     if (!p.bld.spy) fail('要先在主城蓋密探所');
@@ -1302,10 +1333,10 @@
   R.RENAME_COST = 500;
   O.rename = (ctx, a) => {
     const p = needP(ctx), alias = String(a.alias || '').trim(), meta = ctx.meta;
-    if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('化名要 2 到 8 個字，不能有空白或符號');
+    if (!/^[^\s/.\\$#\[\]]{2,8}$/.test(alias)) fail('名字要 2 到 8 個字，不能有空白或符號');
     if (alias === p.alias) fail('跟現在的化名一樣');
     meta.aliases = meta.aliases || {};
-    if ((meta.aliases[alias] && meta.aliases[alias] !== p.uid) || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個化名已經有人用了');
+    if ((meta.aliases[alias] && meta.aliases[alias] !== p.uid) || (R.LORD_NAMES && R.LORD_NAMES.has(alias))) fail('這個名字已經有人用了');
     const cost = (p.renamed || 0) ? R.RENAME_COST : 0;
     if ((p.coin || 0) < cost) fail(`改名需要 ${cost} 銅幣`);
     p.coin -= cost; p.renamed = (p.renamed || 0) + 1;
@@ -1315,7 +1346,7 @@
     return { alias, cost };
   };
   /** 國家俸祿：自己國家佔的城越多，每天領補給時多領越多 */
-  R.salary = (map, p) => { const o = { n: 0, coin: 0, 糧: 0 }; for (const c of R.CITIES) { const x = ((map && map.t) || {})[R.key(c.c, c.r)]; if (x && x.f === p.fac) { o.n++; o.coin += 24 * c.lv; o.糧 += 600 * c.lv; } } return o; };
+  R.salary = (map, p) => { const o = { n: 0, coin: 0, 糧: 0 }; for (const c of R.CITIES) { const x = ((map && map.t) || {})[R.key(c.c, c.r)]; if (x && x.f === p.fac) { o.n++; o.coin += 24 * c.lv; o.糧 += Math.max(800, R.hourOf(p, '糧', .1)) * c.lv; } } return o; };
   O.daily = ctx => {
     const p = needP(ctx), d = R.day(ctx.now);
     if (p.daily === d) fail('今天的補給已經領過了，明天再來');
@@ -1344,10 +1375,10 @@
     let out = {};
     if (it.min) {
       const q = p.queue[0]; if (!q) fail('建造佇列是空的，先去主城升級建築');
-      q.end = Math.max(ctx.now, q.end - Math.round(it.min * 60000 * n / ctx.speed));
+      q.end = Math.max(ctx.now, q.end - it.min * 60000 * n);
       out = { end: q.end, id: q.id };
     } else if (it.res) {
-      p.res[it.res] += it.v * n; out = { res: it.res, v: it.v * n };
+      const v = R.itemRes(p, id) * n; p.res[it.res] += v; out = { res: it.res, v };
     } else if (it.exp) {
       const g = p.gens[a.g]; if (!g) fail('請選擇一位武將');
       const before = R.genLv(g.exp); if (before >= 50) fail('已經滿級了');
@@ -1358,6 +1389,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

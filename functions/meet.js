@@ -64,7 +64,7 @@
   /** 獎勵（m 大吉是 2 倍）。rnd 沒給的時候只是預告 */
   R.meetRw = (p, k, tier, m, rnd) => {
     const L = p.bld.palace, r = {}, x = a => a[tier] * m;
-    if (RES_K[k]) r.res = { [RES_K[k]]: Math.round((500 + 280 * L) * [0, .8, 1.3, 2][tier] / 50) * 50 * m };
+    if (RES_K[k]) r.res = { [RES_K[k]]: Math.max(1500, R.hourOf(p, RES_K[k], .2)) * [0, 1, 1.6, 2.5][tier] * m | 0 };
     else if (k === 'coin') r.coin = Math.round((60 + 14 * L) * [0, 1, 1.7, 2.8][tier] / 5) * 5 * m;
     else if (k === 'tp') r.tp = x([0, 8, 14, 24]); else if (k === 'xt') r.xt = x([0, 3, 5, 9]); else if (k === 'bp') r.bp = x([0, 1, 2, 3]); else if (k === 'tokens') r.tokens = x([0, 1, 2, 3]);
     else if (k === 'book') r.bag = tier > 2 ? { bookL: m } : { bookS: tier * m };

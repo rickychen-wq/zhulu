@@ -53,7 +53,7 @@
   function talk(lines, bg) {
     return new Promise(done => {
       document.querySelectorAll('#talk').forEach(x => x.remove()); const ace = R.storyAces(V(), 1)[0] || 'liaohua', q = lines.slice(), el = document.createElement('div'); el.id = 'talk';
-      el.innerHTML = `<div class="bg" style="background-image:url(assets/${bg || 'bg-camp'}.webp)"></div><div class="pt l"><img alt=""></div><div class="pt r"><img alt=""></div><div class="cgx"></div><div class="bx"><b class="nm"></b><p></p><i class="nx"></i></div><div class="ch"></div><button class="sk2">跳過</button>`; $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+      el.innerHTML = `<div class="bg" style="background-image:url(assets/${bg || 'bg-camp'}.webp)"></div><div class="pt l"><img alt=""></div><div class="pt r"><img alt=""></div><div class="cgx"></div><div class="bx"><b class="nm"></b><p></p><i class="nx"></i></div><div class="ch"></div>`; $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
       const nm = el.querySelector('.nm'), p = el.querySelector('p'), ch = el.querySelector('.ch'), slot = { l: null, r: null }, cgx = el.querySelector('.cgx'); let last = 'r', tm = 0, full = '', shown = 0, sel = false, hold = false;
       lines.forEach(x => { if (x.cg) new Image().src = `assets/story/cg${x.cg}.webp`; });
       const setCG = n => { if (!n) { el.classList.remove('cg'); return; } cgx.innerHTML = `<img src="assets/story/cg${n}.webp" alt="">`; el.classList.add('cg'); el.classList.remove('full'); p.textContent = ''; nm.textContent = ''; SFX.whoosh(0.4); };
@@ -73,7 +73,7 @@
         say(x[0], x[1]);
       };
       el.onclick = e => {
-        const b = e.target.closest('button'); if (b && b.className === 'sk2') { SFX.tap(); end(); return; }
+        const b = e.target.closest('button');
         if (b) { const o = lines.filter(x => x.c).find(x => x.c.some(y => y[0] === b.textContent)).c[+b.dataset.i]; sel = false; ch.classList.remove('on'); ch.innerHTML = ''; q.unshift([o[1], o[2]]); say('me', o[0]); return; }
         next();
       };

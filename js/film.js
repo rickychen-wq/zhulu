@@ -2,7 +2,7 @@
  * ZFilm.play({ muted, then }) 要在手指點下去的當下呼叫，手機才准放出聲音；播完、跳過、放不出來都會呼叫 then。 */
 (function () {
   // 兩個檔：蘋果裝置放 HEVC 1600×900（同樣大小更清楚），其他放 H.264 1280×720；HEVC 放不出來會自動換回來
-  const SRC = 'assets/film/zhulu.mp4', HI = 'assets/film/zhulu-h.mp4', KEY = 'zl-film', CSS = `#zfilm{position:fixed;inset:0;z-index:9999;background:#000;opacity:0;transition:opacity .4s;-webkit-tap-highlight-color:transparent}#zfilm.on{opacity:1}#zfilm video{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:cover;background:#000}
+  const SRC = 'assets/film/zhulu.mp4', HI = 'assets/film/zhulu-h.mp4', KEY = 'zl-film-2', CSS = `#zfilm{position:fixed;inset:0;z-index:9999;background:#000;opacity:0;transition:opacity .4s;-webkit-tap-highlight-color:transparent}#zfilm.on{opacity:1}#zfilm video{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:cover;background:#000}
 #zfilm button{position:absolute;z-index:2;right:calc(max(env(safe-area-inset-right),14px) + 4px);top:calc(max(env(safe-area-inset-top),12px) + 2px);height:44px;padding:0 20px;border-radius:99px;border:1px solid rgba(233,196,122,.45);background:rgba(8,8,13,.55);color:#f3e6c4;font:700 15px/1 "Noto Sans TC",system-ui,sans-serif;opacity:0;transition:opacity .4s;cursor:pointer}#zfilm.k button{opacity:1}#zfilm.k.dimm button{opacity:.42}
 #zfilm i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid rgba(233,196,122,.25);border-top-color:#e9c47a;animation:zfr .9s linear infinite;opacity:0;transition:opacity .2s}#zfilm.w i{opacity:1}@keyframes zfr{to{transform:rotate(360deg)}}`;
   let el = null, vid = null;

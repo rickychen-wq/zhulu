@@ -95,7 +95,7 @@
     const top = out.map((x, i) => x.concat(i)).sort((a, b) => b[0] - a[0]).slice(0, 7).sort((a, b) => a[5] - b[5]);
     return `<h6>關鍵時刻</h6><ul class="lgs">${top.map(x => `<li class="${x[2] ? 'en' : ''}"><span>第 ${x[1]} 回合</span><div><b>${x[4]}</b> ${x[3]}</div></li>`).join('')}</ul>`;
   }
-  function open(id) { tb = 0; cur = id || cur || ((N.reports || [])[0] || {})._id || null; list(); detail(); $('#rpt').classList.add('on'); }
+  function open(id) { if (N.moreReports) N.moreReports(); tb = 0; cur = id || cur || ((N.reports || [])[0] || {})._id || null; list(); detail(); $('#rpt').classList.add('on'); }
   function close() { $('#rpt').classList.remove('on'); }
   $('#rpt').addEventListener('click', e => {
     if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; }

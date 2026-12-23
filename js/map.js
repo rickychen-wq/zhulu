@@ -20,18 +20,19 @@
   const LAND = cells.filter(t => !t.no).length;
   /** 這個範圍裡的格子 */
   function near(x0, y0, x1, y1, f) { const r0 = Math.max(0, Math.floor((y0 - HR * 2) / RH)), r1 = Math.min(ROWS - 1, Math.ceil(y1 / RH)), c0 = Math.max(0, Math.floor(x0 / HW) - 1), c1 = Math.min(COLS - 1, Math.ceil(x1 / HW)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(cells[r * COLS + c]); }
-  /* ---------- 戰爭迷霧：自己國家（和盟國）的領地、主城、城池、行軍中的部隊附近才看得到，其他地方是一片雲海 ---------- */
+  /* ---------- 戰爭迷霧：自己國家（和盟國）的領地、主城、城池、行軍中的部隊附近才看得到，其他地方是一片雲海。
+   * 現在先關著（R.FOG＝0），整張地圖都看得到；之後想開的時候把 rules.js 的 R.FOG 改成 1 就好 ---------- */
   const SEE = { land: 3, home: 5, city: 6, army: 2, od: 2 }, seeB = new Uint8Array(COLS * ROWS), seeV = new Uint8Array(COLS * ROWS), DK = {}; let seeOK = false, seeT = 0;
   const disk = (n, p) => DK[n * 2 + p] || (DK[n * 2 + p] = (() => { const o = []; for (let r = -n; r <= n; r++) for (let c = -n - 1; c <= n + 1; c++) if (R.hd([40, 40 + p], [40 + c, 40 + p + r]) <= n) o.push([c, r]); return o; })());
   const mark = (A, c, r, n) => { for (const [x, y] of disk(n, r & 1)) { const a = c + x, b = r + y; if (a >= 0 && b >= 0 && a < COLS && b < ROWS) A[b * COLS + a] = 1; } };
   const sees = k => { const t = seeOK && byKey[k]; return !t || seeV[t.r * COLS + t.c] > 0; }, tileAt = (x, y) => { const r = Math.max(0, Math.min(ROWS - 1, Math.round((y - HR - 6) / RH))), c = Math.max(0, Math.min(COLS - 1, Math.round((x - HW / 2) / HW - 0.5 * (r & 1)))); return [c, r]; };
   function sight() {
-    const v = ZL.view; if (!v || !N.map) { seeOK = false; return; } seeB.fill(0); const T = N.map.t || {}; for (const k in T) { const o = T[k], t = byKey[k]; if (t && R.pal(N.map, o.f, v.fac)) mark(seeB, t.c, t.r, o.h ? SEE.home : t.city ? SEE.city : o.o === N.uid ? ZL.seeLand(v.bld.spy) : SEE.land); }
+    const v = ZL.view; if (!R.FOG || !v || !N.map) { seeOK = false; return; } seeB.fill(0); const T = N.map.t || {}; for (const k in T) { const o = T[k], t = byKey[k]; if (t && R.pal(N.map, o.f, v.fac)) mark(seeB, t.c, t.r, o.h ? SEE.home : t.city ? SEE.city : o.o === N.uid ? ZL.seeLand(v.bld.spy) : SEE.land); }
     if (v.home) mark(seeB, v.home[0], v.home[1], SEE.home); const od = R.decree(N.live, v.fac, ZL.now()); if (od) mark(seeB, od.to[0], od.to[1], SEE.od); scouts(true);
   }
   /** 行軍中的部隊走到哪、看到哪 */
   function scouts(all) {
-    const v = ZL.view, w = ZL.now(), A = Uint8Array.from(seeB); if (!v) return; for (const m of Object.values(N.live.m || {})) if (w < m.t2 && R.pal(N.map, m.f, v.fac)) { const go = w < m.t1, p = go ? (w - m.t0) / (m.t1 - m.t0) : 1 - (w - m.t1) / (m.t2 - m.t1), [x, y] = track(m).at(Math.max(0, Math.min(1, p))); mark(A, ...tileAt(x, y), SEE.army); }
+    if (!R.FOG) return; const v = ZL.view, w = ZL.now(), A = Uint8Array.from(seeB); if (!v) return; for (const m of Object.values(N.live.m || {})) if (w < m.t2 && R.pal(N.map, m.f, v.fac)) { const go = w < m.t1, p = go ? (w - m.t0) / (m.t1 - m.t0) : 1 - (w - m.t1) / (m.t2 - m.t1), [x, y] = track(m).at(Math.max(0, Math.min(1, p))); mark(A, ...tileAt(x, y), SEE.army); }
     let ch = !seeOK; for (let i = 0; i < A.length && !ch; i++) ch = A[i] !== seeV[i]; seeOK = true; if (!ch) return; seeV.set(A); stale = true; mini.dirty = true;
     const MW2 = COLS * 2 + 1, D = new Uint8Array(MW2 * ROWS); for (const t of cells) { const q = A[t.r * COLS + t.c] ? 255 : t.city ? 150 : 0, i = t.r * MW2 + t.c * 2 + (t.r & 1); D[i] = D[i + 1] = q; if (t.r & 1 && !t.c) D[i - 1] = q; if (!(t.r & 1) && t.c === COLS - 1) D[i + 2] = q; } fogD = D; if (ZL.Air) ZL.Air.mask(D, MW2, ROWS, 1 / MW, 1 / (RH * ROWS)); if (!all) kick();
   }
@@ -108,6 +109,7 @@
     near(L.x - 60, L.y - 60, L.x + L.w + 60, L.y + L.h + 60, t => { if (t.poi && z > 0.75 && sees(t.k)) poiTag(t); });
     // 晚上：城池和主城透出燈火
     if (wx.night) { g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, a) => { if (!inL(x, y, r)) return; const q = g.createRadialGradient(x, y, r * 0.08, x, y, r); q.addColorStop(0, `rgba(255,186,96,${a})`); q.addColorStop(0.45, `rgba(214,120,44,${a * 0.42})`); q.addColorStop(1, 'rgba(120,50,10,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; const u = Math.max(1, Math.min(1.7, 0.72 / z)), dim = z < 0.6 ? 0.62 : 1; for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); lamp(x, y + 4, [0, 74, 104, 168][c.lv] * u, (c.lv === 3 ? 0.62 : 0.5) * dim); } for (const kk in N.map.t || {}) if (N.map.t[kk].h && byKey[kk] && sees(kk)) lamp(byKey[kk].x, byKey[kk].y + 4, 62 * u, 0.4 * dim); for (const kk of R.POI.v) { const [x, y] = center(...kk); lamp(x, y, 44, 0.3 * dim); } g.globalCompositeOperation = 'source-over'; }
+    for (const f in R.KEEP.at) { const [x, y] = center(...R.KEEP.at[f]); if (inL(x, y, 170)) keepIcon(f, x, y, wx.night); }
     for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); if (inL(x, y, 110)) cityIcon(c, 0); }
     const list = Object.entries(N.map.t || {}).map(([kk, o]) => [byKey[kk], o]).filter(([t]) => t && sees(t.k) && inL(t.x, t.y, 70)).sort((a, b) => a[0].r - b[0].r), gw = 34 / Math.min(1.6, Math.max(0.7, z));
     for (const [t, o] of list) if (o.h) homeIcon([t.c, t.r], o, 0); else if (o.gd) garIcon(t.x, t.y - 6, 'ic-gar', gw, 1, 0);
@@ -115,6 +117,17 @@
     if (seeOK && !(ZL.Air && ZL.Air.fog)) { const f = fogImg(wx.night ? [22, 27, 44] : [104, 116, 138]); if (f) { g.globalAlpha = .93; g.imageSmoothingEnabled = true; g.drawImage(f, 0, 13, MW, RH * ROWS); g.globalAlpha = 1; } }
     cx = view; Z = cam.z;
   }
+  /* ---------- 三國的大主堡：蓋在山上、湖上，本來就走不過去的地方，不佔大家的地 ---------- */
+  const KW = { 1: 176, 2: 204, 3: 236 }, kim = {};
+  const keepImg = (f, lv) => { const id = `${f}-${R.kpTier(lv)}`; let i = kim[id]; if (!i) { i = kim[id] = new Image(); i.onload = () => redo(); i.src = `assets/keep/${id}.webp`; } return i; };
+  function keepIcon(f, x, y, night) {
+    const lv = R.kpLv(f), i = keepImg(f, lv), w = KW[R.kpTier(lv)], mine = (me() || {}).fac === f, u = 1 / Math.min(1.5, Math.max(.62, Z)); if (!ok(i)) return; const h = w * i.naturalHeight / i.naturalWidth, by = y + 34;
+    base2(x, by - 12, w * .5, ZL.FACTIONS[f].rgb, mine ? .55 : .3); if (night) { cx.save(); cx.globalCompositeOperation = 'lighter'; const q = cx.createRadialGradient(x, by - h * .4, 10, x, by - h * .4, w * .8); q.addColorStop(0, 'rgba(255,180,90,.4)'); q.addColorStop(1, 'rgba(120,50,10,0)'); cx.fillStyle = q; cx.beginPath(); cx.arc(x, by - h * .4, w * .8, 0, 7); cx.fill(); cx.restore(); }
+    cx.drawImage(i, x - w / 2, by - h, w, h); if (Z < .3) return; const s = `大主堡 Lv${lv}`, fs = 14 * u; cx.font = `800 ${fs}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const tw = cx.measureText(s).width + 18 * u, th = 22 * u, ty = by + 8 * u;
+    cx.fillStyle = 'rgba(10,8,8,.82)'; cx.beginPath(); cx.roundRect(x - tw / 2, ty - th / 2, tw, th, 7 * u); cx.fill(); cx.strokeStyle = mine ? '#ffdf9a' : ZL.FACTIONS[f].color; cx.lineWidth = 1.4 * u; cx.stroke(); cx.fillStyle = mine ? '#ffe9b4' : '#f3e6c6'; cx.fillText(s, x, ty + .5 * u);
+  }
+  /** 點到哪一座大主堡（用圖的範圍判斷，不是只看那一格） */
+  const keepAt = (wx, wy) => { for (const f in R.KEEP.at) { const [x, y] = center(...R.KEEP.at[f]), i = keepImg(f, R.kpLv(f)), w = KW[R.kpTier(R.kpLv(f))], h = ok(i) ? w * i.naturalHeight / i.naturalWidth : w * .8; if (Math.abs(wx - x) < w * .4 && wy < y + 50 && wy > y + 34 - h * .9) return f; } return null; };
   /** 山川的名字：直的山脈就直著寫 */
   function labels() {
     const fs = 19 / Math.min(1.25, Math.max(0.42, Z)); cx.font = `700 ${fs}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -179,7 +192,7 @@
   let W = 952, H = 440, k = 1, minZ = 0.6;
   function clampCam() {
     cam.z = Math.max(minZ, Math.min(2.1, cam.z)); const hw = W / 2 / cam.z, hh = H / 2 / cam.z;
-    cam.x = Math.max(hw, Math.min(MW - hw, cam.x)); cam.y = Math.max(hh - 40 / cam.z, Math.min(MH - hh, cam.y));
+    cam.x = Math.max(hw, Math.min(MW - hw, cam.x)); cam.y = Math.max(hh - 92 / cam.z, Math.min(MH - hh, cam.y));
   }
   ZL.onResize(v => { W = v.VW; H = v.VH; k = v.k; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); minZ = Math.max(W / MW, H / MH); clampCam(); mini.size(); redo(); });
   /** 看向某一格（右邊有面板時往左偏一點） */
@@ -210,14 +223,14 @@
   });
   const up = e => {
     if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2 && pinch) { pinch = null; settle(); }
-    if (pts.size === 0) { if (moved < 9 && downAt) select(pick(...toWorld(...downAt))); else if (Math.hypot(...vel) > 2) glide = 1; } kick();
+    if (pts.size === 0) { if (moved < 9 && downAt) { const w = toWorld(...downAt), kf = keepAt(...w); if (kf) { select(null); SFX.tap(); if (kf === (me() || {}).fac) ZL.Keep.open(); else ZL.Keep.peek(kf); } else select(pick(...w)); } else if (Math.hypot(...vel) > 2) glide = 1; } kick();
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(pos(e), Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   /** 放大縮小停下來之後，用新的大小重畫一次疊層，字才會清楚 */
   function settle() { clearTimeout(setT); setT = setTimeout(() => { if (L && Math.abs(cam.z / L.z - 1) > 0.01) redo(); }, 130); }
   function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); settle(); kick(); }
-  $('#legend').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { SFX.tap(); popClose(); ZL.Rank.open(['pact', 'pol'].includes(b.dataset.rank) ? b.dataset.rank : undefined); } });
+  $('#legend').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { SFX.tap(); popClose(); ZL.Rank.open(['pact', 'pol', 'keep'].includes(b.dataset.rank) ? b.dataset.rank : undefined); } });
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
   /* ---------- 左上角：天氣、天下形勢 ---------- */
@@ -231,7 +244,7 @@
     if ($('#wxbox').classList.contains('on')) ZL.setHTML($('#wxbox'), `${trHTML(now)}<h4>天氣預報（再 ${fmtT((w.to - now) / 1000)} 換）</h4>${[w].concat(R.wxNext(now, 4)).map((x, i) => { const h = t => String(new Date(t + 8 * 3600e3).getUTCHours()).padStart(2, '0'); return `<div class="w${i ? '' : ' now'}">${ZL.SVG[x.id]}<b>${i ? h(x.from) + ':00' : '現在'}<br><span class="dim" style="font-weight:400;font-size:12.5px">${R.WX[x.id].n}${x.night ? '·夜' : ''}</span></b><small>${R.WX[x.id].d}</small></div>`; }).join('')}<div class="w"><span>${ZL.SVG.moon}</span><b>夜晚</b><small>19:00～07:00。攻方前 3 回合傷害 +5%，甘寧和「夜劫敵營」更強</small></div>`);
     if ($('#legend').classList.contains('on')) {
       const s = N.season(), left = Math.max(0, Math.ceil((s.end - now) / 864e5)), top = Object.values(by).sort((a, b2) => b2.n - a.n), tot = Object.values(n).reduce((a, x) => a + x, 0);
-      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天<button class="btn gold sm" data-rank="1">群英榜</button></div>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div>${ZL.Rank.pactRow()}${ZL.Policy.row()}<h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
+      ZL.setHTML($('#legend'), `<div class="sea"><b>${s.name || '第一季'}</b>剩 ${left} 天<button class="btn gold sm" data-rank="1">群英榜</button></div>${['wei', 'shu', 'wu'].map(f => `<div class="r"><img class="emb" src="assets/ui/emb-${f}.webp" alt="">${ZL.FACTIONS[f].full}<b>${n[f]} 格</b></div>`).join('')}<div class="r dim"><i style="background:#6b6559"></i>無主<b>${LAND - tot} 格</b></div>${ZL.Keep.row()}${ZL.Policy.row()}${ZL.Rank.pactRow()}<h4 style="margin-top:8px">勢力榜</h4>${top.map((x, i) => [x, i]).filter(([x, i]) => i < 8 || x.me).map(([x, i]) => `<div class="r${x.me ? ' me' : ''}"><em>${i + 1}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i>${ZL.esc(x.a)}<b>${x.n}</b></div>`).join('')}`);
     }
   }
   function popClose() { $('#wxbox').classList.remove('on'); $('#legend').classList.remove('on'); }
@@ -285,7 +298,7 @@
     const btn = land ? (gi >= 0 ? ['撤回部隊', 'ghost'] : ['派兵駐守', 'gold']) : [RAL ? '加入集結' : o && o.h ? '劫掠' : t.city ? '攻城' : '出征', o && o.h ? 'red' : 'gold'], spy = o && !mine && !R.pal(N.map, o.f, v.fac), plot = spy && R.plotN(v) > 0;
     ZL.setHTML(el, `<div class="art${t.city || (o && o.h) ? ' spr' : ''}" style="background-image:url(assets/ui/${t.city ? (t.city.gate ? 'city-gate' : 'city-' + t.city.lv) : o && o.h ? 'camp' : 'ter-' + TER[t.terr]}.webp)"></div><button class="x" aria-label="關閉">×</button>
       <div class="in"><h3>${o && o.h ? ZL.esc(o.a) + ' 的主城' : tName(t)}<small>${t.city ? (t.city.gate ? '關隘' : ['', '縣城', '郡城', '天下之中'][t.city.lv]) + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3>
-      <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span>${o && o.h ? '' : `<span>${ZL.ri(tp.res, 'sm')}+${fmt(tp.n)}/時</span>`}<span>${dist} 格</span></div>
+      <div class="fxs" style="margin:7px 0 6px"><span style="color:${f ? f.color : 'var(--dim)'}">${o ? (mine ? (o.h ? '你的主城' : '你的領地') : `${f.full} · ${ZL.esc(o.a)}`) : t.city && t.city.lv === 3 ? '得洛陽者得天下' : '無主之地'}</span>${o && o.h ? '' : `<span>${tp.all ? `${R.RES.map(r => ZL.ri(r, 'sm')).join('')}各 +${short(tp.n * N.speed())}/時` : `${ZL.ri(tp.res, 'sm')}+${short(tp.n * N.speed())}/時`}</span>`}<span>${dist} 格</span></div>
       ${t.poi && !(o && o.h) ? `<div class="poi"><b>${R.POI_D[t.poi].n}</b>${R.POI_D[t.poi].d}${v && v.poi && v.poi[t.k] && t.poi !== 't' ? '<em>（你領過了）</em>' : ''}</div>` : t.pier ? '<div class="poi"><b>渡口</b>大軍過河只能走這裡。守住它，對岸就進不來</div>' : t.city && t.city.gate ? '<div class="poi"><b>關隘</b>兩邊都是高山，要過去就得先拿下它</div>' : ''}${(o && o.h) || t.poi || t.pier || (t.city && t.city.gate) ? '' : `<p class="hint2" style="margin-bottom:6px">${R.TERR[t.city ? '城池' : t.terr]}</p>`}${mid}</div>${w && !mine ? `<p class="why bt2">${w}</p>` : ''}
       ${mine && o.h ? '' : `<div class="row" style="${plot ? 'grid-template-columns:1.15fr .8fr 1fr' : spy ? '' : 'grid-template-columns:1fr'}"><button class="btn ${btn[1]}" data-a="go" ${w ? 'disabled' : ''}>${btn[0]}</button>${plot ? '<button class="btn ghost" data-a="plot">用計</button>' : ''}${spy ? `<button class="btn ghost" data-a="spy">偵查${plot ? '' : ` ${ZL.ri('糧', 'sm')}${R.SCOUT_GRAIN}`}</button>` : ''}</div>`}`);
     el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none';
@@ -342,7 +355,7 @@
         const has = v.squads.some(q => q.st === 'gar' && q.amb); can = !lack && !(dlgAmb && has);
         plan = `<div class="gmode"><button data-m="gar" class="${dlgAmb ? '' : 'on'}"><img src="assets/ui/ic-gar.webp" alt=""><b>駐守</b><span>明著守，嚇阻敵人</span></button><button data-m="amb" class="amb ${dlgAmb ? 'on' : ''}"><img src="assets/ui/ic-amb.webp" alt=""><b>埋伏</b><span>${has ? '已有一隊埋伏' : '敵人偵查不到'}</span></button></div>
           <p class="hint2">${dlgAmb ? `敵人一踏進來就中伏：第一回合你的人全部先動、傷害 +15%，敵軍士氣 -20。打贏還會追殺 ${R.AMB_CHASE * 100}% 兵力、搶走 ${R.AMB_STEAL * 100}% 資源。` : '敵人來打這一格，要先打贏你的部隊。偵查看得到這裡有駐守。'}</p>
-          <dl class="kv" style="margin-top:8px"><dt>就位時間</dt><dd>${fmtT(pl.sec / N.speed())}</dd><dt>每小時軍糧</dt><dd>-${fmt(pl.troops * R.UPKEEP * (dlgAmb ? R.AMB_UPKEEP : 1))}${dlgAmb ? '（×2）' : ''}</dd><dt>陣形</dt><dd>${s.fm ? R.FORMS[s.fm].n : '無'}</dd></dl>${dlgAmb && has ? '<p class="warn">同時只能有一隊埋伏</p>' : ''}`;
+          <dl class="kv" style="margin-top:8px"><dt>就位時間</dt><dd>${fmtT(pl.sec / N.speed())}</dd><dt>每小時軍糧</dt><dd>-${fmt(pl.troops * R.UPKEEP * N.speed() * (dlgAmb ? R.AMB_UPKEEP : 1))}${dlgAmb ? '（×2）' : ''}</dd><dt>陣形</dt><dd>${s.fm ? R.FORMS[s.fm].n : '無'}</dd></dl>${dlgAmb && has ? '<p class="warn">同時只能有一隊埋伏</p>' : ''}`;
       } else {
         const o = own(t.k), raid = !!(o && o.h), sc = scoutGar(t.k), g = o && (o.gd || raid) ? (sc && sc.gar && sc.gar.units ? { units: sc.gar.units.map(u => u.st ? { id: u.id, name: u.n, tp: u.tp, troops: u.tr, max: u.tr, atk: u.st[0], int: u.st[1], def: u.st[2], spd: u.st[3], dmg: u.dmg, lv: u.lv, slot: u.slot, tac: u.tac.map(x => ({ id: x[0], lv: x[1] })) } : R.mkUnit(u.id, { lv: u.lv, troops: u.tr }, u.slot)), form: sc.gar.form, name: sc.gar.name || (raid ? '守城部隊' : '駐軍'), exact: sc.gar.deep } : null) : Object.assign(guardOf(t), { exact: true });
         const od = oddsOf(v, t, A, g), vs = g ? R.formVs(s.fm, g.form) : 0, tr = g ? A.reduce((a, u) => a + (C2[u.tp] === g.units[0].tp ? 1 : C2[g.units[0].tp] === u.tp ? -1 : 0), 0) : 0; can = !lack;
@@ -537,6 +550,6 @@
       if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; stale = true; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
     },
     screenOf: (c, r) => { const [x, y] = center(c, r); return [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2]; },
-    perf, sees, SEE, mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
+    perf, sees, SEE, mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr], sel: () => dlgT || sel, unselect: () => { if (sel || dlgT) select(null); }
   };
 })();

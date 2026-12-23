@@ -17,9 +17,8 @@
       <div class="odds"><span style="color:var(--s5)">五星 <b>2%</b></span><span style="color:var(--s4)">四星 <b>10%</b></span><span style="color:var(--s3)">三星 <b>88%</b></span></div>
       <div class="pity">再 <b class="au">${left}</b> 抽必出五星<div class="pg"><i style="width:${v.pity / R.PITY * 100}%"></i></div></div>
       <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small><img class="rimg sm" src="assets/item/token.webp" alt="招募令">×1</small></button><button class="btn gold" data-n="10">招募 10 次<small><img class="rimg sm" src="assets/item/token.webp" alt="招募令">×10 · ${v.first10 ? '必出五星' : '必出四星'}</small></button></div>`);
-    let nx = $('#pg-rec .bnn'); if (R.BN_ON > 2) { if (!nx) { nx = document.createElement('div'); nx.className = 'bnn'; $('#pg-rec').appendChild(nx); } ZL.setHTML(nx, [['看大招', bn.feat], ['下一檔', opens(1).flatMap(b => b.feat)]].map(([n, l]) => `<span>${n}</span>${l.map(id => `<button data-demo="${id}" aria-label="看${R.GEN[id].n}的大招"><img src="${ZL.av(id)}" alt=""></button>`).join('')}`).join('<i></i>')); }
   }
-  /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後 */
+  /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後。只要這次有五星，就沒有這顆按鈕，要整段看完 */
   let fast = false, wakes = [];
   const wait = ms => fast ? Promise.resolve() : new Promise(r => { let t = 0; const f = () => { clearTimeout(t); wakes = wakes.filter(x => x !== f); r(); }; t = setTimeout(f, ms); wakes.push(f); });
   const finishAll = () => $('#gacha').getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} });
@@ -67,7 +66,7 @@
     try { out = await ZL.Net.call('recruit', { n, b: bn.id }); }
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
-    ZL.apply(); ui(); ZL.renderRes(); skipBtn.style.display = 'block'; const amb0 = FX.ambient; FX.ambient = 0; FX.clear();
+    ZL.apply(); ui(); ZL.renderRes(); skipBtn.style.display = res.some(g => g.star === 5) ? 'none' : 'block'; const amb0 = FX.ambient; FX.ambient = 0; FX.clear();
     res.forEach(g => { if (g.star === 5 || n === 1) ZL.GL.load(ZL.CUTY[g.id] != null ? ZL.splash(g.id, ZL.awake(g.id)) : `assets/gen/${g.img}.webp`); new Image().src = `assets/card/${g.img}.webp`; });      // 演天書的時候就先把圖讀好
     const top = Math.max(...res.map(g => g.star)), gc = $('#gacha'), host = gc.querySelector('.glh'); gc.style.display = 'block'; gc.querySelector('.tapnext').style.display = 'none'; setTimeout(() => { if (busy) document.body.classList.add('pulling'); if (ZL.Music) ZL.Music.dim(.3); }, 340);
     A(gc, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
@@ -86,7 +85,7 @@
     if (g.star > 3) { c.classList.add('shk'); if (!fast) SFX.swell(g.star > 4 ? 1.1 : 0.6); await wait(g.star > 4 ? 1080 : 580); } else { flip(c, g, 640, 360, 1.7); await wait(620); }
     if (!fast) A(inn, [{ transform: inn.style.transform || (g.star > 3 ? 'rotateY(0)' : 'rotateY(180deg)') }, { transform: (g.star > 3 ? 'rotateY(0)' : 'rotateY(180deg)') + ' scale(1.5)' }], { duration: 240, easing: 'cubic-bezier(.6,0,.9,.4)' });
     const wh = gc.querySelector('.whx'); if (!fast) { A(wh, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-in' }); await wait(220); }
-    const p = ZL.Burst(g.id, { note: note(g), white: true, aw: ZL.awake(g.id) }); setTimeout(() => { wh.getAnimations().forEach(a => a.cancel()); gr.style.display = 'none'; if (last) gc.style.visibility = 'hidden'; }, 420); await p;
+    const p = ZL.Burst(g.id, { note: note(g), white: true, aw: ZL.awake(g.id), lock: g.star === 5 }); setTimeout(() => { wh.getAnimations().forEach(a => a.cancel()); gr.style.display = 'none'; if (last) gc.style.visibility = 'hidden'; }, 420); await p;
   }
 
   /** 十連：十張卡飛出來排好，三星四星一張張翻，金色的留到最後，一位一位登場 */
@@ -100,7 +99,7 @@
       if (g.star < 5) { flip(c, g, x, y); if (fast) finishAll(); await wait(g.star === 4 ? 420 : 130); continue; }
       // 五星：先飛到中間搖晃蓄力，整片白光，登場完再回到位子上
       if (!fast) { c.style.zIndex = 9; const mv = `translate(${640 - x}px,${360 - y}px) scale(1.62)`; SFX.whoosh(0.5); A(dk, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); A(c, [{ transform: 'none' }, { transform: mv }], { duration: 420 }); await wait(400); c.classList.add('shk'); SFX.swell(0.95); FX.gather(...ZL.sc(640, 360), 60, NAME[5], 330 * ZL.V.sk); await wait(940); A(wh, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in' }); await wait(200); }
-      const p = ZL.Burst(g.id, { note: note(g), white: true, aw: ZL.awake(g.id) }), bfast = fast; await new Promise(r => setTimeout(r, 420)); c.getAnimations().forEach(a => a.cancel()); Object.assign(c.style, { opacity: 1, zIndex: '' }); wh.getAnimations().forEach(a => a.cancel()); dk.getAnimations().forEach(a => a.cancel()); fast = true; flip(c, g, x, y); fast = bfast; c.querySelectorAll('*').forEach(e => e.getAnimations().forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} })); await p; if (book) book.back(); await new Promise(r => setTimeout(r, 160)); if (!fast) { SFX.chime(3); spark(x, y, 50, NAME[5], [4, 14]); } await wait(300);
+      const p = ZL.Burst(g.id, { note: note(g), white: true, aw: ZL.awake(g.id), lock: g.star === 5 }), bfast = fast; await new Promise(r => setTimeout(r, 420)); c.getAnimations().forEach(a => a.cancel()); Object.assign(c.style, { opacity: 1, zIndex: '' }); wh.getAnimations().forEach(a => a.cancel()); dk.getAnimations().forEach(a => a.cancel()); fast = true; flip(c, g, x, y); fast = bfast; c.querySelectorAll('*').forEach(e => e.getAnimations().forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} })); await p; if (book) book.back(); await new Promise(r => setTimeout(r, 160)); if (!fast) { SFX.chime(3); spark(x, y, 50, NAME[5], [4, 14]); } await wait(300);
     }
     if (fast) { finishAll(); (res.some(q => q.star === 5) ? SFX.gong : SFX.whoosh)(0.4); }
     skipBtn.style.display = 'none'; gc.querySelector('.tapnext').style.display = 'block'; const sb = $('#gShare'); if (res.some(q => q.star === 5)) { sb.style.display = 'flex'; sb.onclick = e => { e.stopPropagation(); ZL.Share.open(ZL.Share.pull(res.map(q => q.id))); }; }

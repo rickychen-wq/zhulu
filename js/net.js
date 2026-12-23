@@ -34,7 +34,7 @@
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
   const MAPOP = { march: 1, garrison: 1, recall: 1, rally: 1, daily: 1 };      // 會用到地圖的操作，一次只送一個
-  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'officer', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar']);
+  const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'officer', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar', 'guide']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
   function apply(o, st) {
@@ -51,12 +51,15 @@
   }
   /** 收到伺服器的資料：舊的版本不要蓋掉新的 */
   function take(d) {
+    // 伺服器只回傳有變的欄位：手上還是同一版才補上去；已經從資料庫收到更新的就不用動
+    if (d.pd && base.p && rev(base.p) === d.pv) { d.p = Object.assign({}, base.p, d.pd); (d.px || []).forEach(k => { delete d.p[k]; }); }
     if (d.p && rev(d.p) >= rev(base.p)) base.p = d.p;
     if (d.live && rev(d.live) >= rev(base.live)) base.live = d.live;
     if (d.day) { N.day = d.day; emit('day'); }
     if (d.as) { N.as = d.as; emit('as'); }
     if (d.ar) { N.ar = d.ar; emit('ar'); }
     if (d.bz) { N.bz = d.bz; emit('bz'); }
+    if (d.kd) { N.kd = d.kd; if (d.kp) { N.meta.kp = d.kp; R.npUse(N.meta); } emit('kd'); }
     if (d.au && (!N.au || d.au.day !== N.au.day || rev(d.au) >= rev(N.au))) { N.au = d.au; emit('au'); }
   }
   /** 每日戰局的題目與排行：打開那一頁才開始聽 */
@@ -87,6 +90,13 @@
     if (bzOn) return; bzOn = true;
     N.fb().firestore().doc('world/boss').onSnapshot(s => { const d = R.bzRoll(s.exists ? s.data() : null, ZL.now()); if (!N.bz || d.day !== N.bz.day || rev(d) >= rev(N.bz)) { N.bz = d; emit('bz'); } }, e => { bzOn = false; console.warn(e); });
   };
+  /** 大主堡的進度和貢獻榜：打開那一頁才聽，關掉就停 */
+  let kdOff = null;
+  N.watchKeep = on => {
+    if (N.mode !== 'live') { db.kd = db.kd || {}; N.kd = db.kd; if (on) emit('kd'); return; }
+    if (!on) { if (kdOff) { kdOff(); kdOff = null; } return; } if (kdOff) return;
+    kdOff = N.fb().firestore().doc('world/keep').onSnapshot(s => { const d = s.exists ? s.data() : {}; if (rev(d) >= rev(N.kd)) { N.kd = d; emit('kd'); } }, e => { kdOff = null; console.warn(e); });
+  };
   /** 拍賣會：打開那一頁，或是正在拍的那半小時才聽 */
   let auOff = null;
   N.watchAu = () => {
@@ -108,7 +118,7 @@
   async function post(op, a) {
     N.fb(); const t0 = Date.now();
     try {
-      const r = (await fns.httpsCallable('act', { timeout: 20000 })({ op, a: a || {} })).data, t1 = Date.now();
+      const r = (await fns.httpsCallable('act', { timeout: 20000 })({ op, a: a || {}, v: base.p ? rev(base.p) : null })).data, t1 = Date.now();
       if (r.now && t1 - t0 < 4000) { const d = r.now - (t0 + t1) / 2; if (Math.abs(d - skew) > 1200) skew = Math.abs(d) > 1200 ? d : 0; }
       return r;
     } catch (e) { const m = e && e.message && !/internal|deadline|unavailable/i.test(e.code || '') ? e.message : '連線不穩，請再試一次'; throw new R.Err(m); }
@@ -150,7 +160,7 @@
     let chatFac = null;
     db.doc('players/' + uid).onSnapshot(s => {
       const d = s.exists ? s.data() : null;
-      if (!d || rev(d) >= rev(base.p)) { base.p = d; rebuild(); }
+      if (!d || rev(d) >= rev(base.p)) { base.p = d; rebuild(); } if (!d && N.ready) { location.replace('index.html#faction'); return; }      // 全部歸零了：回去重新取名選國
       done('p'); emit('p');
       if (N.p && N.p.fac !== chatFac) { chatFac = N.p.fac; db.doc('chat/' + chatFac).onSnapshot(c => { N.chat = c.exists ? c.data() : { m: [] }; emit('chat'); }, e => console.warn(e)); }
     }, e => console.error(e));
@@ -164,15 +174,22 @@
       if ((N.meta.mapv || 1) > R.MAPV) { let c = 0; try { c = +sessionStorage.getItem('zl-stale') || 0; sessionStorage.setItem('zl-stale', c + 1); } catch (e) { c = 9; } if (c < 2) { const go = () => location.reload(); if (window.caches) caches.keys().then(k => Promise.all(k.filter(x => /^zhulu-v/.test(x)).map(x => caches.delete(x)))).then(go, go); else go(); return; } }
       done('meta'); emit('meta');
     });
-    let first = true;
-    db.collection('players/' + uid + '/reports').orderBy('t', 'desc').limit(30).onSnapshot(s => {
+    reports(10);
+  }
+  /** 戰報：一份算一次讀取，所以平常只聽最近 10 份；離開期間的不只 10 份、或打開戰報頁，才改聽 30 份 */
+  let rpOff = null, rpN = 0;
+  function reports(n) {
+    if (N.mode !== 'live' || rpN >= n) return; if (rpOff) rpOff(); rpN = n; let first = true, away = 0; const had = new Set(N.reports.map(r => r._id)), t0 = (N.reports[0] || {}).t || 0;
+    try { away = (JSON.parse(localStorage.getItem('zl-away-' + N.uid) || 'null') || {}).t || 0; } catch (e) {}
+    rpOff = N.fb().firestore().collection('players/' + N.uid + '/reports').orderBy('t', 'desc').limit(n).onSnapshot(s => {
       N.reports = s.docs.map(d => Object.assign({ _id: d.id }, d.data()));
       // 第一次載入的是歷史戰報，不跳橫幅；之後只有「剛剛新增」的才算新戰報
-      const fresh = first ? [] : s.docChanges().filter(c => c.type === 'added').map(c => Object.assign({ _id: c.doc.id }, c.doc.data()));
-      first = false;
-      emit('reports'); N.announce(fresh);
+      const fresh = first ? N.reports.filter(r => t0 && r.t > t0 && !had.has(r._id)) : s.docChanges().filter(c => c.type === 'added').map(c => Object.assign({ _id: c.doc.id }, c.doc.data()));
+      const more = first && n < 30 && N.reports.length >= n && N.reports[n - 1].t > away; first = false;
+      emit('reports'); N.announce(fresh); if (more) reports(30);
     });
   }
+  N.moreReports = () => reports(30);
   /** 部隊抵達的那一刻就請伺服器結算，不用等每分鐘的排程 */
   let armT = 0;
   function arm() {
@@ -207,7 +224,7 @@
     if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz(); if (op === 'bid' || op === 'auEnd') demoAu();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     db.map.al = R.pactNow(db.meta, now);
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, kd: db.kd || (db.kd = {}), dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p; if (ctx.rep && ctx.repSet) Object.assign(ctx.rep, ctx.repSet);
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -253,7 +270,7 @@
     }
     if (db.p) { demoRally(now); demoLords(now); }
     // 國策：諸侯每個鐘頭捐一點，別的國家會自己推行
-    if (db.p && now - polAt > 20e3) { polAt = now; if (!db.meta.pol) db.meta.pol = { [db.p.fac]: Object.assign({}, R.npOf({}, db.p.fac), { pt: 96, a: 1, b: 1, last: null }) }; const c = { now, meta: db.meta, chats: { [db.p.fac]: db.chat } }; if (R.npTick(c, R.npInfo(Object.assign({ me: db.p }, db.others), db.meta, now))) { if (c.wlog) R.addLog(db.meta, c.wlog); save(); sync(); emit('meta'); emit('chat'); } }
+    if (db.p && now - polAt > 20e3) { polAt = now; const c = { now, meta: db.meta, chats: { [db.p.fac]: db.chat } }; c.kd = db.kd || (db.kd = {}); const info = R.npInfo(Object.assign({ me: db.p }, db.others), db.meta, now), k1 = R.kpTick(c, info); if (R.npTick(c, info) || k1) { if (c.wlog) R.addLog(db.meta, c.wlog); save(); sync(); emit('meta'); emit('chat'); } }
     // 紅包：整點會發一包，同國的諸侯也會來搶
     if (db.p && db.chat) { const id = R.hbHour(now), l = Object.values(db.others).filter(p => p.ai && p.fac === db.p.fac); let ch = id && R.hbSys(db.chat, id, now, 6); if (l.length && Math.random() < .4 && db.chat.m.some(x => x.hb && R.hbLeft(x.hb) > 1 && now - x.t > 3000)) { const p = l[Math.floor(Math.random() * l.length)]; ch = R.hbAi(db.chat, p.uid, p.alias, Math.random) || ch; } if (ch) { save(); sync(); emit('chat'); } }
     const before = Object.keys(db.live.m).length;
@@ -291,7 +308,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'hbSend' || op === 'hbGrab') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'hbSend' || op === 'hbGrab') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'keepGive') { N.kd = db.kd; R.npUse(db.meta); emit('kd'); emit('meta'); emit('chat'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
     return res;
   };
   let syncing = false;
@@ -302,6 +319,9 @@
   };
   N.signOut = async () => { if (N.mode === 'live') { await N.fb().auth().signOut(); } try { localStorage.removeItem('zl-mode'); } catch (e) {} location.href = 'index.html'; };
   N.resetDemo = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+
+  /** 換了一個新角色（全服歸零、重新開始）：這支手機上記的「看過了」都清掉 */
+  function reborn() { const k = 'zl-born-' + N.uid, b = String((N.p || {}).created || 0); try { if (localStorage.getItem(k) === b) return; Object.keys(localStorage).filter(x => x.startsWith('zl-') && x.endsWith(N.uid)).forEach(x => localStorage.removeItem(x)); localStorage.setItem(k, b); } catch (e) {} }
 
   N.init = () => new Promise(resolve => {
     let demo = false;
@@ -324,7 +344,7 @@
       N.uid = u.uid; N.account = (u.email || '').split('@')[0];
       liveListen(u.uid); post('ping').catch(() => {});   // 叫醒伺服器，順便校正時鐘
       const t = setTimeout(() => resolve('live'), 8000);
-      N.on(w => { if (w === 'ready') { clearTimeout(t); if (!N.p) { location.replace('index.html#faction'); return; } resolve('live'); } });
+      N.on(w => { if (w === 'ready') { clearTimeout(t); if (!N.p) { location.replace('index.html#faction'); return; } reborn(); resolve('live'); } });
       setInterval(() => { const now = N.now(); if (Object.values(N.live.m || {}).some(m => (m.u === N.uid || m.v === N.uid) && m.ph === 'go' && m.t1 + 1500 <= now)) N.sync(); }, 3000);
     });
   });

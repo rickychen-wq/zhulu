@@ -5,7 +5,8 @@
   ZL.$ = $; ZL.R = R;
 
   /* 玩家設定（存在這支手機） */
-  const SET = ZL.SET = Object.assign({ sound: true, fx: 'high', bspeed: 1.6, autoplay: false, font: 'm' }, (() => { try { return JSON.parse(localStorage.getItem('zl-set') || '{}'); } catch (e) { return {}; } })());
+  // v＝設定的版本：正式版開始是 2，測試版留下來的設定不沿用，大家都從預設開始
+  const SET = ZL.SET = Object.assign({ v: 2, sound: true, music: true, fx: 'high', bspeed: 1.5, autoplay: false, font: 'm' }, (() => { try { const o = JSON.parse(localStorage.getItem('zl-set') || '{}'); return o.v === 2 ? o : {}; } catch (e) { return {}; } })());
   ZL.saveSet = () => { try { localStorage.setItem('zl-set', JSON.stringify(SET)); } catch (e) {} if (ZL.SFX) ZL.SFX.muted = !SET.sound; };
 
   /* ---------- 舞台：填滿整個螢幕 ----------

@@ -34,7 +34,7 @@
   }
 
   let el = null, off = 0;
-  function close() { clearTimeout(off); if (!el) return; const x = el; el = null; x.classList.add('out'); setTimeout(() => x.remove(), 260); }
+  function close() { clearTimeout(off); if (!el) return; const x = el; el = null; x.style.pointerEvents = 'none'; x.classList.add('out'); setTimeout(() => x.remove(), 260); }
   ZL.gain = (r, o) => {
     o = o || {}; const L = cells(sum([].concat(r))); if (!L.length) { if (o.t) ZL.toast(o.t); return; }
     clearTimeout(off); if (el) el.remove();

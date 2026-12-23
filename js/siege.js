@@ -49,6 +49,7 @@
   R.worldLog = (ctx, e) => { (ctx.wlog = ctx.wlog || []).push(Object.assign({ t: ctx.now }, e)); };
   R.addLog = (meta, l) => { meta.log = (meta.log || []).concat(l).slice(-R.WLOG); return meta.log; };
   R.logText = e => {
+    if (e.k === 'keep') return `${R.FAC_NAME[e.f]}的大主堡蓋到 Lv${e.c}，全國產量 +${e.c}%`;
     const F = R.FAC_NAME;
     if (e.k === 'fall') return `${F[e.f]} ${e.a} 攻破${e.c}${e.o ? `，從${F[e.o]}手中奪下` : ''}！${e.top.length > 1 ? '出力最多：' + e.top.slice(0, 3).map(x => `${x[0]} ${x[2]}%`).join('、') : ''}`;
     if (e.k === 'raid') return `${F[e.f]} ${e.a} 殺進 ${e.b} 的主城，搬走一批物資`;

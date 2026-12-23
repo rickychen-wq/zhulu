@@ -9,7 +9,7 @@
   R.AR_BEST = [[20, 1], [10, 2], [5, 3], [3, 5], [1, 10]];
   R.arOpen = p => R.opn(p, 'arena') || R.trialTop(p) >= R.AR.open;
   /** 每天 21:00 的獎勵 */
-  R.arReward = r => r === 1 ? { tokens: 4, coin: 800, bp: 2 } : r <= 3 ? { tokens: 3, coin: 600, bp: 1 } : r <= 10 ? { tokens: 2, coin: 400 } : r <= 20 ? { tokens: 1, coin: 300 } : { coin: 200 };
+  R.arReward = r => r === 1 ? { tokens: 3, coin: 800, bp: 2 } : r <= 3 ? { tokens: 2, coin: 600, bp: 1 } : r <= 10 ? { tokens: 1, coin: 400 } : r <= 20 ? { coin: 300 } : { coin: 200 };
   /** 今天的場地：地形、天氣、日夜，每天不一樣 */
   R.arField = now => { const r = R.rng(R.seedOf('ar' + R.day(now))), T = ['平原', '森林', '丘陵', '山地', '河岸'], W = ['sun', 'rain', 'east', 'fog', 'snow'].filter(k => R.WX[k]); return { terr: T[Math.floor(r() * T.length)], wx: W[Math.floor(r() * W.length)], night: r() < .35 ? 1 : 0 }; };
   /** 結算時間：現在 → 下一個 21:00 */

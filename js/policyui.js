@@ -1,11 +1,11 @@
-/* 國策的畫面：群英榜裡的「國策」分頁（左邊捐獻、右邊三條路線）、推行時的聖旨演出 */
+/* 國策的畫面：大主堡裡的「國策」分頁（左邊國力、右邊三條路線）、推行時的聖旨演出 */
 (function () {
   const { $, fmt, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view, esc = ZL.esc, now = () => ZL.now();
   let sel = '', busy = false; const COL = { a: '236,92,58', b: '118,196,92', c: '104,146,255' };
   const P = () => R.npOf(N.meta, V().fac), rank = () => R.titleOf(N.meta, N.uid);
-  /** 今天還能捐幾項（可以馬上捐的才算） */
-  const can = k => { const v = V(), u = R.dnUsed(v, now()); if (u[k]) return false; return k === 'coin' ? (v.coin || 0) >= R.DN_COIN : k === 'food' ? R.RES.every(r => v.res[r] >= R.dnFood(v)) : R.dnWins(v, now()) >= R.DN.war.need; };
-  const need = () => { const v = V(); return !!v && (R.feastDue(v, N.meta, now()) || ['coin', 'food', 'war'].some(can)); };
+  /** 今天從軍了沒（打贏三場就可以） */
+  const can = k => { const v = V(), u = R.dnUsed(v, now()); return !u[k] && R.dnWins(v, now()) >= R.DN.war.need; };
+  const need = () => { const v = V(); return !!v && (R.feastDue(v, N.meta, now()) || can('war')); };
   /** 地圖「國力」視窗裡的一行 */
   const row = () => { const v = V(); if (!v) return ''; const p = P(), n = p.a + p.b + p.c; return `<button class="pctb${need() ? ' on' : ''}" data-rank="pol"><img src="assets/pol/b1.webp" alt=""><span>國策 ${n}/12　國力 ${Math.floor(p.pt)}</span><i>›</i></button>`; };
   function html() {
@@ -16,7 +16,7 @@
     const X = Object.values(R.NPOL).flatMap(b => b.l).find(x => x.id === sel), s = p[X.b] || 0, st = X.i <= s ? 'on' : X.i === s + 1 ? 'nx' : 'lk', cost = R.npCost(p, X.i), ok = p.pt >= cost;
     const act = st === 'on' ? '<span class="don">已經推行</span>' : st === 'lk' ? `<span class="dim">要先推行「${R.NPOL[X.b].l[X.i - 2].n}」</span>` : `<button class="btn ghost sm" data-vt="${X.b}">${mine === X.b ? '收回請願' : '請願'}${vt[X.b] ? ` ${vt[X.b]}` : ''}</button>${r ? `<button class="btn ${ok ? 'gold' : 'ghost'} sm" data-set="${X.b}" ${ok && !busy ? '' : 'disabled'}>推行</button>` : ''}`;
     return `<div class="pll glass"><div class="pw"><small>國力</small><b>${fmt(Math.floor(p.pt))}</b></div><div class="bar"><i style="width:${low ? Math.min(100, p.pt / low * 100) : 100}%"></i></div><p>${low ? (p.pt >= low ? (r ? '可以推行一條國策了' : '夠了，等當官的決定') : `再 ${fmt(Math.ceil(low - p.pt))} 可以推行一條`) : '國策全部推行完了'}</p>
-        ${dn('coin', 'assets/item/coin.webp', `銅幣 ${R.DN_COIN}`)}${dn('food', 'assets/item/res-grain.webp', `糧木鐵石各 ${ZL.short(R.dnFood(v))}`)}${dn('war', 'assets/item/trophy.webp', u.war ? '今天立功了' : `今天打贏 ${Math.min(w, R.DN.war.need)}/${R.DN.war.need} 場`)}
+        <p class="pwy">大主堡升到 Lv${R.kpLv(v.fac) + 1}，國力 +${R.kpPt(R.kpLv(v.fac) + 1)}</p>${dn('war', 'assets/item/trophy.webp', u.war ? '今天立功了' : `今天打贏 ${Math.min(w, R.DN.war.need)}/${R.DN.war.need} 場`)}
         ${due ? '<button class="btn gold" data-eat="1">領取犒賞</button>' : r ? `<button class="btn ghost" data-fe="1" ${p.pt >= fee && !fed && !busy ? '' : 'disabled'}>${fed ? '今天犒賞過了' : `犒賞三軍 ${fee}`}</button>` : ''}<span class="lgp">${(p.log || []).slice(0, 2).map(e => `${esc(e.a)}${e.k === 'pol' ? `推行「${e.w}」` : e.k === 'fe' ? '犒賞三軍' : (R.DN[e.w] || {}).n || ''}`).join('　')}</span></div>
       <div class="plr">${['a', 'b', 'c'].map(b => `<section style="--c:${COL[b]};--w:${(p[b] || 0) / 4}"><h5 class="br">${R.NPOL[b].n}</h5>${R.NPOL[b].l.map(x => node(b, x)).join('')}</section>`).join('')}
         <div class="pld glass"><i style="background-image:url(assets/pol/${X.id}.webp)"></i><div><b>${X.n}</b><p>${X.d}</p></div>${st === 'on' ? '' : `<em class="${ok && st === 'nx' ? 'ok' : ''}">國力 ${cost}</em>`}${act}</div></div>`;

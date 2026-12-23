@@ -155,7 +155,7 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
   <div class="bg"></div><div class="shade"></div>
   <img class="logo" src="assets/title.webp" alt="逐鹿">
   <div class="tag">三國 · 地盤戰略</div>
-  <div class="season"><b>第一季　群雄割據</b><span>四週一季，最後佔領洛陽的國家稱霸天下。</span></div>
+  <div class="season"><b>第一季　群雄割據</b><span>六週一季，最後佔領洛陽的國家稱霸天下。</span></div>
   <div class="demo">第一季內測中 · 時間加速 20 倍</div>
 </section>
 
@@ -202,17 +202,16 @@ body.at-login #lgWrap{display:flex}
         <div><label for="acct">帳號</label><input id="acct" class="fld" maxlength="20" placeholder="英文或數字" autocomplete="username" autocapitalize="off"></div>
         <div><label for="pw">密碼</label><input id="pw" class="fld" type="password" maxlength="32" placeholder="至少 6 個字" autocomplete="current-password"></div>
         <div class="reg"><label for="pw2">確認密碼</label><input id="pw2" class="fld" type="password" maxlength="32" placeholder="再輸入一次" autocomplete="new-password"></div>
-        <div class="reg"><label for="alias">你的化名</label><input id="alias" class="fld" maxlength="8" placeholder="例如：赤兔狂人" autocomplete="off"></div>
       </div>
-      <p class="note reg">敵國只看得到化名，季末揭面時才公開真身</p>
+      <p class="note reg">帳號只有你自己看得到。名字在下一步取</p>
       <p class="err" id="lgErr"></p>
       <button class="btn gold" id="btnLogin" type="submit">登入</button>
     </form>
     <button class="swap" id="lgSwap">還沒有帳號？立即註冊</button>
-    <div class="links"><button id="btnSkip">看開場動畫</button><span>·</span><button id="btnGame">先玩示範模式</button></div>
+    <div class="links"><button id="btnSkip">看開場動畫</button></div>
   </div>
   <div class="step" id="s2">
-    <h2>選擇你的國家</h2>
+    <h2 id="facT">取名字，選國家</h2>
     <p id="facTip"></p>
     <div class="facs">
       <button class="fac" data-f="wei" style="--c:var(--wei);--im:url(assets/film/wei.webp)"><img class="emb" src="assets/ui/emb-wei.webp" alt=""><b>魏國</b><span>雄踞北方，地廣城多，離洛陽最近</span><em></em></button>
@@ -220,7 +219,7 @@ body.at-login #lgWrap{display:flex}
       <button class="fac" data-f="wu" style="--c:var(--wu);--im:url(assets/film/wu.webp)"><img class="emb" src="assets/ui/emb-wu.webp" alt=""><b style="font-family:var(--serif);font-weight:900;font-size:38px">吳國</b><span>坐擁江東，水鄉富庶，糧草充足</span><em></em></button>
     </div>
     <p class="err" id="facErr"></p>
-    <div class="s2go"><div id="aliasRow"><label for="alias2">化名</label><input id="alias2" class="fld" maxlength="8" placeholder="2 到 8 個字" autocomplete="off"></div><button class="btn gold" id="goBattle" disabled>出征</button></div>
+    <div class="s2go"><div id="aliasRow"><label for="alias2">名字</label><input id="alias2" class="fld" maxlength="8" placeholder="2 到 8 個字，大家看得到" autocomplete="off"></div><button class="btn gold" id="goBattle" disabled>出征</button></div>
   </div>
 </div></div>
 
@@ -447,19 +446,20 @@ if (FB) FB.auth().onAuthStateChanged(async u => {
   $('#lgForm').after(b);
 });
 /* 保持登入：已經登入、也建好角色的人，點開場畫面就直接進遊戲 */
-let autoGo = false;
+let autoGo = false, noChar = false;
 if (FB) FB.auth().onAuthStateChanged(async u => {
   autoGo = false; gatePass = !!u && await inList(u); gateUI(); if (!u || !gatePass) return;
-  try { const p = await FB.firestore().doc('players/' + u.uid).get(); autoGo = p.exists; } catch (x) {}
+  try { const p = await FB.firestore().doc('players/' + u.uid).get(); autoGo = p.exists; noChar = !p.exists; } catch (x) {}
   if (autoGo) $('#splash .tap').textContent = '觸碰進入天下 · ' + u.email.split('@')[0];
 });
 $('#splash').onclick = () => {
   audio(); goFull(); if (!ready) return;
   if (want) { want = false; film(() => { $('#splash .tap').textContent = autoGo ? '觸碰進入天下' : '觸碰任意處開始'; }); return; }
   if (autoGo) { try { localStorage.removeItem('zl-mode'); } catch (x) {} sfx.whoosh(0.7); setTimeout(() => location.href = 'game.html#map', 200); return; }
-  // 第一次來的人先看開場動畫，看完就是登入畫面
-  if (window.ZFilm && !ZFilm.seen()) { film(); setTimeout(() => show('login'), 450); return; }
-  sfx.whoosh(0.7); show('login'); ambient = 0.25;
+  // 第一次來的人先看開場動畫，看完就是登入畫面；已經登入、還沒有角色的直接去取名選國
+  const next = () => { if (noChar) toFaction(); else show('login'); };
+  if (window.ZFilm && !ZFilm.seen()) { film(); setTimeout(next, 450); return; }
+  sfx.whoosh(0.7); next(); ambient = 0.25;
 };
 
 /* ---------- 登入與選國（Firebase：帳號 → 內部 email，角色由伺服器建立） ---------- */
@@ -471,14 +471,13 @@ function busyBtn(btn, on, text) { btn.disabled = on; if (text) btn.textContent =
 $('#lgSwap').onclick = () => {
   signup = !signup; $('#panel').classList.toggle('signup', signup); $('#lgErr').textContent = ''; sfx.drum();
   $('#lgTitle').textContent = signup ? '建立帳號' : '登入逐鹿';
-  $('#lgHint').textContent = signup ? '敵國只看得到你的化名。忘記密碼可以找管理員重設' : '歡迎回來，主公';
-  $('#btnLogin').textContent = signup ? '註冊並選擇國家' : '登入';
+  $('#lgHint').textContent = signup ? '帳號密碼記好，忘記的話找管理員重設' : '歡迎回來，主公';
+  $('#btnLogin').textContent = signup ? '下一步' : '登入';
   $('#lgSwap').textContent = signup ? '已經有帳號？回到登入' : '還沒有帳號？立即註冊';
 };
 async function toFaction() {
   sfx.drum(); show('login'); $('#s1').classList.remove('on'); $('#s2').classList.add('on'); $('#panel').classList.remove('signup'); $('#panel').classList.add('two');
-  let al = ''; try { al = localStorage.getItem('zl-alias') || ''; } catch (x) {}
-  $('#alias2').value = al; $('#aliasRow').style.display = al ? 'none' : '';
+  $('#alias2').value = ''; $('#facErr').textContent = '';
   try {
     const m = await FB.firestore().doc('world/meta').get(), c = (m.exists && m.data().count) || { wei: 0, shu: 0, wu: 0 };
     const min = Math.min(c.wei || 0, c.shu || 0, c.wu || 0);
@@ -487,7 +486,7 @@ async function toFaction() {
       b.classList.toggle('lock', lock); b.querySelector('em').textContent = n + ' 人' + (lock ? ' · 已滿' : '');
       if (lock && b.classList.contains('sel')) { b.classList.remove('sel'); faction = null; $('#goBattle').disabled = true; }
     });
-    $('#facTip').textContent = '為了讓三國人數平均，只開放目前人數最少的國家；其他國家要等人數追上才會解鎖。';
+    $('#facTip').textContent = '每個人都從頭開始：取一個名字，選一個國家。為了讓三國人數平均，只開放人最少的國家。';
   } catch (x) { document.querySelectorAll('.fac em').forEach(e => e.textContent = ''); }
 }
 $('#lgForm').onsubmit = async e => {
@@ -500,13 +499,10 @@ $('#lgForm').onsubmit = async e => {
   try { localStorage.removeItem('zl-mode'); } catch (x) {}
   if (signup) {
     if ($('#pw2').value !== pw) { err.textContent = '兩次密碼不一樣'; return; }
-    const al = $('#alias').value.trim();
-    if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; return; }
     busyBtn(btn, true, '建立中…');
     try { await FB.auth().createUserWithEmailAndPassword(email(acct), pw); }
-    catch (x) { err.textContent = errMsg(x); busyBtn(btn, false, '註冊並選擇國家'); return; }
-    try { localStorage.setItem('zl-alias', al); } catch (x) {}
-    busyBtn(btn, false, '註冊並選擇國家');
+    catch (x) { err.textContent = errMsg(x); busyBtn(btn, false, '下一步'); return; }
+    busyBtn(btn, false, '下一步');
     toFaction();
   } else {
     busyBtn(btn, true, '登入中…');
@@ -529,20 +525,17 @@ document.querySelectorAll('.fac').forEach(b => b.onclick = () => {
 $('#goBattle').onclick = async () => {
   const btn = $('#goBattle'), err = $('#facErr'), al = $('#alias2').value.trim();
   err.textContent = '';
-  if (al.length < 2) { err.textContent = '化名要 2 到 8 個字'; $('#aliasRow').style.display = ''; return; }
+  if (al.length < 2) { err.textContent = '先在下面取一個名字，2 到 8 個字'; $('#alias2').focus(); return; }
   busyBtn(btn, true, '建立角色中…');
   try {
     await FB.functions('asia-east1').httpsCallable('act', { timeout: 30000 })({ op: 'register', a: { alias: al, fac: faction } });
-    try { localStorage.setItem('zl-alias', al); } catch (x) {}
     sfx.whoosh(0.6); setTimeout(() => location.href = 'game.html#map', 250);
   } catch (x) {
     err.textContent = x && x.message && x.code !== 'functions/internal' ? x.message : '伺服器忙碌，請再試一次';
-    if (/化名/.test(err.textContent)) $('#aliasRow').style.display = '';
     busyBtn(btn, false, '出征');
   }
 };
 $('#btnSkip').onclick = () => film();
-$('#btnGame').onclick = () => { try { localStorage.setItem('zl-mode', 'demo'); } catch (x) {} location.href = 'game.html#map'; };
 }
 </script>
 </body>

@@ -12,11 +12,11 @@
   /** 每位武將自己的顏色（特寫、火星、單挑都用同一組） */
   const colOf = id => (ZL.Vx ? ZL.Vx.col(id) : ZL.TH[id]) || {}, ownFx = id => !!(ZL.TH[id] || ZL.Vx && ZL.Vx.own(id));
   const EC = { fire: '255,150,70', thunder: '170,200,255', water: '110,190,255', arrow: '255,226,160', int: '205,160,255', heal: '150,255,190', dot: '255,150,80' };
-  let root = null, sc = null, run = 0, sp = 1.6, U = [[], []], rep = null, B = null, mor = [100, 100], seenCut = null, doneCb = null, acted = null, round = 0, opt = {};
+  let still = 0, root = null, sc = null, run = 0, sp = 1.6, U = [[], []], rep = null, B = null, mor = [100, 100], seenCut = null, doneCb = null, acted = null, round = 0, opt = {};
   const wait = ms => new Promise(r => setTimeout(r, ms / sp));
   const A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, o, { duration: (o && o.duration || 300) / sp, delay: (o && o.delay || 0) / sp }));
   const P = (x, y) => ZL.sc(x, y), spark = (x, y, ...a) => FX.spark(...P(x, y), ...a), shake = n => { FX.shake = Math.max(FX.shake, n * 0.75); };
-  const SPD = [1.5, 2.8, 5];
+  const SPD = [1.5, 3];      // ×1、×2
 
   /* 每種地形一張戰場 */
   const BG = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river', 城池: 'city' }, bgOf = t => BG[t] && ZL.art('bt', BG[t]) ? 'bt/' + BG[t] : 'bg-battle';
@@ -29,7 +29,9 @@
       <div class="cut"><div class="band"></div><img alt=""><div class="sk"><small></small><b></b></div></div></div>
       <div class="ctl"><button data-a="speed"></button><button data-a="skip">跳過</button></div><div class="end"></div>`;
     $('#stage').appendChild(root); sc = root.querySelector('.scene');
-    root.querySelector('.ctl').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.a === 'speed') { sp = SPD[(SPD.indexOf(sp) + 1) % 3]; SET.bspeed = sp; ZL.saveSet(); spd(); } else { run++; if (ZL.Vx) ZL.Vx.clear(); finish(); } };
+    // 保險：不能跳過的戰鬥萬一哪個動畫卡住了（畫面開著、十二秒都沒有往下演），自動演到最後，不會讓人困在裡面
+    setInterval(() => { if (document.hidden || !rep || !root.classList.contains('on') || root.classList.contains('over')) { still = 0; return; } still++; if (still * 1000 > 12000) { still = 0; run++; if (ZL.Vx) ZL.Vx.clear(); finish(); } }, 1000);
+    root.querySelector('.ctl').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.a === 'speed') { sp = SPD[(SPD.indexOf(sp) + 1) % SPD.length]; SET.bspeed = sp; ZL.saveSet(); spd(); } else if (!opt.lock) { run++; if (ZL.Vx) ZL.Vx.clear(); finish(); } };
   }
   const spd = () => { root.querySelector('[data-a=speed]').textContent = '速度 ×' + (SPD.indexOf(sp) + 1); };
   const imgOf = u => R.GEN[u.id] ? `assets/gen/${(ZL.GI[u.id] || { img: u.id }).img}.webp` : ZL.unitImg(u);
@@ -274,7 +276,7 @@
   function play(r, o) {
     return new Promise(async res => {
       const bt = r && R.unpackBattle(r); if (!bt || !bt.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); res(); return; }
-      if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd();
+      if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd(); still = 0; root.querySelector('[data-a=skip]').style.display = opt.lock ? 'none' : '';
       root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.classList.remove('over'); root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bgear,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
@@ -292,7 +294,7 @@
       for (const e of bt.log) {
         if (my !== run) return;
         if (e.r !== round) { round = e.r; expire(); rd.textContent = `第 ${round} 回合`; A(rd, [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1.6,.4,1)' }); SFX.drum(); await wait(300); if (my !== run) return; }
-        await ev(e);
+        await ev(e); still = 0;
       }
       if (my !== run) return; await wait(demo ? 900 : 260); if (my === run) finish();
     });

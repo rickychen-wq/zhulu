@@ -148,20 +148,23 @@ ZL.CAPITALS = ZLR.CAPITALS;
 /** 自己的領地看得到幾格遠（戰爭迷霧）：密探所 Lv2、5、9 各多一格 */
 ZL.seeLand = l => 3 + (l >= 2) + (l >= 5) + (l >= 9);
 /* 建築：sheet/idx 對應建築圖示拼圖；eff(lv) 回傳效果文字 */
+{
+  const R = window.ZLR, num = n => Math.round(n).toLocaleString('en-US'), sp = () => ZL.Net ? ZL.Net.speed() : 20, B = o => ({ bld: Object.assign({ palace: 0, store: 0, barracks: 0, drill: 0 }, o) }), make = (w, l) => l ? `${w} +${num(l * R.BLD_PROD * sp())}／小時` : '還沒開始產';
 ZL.BUILDINGS = [
-  { id: 'palace', name: '主城府', sheet: 'a', idx: 0, lv: 8, desc: '主城的核心。其他建築不能超過它；等級越高，能帶的強將越多、能佔的土地越多。', eff: l => `土地上限 ${l * 5 + 10} 格、每隊統御 ${Math.min(20, 13 + Math.floor(l / 2))}` },
-  { id: 'farm', name: '農田', sheet: 'a', idx: 1, lv: 7, desc: '產出糧草。每 1 兵每小時吃 0.02 糧，出征和補兵也要糧，糧草歸零全軍傷害 -30%。', eff: l => `糧 +${l * 300}／小時` },
-  { id: 'lumber', name: '伐木場', sheet: 'a', idx: 2, lv: 6, desc: '產出木材，建築與攻城器械都要用。', eff: l => `木 +${l * 300}／小時` },
-  { id: 'mine', name: '礦場', sheet: 'a', idx: 3, lv: 5, desc: '產出鐵礦，打造兵器與訓練騎兵。', eff: l => `鐵 +${l * 300}／小時` },
-  { id: 'quarry', name: '採石場', sheet: 'a', idx: 4, lv: 4, desc: '產出石材，城牆與高級建築需要。', eff: l => `石 +${l * 300}／小時` },
-  { id: 'store', name: '倉庫', sheet: 'a', idx: 5, lv: 5, desc: '資源上限。倉庫滿了，土地就會停止產出。', eff: l => `每種資源上限 ${(10000 + l * 6000).toLocaleString('en-US')}` },
-  { id: 'barracks', name: '兵營', sheet: 'b', idx: 0, lv: 4, desc: '提高每位武將可以帶的兵力。', eff: l => `每位武將帶兵 ${(l * 1000 + 2000).toLocaleString('en-US')}` },
-  { id: 'drill', name: '校場', sheet: 'b', idx: 1, lv: 2, max: 5, desc: '決定可以同時出征的隊伍數量。', eff: l => `可出征 ${l} 隊` },
-  { id: 'wall', name: '城牆', lv: 3, desc: '訓練屯田兵。你的土地沒有派部隊駐守時，由屯田兵看守，城牆越高他們越強。', eff: l => `屯田兵等級 +${Math.floor(l / 2)}` },
-  { id: 'strat', name: '軍機處', lv: 1, desc: '出征和試煉之前先推演，告訴你勝率；軍師每天能獻計三次，幫你挑陣容。', eff: l => l ? `每次推演 ${Math.min(200, 20 + 20 * l)} 場` : '只看得到大概的強弱' },
-  { id: 'relay', name: '驛站', sheet: 'b', idx: 4, lv: 2, desc: '提升所有部隊的行軍速度。', eff: l => `行軍速度 +${l * 5}%` },
-  { id: 'spy', name: '密探所', lv: 0, desc: '偵查敵國土地上的駐軍，知道對方帶了誰、擺什麼陣，才能換一隊去剋他。等級越高，自己的領地看得越遠，雲霧退得越開。', eff: l => `${l >= 3 ? '看得到武將、陣形、戰法，還能推演勝率' : l ? '看得到武將和陣形（Lv3 看得到戰法）' : '不能偵查'}；領地視野 ${ZL.seeLand(l)} 格` }
+  { id: 'palace', name: '主城府', desc: '主城的核心。其他建築的等級不能超過它；等級越高，能帶的強將越多、能佔的土地越多。', eff: l => `土地上限 ${R.landMax(B({ palace: l }))} 格、每隊統御 ${Math.min(20, 13 + Math.floor(l / 2))}` },
+  { id: 'farm', name: '農田', desc: '產出糧草。士兵每小時都要吃糧，出征、補兵、蓋房子也要。糧草歸零，全軍傷害 -30%。', eff: l => make('糧', l) },
+  { id: 'lumber', name: '伐木場', desc: '產出木材。蓋房子最需要木材，補兵也要一點。', eff: l => make('木', l) },
+  { id: 'mine', name: '礦場', desc: '產出鐵礦。蓋兵營、校場要很多，強化和鍛造兵器也要。', eff: l => make('鐵', l) },
+  { id: 'quarry', name: '採石場', desc: '產出石材。蓋城牆和倉庫要很多。', eff: l => make('石', l) },
+  { id: 'store', name: '倉庫', desc: '每種資源最多能放多少。滿了就不會再增加，要升級大建築之前先把倉庫蓋高。四成是保護量，別人搶不走。', eff: l => `每種資源上限 ${num(R.CAPS[l])}` },
+  { id: 'barracks', name: '兵營', desc: '提高每位武將可以帶的兵力。兵越多越強，但是也越會吃糧。', eff: l => `每位武將帶兵 ${num(R.troopCap(B({ barracks: l })))}` },
+  { id: 'drill', name: '校場', max: 5, desc: '決定可以同時出征的隊伍數量。', eff: l => `可出征 ${Math.max(1, l)} 隊` },
+  { id: 'wall', name: '城牆', desc: '你的土地沒有派部隊駐守時，由屯田兵看守。城牆越高，屯田兵和守城的部隊越強。', eff: l => `屯田兵等級 +${Math.floor(l / 2)}` },
+  { id: 'strat', name: '軍機處', desc: '出征和試煉之前先推演，告訴你勝率；軍師每天能獻計三次，幫你挑陣容；還會定時幫你寫錦囊。', eff: l => l ? `每次推演 ${Math.min(200, 20 + 20 * l)} 場` : '只看得到大概的強弱' },
+  { id: 'relay', name: '驛站', desc: '提升所有部隊的行軍速度。', eff: l => `行軍速度 +${l * 5}%` },
+  { id: 'spy', name: '密探所', desc: '偵查敵國土地上的駐軍，知道對方帶了誰、擺什麼陣，才能換一隊去剋他。', eff: l => l >= 3 ? '看得到武將、陣形、戰法，還能推演勝率' : l ? '看得到武將和陣形（Lv3 看得到戰法）' : '不能偵查' }
 ];
+}
 
 /* 部隊：每隊 3 個位置（主將、副將、副將） */
 ZL.SQUADS = [['guanyu', 'zhangfei', 'liubei'], ['zhaoyun', 'zhugeliang', null], [null, null, null], [null, null, null], [null, null, null]];

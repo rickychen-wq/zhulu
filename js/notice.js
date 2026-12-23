@@ -43,7 +43,7 @@
   }
 
   function check() {
-    const v = ZL.view; if (!v || showing || document.body.classList.contains('battling')) return;
+    const v = ZL.view; if (!v || showing || document.body.classList.contains('battling') || (ZL.Guide && ZL.Guide.active())) return;
     if (v.seasonNote && seen('zl-sn-') !== v.seasonNote.id && ZL.now() - v.seasonNote.t < 30 * 864e5) return season(v.seasonNote);
     if (v.gift && +seen('zl-gift-') < v.gift.t) return gift(v.gift);
     const a = N.meta && N.meta.ann;

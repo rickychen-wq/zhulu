@@ -44,7 +44,7 @@
   };
   R.FAME = {}; for (const id in F) { const x = F[id]; R.FAME[id] = { id, g: x[0], n: x[1], d: x[2], q: x[3], need: x[4], cur: x[5], tac: x[6] }; }
   R.FAME_IDS = Object.keys(F);
-  R.FAME_RW = [null, { tokens: 1 }, { tokens: 2 }, { tokens: 3, xt: 5 }, { tokens: 5, xt: 10 }, { tokens: 10, xt: 20, coin: 2000 }];
+  R.FAME_RW = [null, { tokens: 1 }, { tokens: 1, coin: 300 }, { tokens: 2, xt: 5 }, { tokens: 3, xt: 10 }, { tokens: 6, xt: 20, coin: 2000 }];
   /** 每個名號的進度：領過了 done、可以領 ready */
   R.fameState = p => R.FAME_IDS.map(id => { const x = R.FAME[id], done = !!(p.fa || {})[id], cur = done ? x.need : Math.min(x.need, x.cur(p)); return { x, cur, done, ready: !done && cur >= x.need }; });
   /** 掛著的名號（沒有就空字串） */
@@ -52,6 +52,11 @@
   O.fame = (ctx, a) => {
     const p = ctx.p, x = R.FAME[a.id]; if (!p) fail('還沒建立角色'); if (!x) fail('沒有這個名號'); p.fa = p.fa || {}; if (p.fa[a.id]) fail('這個名號已經領過了'); if (x.cur(p) < x.need) fail('還沒達成條件');
     p.fa[a.id] = ctx.now; const r = R.FAME_RW[x.q]; R.giveReward(p, r); if (!R.fameOf(p)) p.nm = a.id; return { id: a.id, r, on: p.nm === a.id };
+  };
+  /** 一鍵領取：達成條件的全部一起領 */
+  O.fameAll = ctx => {
+    const p = ctx.p; if (!p) fail('還沒建立角色'); const l = R.fameState(p).filter(x => x.ready).map(x => x.x), r = {}; if (!l.length) fail('現在沒有可以領的名號'); p.fa = p.fa || {};
+    for (const x of l) { p.fa[x.id] = ctx.now; const w = R.FAME_RW[x.q]; for (const k in w) r[k] = (r[k] || 0) + w[k]; } R.giveReward(p, r); if (!R.fameOf(p)) p.nm = l.slice().sort((a, b) => b.q - a.q)[0].id; return { ids: l.map(x => x.id), r };
   };
   /* ================= 本季紀錄與季末大獎 =================
    * p.ss 是這一季的數字，結算後歸零：w/l 出征勝敗、dw/dl 守住與失守、kt 殲敵、lt 折兵、sl 搶到的資源、ml 同時最多幾格地、

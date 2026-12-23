@@ -71,8 +71,7 @@
         ${S.bz ? `<div class="bzwk">${R.bzWeak(v, S.bz, g, fm, S.ph).l.map(w => `<div class="${w.ok ? 'ok' : ''}"><i></i><span>${w.s}</span><em>+${Math.round(w.v * 100)}%</em></div>`).join('')}${S.bz === 'nian' ? `<div class="fcx${S.fc ? ' ok' : ''}"><img src="assets/item/baozhu.webp" alt=""><span>爆竹</span><button data-a="fc-" ${S.fc ? '' : 'disabled'}>－</button><b>${S.fc || 0}</b><button data-a="fc+" ${(S.fc || 0) < fcMax(S) ? '' : 'disabled'}>＋</button><em>+${Math.round((S.fc || 0) * R.EV.fcDmg * 100)}%</em></div>` : ''}</div>` : ''}
         ${S.bz ? '' : sim ? `<div class="odd" style="margin:0"><div class="big" style="color:${oc(sim.win)}">${Math.round(sim.win * 100)}<small>%</small></div><div class="bar3"><i style="width:${sim.win * 100}%;background:#58c98a"></i><i style="width:${sim.draw * 100}%;background:#8d94a8"></i><i style="width:${sim.lose * 100}%;background:#d8553f"></i></div><span>推演 ${sim.n} 場${S.survive ? ' · 守住也算贏' : ` · 剩 ${Math.round(sim.keep * 100)}% 兵`}${sim.win < 0.5 ? `<br>${sim.draw > 0.3 ? '常常打不完，傷害不夠' : sim.whyLose.morale > sim.whyLose.lead ? '多半是士氣先崩' : '多半是主將先倒'}` : ''}</span></div>` : ''}
         <div class="simr">${S.bz && sim ? `<button class="bzgs" data-a="sim"><b><small>平均打掉</small>${fmt(sim.d)}</b><span>一人份的 ${Math.round(sim.d / sim.share * 100)}% · 撐 ${sim.r.toFixed(1)} 回合</span></button>` : `<button class="btn ghost" data-a="sim" ${ban ? 'disabled' : ''}>${ZL.SVG.sand.replace('<svg', '<svg width="19" height="19"')}${S.bz ? '推演傷害' : sn ? `推演 ${sn} 場` : '沙盤推演'}</button>`}${ST && !S.duel && !S.bz ? '' : `<button class="btn ghost" data-a="adv" ${shut ? 'disabled' : ''}>軍師<em>${ZL.Advisor.left()}</em></button>`}</div>
-        ${ban ? `<p class="warn">${ban}</p>` : ''}<label style="display:flex;gap:7px;align-items:center;font-size:13px;color:var(--dim);margin-top:auto"><input type="checkbox" id="tSkip" ${ZL.SET.tskip ? 'checked' : ''} style="width:17px;height:17px;accent-color:#e9c47a">跳過動畫，直接看結果</label>
-        <button class="btn red" data-a="go" style="margin-top:0" ${ban || busy || shut ? 'disabled' : ''}>${busy ? '交戰中' : shut || '開戰'}</button></div>
+        ${ban ? `<p class="warn">${ban}</p>` : ''} <button class="btn red" data-a="go" ${ban || busy || shut ? 'disabled' : ''}>${busy ? '交戰中' : shut || '開戰'}</button></div>
       <div class="plr"><div class="rowx" id="tPool">${own.map(id => ZL.cardOf(id, { cls: gone[id] ? 'gone' : g.includes(id) ? 'used' : '', tag: gone[id] ? '已出戰' : g.includes(id) ? '出戰' : '' })).join('') || '<p class="none">沒有符合這一關限制的武將</p>'}</div></div></div>`);
   }
   const oc = w => w >= 0.7 ? '#7fe6a8' : w >= 0.45 ? '#f3d27a' : w >= 0.2 ? '#ffab7d' : '#ff7f6b';
@@ -97,7 +96,7 @@
     try { r = await N.call(S.bz ? 'boss' : S.duel ? 'arena' : story ? 'story' : S.as ? 'asura' : 'trial', S.bz ? { g, fm, fc: S.fc || 0 } : S.duel ? { to: S.duel, g, fm, dl: ZL.SET.duel ? 1 : 0 } : { n: S.as ? S.n : sel, g, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; prep(); return; }
     busy = false; ZL.apply(); if (!story && !S.as && !S.duel && !S.bz) setFail(sel, r.win ? 0 : fails(sel) + 1);
     const b = Object.assign({ kind: 'trial', name: S.name, title: head(S) }, r);
-    if (!ZL.SET.tskip) await ZL.Battle.play(Object.assign({}, b, story ? { win: r.real } : null), { silent: true });
+    await ZL.Battle.play(Object.assign({}, b, story ? { win: r.real } : null), { silent: true, lock: true });      // 一定要整場看完，只能調速度
     if (story && r.win) { closePrep(); ZL.renderRes(); await ZL.Story.win(S, r); return; }
     if (S.bz) { if (b.kill && S.bz === 'nian') await ZL.Fest.gone(); bossResult(S, b); return; } result(S, b);
   }
@@ -148,7 +147,6 @@
     else if (a.dataset.a === 'fc-' || a.dataset.a === 'fc+') { const S = CUR(); S.fc = Math.max(0, Math.min(fcMax(S), (S.fc || 0) + (a.dataset.a === 'fc+' ? 1 : -1))); if (a.dataset.a === 'fc+') { SFX.clang(); const [x, y] = ZL.stagePos(a); FX.spark(x, y, 16, '255,190,90', [2, 8]); } else SFX.tap(); sim = null; prep(); }
     else if (a.dataset.a === 'go') fight();
   });
-  $('#tprep').addEventListener('change', e => { if (e.target.id === 'tSkip') { ZL.SET.tskip = e.target.checked; ZL.saveSet(); $('#tprep')._h = ''; } });
   let sig = '';
   const signature = () => { const v = V(); return JSON.stringify([ch, sel, v.trial.s, v.fac, v.as, v.trial.fd, ch === AR && [v.ar, N.ar && N.ar.rev]]); };
   const all = () => { if (!V()) return; if (!sel) { sel = Math.min(R.TRIALS.length, R.trialTop(V()) + 1); if (ch < AV) ch = Math.floor((sel - 1) / 10); } sig = signature(); chaps(); path(); detail(); };

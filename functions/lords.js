@@ -80,7 +80,7 @@
   R.lordWant = n => clamp(R.LORD_FILL - n, 2, 5);
   /** 建立一位諸侯。強度依照玩家平均進度 */
   R.newLord = (L, map, now, rnd, B) => {
-    const home = R.pickHome(L.f, map, rnd), uid = 'ai_' + L.id, p = R.newPlayer(uid, L.n, L.f, home, now), off = L.k - 2;
+    const home = R.pickHome(L.f, map, rnd, true), uid = 'ai_' + L.id, p = R.newPlayer(uid, L.n, L.f, home, now), off = L.k - 2;
     p.gens = {}; for (const id of [...new Set(L.g.concat(R.STARTER[L.f], ['huaxiong', 'zhangjiao']))]) p.gens[id] = R.newGen();
     const pal = clamp(Math.round(B.pal + off), 3, 18); p.bld.palace = pal;
     for (const id of ['farm', 'lumber', 'mine', 'quarry', 'store']) p.bld[id] = Math.max(p.bld[id], Math.floor(pal * 0.7));

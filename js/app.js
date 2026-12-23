@@ -6,8 +6,8 @@
   ZL.view = null;
   ZL.apply = () => {
     const v = N.view(); if (!v) return null;
-    ZL.view = v; const cap = R.cap(v), rt = R.rates(v);
-    for (const k of R.RES) P.res[k] = [v.res[k], cap, rt[k]];
+    ZL.view = v; const cap = R.cap(v), rt = R.rates(v), sp = N.speed();      // 畫面上寫的「每小時」都是真實時間
+    for (const k of R.RES) P.res[k] = [v.res[k], cap, rt[k] * sp];
     Object.assign(P, { alias: v.alias, fac: v.fac, home: v.home, tokens: v.tokens, pity: v.pity, coin: v.coin, starve: v.starve });
     ZL.BUILDINGS.forEach(b => b.lv = v.bld[b.id] || 0);
     return v;
@@ -24,11 +24,11 @@
     }).join(''));
     $('#starve').classList.toggle('on', !!v.starve);
   };
-  $('#res').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; ZL.SFX.tap(); const k = b.dataset.k, v = ZL.view; if (IC[k]) { ZL.toast(`${IC[k][1]} ${fmt((k === '$' ? v.coin : v.tokens) || 0)}`); return; } const [val, cap, ph] = P.res[k]; ZL.toast(`${k} ${fmt(val)} / ${fmt(cap)}${val >= cap ? '（倉庫滿了）' : ''}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產 ${fmt(ph + R.upkeep(v))}，兵吃 ${fmt(R.upkeep(v))}）` : ''}`); };
+  $('#res').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; ZL.SFX.tap(); const k = b.dataset.k, v = ZL.view; if (IC[k]) { ZL.toast(`${IC[k][1]} ${fmt((k === '$' ? v.coin : v.tokens) || 0)}`); return; } const [val, cap, ph] = P.res[k]; ZL.toast(`${k} ${fmt(val)} / ${fmt(cap)}${val >= cap ? '（倉庫滿了）' : ''}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產 ${fmt(ph + R.upkeep(v) * N.speed())}，兵吃 ${fmt(R.upkeep(v) * N.speed())}）` : ''}`); };
   function header() {
     const v = ZL.view; if (!v) return; const f = ZL.FACTIONS[v.fac], lead = ZL.avatarOf(v), av = $('#me .av');
     $('#alias').textContent = v.alias; $('#meSub').textContent = `領地 ${R.landN(v)}/${R.landMax(v)}`;
-    av.style.borderColor = f.color; { const u = lead && ZL.av(lead, ZL.awake(lead)); if (u && av._l !== u) { av._l = u; av.style.backgroundImage = `url(${u})`; } const fr = R.frameOf(v); if (av._f !== fr) { av._f = fr; av.classList.toggle('hasf', !!fr); av.innerHTML = fr ? `<i style="background-image:url(assets/fr/${fr}.webp)"></i>` : ''; } }
+    av.style.borderColor = f.color; { const u = lead ? ZL.av(lead, ZL.awake(lead)) : `assets/ui/emb-${v.fac}.webp`; av.classList.toggle('emb0', !lead); if (av._l !== u) { av._l = u; av.style.backgroundImage = `url(${u})`; } const fr = R.frameOf(v); if (av._f !== fr) { av._f = fr; av.classList.toggle('hasf', !!fr); av.innerHTML = fr ? `<i style="background-image:url(assets/fr/${fr}.webp)"></i>` : ''; } }
   }
 
   /* ---------- 戰報 ---------- */
@@ -93,13 +93,13 @@
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
     const fin = location.hash === '#finale'; go(fin || location.hash === '#newyear' ? 'map' : location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    N.watchBz(); if (fin) { setTimeout(() => ZL.Notice.preview(), 900); ZL.Push.start(); return; } if (location.hash === '#newyear') { setTimeout(() => ZL.Fest.newyear(), 900); return; } ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
+    N.watchBz(); if (fin) { setTimeout(() => ZL.Notice.preview(), 900); ZL.Push.start(); return; } if (location.hash === '#newyear') { setTimeout(() => ZL.Fest.newyear(), 900); return; } const rest = () => { ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start(); }; if (ZL.Guide.maybe()) ZL.afterGuide = rest; else { rest(); if (ZL.view && ZL.view.gd != null) setTimeout(() => { if (ZL.clear()) ZL.Story.first(); }, 1600); }
   });
   /* 有新版就自己換：手機會把遊戲留在背景好幾天，切回來時問一下版本；正在戰鬥、抽卡、打字就等一下 */
   if (location.protocol === 'https:') {
     let cur = 0, at = 0, want = false; const a = () => document.activeElement;
     const ver = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => +(/zhulu-v(\d+)/.exec(t) || [])[1] || 0).catch(() => 0);
-    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Fest.busy() || ZL.Brief.busy() || ZL.Auction.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
+    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Fest.busy() || ZL.Brief.busy() || ZL.Book.busy() || ZL.Auction.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
     const swap = () => { if (busy()) { setTimeout(swap, 4000); return; } ZL.toast('有新版本，正在更新'); setTimeout(() => location.reload(), 900); };
     const look = async () => { if (want || document.hidden || Date.now() - at < 45e3) return; at = Date.now(); const v = await ver(); if (!cur) cur = v; else if (v > cur) { want = true; swap(); } };
     look(); document.addEventListener('visibilitychange', look); setInterval(look, 10 * 60e3);

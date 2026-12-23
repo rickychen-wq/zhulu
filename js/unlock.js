@@ -5,7 +5,7 @@
   const L = [
     { id: 'forge', n: '鍛造', d: '圖紙和玄鐵可以打造神器', img: 'assets/bg-market.webp', ok: v => v.bld.palace >= R.FORGE_PALACE, go: () => ZL.Gear.openForge('s_' + (Object.keys(v().gens).find(x => R.GEAR['s_' + x]) || 'guanyu')) },
     { id: 'day', at: 3, n: '每日戰局', d: '全服打同一題，比誰剩的兵多', img: 'assets/bt/plain.webp', ok: v => R.dayOpen(v), go: () => { ZL.go('trial'); setTimeout(() => ZL.Day.open(), 260); } },
-    { id: 'auc', at: R.AU.open, n: '拍賣會', d: '每晚 20:30 開始，出價最高的人帶走', img: 'assets/bg-market.webp', ok: v => R.auOpen(v), go: map(() => ZL.Auction.open()) },
+    { id: 'auc', at: R.AU.open, n: '拍賣會', d: '每晚 20:00 到 22:00 四場，出價最高的人帶走', img: 'assets/bg-market.webp', ok: v => R.auOpen(v), go: map(() => ZL.Auction.open()) },
     { id: 'arena', at: R.AR.open, n: '演武場', d: '打贏排在你前面的人，名次就對調', img: 'assets/ui/arena.webp', ok: v => R.arOpen(v), go: () => ZL.Trial.arena() },
     { id: 'boss', at: R.BZ.open, n: '全服討伐', d: '每晚 19:00，全服一起打同一個頭目', img: 'assets/splash/lubu.webp', p: '50% 16%', ok: v => R.bzOpen(v), go: map(() => ZL.Boss.open()) },
     { id: 'asura', at: R.AS.open, n: '修羅場', d: '一週一座新的塔，越高越難', img: 'assets/ui/asura.webp', ok: v => R.asOpen(v), go: () => ZL.Trial.asura() },

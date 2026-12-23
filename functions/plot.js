@@ -6,7 +6,7 @@
   R.PLOTS = {
     fire: { n: '火攻', ic: '焚', to: 'land', base: .6, d: '一塊敵方土地停產 4 小時，駐在那裡的部隊折損 12%。河岸燒不起來，下雨天不能用，東風更容易成功' },
     lure: { n: '調虎離山', ic: '虎', to: 'land', base: .55, d: '把那塊地的駐軍騙回家，連看不到的埋伏也會走。沒有部隊就白費' },
-    borrow: { n: '草船借箭', ic: '箭', to: 'home', base: .6, d: '從對方倉庫借走一批資源（每種最多 1,500），不用出兵' },
+    borrow: { n: '草船借箭', ic: '箭', to: 'home', base: .6, d: '從對方倉庫借走一批資源（每種最多是他倉庫上限的 2%），不用出兵' },
     feint: { n: '無中生有', ic: '虛', to: 'foe', base: 1, d: '派一支假部隊過去。對方會收到敵襲預警，跟真的一模一樣，到了才發現是空的' },
     shadow: { n: '暗度陳倉', ic: '暗', to: 'me', base: 1, d: '下一次攻打其他主公時，對方不會收到預警，地圖上也看不到。行軍慢 30%' },
     empty: { n: '空城計', ic: '城', to: 'me', base: 1, d: '2 小時內，別人偵查你的主城會看到重兵把守。真的沒人在家時有人來劫掠，他的士氣 -25' }
@@ -55,7 +55,7 @@
         text = `${name} 燒起來了，停產 4 小時${d ? `，駐軍折損 ${d} 兵` : ''}`; them = `${name} 被人放火，停產 4 小時${d ? `，駐軍折損 ${d} 兵` : ''}`;
       } else if (id === 'lure') {
         const gi = foe.squads.findIndex(s => s.st === 'gar' && s.at === k); if (gi < 0) { text = `${name} 本來就沒有部隊，白忙一場`; } else { const s = foe.squads[gi], amb = s.amb; R.sendHome(foe, s, now, R.travelMs(foe, gi, k, ctx.speed)); delete own.gd; text = `${name} 的${amb ? '伏兵' : '駐軍'}被騙走了，現在是空的`; them = `守在 ${name} 的部隊收到假命令，已經往主城撤退`; }
-      } else if (id === 'borrow') { got = {}; const cap = R.cap(p); for (const r of RES) { const n = Math.min(1500, Math.floor(foe.res[r] * .08)); if (n > 0) { foe.res[r] -= n; p.res[r] = Math.min(Math.max(cap, p.res[r]), p.res[r] + n); got[r] = n; } } text = `從 ${own.a} 的倉庫借走一批資源`; them = '倉庫少了一批資源，帳對不起來'; }
+      } else if (id === 'borrow') { got = {}; const cap = R.cap(p); for (const r of RES) { const n = Math.min(Math.round(R.cap(foe) * .02), Math.floor(foe.res[r] * .08)); if (n > 0) { foe.res[r] -= n; p.res[r] = Math.min(Math.max(cap, p.res[r]), p.res[r] + n); got[r] = n; } } text = `從 ${own.a} 的倉庫借走一批資源`; them = '倉庫少了一批資源，帳對不起來'; }
     } else { text = `「${P.n}」被 ${own.a} 識破了`; them = `識破了 ${p.alias} 的「${P.n}」`; }
     R.tally(ok ? p : foe, ok ? 'plotw' : 'seen'); if (seen && them) R.foeAdd(foe, p, 'plot', k, now); if (foe.ai && R.aiHit && ok) R.aiHit(foe, p, now, ctx.rnd);
     const base = { t: now, tile: to, name, lv: T.lv, c: id, stolen: got }; ctx.reports.push({ uid: p.uid, r: Object.assign({}, base, { kind: 'plot', win: ok, text }) }); if (them) ctx.reports.push({ uid: foe.uid, r: Object.assign({}, base, { kind: 'plotted', dwin: !ok, text: them, by: seen ? by : null }) });

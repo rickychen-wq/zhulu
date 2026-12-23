@@ -7,7 +7,7 @@ let sd = 1;
 /** 一個模擬玩家：武將池、戰法池、陣形都依照關卡進度給 */
 function account(S, seed) {
   const n = S.n, rnd = R.rng(seed * 977 + n), shuf = a => a.slice().sort(() => rnd() - .5), fac = ['wei', 'shu', 'wu'][seed % 3];
-  let own = R.STARTER[fac].concat(['huaxiong', 'zhangjiao']);
+  let own = shuf(by(5)).slice(0, 1).concat(shuf(by(4)).slice(0, 1), shuf(by(3)).slice(0, 5));      // 教學那一次十連：保證一位五星
   if (n > 2) own = own.concat(shuf(by(3)).slice(0, Math.min(18, 3 + n * 2)), shuf(by(4)).slice(0, Math.min(20, Math.floor(n * 0.8))), shuf(by(5)).slice(0, Math.min(12, Math.floor(n / 4))));
   own = [...new Set(own)];
   const q = { B: shuf(R.LEARN.filter(t => R.TAC[t].q === 'B')), A: shuf(R.LEARN.filter(t => R.TAC[t].q === 'A')), S: shuf(R.LEARN.filter(t => R.TAC[t].q === 'S')) };

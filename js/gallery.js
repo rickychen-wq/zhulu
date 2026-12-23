@@ -2,7 +2,7 @@
 (function () {
   const { $, SFX, FX, SET } = ZL, R = window.ZLR, V = () => ZL.view, F = ZL.FACTIONS;
   let el = null, id = '', aw = '', ids = [], full = false, P = { x: 0, y: 0, s: 1 }, T = { x: 0, y: 0, s: 1 }, raf = 0, ease = .1, drag = null, W = 0, H = 0, iw = 0, ih = 0;
-  const forms = g => [['', '原版']].concat(ZL.AWK[g] ? [['x', '覺醒']] : [], ZL.SKN[g] ? [['n', R.SKIN_N[g]]] : []), url = (g, a) => a === '' ? `assets/splash/${g}.webp` : ZL.splash(g, a === 'n' ? 'n' : 1);
+  const forms = g => [['', '原版']].concat(ZL.AWK[g] ? [['x', '覺醒']] : [], ZL.SKN[g] && (R.evOn(ZL.now()) || ((V() || {}).skn || {})[g]) ? [['n', R.SKIN_N[g]]] : []), url = (g, a) => a === '' ? `assets/splash/${g}.webp` : ZL.splash(g, a === 'n' ? 'n' : 1);
   const face = () => (aw ? ZL.awF(id, aw === 'n' ? 'n' : 1) : ZL.FACE[id]) || [.5, .16];
   /** 圖不能拖到畫面外面：全身時置中，放大時上下可以從頭看到腳 */
   const clamp = p => { const h = ih * p.s, lo = H - h - 24, hi = 24; p.y = h <= H ? (H - h) / 2 : Math.max(lo, Math.min(hi, p.y)); const w = iw * p.s, m = W * .34; p.x = Math.max(-m, Math.min(m, p.x)); return p; };
@@ -40,7 +40,7 @@
   }
   function toggle() { if (!el) return; full = !full; el.classList.toggle('full', full); T = full ? whole() : near(); ease = .1; SFX.whoosh(.25); wake(); }
   function go(d) { const i = ids.indexOf(id); id = ids[(i + d + ids.length) % ids.length]; const g = V().gens[id]; aw = g && g.sk === 'n' ? 'n' : ZL.awake(id) ? 'x' : ''; SFX.page(3); info(); pic(true); }
-  function close(now) { if (!el) return; const x = el; el = null; drag = null; cancelAnimationFrame(raf); raf = 0; document.body.classList.remove('pulling'); FX.calm(); x.classList.add('out'); setTimeout(() => x.remove(), now ? 0 : 260); }
+  function close(now) { if (!el) return; const x = el; el = null; x.style.pointerEvents = 'none'; drag = null; cancelAnimationFrame(raf); raf = 0; document.body.classList.remove('pulling'); FX.calm(); x.classList.add('out'); setTimeout(() => x.remove(), now ? 0 : 260); }
   ZL.onResize(() => { if (!el) return; size(); T = full ? whole() : near(); ease = 1; wake(); });
   ZL.Gal = { open, close, get on() { return !!el; } };
 })();

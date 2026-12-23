@@ -61,14 +61,14 @@
   async function fight() {
     if (busy) return; busy = true; draw(); SFX.drum(); let r;
     try { r = await N.call('dayPlay', { g, tac, fm }); } catch (e) { ZL.toast(e.message || '出戰失敗'); busy = false; draw(); return; }
-    busy = false; ZL.apply(); show(r);
+    busy = false; ZL.apply(); await ZL.Battle.play(Object.assign({ kind: 'trial', name: '每日戰局', title: C().name }, r), { silent: true, lock: true }); show(r);      // 連打七場，播最好的那一場
   }
   function show(r) {
     document.querySelectorAll('.res').forEach(x => x.remove()); const c = C(), el = document.createElement('div'); el.className = 'res day ' + (r.v >= 50 ? 'win' : 'lose'); const got = {};
     r.got.forEach(x => { for (const k in x) if (k === 'bag') { got.bag = got.bag || {}; for (const i in x.bag) got.bag[i] = (got.bag[i] || 0) + x.bag[i]; } else got[k] = (got[k] || 0) + x[k]; });
     el.innerHTML = `<div class="bx glass"><small class="kick">${c.name}</small><div class="sq7 big">${r.rs.map((x, i) => `<i class="${SQ[x]}" style="animation-delay:${0.25 + i * 0.28}s"></i>`).join('')}</div><h2 class="cnt">0</h2>
       <p class="vd">${r.beat ? '<b class="au">你贏過軍師了！</b>' : `軍師 ${r.ref} 分，還差 ${Math.round((r.ref - r.v) * 10) / 10}`}　${r.best ? '個人新高' : `個人最高 ${mine().v}`}　目前第 ${r.rank} 名</p>${r.got.length ? `<div class="rw">${ZL.rw(got)}</div>` : ''}
-      <div class="row"><button class="btn ghost" data-r="replay">看最好的一場</button><button class="btn ghost" data-r="share">分享成績</button><button class="btn gold" data-r="adj">${r.left > 0 ? `調整再戰（剩 ${r.left} 次）` : '看排行榜'}</button></div></div>`;
+      <div class="row"><button class="btn ghost" data-r="replay">再看一次</button><button class="btn ghost" data-r="share">分享成績</button><button class="btn gold" data-r="adj">${r.left > 0 ? `調整再戰（剩 ${r.left} 次）` : '看排行榜'}</button></div></div>`;
     $('#stage').appendChild(el); const n = el.querySelector('.cnt'), t0 = performance.now(), T = 250 + r.rs.length * 280;
     r.rs.forEach((x, i) => setTimeout(() => { if (!el.isConnected) return; x === 2 ? SFX.chime(2 + i % 3) : x === 1 ? SFX.tap() : SFX.bad(); if (x === 2) { const b = el.querySelectorAll('.sq7 i')[i].getBoundingClientRect(); FX.spark(...ZL.stagePos(el.querySelectorAll('.sq7 i')[i]), 10, '130,230,170', [2, 6]); } }, 300 + i * 280));
     (function run(now) { if (!el.isConnected) return; const p = Math.min(1, (now - t0) / T); n.textContent = (r.v * (1 - Math.pow(1 - p, 2.2))).toFixed(1); if (p < 1) requestAnimationFrame(run); else { n.textContent = r.v; n.classList.add('end'); if (r.v >= 50) { SFX.gong(); FX.shake = 8; FX.spark(...ZL.mid(), r.beat ? 130 : 70, '255,214,120', [4, 14]); } } })(t0);

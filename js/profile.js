@@ -24,24 +24,24 @@
         `;
       return;
     }
-    const cost = (v.renamed || 0) ? R.RENAME_COST : 0, aw = ZL.awake(av.id), T = ZL.Burst.theme(av.id, aw), ti = R.titleOf(N.meta, N.uid), nm = R.fameOf(v);
+    const cost = (v.renamed || 0) ? R.RENAME_COST : 0, aw = av && ZL.awake(av.id), T = av ? ZL.Burst.theme(av.id, aw) : { c1: f.color, c2: '#2a1d12' }, ti = R.titleOf(N.meta, N.uid), nm = R.fameOf(v);
     const rec = () => `<div class="pst9">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>${medals(v)}
-      <div class="pbt"><button class="btn ghost${ZL.Fame.need() ? ' dot' : ''}" data-a="fame">名號 ${Object.keys(v.fa || {}).length}/${R.FAME_IDS.length}</button><button class="btn ghost" data-a="rank">群英榜</button><button class="btn ghost" data-a="news">更新內容</button>${ZL.Share.btn('in', 'data-a="card"')}</div>`;
+      <div class="pbt"><button class="btn ghost${ZL.Fame.need() ? ' dot' : ''}" data-a="fame">名號 ${Object.keys(v.fa || {}).length}/${R.FAME_IDS.length}</button><button class="btn ghost" data-a="rank">群英榜</button><button class="btn ghost" data-a="book">玩法手冊</button><button class="btn ghost" data-a="news">更新內容</button>${av ? ZL.Share.btn('in', 'data-a="card"') : ''}</div>`;
     const set = () => `<div class="scy"><div class="set">
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
           <div><span>音樂</span>${toggle('music', S.music, '開', '關')}</div>
-          <div><span>戰鬥速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [2.8, '×2'], [5, '×3']].map(([k, n]) => `<button class="${Math.abs(S.bspeed - k) < 0.7 ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
+          <div><span>戰鬥速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [3, '×2']].map(([k, n]) => `<button class="${(S.bspeed > 2) === (k > 2) ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>打完自動播放</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
           <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>手機通知<small class="pst">${pushHint()}</small></span>${toggle('push', ZL.Push.state() === 'on', '開', '關')}</div>
-          <div><span>上課和半夜不吵<small class="pst">下課合併成一則</small></span>${toggle('quiet', v.quiet !== false, '開', '關')}</div>
+          <div><span>上課和半夜不吵<small class="pst">下課合併成一則</small></span>${toggle('quiet', v.quiet === true, '開', '關')}</div>
         </div>
-        <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
-        <div class="row"><button class="btn ghost" data-a="guide">新手導覽</button><button class="btn ghost" data-a="film">開場動畫</button>${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}<button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button></div>
+        <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的名字"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
+        <div class="row">${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}<button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button></div>
         <p class="crd">${N.isLive() ? `帳號 ${ZL.esc(N.account || '')}・` : ''}部分圖示改自 game-icons.net（CC BY 3.0）・部分戰鬥特效改自 00GameDevs（MIT）・配樂樂器取樣 FluidR3（MIT）</p></div>`;
     box.innerHTML = `<button class="x" aria-label="關閉">×</button>
-      <div class="phero" style="--t:${T.c1};--u:${T.c2}"><i class="gl"></i>${ZL.bust({ id: av.id, aw }, 158, 118, 640)}<div class="inf">${nm ? `<em class="${ZL.br(R.FAME[nm].n)}">${R.FAME[nm].n}</em>` : ''}<h2>${ZL.esc(v.alias)}</h2><div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${ZL.tit(ti)}${N.isLive() ? '' : '<span>示範模式</span>'}</div></div><button class="btn ghost sm chg" data-m="avatar">頭像與框</button></div>
+      <div class="phero" style="--t:${T.c1};--u:${T.c2}"><i class="gl"></i>${av ? ZL.bust({ id: av.id, aw }, 158, 118, 640) : `<img class="noav" src="assets/ui/emb-${v.fac}.webp" alt="">`}<div class="inf">${nm ? `<em class="${ZL.br(R.FAME[nm].n)}">${R.FAME[nm].n}</em>` : ''}<h2>${ZL.esc(v.alias)}</h2><div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${ZL.tit(ti)}${N.isLive() ? '' : '<span>示範模式</span>'}</div></div>${av ? '<button class="btn ghost sm chg" data-m="avatar">頭像與框</button>' : ''}</div>
       <div class="right"><div class="tabs">${['戰績', '設定'].map((n, i) => `<button data-pt="${i}" class="${i === tab ? 'on' : ''}">${n}</button>`).join('')}</div>${tab ? set() : rec()}</div>`;
   }
   function open(t) { mode = 'main'; tab = t || 0; render(); $('#prof').classList.add('on'); }
@@ -76,8 +76,7 @@
     SFX.tap();
     if (a.dataset.a === 'out') N.signOut();
     else if (a.dataset.a === 'reset') { if (confirm('示範資料會全部清掉，重新開始？')) N.resetDemo(); }
-    else if (a.dataset.a === 'film') { close(); ZL.film(); }
-    else if (a.dataset.a === 'guide') { close(); ZL.Guide.start(); }
+    else if (a.dataset.a === 'book') { close(); ZL.Book.open(); }
     else if (a.dataset.a === 'news') { close(); ZL.News.open(); }
     else if (a.dataset.a === 'fame') { close(); ZL.Fame.open(); }
     else if (a.dataset.a === 'card') ZL.Share.open(ZL.Share.card());
@@ -87,7 +86,7 @@
     e.preventDefault(); if (busy) return;
     const al = $('#rnIn').value.trim(); if (!al) return;
     busy = true; render();
-    try { await N.call('rename', { alias: al }); SFX.gong(); ZL.toast(`化名改為「${al}」`); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]); }
+    try { await N.call('rename', { alias: al }); SFX.gong(); ZL.toast(`名字改成「${al}」`); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]); }
     catch (err) { ZL.toast(err.message || '改名失敗'); }
     busy = false; ZL.apply(); render();
   });

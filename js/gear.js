@@ -125,7 +125,7 @@
   /* ================= 取得 ================= */
   R.rollAff = rollAff;
   /** 放進兵器庫；滿了就直接分解成玄鐵（must：花錢標到的，滿了也要給） */
-  R.addGear = (p, b, must) => { p.gear = p.gear || {}; if (!must && R.gearN(p) >= R.GEAR_MAX) { p.xt = (p.xt || 0) + R.GQ[G[b].q].melt; return null; } p.gn = (p.gn || 0) + 1; const id = 'e' + p.gn.toString(36), it = { b, l: 0 }; if (G[b].own) it.s = 1; p.gear[id] = it; return id; };
+  R.addGear = (p, b, must) => { p.gear = p.gear || {}; (p.gk = p.gk || {})[b] = 1; if (!must && R.gearN(p) >= R.GEAR_MAX) { p.xt = (p.xt || 0) + R.GQ[G[b].q].melt; return null; } p.gn = (p.gn || 0) + 1; const id = 'e' + p.gn.toString(36), it = { b, l: 0 }; if (G[b].own) it.s = 1; p.gear[id] = it; return id; };
   const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
   R.setAt = terr => Object.keys(R.SETS).find(k => R.SETS[k].at === terr);
   /** 打贏一塊地掉什麼兵器。o：{ lv, terr, city, night, raid } */
@@ -138,14 +138,14 @@
   };
 
   /* ================= 強化、詞條、鍛造 ================= */
-  R.gearUpCost = it => { const l = it.l || 0, q = G[it.b].q; return { coin: Math.round((30 + 26 * l) * (0.6 + q * 0.2)), 鐵: Math.round(300 * Math.pow(1.22, l) * (0.6 + q * 0.2) / 10) * 10, xt: l >= 10 ? (l - 9) * 2 : 0 }; };
+  R.gearUpCost = it => { const l = it.l || 0, q = G[it.b].q; return { coin: Math.round((30 + 26 * l) * (0.6 + q * 0.2)), 鐵: Math.round(900 * Math.pow(1.26, l) * (0.6 + q * 0.2) / 100) * 100, xt: l >= 10 ? (l - 9) * 2 : 0 }; };
   /** 成功率：+5 以前必成；失敗不掉級，每失敗一次下次多 12% */
   R.gearRate = it => { const l = it.l || 0; return l < 5 ? 1 : Math.min(1, [.9, .85, .8, .75, .7, .6, .55, .5, .45, .4][l - 5] + (it.f || 0) * 0.12); };
   R.AFF_AT = [5, 10, 15];
   R.affSlots = it => Math.min(R.GQ[G[it.b].q].x, R.AFF_AT.filter(l => (it.l || 0) >= l).length);
   R.RE_COST = { coin: 300, xt: 3 };
   R.STAR_COST = [0, 15, 20, 25, 30];
-  R.FORGE = { 6: { bp: 30, xt: 20, 鐵: 12000, coin: 1200 }, 5: { bp: 20, xt: 50, 鐵: 12000, coin: 2000 }, 4: { bp: 0, xt: 30, 鐵: 8000, coin: 800 } };
+  R.FORGE = { 6: { bp: 30, xt: 20, 鐵: 60000, coin: 1200 }, 5: { bp: 20, xt: 50, 鐵: 60000, coin: 2000 }, 4: { bp: 0, xt: 30, 鐵: 30000, coin: 800 } };
   R.meltGain = it => { const B = G[it.b]; let xt = R.GQ[B.q].melt; for (let l = 10; l < (it.l || 0); l++) xt += l - 9; const bp = B.own ? Math.floor(R.STAR_COST.slice(1, it.s || 1).reduce((a, b) => a + b, 30) * 0.5) : 0; let coin = 0; for (let l = 0; l < (it.l || 0); l++) coin += Math.round(R.gearUpCost({ b: it.b, l }).coin * 0.4); return { xt, bp, coin }; };
   const needP = ctx => { if (!ctx.p) fail('還沒建立角色'); return ctx.p; };
   const needI = (p, id) => { const it = (p.gear || {})[id]; if (!it) fail('找不到這件兵器'); return it; };
@@ -189,7 +189,7 @@
 
   /* ================= 戰功商店 ================= */
   R.MSHOP = [
-    { id: 'bp', n: '神兵圖紙 ×2', price: 120, limit: 2, r: { bp: 2 } }, { id: 'xt', n: '玄鐵 ×10', price: 90, limit: 2, r: { xt: 10 } }, { id: 'tok', n: '招募令', price: 90, limit: 2, r: { tokens: 1 } },
+    { id: 'bp', n: '神兵圖紙 ×2', price: 120, limit: 2, r: { bp: 2 } }, { id: 'xt', n: '玄鐵 ×10', price: 90, limit: 2, r: { xt: 10 } }, { id: 'tok', n: '招募令', price: 120, limit: 1, r: { tokens: 1 } },
     { id: 'plot', n: '隨機錦囊', price: 60, limit: 2, r: { plot: 1 } }, { id: 'tp', n: '戰法點 ×20', price: 80, limit: 3, r: { tp: 20 } }, { id: 'book', n: '兵法大全', price: 110, limit: 2, r: { bag: { bookL: 1 } } }, { id: 'box', n: '史詩兵器箱', price: 260, limit: 1, box: 1 }
   ];
   R.mshopLeft = (p, now, id) => { const it = R.MSHOP.find(x => x.id === id), b = p.ms && p.ms.day === R.day(now) ? p.ms.b : {}; return it ? it.limit - (b[id] || 0) : 0; };

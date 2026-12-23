@@ -71,9 +71,9 @@
   const hideTip = () => { if (tip) { const x = tip; tip = null; x.classList.add('out'); setTimeout(() => x.remove(), 260); } clearTimeout(tipT); };
   function peek() {
     const m = (N.chat.m || []).slice(-1)[0]; if (!m) return; const old = tipAt; tipAt = Math.max(tipAt, m.t);
-    if (!old || m.t <= old || open || m.u === N.uid || ZL.now() - m.t > 20e3 || ZL.page !== 'map' && ZL.page !== 'city' || /battling|pulling/.test(document.body.className) || document.querySelector('.ov.on,#fin,#gift')) return;
+    if (!old || m.t <= old || open || m.u === N.uid || ZL.now() - m.t > 20e3 || ZL.page !== 'map' && ZL.page !== 'city' || document.body.classList.contains('pulling') || !ZL.clear()) return;
     hideTip(); const b = $('#chatBtn').getBoundingClientRect(), s = $('#stage').getBoundingClientRect(), k = s.width / ($('#stage').offsetWidth || s.width); tip = document.createElement('button'); tip.id = 'ctip'; tip.innerHTML = `${face(m, 30)}<span><b>${esc(m.a)}</b>${m.s ? '' : `<em>${m.hb ? '發了一包紅包' : esc(m.x)}</em>`}</span>${m.hb ? '<img src="assets/item/hongbao.webp" alt="">' : ''}${m.s && R.STK[m.s] ? `<img src="${stk(m.s)}" alt="">` : ''}`;
-    tip.style.top = ((b.bottom - s.top) / k + 8).toFixed(0) + 'px'; tip.style.right = ((s.right - b.right) / k).toFixed(0) + 'px'; $('#stage').appendChild(tip); const me = tip; tip.onclick = () => { SFX.tap(); tab = 'nat'; toggle(true); if (m.hb) ZL.Fest.pack(m.hb.id); }; tipT = setTimeout(() => { if (tip === me) hideTip(); }, 3600);
+    tip.style.top = ((b.bottom - s.top) / k + 8).toFixed(0) + 'px'; tip.style.right = ((s.right - b.right) / k).toFixed(0) + 'px'; $('#stage').appendChild(tip); const me = tip; tip.onclick = () => { SFX.tap(); tab = 'nat'; toggle(true); if (m.hb) ZL.Fest.pack(m.hb.id); }; tipT = setTimeout(() => { if (tip === me) hideTip(); }, 3600); const w = setInterval(() => { if (tip !== me) clearInterval(w); else if (!ZL.clear()) { clearInterval(w); hideTip(); } }, 200);      // 打開全螢幕的頁面就先收起來，不要蓋到上面的分頁
   }
 
   /* ---------- 打完仗傳來的貼圖 ---------- */

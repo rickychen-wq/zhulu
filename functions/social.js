@@ -36,7 +36,7 @@
   R.FRAMES = {}; for (const id in F) R.FRAMES[id] = { id, n: F[id][0], d: F[id][1], need: F[id][2], cur: F[id][3] };
   R.FRAME_IDS = Object.keys(F);
   /** 每個框的進度：own 拿過了、ready 條件達成可以用 */
-  R.frameState = p => R.FRAME_IDS.map(id => { const x = R.FRAMES[id], own = !!(p.fr || {})[id], cur = own ? x.need : Math.min(x.need, x.cur(p)); return { x, cur, own, ready: own || cur >= x.need }; });
+  R.frameState = p => R.FRAME_IDS.filter(id => id !== 'newyear' || (p.fr || {}).newyear || (R.evList && R.evList().length)).map(id => { const x = R.FRAMES[id], own = !!(p.fr || {})[id], cur = own ? x.need : Math.min(x.need, x.cur(p)); return { x, cur, own, ready: own || cur >= x.need }; });
   R.frameOf = p => p.avf && R.FRAMES[p.avf] && (p.fr || {})[p.avf] ? p.avf : '';
   O.frame = (ctx, a) => {
     const p = needP(ctx), id = a.id; if (!id) { p.avf = null; return { id: '' }; }

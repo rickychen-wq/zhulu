@@ -10,10 +10,12 @@
   /* ================= 什麼時候 =================
    * 內建的檔期（台灣日期，頭尾都算）。後台可以加開一檔（meta.ev＝{ id, n, from, to }）或全部關掉（meta.ev＝{ off: 1 }） */
   R.EVENTS = [{ id: 'try', n: '搶先試玩', from: '2026-12-23', to: '2026-12-27' }, { id: 'ny27', n: '跨年', from: '2026-12-31', to: '2027-01-04' }, { id: 'cny27', n: '新春', from: '2027-02-04', to: '2027-02-12' }];
+  /** 內建檔期要不要自動開。現在是 0：年獸、煙火、跨年倒數、造型都先收起來，要開的時候在後台「活動」選日期加開 */
+  R.EV_AUTO = 0;
   let over = null;
   /** 伺服器和手機都用這個告訴規則「後台有沒有改檔期」 */
   R.evSet = meta => { over = (meta || {}).ev || null; };
-  R.evList = () => over && over.off ? [] : (over && over.from ? [over] : []).concat(R.EVENTS);
+  R.evList = () => over && over.off ? [] : (over && over.from ? [over] : []).concat(R.EV_AUTO ? R.EVENTS : []);
   R.evAt = day => R.evList().find(e => day >= e.from && day <= e.to) || null;
   R.evOn = now => R.evAt(R.day(now));
   const ms = day => Date.parse(day + 'T00:00:00+08:00');
@@ -25,7 +27,7 @@
    * 平常玩什麼會得到多少：[福氣, 爆竹]。每天平常玩的有上限，討伐年獸另外算 */
   R.EV = { capFu: 160, capFc: 15, fcMax: 5, fcDmg: 0.08, horn: 6, start: 5 };
   R.EV_GAIN = { win: [5, 1], trial: [3, 1], arena: [4, 1], day: [12, 2], meet: [5, 1], plot: [5, 1], build: [3, 0], donate: [4, 0], gear: [2, 0], pull: [1, 0], boss: [25, 1] };
-  R.EV_WAY = [['win', '出征打贏'], ['trial', '挑戰試煉'], ['arena', '演武場挑戰'], ['day', '每日戰局'], ['meet', '處理奇遇'], ['plot', '使用錦囊'], ['donate', '捐獻國策']];
+  R.EV_WAY = [['win', '出征打贏'], ['trial', '挑戰試煉'], ['arena', '演武場挑戰'], ['day', '每日戰局'], ['meet', '處理奇遇'], ['plot', '使用錦囊'], ['donate', '捐獻大主堡']];
   /** 福氣進度的獎勵 */
   R.EV_MILE = [[40, { fc: 3, coin: 500 }], [100, { tokens: 2 }], [180, { hb: 1, tp: 20 }], [280, { frame: 'newyear' }], [400, { horn: 2 }], [540, { tokens: 3, xt: 5 }], [700, { horn: 2, coin: 1500 }], [880, { hb: 1, bp: 2 }], [1080, { horn: 2, tokens: 5 }], [1300, { xt: 15, coin: 2500 }], [1550, { horn: 3, tokens: 5 }], [1850, { horn: 3, bp: 4 }], [2200, { tokens: 10, hb: 2 }]];
   /** 這一檔的進度本；沒有活動就回傳 null */
@@ -97,9 +99,9 @@
   /* ================= 賀年：零點倒數、當天送一份賀禮 =================
    * 2027 年的農曆初一是 2 月 6 日（丁未羊年）。活動關掉也照樣賀年 */
   R.GREET = [{ d: '2027-01-01', c: '跨年', t: '新年快樂', y: '2027', r: { coin: 2027, tokens: 2, hb: 1 } }, { d: '2027-02-06', c: '除夕', t: '恭賀新禧', y: '丁未羊年', r: { coin: 8888, tokens: 5, hb: 2 } }];
-  R.greetAt = now => R.GREET.find(g => g.d === R.day(now)) || null;
+  R.greetAt = now => !R.EV_AUTO ? null : R.GREET.find(g => g.d === R.day(now)) || null;
   /** 下一個要倒數的零點 */
-  R.greetNext = now => { const g = R.GREET.find(x => ms(x.d) > now); return g ? { g, t: ms(g.d) } : null; };
+  R.greetNext = now => { if (!R.EV_AUTO) return null; const g = R.GREET.find(x => ms(x.d) > now); return g ? { g, t: ms(g.d) } : null; };
   O.evGreet = ctx => { const p = needP(ctx), g = R.greetAt(ctx.now); if (!g) fail('賀年的日子過了'); if (p.gr === g.d) fail('賀禮已經收下了'); p.gr = g.d; R.giveReward(p, g.r); return { got: g.r, d: g.d }; };
 
   /* ================= 新的獎勵種類 ================= */

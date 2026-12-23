@@ -1,23 +1,35 @@
-/* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
+/* 更新內容：只有文字，一版一段。個人頁打得開；換了大版本，玩過舊版的人第一次進來會自己跳出來（新玩家不跳） */
 (function () {
-  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.9';
-  /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
+  const { $, SFX } = ZL, N = ZL.Net, VER = '3.0';
+  /* 新的放上面：[版本, 日期, [[標題, 一句話]…]] */
   const LIST = [
-    { img: 'assets/ui/news-nian.webp', p: '50% 22%', t: '年獸來襲', d: '打年獸、搶紅包', go: () => ZL.Fest.open('fu') },
-    { img: 'assets/ui/news-skin.webp', p: '40% 24%', t: '新春造型', d: '八位武將換新衣', go: () => ZL.Fest.open('skin') },
-    { img: 'assets/ui/news-pol.webp', p: '50% 30%', t: '國策', d: '全國一起捐獻', go: () => { ZL.go('map'); ZL.Rank.open('pol'); } },
-    { img: 'assets/ui/news-adv.webp', p: '50% 14%', t: '軍師獻計', d: '幫你挑出三策', go: () => ZL.go('trial') },
-    { img: 'assets/ui/news-gal.webp', p: '50% 14%', t: '立繪鑑賞', d: '點武將大圖看全身', go: () => ZL.Gal.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 1) },
-    { img: 'assets/ui/news-ny.webp', p: '50% 46%', t: '跨年倒數', d: '零點放煙火秀', go: () => { ZL.go('map'); setTimeout(() => ZL.Fest.newyear(), 300); } }
+    ['正式版', '2026 年 12 月', [
+      ['全部重新開始', '帳號和密碼不變。進來重新取名字、選國家，每個人都從一塊空地開始'],
+      ['新手教學', '軍師帶著你從蓋房子做到出征，一共三十步，每一步都會送你要用的東西'],
+      ['大主堡', '每國一座，在地圖上點一下就能捐。捐多少自己選，升級之後全國的人都有加成'],
+      ['拍賣會一晚四場', '20:00、20:30、21:00、21:30 各拍一件，每場半小時'],
+      ['房子重新算過', '每一級的材料和時間都換了，倉庫一定放得下要用的材料'],
+      ['五星更強', '五星的底子更高，每升一級也長得更多'],
+      ['每一場都要看完', '試煉和主線不能跳過，抽到五星的時候也不能。戰鬥可以調成兩倍速'],
+      ['玩法手冊', '每種東西怎麼拿、怎麼用，什麼時候開放，每天幾點有什麼，都查得到'],
+      ['兵器圖鑑', '行囊的兵器庫裡面，可以看到全部的兵器'],
+      ['名號一鍵領取', '達成的名號一次領完'],
+      ['看得到整個天下', '地圖上的雲霧先拿掉了'] ]],
+    ['測試版', '2026 年 12 月', [
+      ['戰法、陣形、天氣', '九十種戰法，六種陣形會互相剋制，雨天火燒不起來'],
+      ['百戰試煉、修羅場、演武場', '四十關試煉、每週一座新的塔、全服排名'],
+      ['全服討伐', '每天晚上七點，全服一起打同一個頭目'],
+      ['諸侯', '十二位電腦諸侯會搶地、記仇、偷家'],
+      ['兵器與神器', '九十八件兵器，神器給對的人會人器合一'],
+      ['外交、國策、官職', '結盟、選路線、當大將軍'] ]]
   ];
-  function close(el) { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} el.classList.remove('on'); setTimeout(() => el.remove(), 320); }
+  const mark = () => { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} };
+  function close(el) { mark(); el.style.pointerEvents = 'none'; el.classList.remove('on'); setTimeout(() => el.remove(), 320); }
   function open() {
-    document.querySelectorAll('#news').forEach(x => x.remove());
-    const el = document.createElement('div'); el.id = 'news';
-    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">新版登場</h2><span>逐鹿 ${VER} 測試版</span><button class="btn gold" data-x="1">開始玩</button></div>
-      <div class="ls">${LIST.map((x, i) => `<button class="nc" data-i="${i}" style="--i:${i}"><i style="background-image:url(${x.img})${x.p ? `;background-position:${x.p}` : ''}"></i><b class="br">${x.t}</b><span>${x.d}</span></button>`).join('')}</div>`;
-    $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.gong();
-    el.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.x) { close(el); return; } const x = LIST[+b.dataset.i]; close(el); setTimeout(x.go, 160); };
+    document.querySelectorAll('#news').forEach(x => x.remove()); const el = document.createElement('div'); el.id = 'news';
+    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">更新內容</h2><button class="x" aria-label="關閉">×</button></div>
+      <div class="ls">${LIST.map(([v, d, l]) => `<section><h3 class="br">${v}</h3><small>${d}</small><div>${l.map(([t, x]) => `<p><b>${t}</b>${x}</p>`).join('')}</div></section>`).join('')}</div>`;
+    $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.whoosh(.35); el.onclick = e => { if (e.target.closest('.x')) { SFX.tap(); close(el); } };
   }
-  ZL.News = { open, maybe() { let s = ''; try { s = localStorage.getItem('zl-news-' + N.uid) || ''; } catch (e) {} if (s !== VER && ZL.view && ZL.view.land.length) { setTimeout(() => { if (!document.body.classList.contains('battling') && !$('#fin')) open(); }, 1100); return true; } return false; } };
+  ZL.News = { open, maybe() { let s = ''; try { s = localStorage.getItem('zl-news-' + N.uid) || ''; } catch (e) {} if (!s) { mark(); return false; } if (s !== VER && ZL.view && ZL.view.land.length && !ZL.Guide.active()) { setTimeout(() => { if (!document.body.classList.contains('battling') && !$('#fin')) open(); }, 1100); return true; } return false; } };
 })();

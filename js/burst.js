@@ -192,7 +192,7 @@
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
     const [img, kit] = await Promise.all([GL.load(src).then(i => i || GL.load(`assets/gen/${ZL.GI[id].img}.webp`)), GL.ok() ? ZL.Summon.kit().catch(() => null) : null, document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]);
     let gl = false; if (img && kit) { try { scn = scene({ id, th: T, lv: o.rite ? 5 : lv, img, K, kit, white: o.white, aw: o.aw }); gl = GL.mount(el, scn); } catch (e) { console.warn('burst', e.message); } } if (!gl) { scn = null; el.classList.add('nogl'); } el.classList.remove('wh0');
-    const unsway = sway(); el.addEventListener('click', hurry); if (calm || !gl) hurry();
+    const unsway = sway(); if (!o.lock) el.addEventListener('click', hurry); if (calm || !gl) hurry();
     if (!fast) {
       if (K.d) { snd('whoosh', .5); await until(.48); snd('boom'); quake(6); }
       if (o.rite) { snd('drum'); await until(.3); snd('drum'); snd('swell', 1.1); quake(4); await until(.58); snd('drum'); quake(6); await until(.8); snd('drum'); quake(8); }

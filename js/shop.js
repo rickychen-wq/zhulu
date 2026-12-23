@@ -6,7 +6,7 @@
   const icon = id => `assets/item/${id}.webp`;
   const nameOf = id => id === 'token' ? '招募令' : R.ITEMS[id].n;
   const descOf = id => id === 'token' ? '名將招募用，十連必出四星以上' : R.ITEMS[id].d;
-  const coinI = '<i class="coin"></i>', brief = id => { const it = R.ITEMS[id]; return id === 'token' ? '招募一次' : it.min ? `縮短 ${it.min} 分鐘` : it.res ? `+${fmt(it.v)}` : `經驗 +${fmt(it.exp)}`; };      // 商店格子裡只寫重點
+  const coinI = '<i class="coin"></i>', brief = id => { const it = R.ITEMS[id]; return id === 'token' ? '招募一次' : it.min ? `縮短 ${it.min} 分鐘` : it.res ? `+${ZL.short(R.itemRes(V(), id))}` : `經驗 +${fmt(it.exp)}`; };      // 商店格子裡只寫重點
 
   function daily() {
     const v = V(), done = v.daily === R.day(ZL.now());
@@ -23,9 +23,9 @@
     // 銅幣和招募令上面那一排就有，這裡放別的地方看不到的四種
     const PU = [[ZL.tpI, '戰法點', v.tp, '升級戰法用'], [ZL.xtI, '玄鐵', v.xt, '鍛造、強化兵器用'], [ZL.bpI, '圖紙', v.bp, '鍛造神器和升星用。每日任務、攻城、試煉每 5 關、戰功商店都有'], [ZL.mrI, '戰功', v.mr, '打其他主公、守住土地、伏擊、劫掠得到，在「戰功」分頁換東西']];
     $('#purse').innerHTML = `<div class="pu4">${PU.map((x, i) => `<button data-pu="${i}" aria-label="${x[1]}">${x[0]}<b>${ZL.short(x[2] || 0)}</b></button>`).join('')}</div>
-      ${(a => a ? `<button class="auin" id="auIn"><img src="${a.img}" alt=""><b>拍賣會</b><span>${a.st === 'live' ? '正在喊價' : a.st === 'over' ? '今晚結束了' : `${a.t} 拍${a.n}`}</span></button>` : '<p>打贏野地、通過試煉、做每日任務都會拿到這些。</p>')(ZL.Auction.brief())}`;
+      ${(a => a ? `<button class="auin" id="auIn"><img src="${a.img}" alt=""><b>拍賣會</b><span>${a.st === 'live' ? '正在喊價' : a.st === 'over' ? '今晚結束了' : `${a.t} 拍${a.n}`}</span></button>` : '')(ZL.Auction.brief())}<button class="auin bkin" id="bkIn"><img src="assets/item/bookL.webp" alt=""><b>玩法手冊</b><span>每種東西怎麼拿、怎麼用</span></button>`;
     document.querySelectorAll('#purse [data-pu]').forEach(b => { b.onclick = () => { const x = PU[+b.dataset.pu]; SFX.tap(); ZL.toast(`${x[1]} ${fmt(x[2] || 0)}：${x[3]}`); }; });
-    const a = $('#auIn'); if (a) a.onclick = () => { SFX.tap(); ZL.Auction.open(); };
+    const a = $('#auIn'); if (a) a.onclick = () => { SFX.tap(); ZL.Auction.open(); }; $('#bkIn').onclick = () => { SFX.tap(); ZL.Book.open('cur'); };
   }
   function grid() {
     const v = V(), now = ZL.now(), bag = v.bag || {};

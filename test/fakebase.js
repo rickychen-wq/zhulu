@@ -12,16 +12,18 @@ function check(v, path) {
   if (v && typeof v === 'object') for (const k of Object.keys(v)) check(v[k], path + '.' + k);
 }
 const snap = (ref, d) => ({ exists: d !== undefined, id: ref.id, ref, data: () => (d === undefined ? undefined : clone(d)) });
-function put(path, d) { check(d, path); writes++; docs.set(path, clone(d)); }
+const hook = { write: null, read: null };      // 花費模擬用：每次寫入、讀取都通知一聲
+function put(path, d) { check(d, path); writes++; docs.set(path, clone(d)); if (hook.write) hook.write(path); }
 function patch(path, p) {
   const o = docs.get(path); if (!o) throw new Error('更新不存在的文件：' + path);
   check(p, path); writes++;
   for (const k in p) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const x = ks.shift(); t = t[x] = t[x] || {}; } t[ks[0]] = clone(p[k]); }
+  if (hook.write) hook.write(path);
 }
 function doc(path) {
   const id = path.split('/').pop();
   const ref = { path, id,
-    get: async () => { reads++; return snap(ref, docs.get(path)); },
+    get: async () => { reads++; if (hook.read) hook.read(path); return snap(ref, docs.get(path)); },
     set: async (d, o) => { if (o && o.merge && docs.has(path)) patch(path, d); else put(path, d); },
     create: async d => { if (docs.has(path)) throw new Error('已存在 ' + path); put(path, d); },
     update: async p => patch(path, p), delete: async () => { writes++; docs.delete(path); },
@@ -68,4 +70,4 @@ const fakes = {
 };
 const orig = Module._load;
 Module._load = function (id, ...r) { return fakes[id] || orig.call(this, id, ...r); };
-module.exports = { docs, sent, users, logs, db, stats: () => ({ reads, writes }), resetStats() { reads = writes = 0; }, restore() { Module._load = orig; } };
+module.exports = { docs, sent, users, logs, db, hook, stats: () => ({ reads, writes }), resetStats() { reads = writes = 0; }, restore() { Module._load = orig; } };
