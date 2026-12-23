@@ -172,7 +172,7 @@
   /** 突破階數：固定大小的菱形小章，幾階都不會撞到旁邊的字 */
   ZL.upI = n => n ? `<span class="upd${n >= window.ZLR.UP_MAX ? ' mx' : ''}" title="突破 ${n} 階"><b>${n}</b></span>` : '';
   /* 還能往下（往右）捲的地方，邊緣淡出，才看得出來後面還有 */
-  const SCV = '#tile .in,#mdlg .plan,#mdlg .sqs,#sqsum .scv,#glist,#gdetail .con,#tdet .sc,:is(#tprep,#dprep) .ctl,#shopbox .grid,#rpt .list,#rpt .dsc,#prof .right,.ql,.fgrid,.tgrid,.ggrid,.gpk .gl,.gd2 .scy,.gsh .scy,.pgr,#story .in2,#story .chs,.avs', SCH = '.rowx,#chat .quick';
+  const SCV = '#tile .in,#mdlg .plan,#mdlg .sqs,#sqsum .scv,#glist,#gdetail .con,#tdet .sc,:is(#tprep,#dprep) .ctl,#shopbox .grid,#rpt .list,#rpt .dsc,#prof .right,.ql,.fgrid,.tgrid,.ggrid,.gpk .gl,.gd2 .scy,.gsh .scy,.pgr,.res .bx>.an,#story .in2,#story .chs,.avs', SCH = '.rowx,#chat .quick';
   let fq = 0;
   const fade1 = (e, h) => { const m = h ? e.scrollWidth - e.scrollLeft - e.clientWidth > 5 : e.scrollHeight - e.scrollTop - e.clientHeight > 5, k = h ? 'mrt' : 'mdn'; if (m !== e.classList.contains(k)) e.classList.toggle(k, m); };
   const fades = () => { fq = 0; stage.querySelectorAll(SCV).forEach(e => e.clientHeight && fade1(e)); stage.querySelectorAll(SCH).forEach(e => e.clientWidth && fade1(e, 1)); };
