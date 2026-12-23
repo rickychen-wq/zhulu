@@ -33,6 +33,13 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   await fn.tick(); assert.equal(D('world/meta').gate.on, false, '開放後不會自己又關起來');
   await assert.rejects(admin({ pw: 'wrong-password', op: 'gate', on: true }), /密碼錯誤/);
 
+  /* ---------- 後台幫忘記密碼的人重設：太短不行、密碼錯不行、諸侯不行；回傳和紀錄裡都不能出現新密碼 ---------- */
+  { const n0 = F.logs.length, NEW = 'temp-pass-88'; if (!F.users.some(u => u.uid === 'u2')) F.users.push({ uid: 'u2', email: 'corn@zhulu.game', metadata: {} });
+    await assert.rejects(admin({ op: 'userPw', uid: 'u2', newPw: '123' }), /6 到 32/); await assert.rejects(admin({ op: 'userPw', uid: 'nobody', newPw: NEW }), /找不到/);
+    await assert.rejects(admin({ pw: 'wrong-password', op: 'userPw', uid: 'u2', newPw: NEW }), /密碼錯誤/); assert.notEqual(F.users.find(u => u.uid === 'u2').pw, NEW);
+    const r = await admin({ op: 'userPw', uid: 'u2', newPw: NEW }), u = F.users.find(x => x.uid === 'u2'); assert.equal(u.pw, NEW); assert.equal(r.acct, u.email.replace('@zhulu.game', '')); assert.ok(!JSON.stringify(r).includes(NEW));
+    assert.ok(!JSON.stringify(F.logs.slice(n0)).includes(NEW), '紀錄裡沒有密碼'); assert.ok(![...F.docs.values()].some(d => JSON.stringify(d).includes(NEW)), '資料庫裡沒有密碼'); }
+
   /* ---------- 回應直接帶最新資料，版本號會增加 ---------- */
   const r1 = await act('u1', 'daily'); assert.ok(r1.p.rev > 0 && r1.p.tokens === D('players/u1').tokens);
   const m0 = D('world/map').rev; await act('u1', 'refill', { i: 0 }).catch(() => {}); assert.equal(D('world/map').rev, m0, '不相關的操作不會寫地圖');

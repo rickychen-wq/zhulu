@@ -366,6 +366,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       </div>
       <h3>發獎勵給他</h3><div id="giveOne">${giveForm(false)}</div>
       <div class="row"><button class="btn gold" id="giveOneGo">發送</button></div>
+      ${p.ai ? '' : `<div class="sec"><h3>重設登入密碼</h3><div class="form"><label>新密碼（6 到 32 個字）<input id="usrPw" type="text" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label><button class="btn ghost" id="usrPwGo">換成這組密碼</button></div>
+        <p class="dim" id="usrPwOk" style="font-size:12.5px;margin-top:8px">忘記密碼時用。舊密碼查不到，只能換新的；換完之後，原本登入的手機要用新密碼重新登入。</p></div>`}
       <div class="sec"><h3>管理</h3><div class="row" style="margin-top:0">
         <button class="btn ghost" id="passGo">${inGate(uid) ? '取消維護中通行' : '維護中允許進入'}</button>
         <button class="btn ${p.ban ? 'ghost' : 'danger'}" id="banGo">${p.ban ? '解除停權' : '停權'}</button>
@@ -375,6 +377,14 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       const a = readGive($('#giveOne')); a.uid = uid;
       e.target.disabled = true;
       try { await call('give', a); toast(`已發給 ${p.alias}`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+    };
+    if ($('#usrPwGo')) $('#usrPwGo').onclick = async e => {
+      const i = $('#usrPw'), np = i.value; if (np.length < 6) { toast('新密碼至少 6 個字'); i.focus(); return; }
+      if (np !== np.trim()) { toast('前後不要有空白'); return; }
+      if (!confirm(`把「${p.alias}」的登入密碼換掉？舊密碼會馬上失效。`)) return;
+      e.target.disabled = true;
+      try { const r = await call('userPw', { uid, newPw: np }); i.value = ''; toast('密碼換好了'); $('#usrPwOk').innerHTML = `換好了。到遊戲登入頁，帳號打 <b style="color:var(--gold,#e8c36a)">${esc(r.acct || p.acct)}</b>，密碼打剛剛那組新的。`; } catch (err) { toast(err.message); }
+      e.target.disabled = false;
     };
     $('#passGo').onclick = async e => {
       e.target.disabled = true; const on = !inGate(uid);

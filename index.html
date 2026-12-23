@@ -466,12 +466,12 @@ $('#splash').onclick = () => {
 let faction = null;
 let signup = false;
 const email = a => a.trim().toLowerCase() + '@zhulu.game';
-const errMsg = e => ({ 'auth/email-already-in-use': '這個帳號已經有人用了', 'auth/invalid-credential': '帳號或密碼錯誤', 'auth/wrong-password': '帳號或密碼錯誤', 'auth/user-not-found': '帳號或密碼錯誤', 'auth/too-many-requests': '嘗試太多次，請稍後再試', 'auth/network-request-failed': '網路連線失敗', 'auth/weak-password': '密碼至少 6 個字' })[e && e.code] || (e && e.message) || '發生錯誤，請再試一次';
+const errMsg = e => ({ 'auth/email-already-in-use': '這個帳號已經有人用了', 'auth/invalid-credential': '帳號或密碼錯誤，忘記的話找管理員重設', 'auth/wrong-password': '帳號或密碼錯誤，忘記的話找管理員重設', 'auth/user-not-found': '帳號或密碼錯誤，忘記的話找管理員重設', 'auth/too-many-requests': '嘗試太多次，請稍後再試', 'auth/network-request-failed': '網路連線失敗', 'auth/weak-password': '密碼至少 6 個字' })[e && e.code] || (e && e.message) || '發生錯誤，請再試一次';
 function busyBtn(btn, on, text) { btn.disabled = on; if (text) btn.textContent = text; }
 $('#lgSwap').onclick = () => {
   signup = !signup; $('#panel').classList.toggle('signup', signup); $('#lgErr').textContent = ''; sfx.drum();
   $('#lgTitle').textContent = signup ? '建立帳號' : '登入逐鹿';
-  $('#lgHint').textContent = signup ? '帳號密碼只有你知道，敵國只看得到化名' : '歡迎回來，主公';
+  $('#lgHint').textContent = signup ? '敵國只看得到你的化名。忘記密碼可以找管理員重設' : '歡迎回來，主公';
   $('#btnLogin').textContent = signup ? '註冊並選擇國家' : '登入';
   $('#lgSwap').textContent = signup ? '已經有帳號？回到登入' : '還沒有帳號？立即註冊';
 };

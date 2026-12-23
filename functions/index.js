@@ -397,6 +397,13 @@ const ADMIN_OPS = {
     return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, ai: await aiCfg() }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
+  /** 忘記密碼：換一組新的。舊密碼查不到也不需要；新密碼不寫進任何紀錄。換完之後，原本登入的手機要重新登入 */
+  async userPw(a) {
+    const pw = String(a.newPw || ''); if (pw.length < 6 || pw.length > 32) fail('新密碼要 6 到 32 個字');
+    const p = data(await P(String(a.uid || '-')).get()); if (!p || p.ai) fail('找不到這位玩家');
+    let u; try { u = await getAuth().updateUser(p.uid, { password: pw }); } catch (e) { logger.warn('userPw', e.code || 'error'); fail(e.code === 'auth/user-not-found' ? '這個角色沒有登入帳號' : '重設失敗，請再試一次'); }
+    return { acct: (u.email || '').replace(/@zhulu\.game$/, '') };
+  },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
   async give(a) {
     const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['tp', 'bp', 'xt', 'mr', 'horn', 'hb'];
