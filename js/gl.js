@@ -73,7 +73,7 @@
   }
   const drop = r => { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); if (r.d) gl.deleteRenderbuffer(r.d); };
   function size() {
-    const k = Math.min(2.2, (devicePixelRatio || 1)) * q, w = Math.max(320, Math.round(V.VW * V.s * k)), h = Math.max(200, Math.round(V.VH * V.s * k)); if (F && w === W && h === H) return; W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
+    const k = Math.min(ZL.SET && ZL.SET.fx === 'low' ? 1.1 : 2.2, devicePixelRatio || 1) * q, w = Math.max(320, Math.round(V.VW * V.s * k)), h = Math.max(200, Math.round(V.VH * V.s * k)); if (F && w === W && h === H) return; W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
     const w4 = W >> 2, h4 = H >> 2, w8 = W >> 4, h8 = H >> 4; F = { a: target(W, H, true), b: target(w4, h4), c: target(w4, h4), d: target(w8, h8), e: target(w8, h8) };
   }
   const VQ = 'attribute vec2 a0;varying vec2 uv;void main(){uv=a0*.5+.5;gl_Position=vec4(a0,0.,1.);}';
