@@ -118,7 +118,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, frame: {}, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, frame: {}, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -146,7 +146,7 @@ async function run(uid, op, args, list) {
     const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
     const meta = cached || data(ms) || { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, mapv: R.MAPV };
-    const season = meta.season || DEFAULT_SEASON(now), p = data(ps);
+    const season = meta.season || DEFAULT_SEASON(now), p = data(ps); R.evSet(meta);
     check(meta, p, uid);
     if (p) { R.settle(p, now, season.speed); p.seen = now; }
     const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au);
@@ -392,12 +392,12 @@ const ADMIN_OPS = {
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
     const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
-    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ai: await aiCfg() }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, ai: await aiCfg() }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   async player(a) { const p = data(await P(a.uid).get()); if (!p) fail('找不到這位玩家'); return { p }; },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
   async give(a) {
-    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['tp', 'bp', 'xt', 'mr'];
+    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['tp', 'bp', 'xt', 'mr', 'horn', 'hb'];
     for (const k of MT) if (a[k] > 0) r[k] = Math.min(9999, a[k] | 0);
     for (const k of R.RES) if (a.res && a.res[k] > 0) r.res[k] = a.res[k] | 0;
     for (const id in (a.bag || {})) if (R.ITEMS[id] && a.bag[id] > 0) r.bag[id] = a.bag[id] | 0;
@@ -451,6 +451,12 @@ const ADMIN_OPS = {
   async clearAnn() { await META.update({ ann: null }); return {}; },
   /** 開放或關閉遊戲入口 */
   async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.film != null) g.film = !!a.film; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
+  /** 節慶活動：off＝全部關掉、reset＝照內建的檔期、給日期＝加開一檔（台灣日期，頭尾都算） */
+  async event(a) {
+    let ev = null; const D = /^\d{4}-\d\d-\d\d$/;
+    if (a.off) ev = { off: 1 }; else if (!a.reset) { if (!D.test(a.from || '') || !D.test(a.to || '') || a.to < a.from) fail('日期不對'); if (Date.parse(a.to) - Date.parse(a.from) > 31 * 864e5) fail('一檔最多 31 天'); ev = { id: 'm' + a.from.replace(/-/g, '').slice(2), n: String(a.n || '').trim().slice(0, 8) || '加開', from: a.from, to: a.to }; }
+    await META.update({ ev }); metaVal = null; hbDone = ''; R.evSet({ ev }); return { ev };
+  },
   /** 維護中也能進來的帳號 */
   async gateAllow(a) {
     const m = data(await META.get()) || {}, al = new Set((m.gate && m.gate.allow) || []);
@@ -544,7 +550,7 @@ async function beat() {
     try { await backup('before-1.0'); await setGate({ on: true, allow: [(meta.aliases || {}).ADMIN].filter(Boolean) }); logger.info('gate closed'); } catch (e) { logger.error('gate', e); }
     return;
   }
-  gated(meta, ''); seasonNow = meta.season || null;
+  gated(meta, ''); seasonNow = meta.season || null; R.evSet(meta);
   if (ms.exists && (meta.mapv || 1) < R.MAPV) { try { await moveMap(); } catch (e) { logger.error('moveMap', e); await META.update({ moving: null }).catch(() => {}); } return; }
   if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now);
@@ -559,6 +565,7 @@ async function beat() {
   // 每日戰局換題（剛過 00:00 的第一分鐘），收著的通知每 10 分鐘看一次能不能送了
   try { const today = R.day(now); if (dayDone !== today) { const seed = await daySeed(today); await db.runTransaction(async tx => { const x = await dayOf(tx, today, seed); if (x.team) { tx.set(DAY, bump(x.doc)); tx.set(DAYX, { day: today, team: x.team }); } }); dayDone = today; } } catch (e) { logger.error('daily', e); }
   try { await bossTick(now); } catch (e) { logger.error('boss', e); }
+  try { await redPackets(now); } catch (e) { logger.error('hb', e); }
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { logger.error('held', e); } }
 }
 /** 拍賣會：20:30 開場通知大家；拍賣那半小時每分鐘看一次，讓諸侯喊價、時間到就落槌。其他時間不讀資料 */
@@ -579,7 +586,13 @@ async function auctionTick(now, meta) {
   if (r.first && !r.au.done) { const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban && R.auOpen(p)); await push(all.map(p => ({ p, tag: 'auc', title: '【拍賣會】開始了', body: `今晚拍${r.au.l.map(x => x.n).join('、')}。${R.hm(r.au.l[0].e)} 開始落槌，出價最高的人帶走` }))); }
   if (notes.length) await pushWarn(notes);
 }
-let dayDone = '', bossDone = '', aucDone = '';
+/** 整點紅包：活動期間中午、傍晚、晚上各發一包到三國的頻道，同一個時刻只發一次 */
+async function redPackets(now) {
+  const id = R.hbHour(now); if (!id || hbDone === id) return; const l = (data(await RANK.get()) || {}).l || [];
+  for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const CH = db.doc('chat/' + f), c = data(await tx.get(CH)) || { m: [] }; if (R.hbSys(c, id, now, l.filter(x => x.f === f).length)) tx.set(CH, c); });
+  hbDone = id;
+}
+let dayDone = '', bossDone = '', aucDone = '', hbDone = '';
 /** 全服討伐：19:00 通知大家頭目出現了，22:00 結算並通知有打的人。一天只做這兩次 */
 async function bossTick(now) {
   const h = new Date(now + 8 * 3600e3).getUTCHours(), k = R.bzLive(now) ? 'an' : h >= R.BZ.h1 ? 'ed' : '', key = R.day(now) + k; if (!k || bossDone === key) return;

@@ -1,14 +1,14 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.7';
+  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.8';
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
-    { img: 'assets/ui/news-film.webp', p: '66% 50%', t: '開場動畫', d: '記得把聲音打開', go: () => ZL.film() },
-    { img: 'assets/ui/news-awake.webp', t: '全員覺醒', d: '50 位都有新立繪', go: () => ZL.Gen.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 'up') },
-    { img: 'assets/ui/news-gear.webp', t: '神兵現世', d: '98 件重新畫過', go: () => ZL.Gear.openForge('s_guanyu') },
-    { img: 'assets/ui/news-vs.webp', t: '戰報對決', d: '一眼看懂輸在哪', go: () => { if ((N.reports || []).length) ZL.Report.open(); else { ZL.go('map'); ZL.toast('打一場就有戰報了'); } } },
-    { img: 'assets/ui/news-fame.webp', t: '全服大獎', d: '季末頒八個獎', go: () => { ZL.go('map'); ZL.Rank.open('best'); } },
-    { img: 'assets/boss/lubu.webp', p: '30% 50%', t: '全服討伐', d: '每晚七點打頭目', go: () => { ZL.go('map'); ZL.Boss.open(); } }
+    { img: 'assets/ui/news-nian.webp', p: '50% 22%', t: '年獸來襲', d: '打年獸、搶紅包', go: () => ZL.Fest.open('fu') },
+    { img: 'assets/ui/news-skin.webp', p: '40% 24%', t: '新春造型', d: '八位武將換新衣', go: () => ZL.Fest.open('skin') },
+    { img: 'assets/ui/news-field.webp', p: '50% 40%', t: '覺醒上陣', d: '戰場換新模樣', go: () => ZL.Gen.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 'up') },
+    { img: 'assets/ui/news-tri.webp', p: '50% 30%', t: '三國主城', d: '三種不同風景', go: () => ZL.go('city') },
+    { img: 'assets/ui/news-stk.webp', p: '50% 20%', t: '武將貼圖', d: '聊天直接傳', go: () => { ZL.go('map'); setTimeout(() => ZL.Chat.toggle(true), 300); } },
+    { img: 'assets/ui/news-ny.webp', p: '50% 46%', t: '跨年倒數', d: '零點放煙火秀', go: () => { ZL.go('map'); setTimeout(() => ZL.Fest.newyear(), 300); } }
   ];
   function close(el) { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} el.classList.remove('on'); setTimeout(() => el.remove(), 320); }
   function open() {

@@ -189,6 +189,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="js/firebase-config.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/lords.js"></script>
+<script src="js/festival.js"></script>
 <script>
 (function () {
   const R = window.ZLR, $ = s => document.querySelector(s);
@@ -205,6 +206,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 
   /* ---------- 連線（?demo 用假資料看介面） ---------- */
   const DEMO = /[?&]demo/.test(location.search);
+  let demoEv = null;
   let fb = null, D = null, page = 'home', q = '', sort = 'score';
   const PWK = 'zl-admin-pw';
   let PW = ''; try { PW = localStorage.getItem(PWK) || ''; } catch (e) {}
@@ -275,7 +277,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     <div class="give">
       <label>招募令<input type="number" min="0" inputmode="numeric" data-k="tokens" placeholder="0"></label>
       <label>銅幣<input type="number" min="0" inputmode="numeric" data-k="coin" placeholder="0"></label>
-      ${[['tp', '戰法點'], ['bp', '神兵圖紙'], ['xt', '玄鐵'], ['mr', '戰功']].map(([k, n]) => `<label>${n}<input type="number" min="0" inputmode="numeric" data-k="${k}" placeholder="0"></label>`).join('')}
+      ${[['tp', '戰法點'], ['bp', '神兵圖紙'], ['xt', '玄鐵'], ['mr', '戰功'], ['horn', '年獸角'], ['hb', '紅包']].map(([k, n]) => `<label>${n}<input type="number" min="0" inputmode="numeric" data-k="${k}" placeholder="0"></label>`).join('')}
       ${R.RES.map(k => `<label>${k}<input type="number" min="0" inputmode="numeric" data-res="${k}" placeholder="0"></label>`).join('')}
       ${ITEM_OPTS()}
       <label class="full">附上的話（玩家會看到）<input data-k="text" maxlength="60" placeholder="${all ? '例如：感謝大家參加內測！' : '例如：補償你剛剛的 bug'}"></label>
@@ -324,9 +326,18 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <p class="get">換算補償：${payOf(r.pct).map(x => `${x[0]} ×${fmt(x[1])}`).join('、')}</p></details>`).join('')}`;
   }
   const lgCSV = () => [['名次', '化名', '國家', '分數', '土地', '土地佔比%', '五星', '四星', '突破', '最高等級', '主城府', '建設花費', '試煉關', '試煉星', '兵器', '勝場', '天數', '銅幣', '招募令'].concat(Object.keys(PAY0).map(k => '補償' + PN[k])).join('\t')].concat(LG.rows.map((r, i) => [i + 1, r.a, FAC[r.f][0], r.pct, r.land, r.share, r.s5, r.s4, r.up, r.maxLv, r.palace, r.spent, r.stage, r.stars, r.gearN, r.wins, r.days, r.coin, r.tokens].concat(Object.keys(PAY0).map(k => Math.ceil(pay[k] * (0.2 + 0.8 * r.pct / 100)))).join('\t'))).join('\n');
+  /** 節慶活動：目前的檔期、加開、關掉 */
+  function events() {
+    R.evSet({ ev: D.meta.ev }); const now = D.now || Date.now(), cur = R.evOn(now), nx = R.evNext(now), off = D.meta.ev && D.meta.ev.off, md = x => x.slice(5).replace('-', '/'), d0 = R.day(now), d1 = R.day(now + 4 * 864e5), l = R.evList().slice().sort((a, b) => a.from < b.from ? -1 : 1);
+    return `<div class="card gatec ${cur ? '' : 'shut'}" style="display:block"><b>年獸來襲：${cur ? `進行中（${esc(cur.n)}）` : off ? '全部關掉了' : '現在沒有'}</b><p>${cur ? `到 ${md(cur.to)} 晚上 12 點結束` : nx ? `下一檔「${esc(nx.n)}」${md(nx.from)} 自動開始` : off ? '年獸、福氣、整點紅包都不會出現' : '沒有排下一檔'}。活動期間每晚的全服討伐會換成年獸</p>
+      <div class="hist" style="margin-top:12px">${l.map(e => `<div class="card h" style="display:flex;gap:10px;align-items:center"><b>${esc(e.n)}</b><span class="dim">${md(e.from)}～${md(e.to)}</span><span class="dim" style="margin-left:auto">${cur && cur.id === e.id ? '進行中' : R.evTime(e).to <= now ? '結束了' : e.from > d0 ? '還沒開始' : '被上面那檔蓋過'}</span></div>`).join('')}</div>
+      <div class="form" style="margin-top:12px"><label>加開一檔的名稱<input id="evN" maxlength="8" placeholder="例如：段考結束"></label><div class="give"><label>第一天<input id="evF" type="date" value="${d0}"></label><label>最後一天<input id="evT" type="date" value="${d1}"></label></div><button class="btn gold" id="evAdd">加開這一檔</button></div>
+      <a class="btn ghost" href="game.html#newyear" target="_blank" rel="noopener" style="display:grid;place-items:center;margin-top:10px;text-decoration:none">先預覽跨年倒數（1/1 和農曆初一零點會自己放）</a>
+      <div class="row">${off ? '' : '<button class="btn danger" id="evOff">全部關掉</button>'}${D.meta.ev ? '<button class="btn ghost" id="evReset">恢復內建檔期</button>' : ''}</div></div>`;
+  }
   function season() {
     const s = D.meta.season || {}, h = (D.meta.history || []).slice().reverse();
-    return `<div class="card"><h3>賽季設定</h3><div class="form">
+    return events() + `<div class="card"><h3>賽季設定</h3><div class="form">
         <label>賽季名稱<input id="sName" value="${esc(s.name || '')}" maxlength="20"></label>
         <label>結束時間（台灣時間）<input id="sEnd" type="datetime-local" value="${s.end ? toInput(s.end) : ''}"></label>
         <label>遊戲速度（倍數，正式上線建議 1～5）<input id="sSpeed" type="number" min="1" max="100" value="${s.speed || 1}"></label>
@@ -399,6 +410,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       if (!confirm(on ? '關閉入口？除了通行名單，其他人都會看到維護畫面。' : '開放給所有人？同學馬上就能登入和註冊。')) return;
       busy(() => call('gate', { on }), on ? '入口已關閉' : '入口已開放');
     }
+    if (t.id === 'evAdd') { const a = { n: $('#evN').value.trim(), from: $('#evF').value, to: $('#evT').value }; if (!a.from || !a.to || a.to < a.from) { toast('最後一天要在第一天之後'); return; } if (!confirm(`加開「${a.n || '加開'}」${a.from}～${a.to}？`)) return; busy(() => call('event', a), '活動加開了'); return; }
+    if (t.id === 'evOff') { if (!confirm('全部關掉？年獸、福氣、整點紅包馬上停止，玩家已經拿到的東西不會不見。')) return; busy(() => call('event', { off: 1 }), '活動都關掉了'); return; }
+    if (t.id === 'evReset') { busy(() => call('event', { reset: 1 }), '照內建的檔期走'); return; }
     if (t.id === 'filmTog') { const film = !((D.meta.gate || {}).film); busy(() => call('gate', { film }), film ? '等待頁已放上開場動畫' : '等待頁的按鈕拿掉了'); return; }
     if (t.id === 'aiTog') {
       const on = !((D.meta.ai || { on: true }).on);
@@ -454,7 +468,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   };
 
   /* ---------- 示範資料 ---------- */
-  function demoCall(op) {
+  function demoCall(op, a) {
+    if (op === 'event') { demoEv = a.off ? { off: 1 } : a.reset ? null : { id: 'mdemo', n: a.n || '加開', from: a.from, to: a.to }; return Promise.resolve({ ev: demoEv }); }
     if (op === 'legacy') { const rnd = R.rng(9), N = [['赤壁孤狼', 'shu'], ['曹營夜梟', 'wei'], ['江東小霸王', 'wu'], ['鐵騎無名', 'wei'], ['錦帆少年', 'wu']], rows = N.map(([a, f], i) => { const q = 1 - i * 0.19; return { uid: 'u' + i, a, f, acct: 'demo' + i, days: 4 - (i >> 1), land: Math.round(38 * q), share: Math.round(38 * q / 1.2 * 10) / 10, city: i ? [] : ['成都', '漢中'], s5: Math.round(9 * q), s4: Math.round(14 * q), up5: 2, lvSum: Math.round(260 * q), bld: Math.round(46 * q), gear: { 3: Math.round(9 * q) }, gearLv: 9, mt: 0, s5list: [['lubu', 33, 4, 6], ['zhouyu', 20, 1, 2], ['guanyu', 10, 2, 3]].slice(0, 3 - (i >> 1)), up: Math.round(12 * q), maxLv: Math.round(33 * q), palace: Math.round(14 * q), spent: Math.round(812000 * q), stage: Math.round(21 * q), stars: Math.round(48 * q), gearN: Math.round(40 * q), wins: Math.round(120 * q), res: { 糧: 99000, 木: 88000, 鐵: 60000, 石: 42000 }, coin: Math.round(1020000 * q * q), tokens: 19, pct: Math.round(100 * q) }; }); return Promise.resolve({ t: Date.now(), n: 5, land: 118, weight: { land: 20, star: 20, gen: 15, bld: 15, trial: 10, gear: 10, war: 10 }, rows }); }
     if (op !== 'overview') return Promise.resolve({});
     const now = Date.now(), names = [['ricky', '赤壁孤狼', 'shu'], ['amy0214', '曹營夜梟', 'wei'], ['kevin', '江東小霸王', 'wu'], ['jason_c', '鐵騎無名', 'wei'], ['yuting', '錦帆少年', 'wu'], ['bobo', '臥龍門生', 'shu'], ['leo99', '許都狐', 'wei'], ['mia', '赤壁東風', 'wu'], ['test01', '測試帳號', 'shu']];
@@ -462,7 +477,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
     R.LORDS.slice(0, 12).forEach((l, i) => players.push({ uid: 'ai_' + l.id, acct: '', alias: l.n, fac: l.f, ai: l.ty, land: 8 + i, score: 0, palace: 4 + i % 3, power: 21000, troops: 24000, gens: 9, tokens: 3, coin: 900, res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: 9, created: now, last: now, gar: [] }));
     players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
-    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
+    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, ev: demoEv, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
   }
 })();
 </script>

@@ -3,19 +3,19 @@
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR;
   // 名稱、品質（1 灰 2 綠 3 藍 4 紫 5 金 6 紅）
-  const ONE = { tokens: ['token', '招募令', 5], coin: ['coin', '銅幣', 3], tp: ['tp', '戰法點', 4], mr: ['mr', '戰功', 4], bp: ['bp', '圖紙', 5], xt: ['xt', '玄鐵', 3] };
+  const ONE = { tokens: ['token', '招募令', 5], coin: ['coin', '銅幣', 3], tp: ['tp', '戰法點', 4], mr: ['mr', '戰功', 4], bp: ['bp', '圖紙', 5], xt: ['xt', '玄鐵', 3], horn: ['horn', '年獸角', 6], hb: ['hongbao', '紅包', 5], fc: ['baozhu', '爆竹', 4] };
   const RES = { 糧: ['grain', '糧草'], 木: ['wood', '木材'], 鐵: ['iron', '鐵礦'], 石: ['stone', '石材'] }, IQ = { spd60: 3, bookL: 4 };
   const QC = { 1: '190,196,208', 2: '130,220,140', 3: '110,180,255', 4: '196,150,255', 5: '255,206,110', 6: '255,130,100' };
 
   /** 好幾份獎勵加成一份 */
   function sum(l) {
-    const o = { items: {}, res: {}, gear: [], form: [], tac: [], plot: 0 };
+    const o = { items: {}, res: {}, gear: [], form: [], tac: [], frame: [], plot: 0 };
     for (const r of l) {
       if (!r) continue;
       for (const k in ONE) if (r[k]) o[k] = (o[k] || 0) + r[k];
       for (const [k, n] of Object.entries(r.items || r.bag || {})) o.items[k] = (o.items[k] || 0) + n;
       for (const [k, n] of Object.entries(r.res || {})) o.res[k] = (o.res[k] || 0) + n;
-      if (r.gear) o.gear.push(...r.gear); if (r.form) o.form.push(r.form); if (r.tac) o.tac.push(r.tac); if (r.plot) o.plot += r.plot === true ? 1 : r.plot;
+      if (r.gear) o.gear.push(...r.gear); if (r.frame) o.frame.push(r.frame); if (r.form) o.form.push(r.form); if (r.tac) o.tac.push(r.tac); if (r.plot) o.plot += r.plot === true ? 1 : r.plot;
     }
     return o;
   }
@@ -28,6 +28,7 @@
     for (const k in ONE) if (o[k]) L.push([ONE[k][2], im(`assets/item/${ONE[k][0]}.webp`, ''), o[k], ONE[k][1]]);
     for (const k in o.items) if (R.ITEMS[k]) L.push([IQ[k] || 2, im(`assets/item/${k}.webp`, ''), o.items[k], R.ITEMS[k].n]);
     for (const k in o.res) if (RES[k] && o.res[k]) L.push([2, im(`assets/item/${RES[k][0]}.webp`, ''), o.res[k], RES[k][1]]);
+    for (const f of o.frame) if (R.FRAMES[f]) L.push([6, im(`assets/fr/${f}.webp`, ''), '', R.FRAMES[f].n]);
     if (o.plot) L.push([4, im('assets/item/pouch.webp', ''), o.plot, '錦囊']);
     return L.sort((a, b) => b[0] - a[0]);
   }

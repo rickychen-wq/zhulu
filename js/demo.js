@@ -22,7 +22,7 @@
   const skill = k => k.startsWith('t_') ? k.slice(2) : k.startsWith('y_') ? k : 'g_' + k, hero = k => k.startsWith('y_') ? k.slice(2) : k.startsWith('t_') ? Object.keys(R.INHERIT).find(g => R.INHERIT[g] === k.slice(2)) || 'liubei' : k;
   let on = false;
   function play(id) {
-    const g = hero(id), s = skill(id); if (on || !R.GEN[g] || !R.TAC[s]) return Promise.resolve(); on = true; if (ZL.preBattle) ZL.preBattle([g + (ZL.awake(g) ? ':x' : '')], '平原');
+    const g = hero(id), s = skill(id); if (on || !R.GEN[g] || !R.TAC[s]) return Promise.resolve(); on = true; if (ZL.preBattle) ZL.preBattle([ZL.awK(g, ZL.awake(g))], '平原');
     return ZL.Battle.play(film(id), { silent: true, demo: { id: g, s, lv: LV } }).then(() => { on = false; });
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (!b) return; e.stopPropagation(); e.preventDefault(); SFX.tap(); play(b.dataset.demo); }, true);

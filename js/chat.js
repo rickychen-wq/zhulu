@@ -21,12 +21,14 @@
     const n = (N.chat.m || []).filter(m => m.t > seen() && m.u !== N.uid).length, b = $('#chatBtn em');
     b.textContent = n && !open ? (n > 9 ? '9+' : n) : '';
   }
-  const face = (m, s) => R.isAI(m.u) ? `<span class="avf" style="--s:${s}px">${ZL.lordI(m.u)}</span>` : m.sys ? '' : ZL.avf(m.g, m.v, s);
+  const face = (m, s) => m.u === 'sys' && m.hb ? `<span class="avf" style="--s:${s}px"><img src="assets/boss/nian-s.webp" alt=""></span>` : R.isAI(m.u) ? `<span class="avf" style="--s:${s}px">${ZL.lordI(m.u)}</span>` : m.sys ? '' : ZL.avf(m.g, m.v, s);
+  /** 紅包訊息 */
+  const hbm = m => { const [t, c] = ZL.Fest.stat(m); return `<button class="hbm ${c}" data-hb="${m.hb.id}"><img src="assets/item/hongbao.webp" alt=""><span><b>${esc(m.x || '恭喜發財')}</b><small>${c === 'go' ? '點開搶紅包，' + t : t}</small></span></button>`; };
   /** 一則訊息；同一個人三分鐘內接著講就併在一起，不重複放頭像 */
   function row(m, i, l) {
-    const me = m.u === N.uid, q = l[i - 1], same = q && !m.sys && q.u === m.u && m.t - q.t < 180e3, w = tab === 'talk' && m.f && ZL.FACTIONS[m.f];
+    const me = m.u === N.uid, q = l[i - 1], same = q && !m.sys && !m.hb && q.u === m.u && m.t - q.t < 180e3, w = tab === 'talk' && m.f && ZL.FACTIONS[m.f];
     if (m.sys) return `<div class="msg sys"><p>${m.a ? `<b>${esc(m.a)}</b>` : ''}${esc(m.x)}</p></div>`;
-    return `<div class="msg${me ? ' me' : ''}${same ? ' same' : ''}">${same ? '<i class="sp"></i>' : face(m, 32)}<div class="mc2">${same ? '' : `<div class="who">${w ? `<img class="emb" src="assets/ui/emb-${m.f}.webp" alt="">` : ''}<b${w ? ` style="color:${w.color}"` : ''}>${esc(m.a)}${ZL.tit(m.r)}${m.n ? ZL.nmk(m.n) : ''}</b><small>${hm(m.t)}</small></div>`}${m.s && R.STK[m.s] ? `<img class="stk" src="${stk(m.s)}" alt="${R.STK[m.s].n}">` : `<p>${esc(m.x)}</p>`}</div></div>`;
+    return `<div class="msg${me ? ' me' : ''}${same ? ' same' : ''}">${same ? '<i class="sp"></i>' : face(m, 32)}<div class="mc2">${same ? '' : `<div class="who">${w ? `<img class="emb" src="assets/ui/emb-${m.f}.webp" alt="">` : ''}<b${w ? ` style="color:${w.color}"` : ''}>${esc(m.a)}${ZL.tit(m.r)}${m.n ? ZL.nmk(m.n) : ''}</b><small>${hm(m.t)}</small></div>`}${m.hb ? hbm(m) : m.s && R.STK[m.s] ? `<img class="stk" src="${stk(m.s)}" alt="${R.STK[m.s].n}">` : `<p>${esc(m.x)}</p>`}</div></div>`;
   }
   let lastT = 0;
   function render(keep) {
@@ -52,6 +54,7 @@
     try { await N.call('say', o); ok = true; SFX.tap(); } catch (err) { ZL.toast(err.message || '送出失敗'); }
     busy = false; $('#chatSend').disabled = false; return ok;
   }
+  $('#chat .list').addEventListener('click', e => { const b = e.target.closest('[data-hb]'); if (b) { SFX.tap(); ZL.Fest.pack(b.dataset.hb); } });
   $('#chat .list').addEventListener('scroll', e => { const L = e.currentTarget; bot = L.scrollHeight - L.scrollTop - L.clientHeight < 90; }, { passive: true });
   $('#chatBtn').onclick = e => { e.stopPropagation(); SFX.tap(); toggle(!open); };
   $('#chat .ctab').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); tab = b.dataset.c; lastT = 0; if (tab === 'world' && pan) { pan = false; $('#chat .stkp').classList.remove('on'); } N.talkOpen(tab === 'talk'); render(); };
@@ -69,8 +72,8 @@
   function peek() {
     const m = (N.chat.m || []).slice(-1)[0]; if (!m) return; const old = tipAt; tipAt = Math.max(tipAt, m.t);
     if (!old || m.t <= old || open || m.u === N.uid || ZL.now() - m.t > 20e3 || ZL.page !== 'map' && ZL.page !== 'city' || /battling|pulling/.test(document.body.className) || document.querySelector('.ov.on,#fin,#gift')) return;
-    hideTip(); const b = $('#chatBtn').getBoundingClientRect(), s = $('#stage').getBoundingClientRect(), k = s.width / ($('#stage').offsetWidth || s.width); tip = document.createElement('button'); tip.id = 'ctip'; tip.innerHTML = `${face(m, 30)}<span><b>${esc(m.a)}</b>${m.s ? '' : `<em>${esc(m.x)}</em>`}</span>${m.s && R.STK[m.s] ? `<img src="${stk(m.s)}" alt="">` : ''}`;
-    tip.style.top = ((b.bottom - s.top) / k + 8).toFixed(0) + 'px'; tip.style.right = ((s.right - b.right) / k).toFixed(0) + 'px'; $('#stage').appendChild(tip); const me = tip; tip.onclick = () => { SFX.tap(); tab = 'nat'; toggle(true); }; tipT = setTimeout(() => { if (tip === me) hideTip(); }, 3600);
+    hideTip(); const b = $('#chatBtn').getBoundingClientRect(), s = $('#stage').getBoundingClientRect(), k = s.width / ($('#stage').offsetWidth || s.width); tip = document.createElement('button'); tip.id = 'ctip'; tip.innerHTML = `${face(m, 30)}<span><b>${esc(m.a)}</b>${m.s ? '' : `<em>${m.hb ? '發了一包紅包' : esc(m.x)}</em>`}</span>${m.hb ? '<img src="assets/item/hongbao.webp" alt="">' : ''}${m.s && R.STK[m.s] ? `<img src="${stk(m.s)}" alt="">` : ''}`;
+    tip.style.top = ((b.bottom - s.top) / k + 8).toFixed(0) + 'px'; tip.style.right = ((s.right - b.right) / k).toFixed(0) + 'px'; $('#stage').appendChild(tip); const me = tip; tip.onclick = () => { SFX.tap(); tab = 'nat'; toggle(true); if (m.hb) ZL.Fest.pack(m.hb.id); }; tipT = setTimeout(() => { if (tip === me) hideTip(); }, 3600);
   }
 
   /* ---------- 打完仗傳來的貼圖 ---------- */

@@ -91,15 +91,15 @@
     document.body.classList.toggle('demo', mode === 'demo');
     ZL.apply(); badge(); if (ZL.Map) ZL.Map.mapChanged('map');
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
-    const fin = location.hash === '#finale'; go(fin ? 'map' : location.hash.slice(1) || 'map'); tick();
+    const fin = location.hash === '#finale'; go(fin || location.hash === '#newyear' ? 'map' : location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    N.watchBz(); if (fin) { setTimeout(() => ZL.Notice.preview(), 900); ZL.Push.start(); return; } ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
+    N.watchBz(); if (fin) { setTimeout(() => ZL.Notice.preview(), 900); ZL.Push.start(); return; } if (location.hash === '#newyear') { setTimeout(() => ZL.Fest.newyear(), 900); return; } ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
   });
   /* 有新版就自己換：手機會把遊戲留在背景好幾天，切回來時問一下版本；正在戰鬥、抽卡、打字就等一下 */
   if (location.protocol === 'https:') {
     let cur = 0, at = 0, want = false; const a = () => document.activeElement;
     const ver = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => +(/zhulu-v(\d+)/.exec(t) || [])[1] || 0).catch(() => 0);
-    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Brief.busy() || ZL.Auction.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
+    const busy = () => document.body.classList.contains('battling') || $('#burst') || $('#fall') || $('#talk.on') || ZL.Meet.busy() || ZL.Boss.busy() || ZL.Fest.busy() || ZL.Brief.busy() || ZL.Auction.busy() || $('#tprep.on') || $('.res') || $('#gacha').style.display === 'block' || (a() && /INPUT|TEXTAREA/.test(a().tagName)) || N.pending();
     const swap = () => { if (busy()) { setTimeout(swap, 4000); return; } ZL.toast('有新版本，正在更新'); setTimeout(() => location.reload(), 900); };
     const look = async () => { if (want || document.hidden || Date.now() - at < 45e3) return; at = Date.now(); const v = await ver(); if (!cur) cur = v; else if (v > cur) { want = true; swap(); } };
     look(); document.addEventListener('visibilitychange', look); setInterval(look, 10 * 60e3);

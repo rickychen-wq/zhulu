@@ -351,7 +351,7 @@
     const draw = !ended, win = !!ended && ended.lose === 1;
     // 潰逃：輸的那邊剩下的兵再跑掉 12%
     if (ended) X[ended.lose].forEach(u => { u.hp = Math.floor(u.hp * 0.88); });
-    const res = s => X[s].map(u => { const o = { id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }; if (u.tac.some(t => t.id === 'y_' + u.id)) o.sig = 1; if (u.aw) o.aw = 1; if (u.pw) { o.boss = 1; o.fl = u.fl; } return o; });
+    const res = s => X[s].map(u => { const o = { id: u.id, name: u.name, lv: u.lv, tp: u.tp, start: u.start, end: Math.max(0, Math.round(u.hp)) }; if (u.tac.some(t => t.id === 'y_' + u.id)) o.sig = 1; if (u.aw) o.aw = u.aw; if (u.pw) { o.boss = 1; o.fl = u.fl; } return o; });
     const rs = s => X[s].map(u => { const by = {}; for (const k in u.S.by) by[k] = Math.round(u.S.by[k]); return { d: Math.round(u.S.d), tk: Math.round(u.S.tk), h: Math.round(u.S.h), c: u.S.c, by }; });
     const fr = o => { const q = {}; for (const k in o) { const v = Math.round(o[k]); if (v) q[k] = v; } return q; };
     return { win, draw, why: ended ? ended.why : 'time', rounds, log: L || [], a: res(0), d: res(1), stat: [rs(0), rs(1)], fac: [fr(fac[0]), fr(fac[1])], mor: mor.map(Math.round), mor0, wx };

@@ -33,6 +33,8 @@
   }
   const spd = () => { root.querySelector('[data-a=speed]').textContent = '速度 ×' + (SPD.indexOf(sp) + 1); };
   const imgOf = u => R.GEN[u.id] ? `assets/gen/${(ZL.GI[u.id] || { img: u.id }).img}.webp` : ZL.unitImg(u);
+  /** 站在戰場上的樣子：覺醒、穿造型的人用新立繪（全身圖，bake 會照臉的位置裁成半身） */
+  const figOf = u => R.GEN[u.id] && ZL.awS(u.id, u.aw) ? ZL.splash(u.id, u.aw) : imgOf(u);
   const px = (s, i) => { const p = POS[i] || POS[0]; return s ? 1280 - p.x - W : p.x; }, mid = x => x.u.boss ? [1280 - BP.x - W / 2, BP.y + H - H * BP.s * 0.55] : [px(x.side, x.i) + W / 2, (POS[x.i] || POS[0]).y + H * 0.42];
 
   /** 立繪先畫成一張圖：底部淡出、外圈微光一次畫好，播放時不用每一格重算遮罩和陰影（手機才不會發燙） */
@@ -40,23 +42,28 @@
     const im = new Image(), shade = /^影/.test(u.name);
     im.onload = () => {
       const box = el.querySelector('.fig'); if (!box) return;
-      const k = Math.min(2, Math.max(1, ZL.V.sk * ZL.V.s * (window.devicePixelRatio || 1) * (sc0 || 1))), w = Math.round(W * k), h = Math.round(H * k), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h;
-      const s = Math.min(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s; let src = im, r = [(w - dw) / 2, h - dh, dw, dh];
+      const F = R.GEN[u.id] && ZL.awF(u.id, u.aw), ex = F ? .27 : 0, et = F ? .26 : 0;      // 覺醒、造型的立繪比較大張：畫布往左右和上面多留一點，翅膀和龍影才不會被切掉
+      const k = Math.min(2, Math.max(1, ZL.V.sk * ZL.V.s * (window.devicePixelRatio || 1) * (sc0 || 1))), bw = W * k, bh = H * k, w = Math.round(bw * (1 + ex * 2)), h = Math.round(bh * (1 + et)), ox = (w - bw) / 2, oy = h - bh, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; if (F) c.className = 'xl';
+      const s = Math.min(bw / im.naturalWidth, bh / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s; let src = im, r = [ox + (bw - dw) / 2, h - dh, dw, dh];
+      if (F) { const z = 1.36; r = [ox + bw * .5 - F[0] * bw * z, oy + bh * .19 - F[1] * bh * z, bw * z, bh * z]; }
       if (shade) { const t = document.createElement('canvas'), y = t.getContext('2d'); t.width = w; t.height = h; y.drawImage(im, ...r); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(12,8,24,.6)'; y.fillRect(0, 0, w, h); src = t; r = [0, 0, w, h]; }
       if (flip) { x.translate(w, 0); x.scale(-1, 1); }
       const glow = (col, b) => { x.shadowColor = col; x.shadowBlur = b * 2 * k; x.drawImage(src, ...r); };
-      if (u.sig) { glow('rgba(255,170,80,.85)', 14); glow('rgba(255,235,190,.9)', 3); } else if (u.aw) { glow(`rgba(${colOf(u.id).c1 || '255,205,105'},.95)`, 15); glow('rgba(255,250,235,.85)', 2.5); } else if (shade) glow('rgba(150,100,255,.9)', 10); else glow(side ? 'rgba(224,80,62,.28)' : 'rgba(88,224,160,.2)', 12);
-      x.shadowColor = 'transparent'; x.shadowBlur = 0; x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0.8, '#000'); g.addColorStop(0.98, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      if (u.sig) { glow('rgba(255,170,80,.85)', 14); glow('rgba(255,235,190,.9)', 3); } else if (u.aw) { glow(`rgba(${colOf(u.id).c1 || '255,205,105'},.95)`, F ? 7 : 15); glow('rgba(255,250,235,.85)', F ? 1.5 : 2.5); } else if (shade) glow('rgba(150,100,255,.9)', 10); else glow(side ? 'rgba(224,80,62,.28)' : 'rgba(88,224,160,.2)', 12);
+      x.shadowColor = 'transparent'; x.shadowBlur = 0; x.globalCompositeOperation = 'destination-in'; const cutG = (g, l) => { l.forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+      cutG(x.createLinearGradient(0, oy, 0, h), [[0.8, 1], [0.98, 0]]);
+      if (F) { x.save(); x.translate(w / 2, oy + bh * .42); x.scale(w * .5, bh * .7); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); [[.62, 1], [.8, .72], [1, 0]].forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(-9, -9, 18, 18); x.restore(); }
+      else if (!u.boss) cutG(x.createLinearGradient(0, 0, w, 0), [[0, 0], [.07, 1], [.93, 1], [1, 0]]);      // 披風畫到圖邊的人，左右淡掉才不會是一條直線
       box.replaceChildren(c);
     };
-    im.src = imgOf(u);
+    im.src = figOf(u);
   }
   function place(side, list) {
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
       const p = u.boss ? BP : POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = u.boss ? 1280 - BP.x - W : px(side, i), pl = document.createElement('div');
       el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${u.aw ? ' aw2' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; if (u.aw) el.style.setProperty('--ac', colOf(u.id).c1 || '255,205,105'); Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z }); el.style.setProperty('--sc', p.s);
-      el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el); bake(el, u, side, side && !G && i === 2, p.s);
+      el.innerHTML = `<div class="fig"></div><div class="sh"></div>`; f.appendChild(el); bake(el, u, side, side && !G && i === 2, p.s);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.boss ? ' bz' : ''}`; Object.assign(pl.style, { left: x + W / 2 - (u.boss ? 190 : 108) + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
       pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl); if (u.boss) pl.querySelector('.hb i').style.width = u.start / u.fl * 100 + '%';
       return { el, pl, u, hp: u.start, max: u.boss ? u.fl : u.start, sh: 0, side, i, st: {} };
@@ -97,7 +104,7 @@
   /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
   ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13, chengpu: 0, dingfeng: 19, guanping: 15, guanxing: 18, huanggai: 13, huaxiong: 0, liaohua: 15, lingtong: 14, xuhuang: 0, madai: 15, wenchou: 12, pangde: 24, yanliang: 0, yuejin: 7, yujin: 2, zhangfei: 9, zhanghe: 2, zhangliao: 6, zhangjiao: 0, zhaoyun: 11, zhoucang: 10, zhoutai: 6 };
   /** 覺醒的武將用另一張立繪；awy＝臉要露出來的高度（%） */
-  const awx = u => u.aw && ZL.AWK[u.id] ? 'x' : '', cutY = u => awx(u) ? Math.max(0, (ZL.AWK[u.id][1] - .2) * 210) : ZL.CUTY[u.id];
+  const awx = u => ZL.awS(u.id, u.aw), cutY = u => awx(u) ? Math.max(0, (ZL.awF(u.id, u.aw)[1] - .2) * 210) : ZL.CUTY[u.id];
   /** 特寫用哪張圖：[快取名, 圖檔]；這場會演到哪幾個，照出場順序先準備好 */
   const cutPic = u => u.boss && ZL.Boss ? ['bz_' + rep.bz, ZL.Boss.pic(rep.bz)] : ZL.CUTY[u.id] != null ? [u.id + awx(u), ZL.splash(u.id, u.aw)] : ['g_' + (u.id || u.name), imgOf(u)];
   const cutNeed = bt => { const m = new Map(); for (const e of bt.log) if (e.k === 'cast') { const T = R.TAC[e.s], x = (U[e.a[0]] || [])[e.a[1]]; if (T && x && ((T.innate && R.GEN[x.u.id]) || T.boss)) { const c = cutPic(x.u); m.set(c[0], c); } } return [...m.values()]; };
@@ -107,7 +114,7 @@
     c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = cutY(x.u); im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id, x.u.aw) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
     if (ZL.Music) ZL.Music.hit(1100, .35);
     if (ZL.Cut) {      // 有 WebGL 就用新的特寫
-      const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id + awx(x.u) : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (awx(x.u) ? ZL.AWK[x.u.id] : ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : awx(x.u) ? ' · 覺醒' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
+      const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id + awx(x.u) : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (ZL.awF(x.u.id, x.u.aw) || ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : awx(x.u) === '-n' ? ' · ' + R.SKIN_N[x.u.id] : awx(x.u) ? ' · 覺醒' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
       if (ok) return; c.className = cls;
     }
     c.classList.toggle('unx', !!x.u.sig); c.querySelector('small').textContent = x.u.name + (x.u.sig ? ' · 人器合一' : ''); { const b = c.querySelector('.sk b'); b.textContent = T.n; b.className = ZL.br(T.n).trim(); b.style.fontSize = T.n.length > 5 ? '84px' : ''; } SFX.whoosh(0.5);
@@ -321,6 +328,6 @@
   function close() { run++; if (ZL.Air) ZL.Air.battle(null); if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
   /** 開打前先載圖。ids 後面加 :x 的是覺醒的武將 */
-  const cache = new Set(); ZL.preBattle = (l, terr) => { const X = new Set(l.filter(n => /:x$/.test(n)).map(n => n.slice(0, -2))), ids = l.map(n => n.replace(':x', '')); ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { const p = ZL.CUTY[n] != null && ZL.splash(n, X.has(n)); if (p && !cache.has(p)) { cache.add(p); new Image().src = p; } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n + (X.has(n) ? 'x' : ''), ZL.splash(n, X.has(n))])); };
+  const cache = new Set(); ZL.preBattle = (l, terr) => { const X = new Map(l.filter(n => /:[xn]$/.test(n)).map(n => [n.slice(0, -2), n.endsWith('n') ? 'n' : 1])), ids = l.map(n => n.replace(/:[xn]$/, '')); ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { const p = ZL.CUTY[n] != null && ZL.splash(n, X.get(n)); if (p && !cache.has(p)) { cache.add(p); new Image().src = p; } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!(R.GEN[n] && ZL.awS(n, X.get(n))) && !cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n + ZL.awS(n, X.get(n)), ZL.splash(n, X.get(n))])); };
   ZL.Battle = { play, close, mvp: mvpOf };
 })();

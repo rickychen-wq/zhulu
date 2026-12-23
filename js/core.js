@@ -43,7 +43,7 @@
   if ($('#rotGo')) $('#rotGo').onclick = () => { rotDismissed = true; fit(true); };
   ZL.fit = () => fit(true);
   /** 這串字能不能用毛筆字型（少數幾個字沒有，整串就維持原本字型，不混搭） */
-  ZL.br = s => /[吳姬櫬沉琊盔眾睜絕褚邳郃鄴鎏鐮龐]/.test(s) ? '' : ' br';
+  ZL.br = s => /[歲吳姬櫬沉琊盔眾睜絕褚邳郃鄴鎏鐮龐]/.test(s) ? '' : ' br';
   /** 場景座標（1280×720）→ 舞台座標 */
   ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
   /** 元素中心在舞台上的位置 */
@@ -113,7 +113,7 @@
   const part = (t, f, a, d, p) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * pk; env(g, t, a, p, d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + 0.05); }, R0 = Math.random;
   const DRY = /^(tap|tick|page|chime|heal|bad)$/, TUNE = /^(chime|heal|gong|burst|bad|tap)$/;      // 有音高的不要亂飄
   /** 常用的打擊聲先在背景算好存成錄音（每種 2～3 個版本輪流放），播放時只剩一個節點，手機不用現場合成。[長度秒, 版本數] */
-  const BAKE = { slash: [0.75, 3], clang: [0.95, 3], boom: [1.35, 2], drum: [0.8, 2], thunder: [1.9, 2], fire: [1.15, 2], water: [1.3, 2], arrow: [0.45, 3], ctl: [1.1, 1], glass: [1, 2], gong: [3.3, 1] }, RCP = {}, CAN = {}, DUCK = { burst: [800, .3], boom: [240, .55], thunder: [420, .5], gong: [500, .5] };
+  const BAKE = { slash: [0.75, 3], clang: [0.95, 3], boom: [1.35, 2], drum: [0.8, 2], thunder: [1.9, 2], fire: [1.15, 2], water: [1.3, 2], arrow: [0.45, 3], ctl: [1.1, 1], glass: [1, 2], gong: [3.3, 1], fw: [1.5, 3] }, RCP = {}, CAN = {}, DUCK = { burst: [800, .3], boom: [240, .55], thunder: [420, .5], gong: [500, .5] };
   const S = (n, f) => { RCP[n] = f; SFX[n] = (...a) => { if (!audio()) return; if (DUCK[n] && ZL.Music) ZL.Music.hit(...DUCK[n]); const c = CAN[n]; if (c && c.length) { const s = ac.createBufferSource(); s.buffer = c[R0() * c.length | 0]; s.playbackRate.value = TUNE.test(n) ? 1 : vary(); s.connect(bus); s.start(); return; } to = DRY.test(n) ? dry : bus; pk = TUNE.test(n) ? 1 : vary(); f(ac.currentTime, ...a); pk = 1; }; };
   async function bake() {
     const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, live = ac; if (!OC) return;
@@ -124,6 +124,8 @@
   S('tick', t => tone(t, 'triangle', 2300, 1500, 0.03, 0.045));
   S('whoosh', (t, d = 0.45) => { noise(t, d * 0.7, 'bandpass', 320, 2900, 0.3, 0.9); noise(t + d * 0.45, d * 0.75, 'bandpass', 2600, 520, 0.22, 0.8); });
   S('boom', t => { noise(t, 0.03, 'highpass', 3600, 2400, 0.4); tone(t, 'sine', 152, 34, 0.85, 0.82); tone(t, 'triangle', 96, 40, 0.28, 0.3); noise(t, 0.2, 'lowpass', 3400, 320, 0.5); noise(t + 0.02, 0.95, 'lowpass', 760, 70, 0.46); });
+  /** 遠處的煙火：悶悶一聲，接著劈劈啪啪 */
+  S('fw', t => { tone(t, 'sine', 118, 36, 0.7, 0.5); noise(t, 0.05, 'lowpass', 2600, 900, 0.3); noise(t + 0.01, 0.8, 'lowpass', 620, 70, 0.4); for (let i = 0; i < 26; i++) noise(t + 0.3 + R0() * 0.95, 0.007 + R0() * 0.014, 'bandpass', 3200 + R0() * 4200, 2600, 0.03 + R0() * 0.1, 3); });
   S('slash', t => { noise(t, 0.09, 'bandpass', 1700, 7200, 0.42, 1); noise(t + 0.045, 0.2, 'bandpass', 6400, 1100, 0.6, 0.8); tone(t + 0.03, 'sine', 230, 86, 0.12, 0.13); [3130, 4270, 5890, 7480].forEach((f, i) => part(t + 0.05, f * (0.98 + R0() * 0.04), 0.004, 0.42 - i * 0.08, 0.026 - i * 0.005)); });
   S('glass', t => { noise(t, 0.4, 'highpass', 3200, 6800, 0.55); for (let i = 0; i < 16; i++) part(t + R0() * R0() * 0.4, 1900 + R0() * 5200, 0.002, 0.1 + R0() * 0.28, 0.05 + R0() * 0.04); });
   S('anvil', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.08); [1, 1.62, 2.41, 3.3].forEach((r, n) => part(t, f * r, 0.002, 0.5 - n * 0.1, 0.09 - n * 0.018)); tone(t, 'sine', 260, 110, 0.08, 0.22); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });

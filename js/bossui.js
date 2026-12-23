@@ -75,7 +75,7 @@
   }
   el.addEventListener('click', e => {
     if (e.target.closest('.x')) { SFX.tap(); close(); return; } const b = e.target.closest('[data-bz]'); if (!b || b.disabled) return; const k = b.dataset.bz; SFX.tap();
-    if (k === 'sk') skills(); else if (k === 'claim') claim(); else if (k === 'go') { close(); ZL.Trial.boss(R.bzStage(doc())); } else { tab = k; el.querySelector('.scy').scrollTop = 0; draw(); }
+    if (k === 'sk') skills(); else if (k === 'claim') claim(); else if (k === 'go') { const S = R.bzStage(doc()), x = S.bz === 'nian' && R.evView(V(), ZL.now()); if (x) S.fc = Math.min(R.EV.fcMax, x.fc); close(); ZL.Trial.boss(S); } else { tab = k; el.querySelector('.scy').scrollTop = 0; draw(); }
   });
   /** 別人（或自己）打下去的那一刀，直接跳在頭目身上 */
   function hits() {

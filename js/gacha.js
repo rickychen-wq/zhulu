@@ -75,7 +75,7 @@
     ZL.apply(); ZL.renderRes(); document.body.classList.remove('pulling'); if (ZL.Music) ZL.Music.dim(1);
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300)); if (book) book.end(); book = null; host.classList.remove('sim');
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = gc.style.visibility = ''; gc.classList.remove('g10', 'g1'); gc.querySelector('.grid10').style.display = 'none'; gc.querySelector('.grid10').innerHTML = ''; FX.ambient = amb0;
-    busy = false; ui();
+    busy = false; ui(); if (out.hb) ZL.toast(`抽到五星武將，送你 ${out.hb} 包紅包`);
   }
 
   /** 單抽：一張大卡飛到中間，蓄力，光從卡裡衝出來，人就站在光裡 */

@@ -416,7 +416,7 @@
     const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0], tb = o.tro || NOTRO;
     const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * (m + tb.atk) + pt[0] + gs[0], int: G.st[1] * (m + bf.int + tb.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def + tb.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5 + tb.spd) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
       dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] })), (E ? E.tac : []).map(t => ({ id: t[0], lv: t[1] }))) };
-    if (E && Object.keys(E.m).length) U.gm = E.m; if ((o.up || 0) >= R.awakeAt(id)) U.aw = 1;
+    if (E && Object.keys(E.m).length) U.gm = E.m; if (o.sk) U.aw = o.sk; else if ((o.up || 0) >= R.awakeAt(id)) U.aw = 1;
     return U;
   };
   /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */
@@ -425,7 +425,7 @@
     return s.g.map((id, j) => {
       if (!id) return null;
       const g = p.gens[id] || {}, lv = R.genLv(g.exp);
-      return R.mkUnit(id, { lv, up: g.up, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id), tro: tb }, j);
+      return R.mkUnit(id, { lv, up: g.up, sk: g.sk, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id), tro: tb }, j);
     }).filter(Boolean);
   };
 
@@ -1232,7 +1232,7 @@
   R.trialTop = p => { const s = (p.trial || {}).s || {}; let n = 0; while (s[n + 1]) n++; return n; };
   R.trialUnits = (p, g, tr) => {
     const ids = g.filter(Boolean), bond = R.bondFx(ids), tb = tro(p);
-    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id), tro: tb }, j); }).filter(Boolean);
+    return g.map((id, j) => { if (!id) return null; const o = p.gens[id] || {}, lv = R.genLv(o.exp); return R.mkUnit(id, { lv, up: o.up, sk: o.sk, pt: o.pt, il: o.il, tac: (o.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, p.tac[t] || 1] : null), troops: tr, bond, gear: R.gearOf(p, id), tro: tb }, j); }).filter(Boolean);
   };
   R.TRIAL_FREE = 20; R.TRIAL_FAILS = 10;
   /** 今天在第三章以後輸了幾次 */
@@ -1352,6 +1352,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

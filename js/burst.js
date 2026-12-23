@@ -40,8 +40,15 @@
     huanggai: ['這把火，我來點！', 'fire', '255,120,35'], chengpu: ['老將一矛，夠了。', 'ember', '255,135,65'], yanliang: ['河北第一，是我。', 'ember', '255,200,85'], wenchou: ['擋我者，死！', 'bolt', '160,90,255'], guanxing: ['青龍刀，由我接下。', 'fire', '60,230,120'], zhoutai: ['這一身傷，值了。', 'ember', '255,75,50']
   }, sayOf = (id, aw) => SAY[id] || (aw && SAY4[id] ? SAY4[id][0] : '');
   /** 我的這位武將覺醒了沒 */
-  ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return !!(AWK[id] && g && (g.up || 0) >= R.awakeAt(id)); };
-  ZL.splash = (id, aw) => `assets/splash/${id}${aw && AWK[id] ? '-x' : ''}.webp`;
+  /* 新春造型（splash、card、face 各有一張 -n）：臉在哪裡、手上的東西在哪裡 */
+  const SKN = ZL.SKN = { guanyu: [.483, .121, .83, .10], zhugeliang: [.46, .175, .80, .10], zhaoyun: [.589, .188, .36, .52], lubu: [.576, .227, .70, .78], caocao: [.472, .121, .28, .13], zhouyu: [.50, .107, .52, .40], sunshangxiang: [.523, .174, .86, .17], diaochan: [.553, .127, .84, .33] };
+  /** 換了哪一種樣子：n 新春造型、x 覺醒、空的就是原本的 */
+  ZL.awS = (id, aw) => aw === 'n' && SKN[id] ? '-n' : aw && AWK[id] ? '-x' : '';
+  ZL.awF = (id, aw) => aw === 'n' && SKN[id] ? SKN[id] : aw && AWK[id] ? AWK[id] : null;
+  /** 預先載圖用的代號：武將、武將:x、武將:n */
+  ZL.awK = (id, aw) => id + ZL.awS(id, aw).replace('-', ':');
+  ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return g && g.sk === 'n' && SKN[id] ? 'n' : !!(AWK[id] && g && (g.up || 0) >= R.awakeAt(id)); };
+  ZL.splash = (id, aw) => `assets/splash/${id}${ZL.awS(id, aw)}.webp`;
   const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, RAR = { 3: { c1: '70,150,255', c2: '205,230,255', k: 'ember' }, 4: { c1: '175,90,255', c2: '236,214,255', k: 'ember' }, 5: { c1: '255,170,50', c2: '255,236,180', k: 'ember' } };
   const rgb = s => s.split(',').map(x => x / 255), deep = c => { const m = Math.max(...c), n = Math.min(...c); return c.map(x => Math.pow((x - n * .82) / (m - n * .82 || 1), 1.5) * .92 * m + .012); };
   /** 每一段什麼時候：s2/s3 換鏡頭，burn 開始燒，hit 現身，left 滑到左邊，txt 開始寫字，in 開頭那道光 */
@@ -86,8 +93,8 @@
   /* ---------- 場景 ---------- */
   const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; };
   function scene(o) {
-    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = o.aw ? AWK[id] : FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height), big = !!FACE[id];
-    const end = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
+    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = ZL.awF(id, o.aw) || FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height), big = !!FACE[id];
+    const end = o.aw ? AWEND(id, o.aw) : big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
     /** 人放在哪：把圖上的 (ax, ay) 對到場景 (x, y)，圖高 H → [中心 x, 中心 y, H] */
     const at = (x, y, H, ax, ay) => [x + (.5 - ax) * H * ar, y + (.5 - ay) * H, H];
     const pose = t => {
@@ -139,7 +146,7 @@
   function hurry() { if (fast || !el) return; fast = true; wakes.slice().forEach(f => f()); if (scn && GL.on(scn)) GL.seek(scn.K.hit + 1.6); el.getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} }); }
 
   function build(id, T, lv, src, o) {
-    const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
+    const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = o.aw ? AWEND(id, o.aw) : big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
     el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv + (o.aw ? ' awk' : ''); el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
     el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${sayOf(id, o.aw) ? `<div class="say">「${sayOf(id, o.aw)}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 && (!o.aw || ZL.awake(id)) ? ZL.Share.btn('bs') : ''}`;
     const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(Object.assign(ZL.Share.pull([id]), o.aw ? { note: `「${sayOf(id, 1)}」` } : null)); }; if (o.rite) el.classList.add('rt'); $('#stage').appendChild(el); return el;
@@ -155,7 +162,7 @@
   }
 
   /* 突破儀式：能量收進身體、從腳燒到頭，右邊的菱晶一顆顆亮起來，最後一顆砸進去，數值往上跳。rite＝{ to 第幾階, st: [[名稱, 之前, 之後]…], next 演完接著演的（覺醒） } */
-  const RITE = { d: 0, s1: 0, s2: 0, s3: 0, burn: .95, hit: 1.5, left: 1.62, txt: 1.74 }, AWEND = id => [mix(.5, AWK[id][0], .4), mix(.42, AWK[id][1] + .22, .5), 930];
+  const RITE = { d: 0, s1: 0, s2: 0, s3: 0, burn: .95, hit: 1.5, left: 1.62, txt: 1.74 }, AWEND = (id, aw) => { const f = ZL.awF(id, aw) || AWK[id]; return [mix(.5, f[0], .4), mix(.42, f[1] + .22, .5), 930]; };
   const riteHTML = r => r.gear ? `<div class="rite gr"><h3 class="br">${r.tit || '人器合一'}</h3><div class="wp"><i></i><img src="assets/gear/l/${r.gear}.webp" alt=""></div><p class="${ZL.br(R.GEAR[r.gear].n)}">${R.GEAR[r.gear].n}</p><div class="fx">${r.fx}</div></div>` : `<div class="rite"><h3 class="br">突破</h3><div class="gm">${[1, 2, 3, 4, 5].map(i => `<i class="${i < r.to ? 'on' : i === r.to ? 'nw' : ''}${i === r.aw ? ' ax' : ''}"><u></u></i>`).join('')}</div><p>第 ${r.to} 階　全屬性 +${Math.round(r.to * R.UP_K * 100)}%</p><dl>${r.st.map(x => `<div><dt>${x[0]}</dt><dd data-a="${x[1]}" data-b="${x[2]}">${x[1]}</dd><em>+${x[2] - x[1]}</em></div>`).join('')}</dl></div>`;
   async function rite(r) {
     if (r.gear) {      // 神器飛進來，跟主人合在一起
@@ -174,7 +181,7 @@
   }
 
   const AWTH = { liubei: { k: 'ember', c1: '140,214,80', c2: '244,255,196' } };      // 覺醒後換了主色的
-  const themeOf = (id, aw) => (aw && AWTH[id]) || ZL.TH[id] || (aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[R.GEN[id].s]);
+  const themeOf = (id, aw) => aw === 'n' ? { k: 'ember', c1: '255,96,52', c2: '255,226,160' } : (aw && AWTH[id]) || ZL.TH[id] || (aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[R.GEN[id].s]);
 
   async function play(id, o) {
     o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || (o.aw ? 5 : G.s), T = themeOf(id, o.aw), src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);

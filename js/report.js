@@ -44,7 +44,7 @@
     document.querySelectorAll('.rban').forEach(x => x.remove());
     const el = document.createElement('div'); el.className = 'rban ' + tone(r);
     el.innerHTML = `<b>${title(r)}</b><span>${sub(r)}${more ? `（還有 ${more} 份新戰報）` : ''}</span>${extra(r) ? `<em class="lt">${extra(r)}</em>` : ''}${quote(r)}${r.loot && !main(r) || r.mr ? `<div class="rw" style="justify-content:center;margin-top:5px">${ZL.rw(Object.assign({ mr: r.mr }, main(r) ? null : r.loot))}</div>` : ''}<div class="bb">${foeOf(r) ? '<button class="btn red sm" data-b="rev">反擊</button>' : ''}${r.bt ? '<button class="btn gold sm" data-b="play">觀看戰鬥</button>' : ''}${R.canPoke(r, ZL.now()) ? '<button class="btn ghost sm" data-b="poke">傳貼圖</button>' : ''}<button class="btn ghost sm" data-b="rep">查看戰報</button></div>`;
-    $('#stage').appendChild(el); if (r.bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => u.id + (u.aw ? ':x' : '')), terrOf(r));
+    $('#stage').appendChild(el); if (r.bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => ZL.awK(u.id, u.aw)), terrOf(r));
     el.onclick = e => { const b = e.target.closest('button'); el.remove(); if (b && b.dataset.b === 'rev') { SFX.tap(); ZL.Alarm.strike(foeOf(r), R.key(...r.tile)); } else if (b && b.dataset.b === 'poke') { SFX.tap(); ZL.Chat.poke(r); } else if (b) b.dataset.b === 'play' ? ZL.Battle.play(r) : ZL.openReports(r._id); };
     const [mx, my] = ZL.mid();
     if (tone(r) === 'win') { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 12; ZL.pop(mx, my - 20, 110, '255,205,105', { k: 1 }); }
@@ -82,7 +82,7 @@
     el.innerHTML = `<div class="dsc">${vs(r, bt, us, them, bt ? [`${r.rounds} 回合`, bt.terr, R.WX[bt.wx].n + (bt.night ? '夜' : '')] : [])}
       ${r.kind === 'lost' ? `${quote(r)}<p class="none">對方打贏了屯田兵，佔走這塊地。去把它搶回來！</p>` : k === 1 ? `<div class="ana"><div>${ZL.dmgHTML(us, x.stat[m], '我方傷害')}</div><div>${ZL.dmgHTML(them, x.stat[1 - m], '對方傷害')}</div></div>` : k === 2 ? `<p class="why">${ZL.verdict(x, m)}</p><div class="ana"><div>${ZL.factorHTML(x, m)}</div><div>${logHTML(r, bt, m)}</div></div>` : sides()}</div>
       <div class="row">${x ? `<div class="tabs">${['戰況', '傷害', bad ? '敗因' : '關鍵'].map((n, i) => `<button data-tb="${i}" class="${i === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}${map}${rev}${bt ? '<button class="btn gold sm" data-a="play">播放戰鬥</button>' : ''}${bt && tone(r) === 'win' ? ZL.Share.btn('in', 'data-a="share"') : ''}</div>`;
-    if (bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => u.id + (u.aw ? ':x' : '')), bt.terr);
+    if (bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => ZL.awK(u.id, u.aw)), bt.terr);
   }
   /** 關鍵時刻：大傷害、倒下、控制、天氣改變 */
   function logHTML(r, bt, m) {

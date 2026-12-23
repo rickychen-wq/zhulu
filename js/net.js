@@ -157,7 +157,7 @@
     db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(s.data())) || { t: {} }; rebuild(); done('map'); emit('map'); });
     db.doc('world/live').onSnapshot(s => { const d = s.exists ? s.data() : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
     db.doc('world/meta').onSnapshot(s => {
-      N.meta = s.exists ? s.data() : {};
+      N.meta = s.exists ? s.data() : {}; R.evSet(N.meta);
       const g = N.meta.gate; if (g && g.on && !(g.allow || []).includes(uid)) { location.replace('index.html'); return; }   // 維護中：回到公告畫面
       N.moving = (N.meta.mapv || 1) < R.MAPV; document.documentElement.classList.toggle('moving', N.moving);      // 伺服器正在換地圖：蓋一層說明
       // 伺服器已經是更新的地圖，這支手機還停在舊版：清掉快取重開一次
@@ -251,6 +251,8 @@
       emit('p'); emit('map'); emit('live'); emit('reports'); N.announce(fresh);
     }
     if (db.p) { demoRally(now); demoLords(now); }
+    // 紅包：整點會發一包，同國的諸侯也會來搶
+    if (db.p && db.chat) { const id = R.hbHour(now), l = Object.values(db.others).filter(p => p.ai && p.fac === db.p.fac); let ch = id && R.hbSys(db.chat, id, now, 6); if (l.length && Math.random() < .4 && db.chat.m.some(x => x.hb && R.hbLeft(x.hb) > 1 && now - x.t > 3000)) { const p = l[Math.floor(Math.random() * l.length)]; ch = R.hbAi(db.chat, p.uid, p.alias, Math.random) || ch; } if (ch) { save(); sync(); emit('chat'); } }
     const before = Object.keys(db.live.m).length;
     R.ops.cleanLive({ now, live: db.live });
     if (Object.keys(db.live.m).length !== before) { save(); emit('live'); }
@@ -286,7 +288,7 @@
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
     if (N.mode === 'live') return liveCall(op, args);
-    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
+    const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'hbSend' || op === 'hbGrab') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
     return res;
   };
   let syncing = false;

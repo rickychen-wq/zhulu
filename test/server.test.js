@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢每天不同，會讓數字變來變去，這裡先關掉
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
@@ -183,5 +183,17 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     await act('u1', 'poke', { id: 'rr1', s: 'zhangfei' }); const k = [...F.docs.keys()].filter(x => x.startsWith('players/u2/reports/')); assert.equal(k.length, n0 + 1); const g = k.map(D).find(x => x.kind === 'poke'); assert.deepEqual([g.s, g.by.u, g.w], ['zhangfei', 'u1', 1]); assert.equal(D('players/u1/reports/rr1').pk, 'zhangfei');
     await assert.rejects(act('u1', 'poke', { id: 'rr1', s: 'liubei' }), /傳過了/); await assert.rejects(act('u1', 'poke', { id: '../u2', s: 'liubei' }), /找不到/); await assert.rejects(act('u1', 'poke', { id: 'nope', s: 'liubei' }), /找不到/);
     D('players/u1').coin = 40000; const f = await act('u1', 'frame', { id: 'treasure' }); assert.ok(f.out.first && D('players/u1').avf === 'treasure'); assert.equal(F.logs.filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.filter(x => x[0] === 'error')).slice(0, 300)); }
+  /* ---------- 節慶：後台開關、整點紅包、同時搶、造型 ---------- */
+  { const real = Date.now, t0 = F.logs.length, day = R.day(real()), base = Date.parse(day + 'T00:00:00+08:00'); let T = base + 12 * 3600e3 + 3e5; Date.now = () => T;
+    try {
+      D('world/meta').season.end = T + 9e9; await assert.rejects(admin({ op: 'event', from: '2027-01-05', to: '2027-01-01' }), /日期不對/); await assert.rejects(admin({ op: 'event', from: 'x', to: '2027-01-01' }), /日期不對/); await assert.rejects(admin({ op: 'event', from: '2027-01-01', to: '2027-03-01' }), /31 天/);
+      const p1 = D('players/u1'), f1 = p1.fac, hb = f => ((D('chat/' + f) || {}).m || []).filter(m => m.hb); for (const f of ['wei', 'shu', 'wu']) if (D('chat/' + f)) D('chat/' + f).m = D('chat/' + f).m.filter(m => !m.hb);
+      await admin({ op: 'event', off: 1 }); await fn.tick(); assert.equal(hb(f1).length, 0, '關掉就沒有整點紅包'); await assert.rejects(act('u1', 'evClaim'), /結束/); assert.deepEqual((await admin({ op: 'overview' })).meta.ev, { off: 1 });
+      await admin({ op: 'event', n: '測試', from: day, to: day }); await fn.tick(); await fn.tick(); assert.deepEqual(['wei', 'shu', 'wu'].map(f => hb(f).length), [1, 1, 1], '三國各一包，不會重複'); const id = hb(f1)[0].hb.id, c0 = D('players/u1').coin;
+      const two = await Promise.allSettled([act('u1', 'hbGrab', { id }), act('u1', 'hbGrab', { id })]); assert.equal(two.filter(x => x.status === 'fulfilled').length, 1); const v = two.find(x => x.status === 'fulfilled').value.out.v; assert.equal(D('players/u1').coin, c0 + v); assert.deepEqual(hb(f1)[0].hb.by.map(x => [x[0], x[2]]), [['u1', v]]); assert.equal(hb(f1)[0].hb.left, hb(f1)[0].hb.v - v);
+      D('players/u1').hb = D('players/u1').horn = 0; await assert.rejects(act('u1', 'hbSend', {}), /沒有紅包/); await admin({ op: 'give', uid: 'u1', horn: 7, hb: 1 }); assert.deepEqual([D('players/u1').horn, D('players/u1').hb], [7, 1]); await act('u1', 'hbSend', { text: '恭喜發財' }); assert.equal(hb(f1).length, 2); assert.ok(D('players/u1').ev.fu >= 10);
+      D('players/u1').gens.guanyu = D('players/u1').gens.guanyu || R.newGen(); const sk = await act('u1', 'skin', { g: 'guanyu', k: 'buy' }); assert.ok(sk.out.first && D('players/u1').horn === 1 && D('players/u1').gens.guanyu.sk === 'n'); D('players/u1').ev.fu = 120; assert.equal((await act('u1', 'evClaim')).out.got.length, 2);
+      await admin({ op: 'event', reset: 1 }); assert.equal(D('world/meta').ev, null); assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300));
+    } finally { Date.now = real; } }
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });

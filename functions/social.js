@@ -47,7 +47,7 @@
 
   /* ================= 名片：聊天和排行榜要顯示的那幾樣 ================= */
   /** 頭像用哪位武將（覺醒的加 :x） */
-  R.avatarOf = p => { const id = p.avatar || ((p.squads || [])[0] || { g: [] }).g[0] || Object.keys(p.gens || {})[0] || 'guanyu', g = (p.gens || {})[id]; return id + (g && R.GEN[id] && (g.up || 0) >= R.awakeAt(id) ? ':x' : ''); };
+  R.avatarOf = p => { const id = p.avatar || ((p.squads || [])[0] || { g: [] }).g[0] || Object.keys(p.gens || {})[0] || 'guanyu', g = (p.gens || {})[id]; return id + (g && g.sk ? ':n' : g && R.GEN[id] && (g.up || 0) >= R.awakeAt(id) ? ':x' : ''); };
   R.cardOf = (p, meta) => { const o = { u: p.uid, a: p.alias, g: R.avatarOf(p) }, r = R.titleOf ? R.titleOf(meta, p.uid) : 0, n = R.fameOf ? R.fameOf(p) : '', v = R.frameOf(p); if (r) o.r = r; if (n) o.n = n; if (v) o.v = v; return o; };
 
   /* ================= 頻道 ================= */

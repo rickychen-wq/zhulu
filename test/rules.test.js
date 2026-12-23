@@ -205,6 +205,7 @@ for (let i = 0; i < 40; i++) {
 }
 /* ---------- 全服討伐 ---------- */
 {
+  R.evSet({ ev: { off: 1 } });      // 這一段測平常的七個頭目，先把活動關掉
   const H = 3600e3, T = (d, h, m) => Date.UTC(2026, 11, d, h - 8, m || 0), mk = (u, n) => { const p = R.newPlayer(u, u, 'shu', [20, 20], T(23, 12)); for (let i = 1; i <= n; i++) p.trial.s[i] = 1; for (const g of ['zhaoyun', 'machao', 'guanyu', 'zhugeliang', 'liubei', 'jiangwei', 'zhangfei', 'madai', 'guanping']) p.gens[g] = Object.assign(R.newGen(), { exp: 40000 }); p.seen = T(23, 19); p.bld.palace = 14; return p; };
   for (const [k, B] of Object.entries(R.BOSS)) { assert.equal(B.sk.length, 4); assert.ok(B.sk.every(id => R.TAC['bz_' + id] && R.TAC['bz_' + id].d.length <= 24 && R.TAC[R.TAC['bz_' + id].pic]), k); assert.equal(B.weak.length, 3); assert.ok(B.weak.every(w => (w[3] || w[0]).length <= 8), k); assert.ok(R.WX[B.wx] && R.TERR[B.terr] && R.FORMS[B.form]); assert.ok(!R.tile(...B.at).city); }
   assert.deepEqual([20, 21, 22, 23, 24, 25, 26].map(d => R.bzKey('2026-12-' + d)), ['zhulong', 'dongzhuo', 'lubu', 'zhangjiao', 'wutugu', 'simayi', 'caocao']); assert.ok(!R.LEARN.some(x => /^bz_/.test(x)));
@@ -227,6 +228,37 @@ for (let i = 0; i < 40; i++) {
   doc.u.a = { a: 'a', f: 'shu', g: 'zhaoyun', d: 10, n: 1, b: 10 }; doc = R.bzRoll(doc, T(26, 9)); assert.equal(doc.lv, Math.max(1, lv - 2)); assert.equal(doc.snap.win, false); assert.ok(R.bzDue(all.a, doc).rank && !R.bzDue(all.a, doc).kill);
   // 頭目不會被打崩士氣、兵力多也不會一拳打死人
   const S = R.bzStage({ k: 'dongzhuo', lv: 1, hp: 9e6, max: 9e6 }); for (let i = 0; i < 40; i++) { const b = R.bzFight(all.a, S, G1.g, 'fengshi', i * 77 + 1); assert.ok(b.why !== 'morale' || !b.win); assert.ok(b.rounds >= 3, '至少撐三回合 ' + b.rounds); }
+  R.evSet(null);
+}
+/* ---------- 節慶：年獸、福氣、造型、紅包 ---------- */
+{
+  const T = (d, h, m) => Date.UTC(2026, 11, d, h - 8, m || 0), mk = u => { const p = R.newPlayer(u, u, 'wu', [20, 20], T(23, 12)); for (let i = 1; i <= 9; i++) p.trial.s[i] = 1; for (const g of ['zhouyu', 'sunshangxiang', 'guanyu', 'zhangfei', 'zhugeliang', 'zhaoyun']) p.gens[g] = Object.assign(R.newGen(), { exp: 60000 }); p.bld.palace = 14; p.seen = T(23, 19); return p; };
+  // 檔期：內建三檔、後台加開、全部關掉
+  assert.deepEqual([22, 23, 27, 28, 30, 31].map(d => !!R.evOn(T(d, 12))), [false, true, true, false, false, true]); assert.ok(R.evOn(Date.UTC(2027, 1, 4)) && !R.evOn(Date.UTC(2027, 1, 13))); assert.equal(R.evNext(T(28, 12)).id, 'ny27'); assert.ok(R.evOn(T(27, 23, 59)) && !R.evOn(T(28, 0, 0)));
+  R.evSet({ ev: { off: 1 } }); assert.equal(R.evOn(T(24, 12)), null); assert.equal(R.bzKey('2026-12-24'), 'wutugu'); R.evSet({ ev: { id: 'x', n: '加開', from: '2026-12-28', to: '2026-12-28' } }); assert.equal(R.evOn(T(28, 9)).id, 'x'); assert.equal(R.evOn(T(24, 9)).id, 'try'); R.evSet(null);
+  assert.equal(R.bzKey('2026-12-24'), 'nian'); assert.ok(R.SKINS.every(g => R.GEN[g] && R.GEN[g].s >= 4 && R.SKIN_N[g].length >= 3 && R.SKIN_N[g].length <= 4)); assert.equal(R.EV_MILE.reduce((a, m) => a + (m[1].horn || 0), 0), 12); for (let i = 1; i < R.EV_MILE.length; i++) assert.ok(R.EV_MILE[i][0] > R.EV_MILE[i - 1][0]); assert.ok(R.EV_MILE.every(m => !m[1].frame || R.FRAMES[m[1].frame]));
+  // 福氣：每天平常玩的有上限，討伐另外算；活動外不會累積；諸侯不算
+  const p = mk('a'), now = T(23, 12), run = (op, a, o) => R.ops[op](Object.assign({ now, uid: 'a', p, meta: {}, rnd: R.rng(7), notes: [] }, o), a || {}); assert.equal(R.evView(p, now).fc, R.EV.start); assert.equal(p.ev, undefined, '只看不會寫');
+  for (let i = 0; i < 60; i++) R.dqAdd(p, now, 'win'); assert.deepEqual([p.ev.fu, p.ev.f, p.ev.fc, p.ev.b], [160, 160, R.EV.start + 15, 15]); R.dqAdd(p, now, 'boss'); assert.equal(p.ev.fu, 185); R.dqAdd(p, T(24, 12), 'win'); assert.equal(p.ev.fu, 190); const q = mk('z'); R.dqAdd(q, T(29, 12), 'win'); assert.equal(q.ev, undefined); q.ai = 1; R.dqAdd(q, now, 'win'); assert.equal(q.ev, undefined);
+  // 領獎：到的一次領完，不能重複
+  const tk = p.tokens, r = run('evClaim', {}, { now: T(24, 12) }); assert.equal(r.got.length, 3); assert.deepEqual([p.tokens - tk, p.hb, p.ev.got], [2, 1, 3]); assert.throws(() => run('evClaim', {}, { now: T(24, 12) }), /還沒有可以領/); assert.throws(() => run('evClaim', {}, { now: T(29, 12) }), /結束/); p.ev.fu = 9999; run('evClaim', {}, { now: T(24, 13) }); assert.deepEqual([p.horn, p.ev.got, !!p.fr.newyear], [12, R.EV_MILE.length, true]);
+  // 新的一檔重新累積，年獸角和造型留著
+  R.dqAdd(p, T(31, 12), 'win'); assert.deepEqual([p.ev.id, p.ev.fu, p.ev.got, p.horn], ['ny27', 5, 0, 12]);
+  // 造型：角要夠、武將要有、只換外觀不影響數值
+  const pw = R.power(R.trialUnits(p, ['zhouyu', 'guanyu', 'zhangfei'], 1000)); assert.throws(() => run('skin', { g: 'lubu', k: 'buy' }), /還沒有呂布/); assert.throws(() => run('skin', { g: 'zhangfei', k: 'buy' }), /沒有這個造型/); assert.throws(() => run('skin', { g: 'guanyu', on: true }), /還沒有這個造型/); assert.ok(run('skin', { g: 'guanyu', k: 'buy' }).first && p.horn === 6 && p.gens.guanyu.sk === 'n'); assert.throws(() => run('skin', { g: 'guanyu', k: 'buy' }), /已經有了/); run('skin', { g: 'zhouyu', k: 'buy' }); assert.throws(() => run('skin', { g: 'zhaoyun', k: 'buy' }), /年獸角不夠/);
+  const U = R.trialUnits(p, ['zhouyu', 'guanyu', 'zhangfei'], 1000); assert.equal(R.power(U), pw); assert.deepEqual(U.map(u => u.aw), ['n', 'n', U[2].aw]); assert.ok(U[2].aw !== 'n'); run('skin', { g: 'zhouyu', on: false }); assert.ok(!p.gens.zhouyu.sk && p.skn.zhouyu);
+  // 紅包：六個人分完剛好 1500，一人一次，手氣最佳只有一位
+  p.hb = 2; const chat = { m: [] }, id = run('hbSend', { text: '  新年  快樂  ' }, { chat }).id; assert.equal(chat.m[0].x, '新年 快樂'); assert.throws(() => run('hbSend', {}, { chat }), /等十秒/); const got = {}; for (let i = 0; i < 6; i++) { const o = Object.assign(mk('u' + i), { coin: 0 }), x = R.ops.hbGrab({ now: now + 1000, uid: o.uid, p: o, chat, rnd: R.rng(i + 3) }, { id }); got[o.uid] = x.v; assert.ok(x.v >= 1 && o.coin === x.v); if (i < 5) assert.throws(() => R.ops.hbGrab({ now: now + 1001, uid: o.uid, p: o, chat, rnd: R.rng(1) }, { id }), /已經搶過/); }
+  assert.equal(Object.values(got).reduce((a, b) => a + b, 0), R.HB.v); assert.throws(() => run('hbGrab', { id }, { chat }), /被搶光/); assert.equal(R.hbBest(chat.m[0].hb)[2], Math.max(...Object.values(got))); assert.throws(() => run('hbGrab', { id: 'nope' }, { chat }), /不在了/);
+  for (let s = 0; s < 300; s++) { const c = { m: [] }; R.hbSys(c, 's', now, 6); const rn = R.rng(s); for (let i = 0; i < 9; i++) R.hbAi(c, 'x' + i, 'x', rn); const h = c.m[0].hb; assert.ok(h.by.length === 6 && h.left === 0 && h.by.every(x => x[2] > 0) && h.by.reduce((a, x) => a + x[2], 0) === h.v); }
+  assert.equal(R.hbHour(T(23, 12, 5)), 'sys2026-12-23-12'); assert.equal(R.hbHour(T(23, 13)), ''); assert.equal(R.hbHour(T(29, 12)), ''); const c2 = { m: [] }; assert.ok(R.hbSys(c2, 'a', now, 3) && !R.hbSys(c2, 'a', now, 3) && c2.m[0].hb.n === 5);
+  // 打年獸：爆竹提高傷害、會扣掉、不能超過手上有的；平常的頭目丟不了
+  const S = fc => Object.assign(R.bzStage({ k: 'nian', lv: 3, hp: 9e6, max: 9e6 }), { fc }), G = ['zhouyu', 'sunshangxiang', 'guanyu'], avg = fc => { let d = 0; for (let i = 0; i < 30; i++) { const b = R.bzFight(p, S(fc), G, null, i * 31 + 5, true); d += b.d[0].start - b.d[0].end; } return d / 30; }, d0 = avg(0), d5 = avg(5); assert.ok(d5 > d0 * 1.12 && d5 < d0 * 1.7, [d0, d5].join()); assert.equal(R.evFc(p, 'lubu', 5, now), 0);
+  const a2 = mk('b'); let doc = R.bzRoll(null, T(23, 12)); R.bzTidy(doc, { b: a2 }, T(23, 13)); assert.equal(doc.k, 'nian'); a2.ev = { id: 'try', fu: 0, fc: 3, got: 0, d: '', f: 0, b: 0 }; const r3 = R.ops.boss({ now: T(23, 19, 5), uid: 'b', p: a2, bz: doc, rnd: R.rng(4), notes: [] }, { g: G, fc: 5 }); assert.equal(r3.fc, 3); assert.equal(a2.ev.fc, 1, '丟掉三個，打一場又拿到一個'); assert.ok(r3.fu >= 25 && r3.fu <= 75 && a2.ev.fu === r3.fu, JSON.stringify([r3.fu, a2.ev])); doc.hp = 1; const r4 = R.ops.boss({ now: T(23, 19, 9), uid: 'b', p: a2, bz: doc, rnd: R.rng(5), notes: [] }, { g: ['zhangfei', 'zhugeliang', 'zhaoyun'] }); assert.ok(r4.kill); const cl = R.ops.bzClaim({ now: T(23, 19, 10), uid: 'b', p: a2, bz: doc, notes: [] }); assert.deepEqual([a2.horn, a2.hb, cl.kill.loot], [1, 1, 1]);
+  // 賀年：只有當天能收、一次一份；活動關掉也收得到；下一個零點算得對
+  { const g = mk('g'), N1 = Date.UTC(2026, 11, 31, 16), call = now => R.ops.evGreet({ now, uid: 'g', p: g }), c0 = g.coin || 0; assert.equal(R.greetNext(T(23, 12)).t, N1); assert.throws(() => call(N1 - 1), /過了/); R.evSet({ ev: { off: 1 } }); assert.equal(call(N1).got.coin, 2027); R.evSet(null); assert.deepEqual([(g.coin || 0) - c0, g.hb, g.gr], [2027, 1, '2027-01-01']); assert.throws(() => call(N1 + 3600e3), /已經收下/); assert.throws(() => call(N1 + 864e5), /過了/); assert.equal(R.greetNext(N1).g.d, '2027-02-06'); assert.ok(call(Date.UTC(2027, 1, 6, 3)).got.coin === 8888); assert.equal(R.greetNext(Date.UTC(2027, 1, 6, 3)), null); }
+  // 活動臨時加開：今天還沒有人動手就換成年獸，有人打過就不換
+  doc = R.bzRoll(null, T(28, 12)); assert.equal(doc.k, 'dongzhuo'); R.evSet({ ev: { id: 'x', n: '加開', from: '2026-12-28', to: '2026-12-28' } }); doc = R.bzRoll(doc, T(28, 13)); assert.equal(doc.k, 'nian'); R.evSet(null); doc.u.q = { a: 'q', f: 'wu', g: 'zhouyu', d: 1, n: 1, b: 1 }; assert.equal(R.bzRoll(doc, T(28, 14)).k, 'nian');
 }
 /* ---------- 外交 ---------- */
 {

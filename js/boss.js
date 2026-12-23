@@ -42,6 +42,11 @@
   sk('zl3', '視為晝', '晝', 'jiedongfeng', 'pas', 0, '每回合瞪一個人，讓他恐懼', [{ w: 'round', k: 'st', to: 'er', s: 'fear', n: 1, p: 0.7 }]);
   sk('zl4', '逆鱗', '鱗', 'ganglie', 'pas', 0, '傷害 +20%，被打有機會反噬', [{ k: 'mod', to: 'me', s: 'dmg', v: 0.2, n: 9 }, { w: 'hit', k: 'dmg', to: 'src', m: 0.5, p: 0.3 }]);
 
+  sk('ny1', '歲寒', '寒', 'shuiyan', 'pas', 0, '每回合寒氣逼人，有人可能被凍住', [{ w: 'round', k: 'st', to: 'er', s: 'stun', n: 1, p: 0.28 }, { k: 'mod', to: 'ea', s: 'spd', v: -12, n: 9 }]);
+  sk('ny2', '獸吼', '吼', 'paoxiao', 'act', 0.6, '震得我方全體掉血、士氣 -4，有人會嚇到', [{ k: 'dmg', to: 'ea', m: 0.5 }, { k: 'morale', to: 'e', v: -4 }, { k: 'st', to: 'er', s: 'fear', n: 1, p: 0.5 }]);
+  sk('ny3', '撲咬', '咬', 'huchi', 'act', 0.55, '撲到一個人身上，把打掉的兵補回自己', [{ k: 'dmg', to: 'e1', m: 1.45 }, { k: 'st', to: 'me', s: 'leech', v: 0.35, n: 2 }]);
+  sk('ny4', '守歲', '歲', 'sizhan', 'pas', 0, '拖越久越兇：每過一回合，傷害再加 7%', [{ w: 'round', k: 'mod', to: 'me', s: 'dmg', v: 0.07, n: 9, stack: 8 }]);
+
   /* ================= 破綻的條件 ================= */
   const has = (...l) => ({ ids }) => l.some(x => ids.includes(x)), cnt = (tp, n) => ({ ids }) => ids.filter(x => R.GEN[x].tp === tp).length >= n, fac = (f, n) => ({ ids }) => ids.filter(x => R.GEN[x].f === f).length >= n;
   const kinds = (k, n) => ({ ids }) => ids.length === 3 && new Set(ids.map(x => R.GEN[x][k])).size >= n, tac = q => ({ A }) => A.some(u => u.tac.some(t => T[t.id] && T[t.id].fx.some(q)));
@@ -63,11 +68,14 @@
     caocao: { n: '曹操', t: '橫槊賦詩', w: 6, at: [36, 33], city: '赤壁', g: 'caocao', tp: 'arc', terr: '河岸', wx: 'sun', night: 1, form: 'changshe', st: [126, 112, 106, 84], pw: 0.98, hp: 1.3, gm: { vfire: 0.6 }, sk: ['cc1', 'cc2', 'cc3', 'cc4'], say: '寧教我負天下人，休教天下人負我。',
       tip: '萬事俱備，只欠東風。', weak: [['周瑜或黃蓋上場', 0.3, has('zhouyu', 'huanggai'), '周瑜或黃蓋'], ['帶「火系」戰法', 0.2, fire, '火系戰法'], ['兩位以上吳國武將', 0.15, fac('wu', 2), '兩位吳國']], loot: ['青釭劍', 'atk', '全軍武力'] },
     zhulong: { n: '燭龍', t: '視為晝，瞑為夜', w: 0, at: [22, 8], city: '北境', g: 'zhulong', tp: 'cav', terr: '山地', wx: 'snow', night: 1, form: 'heyi', st: [120, 134, 110, 96], pw: 1.02, hp: 1.35, gm: {}, sk: ['zl1', 'zl2', 'zl3', 'zl4'], big: 1, say: '……',
-      tip: '一週一次的大傢伙，血特別厚，獎勵也多一半。', weak: [['統御加起來 12 以下', 0.35, ({ ids }) => ids.length === 3 && R.costOf(ids) <= 12, '統御 12 以下'], ['騎兵、步兵、弓兵各一', 0.2, kinds('tp', 3), '三種兵種'], ['有湊成羈絆', 0.15, ({ ids }) => R.bondFx(ids).names.length > 0, '湊成羈絆']], loot: ['龍鱗', 'all', '全軍全屬性'] }
+      tip: '一週一次的大傢伙，血特別厚，獎勵也多一半。', weak: [['統御加起來 12 以下', 0.35, ({ ids }) => ids.length === 3 && R.costOf(ids) <= 12, '統御 12 以下'], ['騎兵、步兵、弓兵各一', 0.2, kinds('tp', 3), '三種兵種'], ['有湊成羈絆', 0.15, ({ ids }) => R.bondFx(ids).names.length > 0, '湊成羈絆']], loot: ['龍鱗', 'all', '全軍全屬性'] },
+    // 年獸：活動期間（festival.js）取代當天的頭目，平常不會出現
+    nian: { n: '年獸', t: '歲末之獸', w: 8, ev: 1, at: [37, 26], city: '洛陽郊外', g: 'nian', tp: 'inf', terr: '平原', wx: 'snow', night: 1, form: 'yulin', st: [140, 66, 112, 86], pw: 1.0, hp: 1.05, gm: {}, sk: ['ny1', 'ny2', 'ny3', 'ny4'], say: '吼——！',
+      tip: '年獸怕紅色、火光和巨響。出戰前記得丟爆竹。', weak: [['吳國武將上場（紅色）', 0.2, fac('wu', 1), '吳國武將'], ['帶「火系」戰法（火光）', 0.25, fire, '火系戰法'], ['帶咆哮、擂鼓、落雷', 0.2, ({ A }) => A.some(u => u.tac.some(t => ['paoxiao', 'guwu', 'luolei', 'g_zhangfei', 'g_zhangjiao'].includes(t.id))), '咆哮、擂鼓、落雷']], loot: ['歲獸之角', 'all', '全軍全屬性'] }
   };
   R.BZ_IDS = Object.keys(P).sort((a, b) => (P[a].w || 7) - (P[b].w || 7));
   R.bzOpen = p => R.trialTop(p) >= BZ.open;
-  R.bzKey = day => { const w = new Date(day + 'T12:00:00Z').getUTCDay(); return R.BZ_IDS.find(k => P[k].w === w); };
+  R.bzKey = day => { if (R.evAt && R.evAt(day)) return 'nian'; const w = new Date(day + 'T12:00:00Z').getUTCDay(); return R.BZ_IDS.find(k => P[k].w === w); };
   /** 這一刻是不是討伐時間 */
   R.bzLive = now => { const h = hour(now); return h >= BZ.h0 && h < BZ.h1; };
   /** 下一次開始／這一場結束的時間 */
@@ -102,7 +110,7 @@
   /** 今天累積傷害達到「一個人的份」的幾成，當場就給 */
   R.BZ_TIER = [[0.25, { coin: 300, tp: 10 }], [0.6, { coin: 300, xt: 2 }], [1, { tokens: 1, tp: 10 }], [1.6, { bp: 1, xt: 2 }]];
   const big = (r, k) => { if (!P[k].big) return r; const o = {}; for (const x in r) o[x] = Math.ceil(r[x] * 1.5); return o; };
-  R.bzKill = (k, lv) => big({ tokens: 1, coin: 400 + 30 * Math.min(20, lv), xt: 2 }, k);
+  R.bzKill = (k, lv) => P[k].ev ? { horn: 1, hb: 1, tokens: 1, coin: 400 + 30 * Math.min(20, lv) } : big({ tokens: 1, coin: 400 + 30 * Math.min(20, lv), xt: 2 }, k);
   R.BZ_LAST = { tokens: 2 };
   R.bzRank = (r, k) => big(r === 1 ? { tokens: 2, bp: 1, coin: 500 } : r <= 3 ? { tokens: 2, coin: 400 } : r <= 10 ? { tokens: 1, coin: 300 } : { coin: 200 }, k);
   /** 戰利品的階級：打倒幾級的頭目才有 */
@@ -124,6 +132,8 @@
   R.bzRoll = (doc, now) => {
     let o = doc && doc.day ? doc : null; const today = R.day(now);
     if (o && !o.end && (o.day < today || (o.day === today && hour(now) >= BZ.h1))) settle(o);
+    // 活動臨時開或關：今天還沒有人動手，就直接換成該出現的那一個
+    if (o && o.day === today && !o.end && !Object.keys(o.u).length && o.k !== R.bzKey(today)) { o.k = R.bzKey(today); o.max = o.hp = R.bzShare(o.k, o.lv) * o.n; delete o.an; }
     if (!o || o.day < today) { const k = R.bzKey(today), lv = o ? o.nx || o.lv : 1, n = o ? o.want || o.n : 1; o = { day: today, k, lv, n, hp: 0, max: 0, u: {}, log: [], want: n, snap: o ? o.snap || null : null, rev: o ? o.rev : 0 }; o.max = o.hp = R.bzShare(k, lv) * n; }
     return o;
   };
@@ -136,12 +146,12 @@
 
   /* ================= 出戰、領獎 ================= */
   /** 一場討伐的戰鬥。seed 固定結果就固定 */
-  R.bzFight = (p, S, g, fm, seed, fast) => { const W = R.bzWeak(p, S.bz, g, fm, S.ph), A = R.trialUnits(p, g, S.tr); A.forEach(u => { u.dmg += W.v; }); return R.battle(A, R.trialFoes(S), seed, Object.assign(R.trialOpt(S, fm), fast ? { fast: true } : null)); };
+  R.bzFight = (p, S, g, fm, seed, fast) => { const W = R.bzWeak(p, S.bz, g, fm, S.ph), A = R.trialUnits(p, g, S.tr); A.forEach(u => { u.dmg += W.v + (S.fc || 0) * R.EV.fcDmg; }); return R.battle(A, R.trialFoes(S), seed, Object.assign(R.trialOpt(S, fm), fast ? { fast: true } : null)); };
   /** 推演：平均能打多少傷害 */
   R.bzGuess = (p, S, g, fm, n, seed) => { const Q = Object.assign({}, S, { E: [Object.assign({}, S.E[0], { troops: S.E[0].fl, max: S.E[0].fl })] }); let d = 0, r = 0; for (let i = 0; i < n; i++) { const b = R.bzFight(p, Q, g, fm, (seed + i * 7919) >>> 0, true); d += b.d[0].start - b.d[0].end; r += b.rounds; } return { n, d: Math.round(d / n), r: r / n }; };
   O.boss = (ctx, a) => {
     const p = ctx.p, doc = ctx.bz, now = ctx.now; if (!p) fail('還沒建立角色'); if (!R.bzOpen(p)) fail(`通過百戰試煉第 ${BZ.open} 關就開放`); if (!R.bzLive(now) || doc.end) fail(`討伐時間是每晚 ${BZ.h0}:00 到 ${BZ.h1}:00`);
-    const x = book(p, now); if (x.n >= BZ.tries) fail('今天的三次都打完了'); const S = R.bzStage(doc), g = [0, 1, 2].map(i => (a.g || [])[i] || null), why = R.bzBan(p, S, g, now); if (why) fail(why); if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
+    const x = book(p, now); if (x.n >= BZ.tries) fail('今天的三次都打完了'); const S = R.bzStage(doc), g = [0, 1, 2].map(i => (a.g || [])[i] || null); S.fc = R.evFc(p, doc.k, a.fc, now); const why = R.bzBan(p, S, g, now); if (why) fail(why); if (a.fm && !p.forms.includes(a.fm)) fail('還沒學會這個陣形');
     const seed = Math.floor(ctx.rnd() * 2 ** 31), b = R.bzFight(p, S, g, a.fm, seed), real = b.d[0].start - b.d[0].end, kill = !S.dead && b.d[0].end <= 0; let dm = real;
     // 最後一擊：血只剩一點點也不會吃虧，傷害照「打滿血的他」來算
     if (kill) { const f = R.bzFight(p, Object.assign({}, S, { E: [Object.assign({}, S.E[0], { troops: doc.max, max: doc.max })] }), g, a.fm, seed, true); dm = Math.max(real, f.d[0].start - f.d[0].end); }
@@ -149,9 +159,9 @@
     x.n++; g.forEach(id => { if (id) { x.g[id] = 1; p.gens[id].exp = (p.gens[id].exp || 0) + 300; } }); x.dm += dm;
     const u = doc.u[p.uid] = doc.u[p.uid] || { d: 0, n: 0, b: 0 }; Object.assign(u, { a: p.alias, f: p.fac, g: lead }); u.d += dm; u.n++; u.b = Math.max(u.b, dm);
     if (kill) { doc.last = { u: p.uid, a: p.alias, f: p.fac, g: lead, t: now }; add(R.BZ_LAST); R.tally(p, 'kill'); if (ctx.notes) ctx.notes.push({ k: 'bosskill', uid: p.uid, a: p.alias, n: P[doc.k].n, us: Object.keys(doc.u) }); if (R.worldLog) R.worldLog(ctx, { k: 'boss', c: P[doc.k].n, lv: doc.lv, f: p.fac, a: p.alias, at: P[doc.k].at, n: Object.keys(doc.u).length }); }
-    const share = doc.max / doc.n; while (x.t < R.BZ_TIER.length && x.dm >= share * R.BZ_TIER[x.t][0]) add(R.BZ_TIER[x.t++][1]);
+    const share = doc.max / doc.n, fu = R.evBoss(p, doc.k, S.fc, dm / share, now); while (x.t < R.BZ_TIER.length && x.dm >= share * R.BZ_TIER[x.t][0]) add(R.BZ_TIER[x.t++][1]);
     doc.log = [{ t: now, u: p.uid, a: p.alias, f: p.fac, g: lead, d: dm, k: kill ? 1 : 0 }].concat(doc.log || []).slice(0, BZ.log); R.dqAdd(p, now, 'boss');
-    return { bz: doc.k, dm, kill, dead: !!S.dead, hp: doc.hp, max: doc.max, tot: x.dm, share, tier: x.t, rank: board(doc).findIndex(y => y.u === p.uid) + 1, of: Object.keys(doc.u).length, left: BZ.tries - x.n, got, exp: 300, win: kill, draw: !kill && b.draw, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
+    return { bz: doc.k, dm, kill, dead: !!S.dead, hp: doc.hp, max: doc.max, tot: x.dm, share, tier: x.t, rank: board(doc).findIndex(y => y.u === p.uid) + 1, of: Object.keys(doc.u).length, left: BZ.tries - x.n, got, fu, fc: S.fc, exp: 300, win: kill, draw: !kill && b.draw, rounds: b.rounds, a: b.a, d: b.d, bt: R.packBattle(b, [a.fm || null, S.form], S) };
   };
   /** 有什麼可以領：{ kill: 擊破獎, rank: 排名獎 } */
   R.bzDue = (p, doc) => {
