@@ -48,7 +48,7 @@
   }
   const stat = m => { const h = m.hb, me = h.by.find(x => x[0] === N.uid), n = R.hbLeft(h); return me ? [`你搶到 ${fmt(me[2])}`, 'me'] : n <= 0 ? ['搶光了', 'no'] : ZL.now() - m.t > R.HB.ttl ? ['過期了', 'no'] : [`剩 ${n} 包`, 'go']; };
   const row = m => { const [t, c] = stat(m); return `<button class="hbr ${c}" data-hb="${m.hb.id}"><img src="assets/item/hongbao.webp" alt=""><span><b>${esc(m.a)}</b><small>${esc(m.x || '恭喜發財')}</small></span><em>${c === 'go' ? '搶' : ''}</em><i>${t}</i></button>`; };
-  const GO = { win: () => ZL.go('map'), trial: () => ZL.go('trial'), arena: () => ZL.Trial.arena(), day: () => { ZL.go('trial'); setTimeout(() => ZL.Day.open(), 260); }, meet: () => { ZL.go('map'); setTimeout(() => $('#mtBtn').click(), 260); }, plot: () => ZL.go('map'), build: () => ZL.go('city'), boss: () => { ZL.go('map'); ZL.Boss.open('weak'); } };
+  const GO = { win: () => ZL.go('map'), trial: () => ZL.go('trial'), arena: () => ZL.Trial.arena(), day: () => { ZL.go('trial'); setTimeout(() => ZL.Day.open(), 260); }, meet: () => { ZL.go('map'); setTimeout(() => $('#mtBtn').click(), 260); }, plot: () => ZL.go('map'), build: () => ZL.go('city'), donate: () => { ZL.go('map'); ZL.Rank.open('pol'); }, boss: () => { ZL.go('map'); ZL.Boss.open('weak'); } };
   const run = async (op, a, ok) => { if (busy) return; busy = true; draw(); try { const r = await N.call(op, a); ZL.apply(); ZL.renderRes(); busy = false; ok(r); } catch (e) { busy = false; ZL.toast(e.message || '操作失敗'); } draw(); sync(); };
   el.addEventListener('click', e => {
     if (e.target.closest('.x')) { SFX.tap(); close(); return; } const t = e.target.closest('[data-t]'); if (t && t !== el) { SFX.tap(); tab = t.dataset.t; draw(); return; }

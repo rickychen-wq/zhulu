@@ -1,6 +1,6 @@
 // 逐鹿 Service Worker：網頁和程式網路優先；圖片快取優先，而且跨版本保留，更新時不用整批重新下載。
 // 改版時把版本號 +1。每張圖在新版本第一次用到時，會在背景問一次伺服器有沒有換過（沒換過只花幾百 bytes）。
-const V = 'zhulu-v96', IMG = 'zhulu-img';
+const V = 'zhulu-v97', IMG = 'zhulu-img';
 // 推播：用 Firebase Cloud Messaging，通知內容由伺服器送來，這裡負責顯示與點擊後打開遊戲
 try {
   self.window = self;

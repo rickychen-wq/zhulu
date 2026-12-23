@@ -24,8 +24,8 @@
   /* ================= 福氣和爆竹 =================
    * 平常玩什麼會得到多少：[福氣, 爆竹]。每天平常玩的有上限，討伐年獸另外算 */
   R.EV = { capFu: 160, capFc: 15, fcMax: 5, fcDmg: 0.08, horn: 6, start: 5 };
-  R.EV_GAIN = { win: [5, 1], trial: [3, 1], arena: [4, 1], day: [12, 2], meet: [5, 1], plot: [5, 1], build: [3, 0], gear: [2, 0], pull: [1, 0], boss: [25, 1] };
-  R.EV_WAY = [['win', '出征打贏'], ['trial', '挑戰試煉'], ['arena', '演武場挑戰'], ['day', '每日戰局'], ['meet', '處理奇遇'], ['plot', '使用錦囊'], ['build', '升級建築']];
+  R.EV_GAIN = { win: [5, 1], trial: [3, 1], arena: [4, 1], day: [12, 2], meet: [5, 1], plot: [5, 1], build: [3, 0], donate: [4, 0], gear: [2, 0], pull: [1, 0], boss: [25, 1] };
+  R.EV_WAY = [['win', '出征打贏'], ['trial', '挑戰試煉'], ['arena', '演武場挑戰'], ['day', '每日戰局'], ['meet', '處理奇遇'], ['plot', '使用錦囊'], ['donate', '捐獻國策']];
   /** 福氣進度的獎勵 */
   R.EV_MILE = [[40, { fc: 3, coin: 500 }], [100, { tokens: 2 }], [180, { hb: 1, tp: 20 }], [280, { frame: 'newyear' }], [400, { horn: 2 }], [540, { tokens: 3, xt: 5 }], [700, { horn: 2, coin: 1500 }], [880, { hb: 1, bp: 2 }], [1080, { horn: 2, tokens: 5 }], [1300, { xt: 15, coin: 2500 }], [1550, { horn: 3, tokens: 5 }], [1850, { horn: 3, bp: 4 }], [2200, { tokens: 10, hb: 2 }]];
   /** 這一檔的進度本；沒有活動就回傳 null */

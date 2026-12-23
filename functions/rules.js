@@ -718,6 +718,7 @@
     { id: 'd_meet', n: '處理 2 件奇遇', need: 2, key: 'meet', r: { coin: 120 } },
     { id: 'd_arena', n: '在演武場挑戰 2 次', need: 2, key: 'arena', r: { tp: 10 } },
     { id: 'd_boss', n: '參加 1 次全服討伐（晚上 7 點到 10 點）', need: 1, key: 'boss', r: { coin: 200 } },
+    { id: 'd_dn', n: '捐獻國策 1 次', need: 1, key: 'donate', r: { coin: 100 } },
     { id: 'd_all', n: '領完上面任 6 個每日任務', need: 6, key: '_got', r: { tokens: 3, tp: 10, bp: 2, plot: 1 } }
   ];
   const dqDay = (p, now) => { const d = R.day(now); if (!p.dq || p.dq.day !== d) p.dq = { day: d, c: {}, got: {} }; return p.dq; };

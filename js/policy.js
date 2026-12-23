@@ -38,7 +38,7 @@
     if (k === 'coin') { if ((p.coin || 0) < R.DN_COIN) fail('銅幣不夠'); p.coin -= R.DN_COIN; }
     else if (k === 'food') { const n = R.dnFood(p); for (const r of R.RES) if (p.res[r] < n) fail(`${r}不夠，四種各要 ${n}`); for (const r of R.RES) p.res[r] -= n; }
     else if (R.dnWins(p, ctx.now) < D.need) fail(`今天出征打贏 ${D.need} 場才能從軍`);
-    p.dn.c[k] = 1; const P = pol(ctx.meta, p.fac); today(P, ctx.now); P.pt += R.NP_DN; P.dn++; note(P, { t: ctx.now, k: 'dn', a: p.alias, w: k }); R.addMerit(p, D.mr); return { pt: P.pt, mr: D.mr, k };
+    p.dn.c[k] = 1; const P = pol(ctx.meta, p.fac); today(P, ctx.now); P.pt += R.NP_DN; P.dn++; note(P, { t: ctx.now, k: 'dn', a: p.alias, w: k }); R.addMerit(p, D.mr); R.dqAdd(p, ctx.now, 'donate'); return { pt: P.pt, mr: D.mr, k };
   };
 
   /* ================= 請願、推行、犒賞 ================= */
