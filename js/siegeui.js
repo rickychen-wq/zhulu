@@ -58,18 +58,23 @@
     if (r.k) return treaty(r);
     return new Promise(done => {
       const f = F(r.f), my = me(), won = my && r.f === my.fac, el = document.createElement('div'); el.id = 'fall'; if (ZL.Vx) ZL.Vx.warm(['zhouyu']); el.style.cssText = `--f:${f.rgb};--fc:${f.color}`;
-      el.innerHTML = `<div class="bk"></div><div class="pic" style="background-image:url(assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp)"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
+      el.innerHTML = `<div class="bk"></div><div class="pic" style="background-image:url(assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp)"></div><div class="brh"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
         <div class="win"><img class="emb" src="assets/ui/emb-${r.f}.webp" alt=""><h2 class="br">${won ? '攻破' + r.name : r.name + '易主'}</h2><p>${f.full} <b>${ZL.esc(r.a)}</b> 打出最後一擊${r.old ? `，從${R.FAC_NAME[r.old.f]} ${ZL.esc(r.old.a)} 手中奪下` : ''}</p>
           <div class="bars">${r.top.map(x => `<div class="${x.u === N.uid ? 'me' : ''}"><span>${ZL.esc(x.a)}</span><i><u style="width:${x.pc}%;background:${F(x.f).color}"></u></i><b>${x.pc}%</b></div>`).join('')}</div>
           <div class="got"><span>你出了 ${r.pc}% 的力${r.win ? '' : '（別國拿下，獎勵減半）'}</span><div class="rw">${ZL.rw(r.got)}</div></div><button class="btn gold">收下</button></div></div><div class="wh"></div>`;
       $('#stage').appendChild(el); const cy = el.querySelector('.cy'), cv = cy.querySelector('canvas'), g = cv.getContext('2d'), wh = el.querySelector('.wh'); let fast = false, wk = [];
       const wait = ms => fast ? Promise.resolve() : new Promise(x => { const t = setTimeout(x, ms); wk.push(() => { clearTimeout(t); x(); }); });
       const close = () => { SFX.tap(); el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 320); };
-      el.onclick = e => { if (e.target.closest('.btn')) return close(); if (!fast && !el.classList.contains('open')) { fast = true; wk.splice(0).forEach(x => x()); } };
+      let br = null; el.onclick = e => { if (e.target.closest('.btn')) { if (br) br.end(); return close(); } if (!fast && !el.classList.contains('open')) { fast = true; if (br) br.skip(); wk.splice(0).forEach(x => x()); } };
       // 城牆的裂痕：從底下往上長
       const L = Array.from({ length: 15 }, (_, i) => { const p = [[90 + i * 31 + Math.random() * 24, 560]]; let a = -Math.PI / 2 + (Math.random() - 0.5) * 0.9; for (let j = 0; j < 11; j++) { const q = p[p.length - 1]; a += (Math.random() - 0.5) * 0.9; p.push([q[0] + Math.cos(a) * 36, q[1] + Math.sin(a) * 40]); } return p; });
       const crack = k => { g.clearRect(0, 0, 620, 620); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round'; for (const [w, c] of [[9, 'rgba(255,90,20,.35)'], [3, 'rgba(255,190,90,.95)']]) { g.strokeStyle = c; g.lineWidth = w; for (const p of L) { const n = Math.floor(p.length * k); if (n < 2) continue; g.beginPath(); p.slice(0, n).forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](v[0], v[1])); g.stroke(); } } g.globalCompositeOperation = 'destination-in'; g.drawImage(cy.querySelector('img'), 0, 0, 620, 620); g.globalCompositeOperation = 'source-over'; };
       (async () => {
+        // 有 WebGL：城牆正面被砸到裂開、整面炸碎；沒有就用原本的樣式
+        const bh = el.querySelector('.brh'), B = ZL.Breach && SET.fx !== 'low' && ZL.GL.ok() ? await Promise.race([ZL.Breach.load(r).catch(() => null), new Promise(x => setTimeout(() => x(null), 2500))]) : null; if (!el.isConnected) return; br = B && ZL.Breach.play(bh, B);
+        if (br) {
+          cy.style.display = 'none'; await Promise.race([br.blow, new Promise(x => wk.push(x))]); el.querySelector('.pic').style.opacity = 1; await new Promise(x => setTimeout(x, fast ? 420 : 980)); if (!el.isConnected) { br.end(); return; } el.classList.add('open'); SFX.gong(); setTimeout(() => { A(bh, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); setTimeout(() => br.end(), 520); }, 1500); return;
+        }
         SFX.whoosh(0.8); A(cy, [{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'none' }], { duration: 520 }); await wait(620);
         for (const k of [0.35, 0.65, 1]) { crack(k); if (!fast) { SFX.drum(); SFX.boom(); FX.shake = 10 + k * 14; FX.spark(...ZL.sc(640, 430), 34, '255,170,90', [4, 15]); A(cy, [{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,5px)' }, { transform: 'translate(8px,-3px)' }, { transform: 'none' }], { duration: 230 }); } await wait(k === 1 ? 480 : 520); }
         SFX.boom(); if (!fast) SFX.glass(); FX.shake = 30; FX.spark(...ZL.sc(640, 380), 190, '255,200,110', [7, 26], [0.6, 1.5]); FX.rise(...ZL.sc(640, 560), 70, '255,150,70', 300); A(wh, [{ opacity: 1 }, { opacity: 0 }], { duration: 520 });
