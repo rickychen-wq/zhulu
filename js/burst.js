@@ -22,8 +22,17 @@
   /* 覺醒：五星武將突破到第 3 階換的立繪（splash、card、face 各有一張 -x）；數字跟 FACE 一樣 */
   const AWK = ZL.AWK = {
     guanyu: [.517, .171, .80, .15], zhugeliang: [.496, .152, .66, .26], liubei: [.505, .178, .72, .10], caocao: [.496, .162, .185, .25], simayi: [.50, .214, .79, .16], sunquan: [.51, .294, .79, .167],
-    zhouyu: [.51, .235, .80, .405], lubu: [.493, .30, .48, .65], sunce: [.483, .239, .80, .29], machao: [.489, .275, .89, .47], guojia: [.43, .152, .75, .174], sunshangxiang: [.548, .188, .89, .16]
+    zhouyu: [.51, .235, .80, .405], lubu: [.493, .30, .48, .65], sunce: [.483, .239, .80, .29], machao: [.489, .275, .89, .47], guojia: [.43, .152, .75, .174], sunshangxiang: [.548, .188, .89, .16],
+    zhangliao: [.50, .267, .31, .13], zhaoyun: [.546, .137, .87, .24], ganning: [.471, .162, .186, .086], diaochan: [.543, .137, .30, .314], xiahoudun: [.523, .314, .87, .114], zhangfei: [.543, .257, .814, .124], taishici: [.514, .248, .614, .105],
+    huangzhong: [.509, .286, .586, .105], dianwei: [.491, .267, .49, .067], xuchu: [.491, .166, .257, .124], weiyan: [.50, .20, .214, .124], jiangwei: [.471, .229, .63, .086], luxun: [.50, .133, .786, .20], lumeng: [.50, .162, .743, .114],
+    dongzhuo: [.471, .219, .80, .076], caoren: [.549, .261, .70, .486], zhanghe: [.514, .219, .20, .143], huangyueying: [.514, .20, .814, .429], yuanshao: [.529, .19, .143, .124], huatuo: [.50, .20, .214, .143]
   };
+  /* 四星覺醒時的台詞和背景：火、水、雪、花、符、煙、雷、餘燼 */
+  const SAY4 = {
+    zhangliao: ['八百人，足矣。', 'snow', '80,140,230'], zhaoyun: ['吾乃常山趙子龍也！', 'snow', '130,175,255'], ganning: ['聽到鈴聲，就來不及了。', 'wave', '50,215,170'], diaochan: ['這一舞，敬亂世。', 'petal', '255,105,140'], xiahoudun: ['父精母血，不可棄也！', 'fire', '60,110,255'], zhangfei: ['燕人張翼德在此！', 'bolt', '230,50,60'], taishici: ['大丈夫當立不世之功！', 'snow', '50,215,190'],
+    huangzhong: ['老當益壯，看箭！', 'ember', '255,190,60'], dianwei: ['想過去，先問我。', 'smoke', '220,36,44'], xuchu: ['虎癡在此，誰敢來戰！', 'ember', '255,160,50'], weiyan: ['誰敢殺我？', 'smoke', '120,190,60'], jiangwei: ['丞相之志，我來扛。', 'rune', '100,225,150'], luxun: ['火，該起了。', 'fire', '255,100,40'], lumeng: ['士別三日，刮目相待。', 'wave', '110,175,255'],
+    dongzhuo: ['這天下，是老夫的！', 'smoke', '170,75,255'], caoren: ['城在，人在。', 'ember', '255,185,70'], zhanghe: ['用兵，也可以很優雅。', 'petal', '175,115,255'], huangyueying: ['木牛流馬，動起來！', 'rune', '240,195,70'], yuanshao: ['四世三公，誰與爭鋒？', 'ember', '255,200,90'], huatuo: ['人我救，亂世我也救。', 'rune', '80,235,140']
+  }, sayOf = (id, aw) => SAY[id] || (aw && SAY4[id] ? SAY4[id][0] : '');
   /** 我的這位武將覺醒了沒 */
   ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return !!(AWK[id] && g && (g.up || 0) >= R.AWAKE); };
   ZL.splash = (id, aw) => `assets/splash/${id}${aw && AWK[id] ? '-x' : ''}.webp`;
@@ -87,10 +96,10 @@
       const full = (p, u) => { g.use(p, Object.assign({}, T, u)); g.draw(Q); }, box = (x, y, h) => { const n = N2(x, y), k = ZL.V.sk; return [n[0], n[1], h * ar * k / ZL.V.VW, h * k / ZL.V.VH]; }, spr = (p, tx, sz, rot, a, sq, pos) => { g.use(p, Object.assign({}, T, { uT: tx, uPos: pos || bp, uR: [Math.cos(rot), Math.sin(rot)], uSz: sz, uSq: sq || 1, uA: a })); g.draw(Q); };
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend(0);
       const beat = lv > 4 ? Math.exp(-((t - K.s3) % .52) * 7) * (t > K.s3 && t < K.burn ? 1 : 0) : 0, E = on ? mix(1.5 + 1.2 * hit, lv > 4 ? .92 : .74, idle) : shot ? 1 : lv < 5 ? (lv > 3 ? 1.05 : .8) + burn * .45 : mix(1.45, 1.15, pull) + .45 * beat + burn * .9;
-      full(pg('neb', VQ, FNEB), { uN: GL.texs.noise0, uC: C, uE: E * 1.18, uDark: seg(t, K.left, K.left + .6), uRun: shot ? (t < K.s2 ? .55 : -.55) * dirv : 0, uIn: on ? 0 : 1 + pull * 2.4 }); g.blend('add');
+      full(pg('neb', VQ, FNEB), { uN: GL.texs.noise0, uC: C, uE: E * (o.aw ? 1.18 - .42 * seg(since, 0, 1) : 1.18), uDark: seg(t, K.left, K.left + .6), uRun: shot ? (t < K.s2 ? .55 : -.55) * dirv : 0, uIn: on ? 0 : 1 + pull * 2.4 }); g.blend('add');
       // 右邊那張很淡的大臉
       if (t > K.left && !low) { const a = io(seg(t, K.left + .15, K.left + 1)) * (lv > 4 ? .46 : .32), h = 1880, x = 1010 - S.px * 26, y = 380 - S.py * 14, b = box(x + (.5 - F[0]) * h * ar, y + (.5 - F[1]) * h, h); g.use(pg('gho', VBOX, FGHO), Object.assign({}, T, { uT: hero, uBox: b, uA: a })); g.draw(Q); }
-      full(pg('ray', VQ, FRAY), { uN: GL.texs.noise0, uC: C, uA: (on ? mix(1.6, .62, idle) : shot ? 0 : 1.15 + .5 * beat + burn * .7) * (lv > 3 ? 1 : .6) });
+      full(pg('ray', VQ, FRAY), { uN: GL.texs.noise0, uC: C, uA: (on ? mix(1.6, o.aw ? .40 : .62, idle) : shot ? 0 : 1.15 + .5 * beat + burn * .7) * (lv > 3 ? 1 : .6) });
       // 背後的法陣
       const rk = on ? 1 : lv > 4 && !shot ? .35 * io(seg(t, K.s3, K.s3 + .5)) : 0; if (rk && kit.ring) { const z = on ? mix(.5, 1, outC(seg(since, 0, .5))) : 1.25 - .3 * pull; spr(pg('ring', VSPR, FRNG), kit.ring, .93 * z, t * .16, rk * (.42 + .9 * hit) * (lv > 3 ? 1 : .6)); if (!low) spr(P.ring, kit.ring, 1.32 * z, -t * .1, rk * (.16 + .5 * hit) * (lv > 3 ? 1 : .5)); }
       if (on && lv > 4) { if (kk === 'fire' || kk === 'ember') full(pg('fire', VQ, FFIRE), { uA: (kk === 'fire' ? 1.25 : .75) * mix(1.6, 1, idle), uH: kk === 'fire' ? .95 : 1.35 }); if (kk === 'bolt') full(pg('bolt', VQ, FBOLT), { uA: .9 }); if (kk === 'smoke') full(pg('fog', VQ, FFOG), { uA: 1.15, uH: 1.5 }); }
@@ -98,7 +107,7 @@
       if (on && since < .8) for (let i = 0; i < 3; i++) { const k = seg(since, i * .06, .7 + i * .08), e = 1 - k; if (k > 0 && k < 1) { g.use(pg('echo', VBOX, FECHO), Object.assign({}, T, { uT: hero, uBox: box(hx, hy, H * (1 + .55 * outC(k) + i * .06)), uA: .55 * e * e })); g.draw(Q); } }
       // 人
       g.blend('over'); const shn = on ? (since < 1.4 ? seg(since, .5, 1.25) : ((t * .16) % 1) * 2.4 - .5) * 1.7 - .2 : -2, u1 = t < K.s2 ? seg(t, K.s1, K.s2) : seg(t, K.s2, K.s3), ha = lv > 4 ? 1 : seg(t, K.d, K.d + .12);
-      g.use(pg('hero', VBOX, FHERO), Object.assign({}, T, { uT: hero, uBox: box(hx, hy, H), uPx: [3.4 / 920, 3.4 / 1380].map(x => x * (shot ? .55 : 1)), uSil: 1, uBurn: on ? 1 : burn, uRim: on ? mix(1.6, .5, idle) : shot ? 1 : 1.35 + 1.1 * beat + .7 * burn, uA: ha, uSheen: shn, uBand: shot ? -.25 + 1.75 * u1 : -9, uK: shot ? .95 : 0, uFade: on ? idle : 0 })); g.draw(Q);
+      g.use(pg('hero', VBOX, FHERO), Object.assign({}, T, { uT: hero, uBox: box(hx, hy, H), uPx: [3.4 / 920, 3.4 / 1380].map(x => x * (shot ? .55 : 1)), uSil: 1, uBurn: on ? 1 : burn, uRim: on ? mix(1.6, o.aw ? .16 : .5, idle) : shot ? 1 : 1.35 + 1.1 * beat + .7 * burn, uA: ha, uSheen: shn, uBand: shot ? -.25 + 1.75 * u1 : -9, uK: shot ? .95 : 0, uFade: on ? idle : 0 })); g.draw(Q);
       // 前景：煙、水、粒子
       const vp = M.mul(M.persp(.66, g.asp, .1, 40), M.look([S.px * .12, S.py * -.08, 2.92], [0, 0, 0], [0, 1, 0])), fld = (n, u) => { g.use(pg('fld', VFLD, FFLD), Object.assign({}, T, { uVP: vp, uPx: g.H / 60, uDir: 1, uSpd: 1, uSz: 1, uWind: 0, uShape: 0, uT: kit.glyph }, u)); g.draw(g.dots(Math.round(n * (low ? .4 : 1)))); }, pa = on ? 1 : shot ? .7 : .9;
       if (kk === 'wave' && on && lv > 4) full(pg('wave', VQ, FWAVE), { uA: .8 * mix(2, 1, idle) }); full(pg('fog', VQ, FFOG), { uA: (on ? .55 : .3) * (lv > 3 ? 1 : .7), uH: 3.4 });
@@ -109,7 +118,7 @@
       // 開頭那道光、電影黑邊
       const bar = lv > 4 ? .15 * (seg(t, K.d - .3, K.d) - io(seg(t, K.burn + .3, K.hit))) : 0, dw = K.d ? outC(seg(t, .5, K.d + .12)) : 1; if (bar > .001 || dw < 1) full(pg('door', VQ, FDOOR), { uW: dw < 1 ? .0006 + dw * dw * g.asp * .6 : 9, uL: K.d ? outC(seg(t, .02, .42)) * 1.3 : 2, uBar: bar, uG: dw < 1 ? 1.1 + .4 * Math.sin(t * 47) : 0 });
       gl.depthMask(true); const wh = o.white ? Math.exp(-t * 5.2) : 0, cw = cut < 9 && t < K.hit ? Math.exp(-cut * 15) : 0;
-      return { c: C, bloom: .62 + .4 * hit, th: .55, zoom: .22 * hit * (since < .5 ? 1 : 0) + .30 * cw + .05 * pull * burn, ab: 0, vig: .62, flash: cl(1.05 * hit * (lv > 4 ? 1 : .6) + .8 * cw, 0, 2), white: cl(wh + (on ? .7 * Math.exp(-since * 20) * (lv > 4 ? 1 : .6) : 0) + .32 * Math.exp(-cut * 30) * (cut < 9 ? 1 : 0), 0, 1), fc: c1, sat: 1.05, dim: 1 };
+      return { c: C, bloom: (o.aw && on ? mix(.62, .30, idle) : .62) + .4 * hit, th: o.aw && on ? mix(.55, .80, idle) : .55, zoom: .22 * hit * (since < .5 ? 1 : 0) + .30 * cw + .05 * pull * burn, ab: 0, vig: .62, flash: cl(1.05 * hit * (lv > 4 ? 1 : .6) + .8 * cw, 0, 2), white: cl(wh + (on ? .7 * Math.exp(-since * 20) * (lv > 4 ? 1 : .6) : 0) + .32 * Math.exp(-cut * 30) * (cut < 9 ? 1 : 0), 0, 1), fc: c1, sat: 1.05, dim: 1 };
     };
     return S;
   }
@@ -126,7 +135,7 @@
   function build(id, T, lv, src, o) {
     const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
     el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv + (o.aw ? ' awk' : ''); el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
-    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${SAY[id] ? `<div class="say">「${SAY[id]}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
+    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${sayOf(id, o.aw) ? `<div class="say">「${sayOf(id, o.aw)}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
     const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); }; if (o.rite) el.classList.add('rt'); $('#stage').appendChild(el); return el;
   }
   /** 跟著手指、滑鼠、手機傾斜晃動；沒人碰就自己輕輕晃 */
@@ -152,7 +161,7 @@
   }
 
   async function play(id, o) {
-    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || G.s, T = ZL.TH[id] || RAR[G.s], src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);
+    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || (o.aw ? 5 : G.s), T = ZL.TH[id] || (o.aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[G.s]), src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);
     build(id, T, lv, src, o); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id]; if (o.white) el.classList.add('wh0');
     if (o.rite && o.rite.next) GL.load(ZL.splash(id, 1));      // 覺醒的圖先載
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
@@ -170,13 +179,13 @@
     An($e('.tv'), [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); await wait(lv > 4 ? 160 : 60);
     for (const [i, s] of [...el.querySelectorAll('.st i')].entries()) { An(s, [{ opacity: 0, transform: 'scale(4) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.5,0,.8,.6)' }); await wait(lv > 4 ? 130 : 90); snd('anvil', i); quake(5); spark(848 + i * 58, 68, 12, '255,226,140', [3, 10]); }
     An($e('.sp'), [{ opacity: 0, transform: 'scale(3.2) rotate(14deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-7deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(210); snd(lv > 4 ? 'boom' : 'drum'); quake(lv > 4 ? 14 : 6);
-    if (SAY[id]) An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(lv > 4 ? 460 : 260); }
+    if (sayOf(id, o.aw)) An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(lv > 4 ? 460 : 260); }
     el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block'; if ($e('.shb')) $e('.shb').style.display = 'flex';
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
     const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;
   }
   ZL.Burst = play; ZL.Burst.SH = { VBOX, FNEB, FHERO, FECHO, deep, rgb };      // 戰鬥的大招特寫（cutin.js）也用同一套
-  ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]);
+  ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]) || ZL.awake(id);
   /** 熱身：八種背景各畫一次 */
   ZL.Burst.warm = kit => { const c = document.createElement('canvas'); c.width = 8; c.height = 12; const mk = (k, lv) => scene({ id: 'guanyu', th: { c1: '80,220,150', c2: '255,255,255', k }, lv, img: c, K: plan(lv, false), kit }), all = ['ember', 'rune', 'petal', 'smoke', 'wave', 'fire', 'bolt', 'snow']; return (async () => { const a = mk('ember', 5), K = a.K; if (!await GL.warm(a, [.3, K.s1 + .1, K.burn + .2])) return false; for (const k of all) if (!await GL.warm(mk(k, 5), [K.hit + .1])) return false; return true; })(); };
   /** 拍片用：不播聲音、不寫字，只給場景 */

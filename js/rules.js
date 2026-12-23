@@ -390,7 +390,7 @@
   R.costOf = g => g.reduce((a, id) => a + (id ? R.GEN[id].cost : 0), 0);
   /* 突破：重複抽到的武將變成將魂，用來突破，每階全屬性 +4% */
   R.UP_COST = [1, 1, 2, 2, 3];
-  R.UP_MAX = 5; R.UP_K = 0.04; R.AWAKE = 3;      // 五星武將突破到第 3 階就覺醒：換一張立繪，不影響數值
+  R.UP_MAX = 5; R.UP_K = 0.04; R.AWAKE = 3;      // 四星、五星武將突破到第 3 階就覺醒：換一張立繪，不影響數值
   R.soulsOf = g => (g.n || 1) - 1 - R.UP_COST.slice(0, g.up || 0).reduce((a, b) => a + b, 0);
   R.LV_MAX = 50;
   R.genLv = exp => Math.min(R.LV_MAX, 1 + Math.floor(Math.sqrt((exp || 0) / 40)));
@@ -416,7 +416,7 @@
     const G = R.GEN[id], bf = o.bond || { all: 0, int: 0, def: 0, dmg: 0, spd: 0 }, pt = o.pt || [0, 0, 0, 0], lv = o.lv || 1, m = (1 + (lv - 1) * 0.012 + (o.up || 0) * R.UP_K + bf.all) * (o.k || 1), E = o.gear, gs = E ? E.st : [0, 0, 0, 0], tb = o.tro || NOTRO;
     const U = { id, name: G.n, tp: G.tp, troops: o.troops, max: o.max || o.troops, atk: G.st[0] * (m + tb.atk) + pt[0] + gs[0], int: G.st[1] * (m + bf.int + tb.int) + pt[1] + gs[1], def: G.st[2] * (m + bf.def + tb.def) + pt[2] + gs[2], spd: G.st[3] * (1 + (m - 1) * 0.5 + tb.spd) + pt[3] * 0.6 + bf.spd + gs[3] * 0.6,
       dmg: bf.dmg, lv, slot, tac: [{ id: 'g_' + id, lv: o.il || 1 }].concat((o.tac || []).filter(t => t && t[0]).map(t => ({ id: t[0], lv: t[1] })), (E ? E.tac : []).map(t => ({ id: t[0], lv: t[1] }))) };
-    if (E && Object.keys(E.m).length) U.gm = E.m; if (G.s > 4 && (o.up || 0) >= R.AWAKE) U.aw = 1;
+    if (E && Object.keys(E.m).length) U.gm = E.m; if (G.s > 3 && (o.up || 0) >= R.AWAKE) U.aw = 1;
     return U;
   };
   /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */

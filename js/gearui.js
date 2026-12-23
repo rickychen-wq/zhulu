@@ -91,17 +91,17 @@
 
   /* ================= 行囊頁：兵器庫、鍛造、戰功 ================= */
   let af = 'all', ff = '6';
-  const chips = (l, cur, k) => `<div class="chips">${l.map(([v, n]) => `<button data-${k}="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const chips = (l, cur, k, more) => `<div class="chips">${l.map(([v, n]) => `<button data-${k}="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}${more || ''}</div>`;
   function arsenal() {
     const v = V(), worn = new Set(Object.values(v.gens).flatMap(g => g.eq || []).filter(Boolean)), all = Object.keys(v.gear || {}), ids = all.filter(x => af === 'all' || (af === 'free' ? !worn.has(x) : G[v.gear[x].b].s === af)).sort((a, b) => G[v.gear[b].b].q - G[v.gear[a].b].q || (v.gear[b].l || 0) - (v.gear[a].l || 0) || (v.gear[a].b < v.gear[b].b ? -1 : 1));
     const junk = all.filter(x => !worn.has(x) && !v.gear[x].k && G[v.gear[x].b].q <= 2 && !(v.gear[x].l > 3));
-    return `${chips([['all', '全部'], ['free', '沒人穿'], ['w', '武器'], ['a', '防具'], ['m', '坐騎'], ['t', '寶物']], af, 'af')}<div class="arow">${purse()}<button class="btn ghost sm" data-junk="1" ${junk.length ? '' : 'disabled'}>分解 ${junk.length} 件低階</button></div>${ids.length ? `<div class="agr">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}">${ZL.gearOf(v.gear[x], { who: o })}<span class="q${G[v.gear[x].b].q}">${G[v.gear[x].b].n}</span></button>`; }).join('')}</div>` : '<p class="none">這裡還沒有兵器。打贏野地、攻城、劫掠都會掉。</p>'}`;
+    return `${chips([['all', '全部'], ['free', '沒人穿'], ['w', '武器'], ['a', '防具'], ['m', '坐騎'], ['t', '寶物']], af, 'af', junk.length ? `<button class="btn ghost sm" data-junk="1">分解 ${junk.length} 件低階</button>` : '')}${ids.length ? `<div class="agr">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}">${ZL.gearOf(v.gear[x], { who: o })}<span class="q${G[v.gear[x].b].q}">${G[v.gear[x].b].n}</span></button>`; }).join('')}</div>` : '<p class="none">這裡還沒有兵器。打贏野地、攻城、劫掠都會掉。</p>'}`;
   }
   function forge() {
     const v = V(), own = b => Object.values(v.gear || {}).find(x => x.b === b); let h = '';
     if (ff === '4') h = Object.keys(R.SETS).map(k => { const S = R.SETS[k]; return `<div class="fset"><div><b>${S.n}</b><small>${S.at === '夜晚' ? '夜晚打地會掉' : S.at === '城池' ? '攻城必掉' : S.at + '會掉'}</small></div><div class="ps">${R.SLOTS.map(s => { const b = `${k}_${s}`, n = Object.values(v.gear || {}).filter(x => x.b === b).length; return `<button data-fb="${b}">${ZL.gearI(b, { c: n ? '' : 'off', tag: n > 1 ? n : '' })}</button>`; }).join('')}</div><p><em>2 件</em>${R.setText(k, 2)}<br><em>4 件</em>${R.setText(k, 4)}</p></div>`; }).join('');
     else h = `<div class="fgr">${R.GEAR_IDS.filter(b => G[b].q === +ff).sort((a, b) => ff === '6' ? !!v.gens[G[b].own] - !!v.gens[G[a].own] || R.GEN[G[b].own].s - R.GEN[G[a].own].s : 0).map(b => { const it = own(b), B = G[b], c = R.FORGE[B.q], ok = can(c); return `<button data-fb="${b}" class="${it ? 'have' : ok ? 'ok' : ''}${B.own && !v.gens[B.own] ? ' nog' : ''}">${it ? ZL.gearOf(it) : ZL.gearI(b, { c: 'off' })}<div><b class="gn q${B.q}">${B.n}</b><small>${B.own ? R.GEN[B.own].n + '專屬' : R.SLOT_N[B.s]}</small><span>${it ? '已擁有' : `${ZL.bpI}${Math.min(c.bp, v.bp || 0)}/${c.bp}`}</span></div></button>`; }).join('')}</div>`;
-    return `${chips([['6', '神器'], ['5', '傳說'], ['4', '套裝']], ff, 'ff')}<div class="arow">${purse()}<small class="dim">圖紙：每日任務、試煉第 5、10、15… 關、攻城、每日戰局、戰功商店</small></div>${h}`;
+    return `${chips([['6', '神器'], ['5', '傳說'], ['4', '套裝']], ff, 'ff')}${h}`;
   }
   function forgeSheet(b) {
     const v = V(), B = G[b], c = R.FORGE[B.q], it = Object.keys(v.gear || {}).find(x => v.gear[x].b === b), dup = B.own && it, ok = can(c) && !dup;
@@ -111,7 +111,7 @@
       busy = true; k.disabled = true; const a = $('#anv'); (async () => { for (let i = 0; i < 5; i++) { a.classList.remove('hit'); void a.offsetWidth; a.classList.add('hit'); SFX.anvil(i); burst(16 + i * 8); await new Promise(r => setTimeout(r, 190)); } busy = false; call('forge', { b }, r => { SFX.boom(); setTimeout(() => SFX.gong(), 200); FX.shake = 12; sheet(r.id, B.own); $('#anv').classList.add('win'); burst(160); ZL.toast(`打造完成：${B.n}`); }); })();
     });
   }
-  function merit() { const v = V(), now = ZL.now(); return `<div class="arow"><div class="mats"><span>${ZL.mrI}戰功 <b>${fmt(v.mr || 0)}</b></span></div><small class="dim">打其他主公、守住土地、伏擊、劫掠都會得到戰功</small></div><div class="mgr">${R.MSHOP.map(it => { const l = R.mshopLeft(v, now, it.id), ok = l > 0 && (v.mr || 0) >= it.price; return `<div class="it nk">${it.box ? '<img class="chest" src="assets/item/chest.webp" alt="">' : `<span class="mrw">${ZL.rw(it.r)}</span>`}<b>${it.n}</b><div class="ft"><small>今日剩 ${l}</small><button class="btn ${ok ? 'gold' : 'ghost'}" data-mb="${it.id}" ${ok ? '' : 'disabled'}>${ZL.mrI}${it.price}</button></div></div>`; }).join('')}</div>`; }
+  function merit() { const v = V(), now = ZL.now(); return `<div class="mgr">${R.MSHOP.map(it => { const l = R.mshopLeft(v, now, it.id), ok = l > 0 && (v.mr || 0) >= it.price; return `<div class="it nk">${it.box ? '<img class="chest" src="assets/item/chest.webp" alt="">' : `<span class="mrw">${ZL.rw(it.r)}</span>`}<b>${it.n}</b><div class="ft"><small>${l ? `剩 ${l}` : ''}</small><button class="btn ${ok ? 'gold' : 'ghost'}" data-mb="${it.id}" ${ok ? '' : 'disabled'}>${ZL.mrI}${it.price}</button></div></div>`; }).join('')}</div>`; }
   /** 行囊頁的點擊。回傳 true＝處理掉了 */
   function shopClick(e, redraw) {
     const D = (e.target.closest('[data-af],[data-ff],[data-g],[data-fb],[data-junk],[data-mb]') || {}).dataset; if (!D) return false; const el = e.target.closest('button'); if (el && el.disabled) return true;
@@ -120,6 +120,6 @@
     else if (D.mb) call('meritBuy', { id: D.mb }, r => { SFX.chime(4); if (r.gear) { const [x, y] = ZL.mid(); FX.spark(x, y, 90, '190,150,255', [4, 14]); SFX.gong(); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>史詩兵器箱</h3><div style="display:grid;place-items:center;gap:8px;padding:12px">${ZL.gearI(r.gear[0], { c: 'xl' })}${qn(r.gear[0])}</div>`); } else ZL.toast('兌換成功'); redraw(); });
     return true;
   }
-  const tips = { gear: '點兵器可以強化', forge: '神器只能鍛造', merit: '每天限量，00:00 重置' };
+  const tips = { gear: '', forge: '', merit: '' };
   ZL.Gear = { tab, genClick, sheet, forgeSheet, arsenal, forge, merit, shopClick, tips, unite, openForge(b) { ff = String(G[b].q); ZL.go('shop'); forgeSheet(b); } };
 })();

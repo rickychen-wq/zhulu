@@ -13,7 +13,7 @@
     const now = new Date(ZL.now() + 8 * 3600e3), left = 24 * 3600 - (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds());
     const rw = [['token', R.DAILY.tokens], ['coin', R.DAILY.coin]].concat(Object.entries(R.DAILY.items));
     $('#daily').innerHTML = `<div class="hd"><img src="${icon('supply')}" alt=""><b>每日補給</b></div>
-      <div class="rw4">${rw.map(([id, n]) => `<div><img src="${icon(id)}" alt=""><em>${id === 'coin' ? fmt(n) : '×' + n}</em></div>`).join('')}</div>
+      ${done ? '' : `<div class="rw4">${rw.map(([id, n]) => `<div><img src="${icon(id)}" alt=""><em>${id === 'coin' ? fmt(n) : '×' + n}</em></div>`).join('')}</div>`}
       ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : ''; })()}
       <button class="btn gold" id="dGet" ${done || busy ? 'disabled' : ''}>${done ? `${ZL.fmtT(left)} 後再領` : '領取'}</button>`;
     const b = $('#dGet'); if (b) b.onclick = claim;
@@ -21,7 +21,7 @@
   function purse() {
     const v = V();
     // 銅幣和招募令上面那一排就有，這裡放別的地方看不到的四種
-    const PU = [[ZL.tpI, '戰法點', v.tp, '升級戰法用'], [ZL.xtI, '玄鐵', v.xt, '鍛造、強化兵器用'], [ZL.bpI, '圖紙', v.bp, '鍛造神器和升星用'], [ZL.mrI, '戰功', v.mr, '在「戰功」分頁換東西']];
+    const PU = [[ZL.tpI, '戰法點', v.tp, '升級戰法用'], [ZL.xtI, '玄鐵', v.xt, '鍛造、強化兵器用'], [ZL.bpI, '圖紙', v.bp, '鍛造神器和升星用。每日任務、攻城、試煉每 5 關、戰功商店都有'], [ZL.mrI, '戰功', v.mr, '打其他主公、守住土地、伏擊、劫掠得到，在「戰功」分頁換東西']];
     $('#purse').innerHTML = `<div class="pu4">${PU.map((x, i) => `<button data-pu="${i}" aria-label="${x[1]}">${x[0]}<b>${ZL.short(x[2] || 0)}</b></button>`).join('')}</div>
       ${(a => a ? `<button class="auin" id="auIn"><img src="${a.img}" alt=""><b>拍賣會</b><span>${a.st === 'live' ? '正在喊價' : a.st === 'over' ? '今晚結束了' : `${a.t} 拍${a.n}`}</span></button>` : '<p>打贏野地、通過試煉、做每日任務都會拿到這些。</p>')(ZL.Auction.brief())}`;
     document.querySelectorAll('#purse [data-pu]').forEach(b => { b.onclick = () => { const x = PU[+b.dataset.pu]; SFX.tap(); ZL.toast(`${x[1]} ${fmt(x[2] || 0)}：${x[3]}`); }; });
@@ -43,8 +43,8 @@
       $('#shopbox .tip').textContent = '';
       const ids = Object.keys(R.ITEMS).filter(id => bag[id]);
       html = ids.length ? ids.map(id => {
-        const it = R.ITEMS[id], hint = it.min && !(v.queue || []).length ? '先在主城升級建築' : '';
-        return `<div class="it"><img src="${icon(id)}" alt=""><span class="ct">×${bag[id]}</span><b>${it.n}</b><p>${it.d}</p>
+        const it = R.ITEMS[id], hint = it.min && !(v.queue || []).length ? '沒有在蓋' : '';
+        return `<div class="it"><img src="${icon(id)}" alt=""><span class="ct">×${bag[id]}</span><b>${it.n}</b><p>${brief(id)}</p>
           <div class="ft"><small>${hint}</small><button class="btn gold" data-use="${id}" ${hint || busy ? 'disabled' : ''}>使用</button></div></div>`;
       }).join('') : '<p class="none">背包是空的。打仗、每日補給和商店都能拿到道具。</p>';
     }
