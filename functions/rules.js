@@ -599,12 +599,12 @@
   R.BANNERS = [
     { id: 'b1', name: '武聖飛將', feat: ['guanyu', 'lubu'], img: 'banner', clash: [0.215, 0.225] },
     { id: 'b2', name: '江東霸王', feat: ['sunce', 'machao'], img: 'banner2', clash: [0.352, 0.469] },
-    { id: 'b3', name: '臥龍冢虎', feat: ['zhugeliang', 'simayi'], img: 'banner3', clash: [0.35, 0.4] },
-    { id: 'b4', name: '赤壁之火', feat: ['zhouyu', 'caocao'], img: 'banner4', clash: [0.35, 0.4] },
-    { id: 'b5', name: '龍鳳呈祥', feat: ['sunshangxiang', 'liubei'], img: 'banner5', clash: [0.35, 0.4] },
-    { id: 'b6', name: '奇謀霸業', feat: ['guojia', 'sunquan'], img: 'banner6', clash: [0.35, 0.4] }
+    { id: 'b3', name: '臥龍冢虎', feat: ['zhugeliang', 'simayi'], img: 'banner3', clash: [0.336, 0.363] },
+    { id: 'b4', name: '赤壁之火', feat: ['zhouyu', 'caocao'], img: 'banner4', clash: [0.336, 0.34] },
+    { id: 'b5', name: '龍鳳呈祥', feat: ['sunshangxiang', 'liubei'], img: 'banner5', clash: [0.332, 0.356] },
+    { id: 'b6', name: '奇謀霸業', feat: ['guojia', 'sunquan'], img: 'banner6', clash: [0.277, 0.331] }
   ];
-  R.BN_DAYS = 2; R.BN_ON = 2;      // BN_ON＝前幾個池子已經有圖、可以輪（2＝先不輪換）
+  R.BN_DAYS = 2; R.BN_ON = 6;      // BN_ON＝前幾個池子已經有圖、可以輪（2＝先不輪換）
   const bnNo = now => Math.floor((now + 8 * HOUR) / (24 * HOUR) / R.BN_DAYS);
   /** 現在開放的兩個卡池（k＝1 看下一檔） */
   R.bannersAt = (now, k) => { const g = (bnNo(now) + (k || 0)) % (R.BN_ON / 2); return R.BANNERS.slice(g * 2, g * 2 + 2); };

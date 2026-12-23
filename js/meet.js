@@ -32,7 +32,7 @@
     drunk: { n: '醉漢', t: '路邊醉漢說認得你，還說你會死在五丈原。', o: [['扶他回家', 4, 1, 'coin'], ['問他怎麼知道', 1, 2, 'plot'], ['跟他喝到天亮', 0, 3, 'tp']] }
   };
   /** 這幾件的圖還沒到，先不出現 */
-  R.MEET_HOLD = ['wolf', 'wedding', 'ghost', 'dam', 'cook', 'market', 'kid', 'drunk'];
+  R.MEET_HOLD = [];
   R.MEET_IDS = Object.keys(R.MEETS).filter(k => !R.MEET_HOLD.includes(k));
   /** 藏寶圖的三道關卡 */
   R.MT_BIG = [['推開石門', 0, 2], ['看破機關', 1, 2], ['穩住人心', 4, 2]];

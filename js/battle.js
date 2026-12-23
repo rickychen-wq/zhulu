@@ -93,7 +93,7 @@
     A(im, [{ opacity: 0, transform: `translate(0,0) rotate(${ang - 35}deg) scale(.8)` }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, transform: `translate(${bx - ax}px,${by - ay}px) rotate(${ang - 35}deg) scale(1)` }], { duration: 400, delay: delay || 0, easing: 'ease-in' }); setTimeout(() => im.remove(), (480 + (delay || 0)) / sp);
   }
   /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
-  ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13 };
+  ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13, chengpu: 0, dingfeng: 19, guanping: 15, guanxing: 18, huanggai: 13, huaxiong: 0, liaohua: 15, lingtong: 14, xuhuang: 0, madai: 15, wenchou: 12, pangde: 24, yanliang: 0, yuejin: 7, yujin: 2, zhangfei: 9, zhanghe: 2, zhangliao: 56, zhangjiao: 0, zhaoyun: 11, zhoucang: 60, zhoutai: 6 };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
     const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');

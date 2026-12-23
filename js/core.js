@@ -59,6 +59,7 @@
   Object.defineProperty(FX, 'ambient', { get: () => amb, set: v => { amb = v; if (v) wake(); } });
   Object.defineProperty(FX, 'shake', { get: () => shake, set: v => { shake = v; if (v) wake(); } });
   const q = () => SET.fx === 'low' ? 0.35 : 1;
+  FX.clear = () => { parts.length = 0; };
   FX.spark = (x, y, n, col, sp = [3, 12], life = [0.4, 1], g = 0.12) => {
     n = Math.round(n * q()); quick = Math.max(quick, performance.now() + life[1] * 1000);
     for (let i = 0; i < n; i++) { const a = R(0, Math.PI * 2), s = R(sp[0], sp[1]) * 0.8; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: R(life[0], life[1]), r: R(0.9, 2.2), col, g, drag: 0.93, k: 's' }); }
