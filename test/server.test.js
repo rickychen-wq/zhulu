@@ -110,7 +110,9 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     ais().filter(q => q.fac === 'wei').forEach(q => { q.res.糧 = 1e6; q.squads.forEach((x, i) => { if (i < R.squadSlots(q) && x.g[0]) { x.st = 'home'; x.m = null; x.tr = x.g.map(g => g ? R.troopCap(q) : 0); } }); });
     await fn.tick(); const RA = D('world/live').ra[rl.out.id]; assert.ok(RA.ai >= 1 && RA.n >= 2, '諸侯會響應集結');
     // u2 先打一場，再把城防調到快破，讓集結打出最後一擊
-    const m2 = await act('u2', 'march', { i: 0, to: [C.c, C.r] }); D('world/live').m[m2.out.id].t1 = Date.now() - 1; await act('u2', 'sync'); const ct = D('world/live').ct[ck]; assert.ok(ct && ct.d.u2 && ct.d.u2.n > 0, '有記貢獻'); const coin2 = D('players/u2').coin; ct.hp = 5;
+    let ct = null; for (let t = 0; t < 8 && !(ct && ct.d.u2 && ct.d.u2.n > 0); t++) {      // 運氣不好會輸給守軍，就重打一場
+      const x = D('players/u2').squads[0]; x.st = 'home'; x.m = null; x.tr = [40000, 40000, 40000]; D('players/u2').res.糧 = 1e7; const m2 = await act('u2', 'march', { i: 0, to: [C.c, C.r] }); D('world/live').m[m2.out.id].t1 = Date.now() - 1; await act('u2', 'sync'); ct = D('world/live').ct[ck]; }
+    assert.ok(ct && ct.d.u2 && ct.d.u2.n > 0, '有記貢獻'); const coin2 = D('players/u2').coin; ct.hp = 5;
     const mine = Object.values(D('world/live').m).find(m => m.u === 'u1' && m.ra); mine.t1 = Date.now() - 1; await act('u1', 'sync'); assert.equal(map()[ck].o, 'u1', '破城換旗'); assert.ok(!D('world/live').ct[ck]);
     assert.ok(D('players/u2').coin > coin2, '別國有出力也分得到'); assert.equal(D('world/meta').log.at(-1).k, 'fall'); const rp = u => [...F.docs.keys()].filter(k => k.startsWith(`players/${u}/reports/`)).map(k => D(k)).filter(r => r.kind === 'fall'); assert.equal(rp('u1').length, 1); assert.equal(rp('u2').length, 1); assert.ok(rp('u2')[0].pc > 0 && !rp('u2')[0].win);
     u1().daily = null; const c0 = u1().coin, dl = await act('u1', 'daily'); assert.ok(dl.out.pay.n >= 1 && u1().coin >= c0 + R.DAILY.coin + 24, '國家俸祿'); await assert.rejects(act('u1', 'batch', { list: [{ op: 'daily' }] }), /沒有這個操作/); }
