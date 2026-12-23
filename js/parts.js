@@ -7,15 +7,15 @@
   /** 武將卡：o＝{ lv, up, own, cls, tag } */
   ZL.cardHTML = (id, o) => {
     o = o || {}; const g = GI[id], G = R.GEN[id];
-    return `<button class="card s${G.s}${o.own === false ? ' lock' : ''}${o.cls ? ' ' + o.cls : ''}" data-id="${id}" style="--fc:${F[G.f].color}"><img src="assets/card/${g.img}.webp" alt="${G.n}" loading="lazy" decoding="async">
+    return `<button class="card s${G.s}${o.aw ? ' awk' : ''}${o.own === false ? ' lock' : ''}${o.cls ? ' ' + o.cls : ''}" data-id="${id}" style="--fc:${F[G.f].color}"><img src="${ZL.face(id, o.aw)}" alt="${G.n}" loading="lazy" decoding="async">
       <span class="cs">${G.cost}</span><span class="tp">${ZL.SVG[G.tp]}</span><span class="nm">${G.n}</span><span class="lv">${o.own === false ? '未獲得' : 'Lv' + (o.lv || 1)}</span>${ZL.upI(o.up)}${o.tag ? `<span class="tag">${o.tag}</span>` : ''}</button>`;
   };
-  ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0 }, o)); };
+  ZL.cardOf = (id, o) => { const g = (ZL.view.gens || {})[id]; return ZL.cardHTML(id, Object.assign({ own: !!g, lv: g ? R.genLv(g.exp) : 1, up: g ? g.up : 0, aw: ZL.awake(id) }, o)); };
   /** 主將的記號：一面小金旗 */
   ZL.ldI = '<i class="ldi"><svg viewBox="0 0 20 20"><path d="M5 2.2v15.6" stroke="#6b430f" stroke-width="2.2" stroke-linecap="round"/><path d="M6 3.200c3.200-1.700 5.700 1.200 10.300-.2l-2.300 4 2.300 4C11.700 12.400 9.200 9.500 6 11.200z" fill="#8d1c12"/></svg></i>';
   /** 小頭像：臉在正中間的方形圖。整張卡面用 ZL.face */
-  ZL.av = id => `assets/face/${(GI[id] || { img: id }).img}.webp`;
-  ZL.face = id => `assets/card/${(GI[id] || { img: id }).img}.webp`;
+  ZL.av = (id, aw) => `assets/face/${(GI[id] || { img: id }).img}${aw && ZL.AWK[id] ? '-x' : ''}.webp`;
+  ZL.face = (id, aw) => `assets/card/${(GI[id] || { img: id }).img}${aw && ZL.AWK[id] ? '-x' : ''}.webp`;
   /* 守軍、關卡裡的小兵：先看名字，再看地圖上是哪一種營寨，最後看兵種 */
   /* 已經畫好的圖。沒列到的先用舊的，圖到了把名字加進來就好 */
   const ART = { gx: 'frame5 frame4 frame3 phoenix smoke ringS ringA ringB ringC cover dragon pillar burst ring page stage bolt', ui: 'mt-plate mt-spoon arena asura pact', bld: 'palace-2 farm-2 lumber-2 mine-2 quarry-2 store-2 barracks-2 drill-2 wall-2 strat-2 relay-2 spy-2 palace-3 farm-3 lumber-3 mine-3 quarry-3 store-3 barracks-3 drill-3 wall-3 strat-3 relay-3 spy-3', tac: Object.keys(R.TAC).filter(i => !/^(x|y|zz?|bz)_/.test(i)).join(' '), st: Object.keys(R.ST).join(' ') + ' morale command', form: Object.keys(R.FORMS).join(' '), npc: 'chengong farmer yt_priest yt_inf yt_brute yt_arc xiliang xbow wolf poison shield officer night man liru fire fazheng zhangbao zhangliang', lord: 'menghuo zhangxiu gongsunzan yuanshu taoqian gongsundu liubiao liuyao mateng shamoke wanglang shixie yanbaihu zhanglu zulang', bt: 'city farm forest hill mount plain river', mt: 'horse chess well arena pigeon ore fire zither refugee tomb caravan bridge deserter boat smith big wolf wedding ghost dam cook market kid drunk', boss: 'lubu t_dongzhuo t_lubu t_zhangjiao t_wutugu t_simayi t_caocao t_zhulong t_flag t_mask dongzhuo simayi caocao zhangjiao zhulong wutugu-f zhulong-f wutugu', fame: 'first w100 w500 def20 raid20 city5 few10 clean lose50 plot20 seen10 amb10 pact3 brk1 day10 story meet50 bad10 gold2 dry45 gen25 gen50 up5 god1 rich land60 log14 top1 top10 as50 star120 dragon boss7 kill1 bz1 t1' }; for (const k in ART) ART[k] = new Set(ART[k].split(' ')); ZL.art = (k, id) => ART[k].has(id);

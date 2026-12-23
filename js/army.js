@@ -13,7 +13,7 @@
   ZL.slotHTML = (v, id, i, o) => {
     if (!id) return `<button class="slot${o.pick ? ' pickd' : ''}" data-s="${i}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span><span class="add"><em>＋</em>${o.pick ? '從下面選' : '放武將'}</span></button>`;
     const G = R.GEN[id], g = v.gens[id], lv = R.genLv(g.exp), pct = o.cap ? o.troops / o.cap * 100 : 100;
-    return `<div class="slot fill s${G.s}${o.pick ? ' pickd' : ''}" data-s="${i}" role="button"><img class="im" src="${ZL.face(id)}" alt="${G.n}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span>${o.rm ? `<button class="rm" data-rm="${i}" aria-label="移出">×</button>` : ''}
+    const aw = ZL.awake(id); return `<div class="slot fill s${G.s}${aw ? ' awk' : ''}${o.pick ? ' pickd' : ''}" data-s="${i}" role="button"><img class="im" src="${ZL.face(id, aw)}" alt="${G.n}"><span class="role${i ? '' : ' ld'}">${ROLE[i]}</span>${o.rm ? `<button class="rm" data-rm="${i}" aria-label="移出">×</button>` : ''}
       ${o.cap && g.up ? ZL.upI(g.up) : ''}<span class="bt"><b>${G.n}<small>Lv${lv}</small></b><span class="tcs">${ZL.tacI(R.innate(id), { lv: g.il || 1, a: `data-tip="${R.innate(id)}:${g.il || 1}"` })}${[0, 1].map(k => { const t = (g.t || [])[k], ok = lv >= R.TAC_SLOT_LV[k]; return t && ok ? ZL.tacI(t, { lv: v.tac[t], a: `data-eq="${id},${k}"` }) : ZL.tacI(null, { lock: ok ? '' : 'Lv' + R.TAC_SLOT_LV[k], a: `data-eq="${id},${k}"` }); }).join('')}</span>
       ${o.cap ? `<span class="bar${pct < 50 ? ' low' : ''}"><i style="width:${pct.toFixed(1)}%"></i></span><span class="n"><span>${ZL.tyI(G.tp)}${fmt(o.troops)}</span>${csI(G.cost)}</span>` : `<span class="n"><span>${ZL.tyI(G.tp)}${ZL.TROOPS[G.tp]}</span>${csI(G.cost)}</span>`}</span></div>`;
   };

@@ -45,7 +45,7 @@
       if (shade) { const t = document.createElement('canvas'), y = t.getContext('2d'); t.width = w; t.height = h; y.drawImage(im, ...r); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(12,8,24,.6)'; y.fillRect(0, 0, w, h); src = t; r = [0, 0, w, h]; }
       if (flip) { x.translate(w, 0); x.scale(-1, 1); }
       const glow = (col, b) => { x.shadowColor = col; x.shadowBlur = b * 2 * k; x.drawImage(src, ...r); };
-      if (u.sig) { glow('rgba(255,170,80,.85)', 14); glow('rgba(255,235,190,.9)', 3); } else if (shade) glow('rgba(150,100,255,.9)', 10); else glow(side ? 'rgba(224,80,62,.28)' : 'rgba(88,224,160,.2)', 12);
+      if (u.sig) { glow('rgba(255,170,80,.85)', 14); glow('rgba(255,235,190,.9)', 3); } else if (u.aw) { glow(`rgba(${colOf(u.id).c1 || '255,205,105'},.95)`, 15); glow('rgba(255,250,235,.85)', 2.5); } else if (shade) glow('rgba(150,100,255,.9)', 10); else glow(side ? 'rgba(224,80,62,.28)' : 'rgba(88,224,160,.2)', 12);
       x.shadowColor = 'transparent'; x.shadowBlur = 0; x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0.8, '#000'); g.addColorStop(0.98, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
       box.replaceChildren(c);
     };
@@ -55,7 +55,7 @@
     const f = root.querySelector('.field'), pls = root.querySelector('.plates');
     return list.map((u, i) => {
       const p = u.boss ? BP : POS[i] || POS[0], el = document.createElement('div'), G = R.GEN[u.id], x = u.boss ? 1280 - BP.x - W : px(side, i), pl = document.createElement('div');
-      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z }); el.style.setProperty('--sc', p.s);
+      el.className = `bu ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.sig ? ' unx' : ''}${u.aw ? ' aw2' : ''}${/^影/.test(u.name) ? ' shade' : ''}`; if (u.aw) el.style.setProperty('--ac', colOf(u.id).c1 || '255,205,105'); Object.assign(el.style, { left: x + 'px', top: p.y + 'px', zIndex: p.z }); el.style.setProperty('--sc', p.s);
       el.innerHTML = `<div class="fig"><img src="${imgOf(u)}" alt="" style="${side && !G && i === 2 ? 'transform:scaleX(-1)' : ''}"></div><div class="sh"></div>`; f.appendChild(el); bake(el, u, side, side && !G && i === 2, p.s);
       pl.className = `pl ${side ? 'en' : 'me'}${G ? ' s' + G.s : ''}${u.boss ? ' bz' : ''}`; Object.assign(pl.style, { left: x + W / 2 - (u.boss ? 190 : 108) + 'px', top: p.y + H - 40 + (i ? 0 : 14) + 'px', zIndex: 10 + p.z });
       pl.innerHTML = `<div class="sts"></div><div class="n1"><b>${i ? '' : ZL.ldI}${u.name}</b>${u.sig ? ZL.gearI('s_' + u.id, { c: 'sm' }) : ''}<small>${fmt(u.start)}</small></div><div class="hb"><i></i><u></u></div>`; pls.appendChild(pl); if (u.boss) pl.querySelector('.hb i').style.width = u.start / u.fl * 100 + '%';
@@ -96,16 +96,18 @@
   }
   /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
   ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13, chengpu: 0, dingfeng: 19, guanping: 15, guanxing: 18, huanggai: 13, huaxiong: 0, liaohua: 15, lingtong: 14, xuhuang: 0, madai: 15, wenchou: 12, pangde: 24, yanliang: 0, yuejin: 7, yujin: 2, zhangfei: 9, zhanghe: 2, zhangliao: 6, zhangjiao: 0, zhaoyun: 11, zhoucang: 10, zhoutai: 6 };
+  /** 覺醒的武將用另一張立繪；awy＝臉要露出來的高度（%） */
+  const awx = u => u.aw && ZL.AWK[u.id] ? 'x' : '', cutY = u => awx(u) ? Math.max(0, (ZL.AWK[u.id][1] - .2) * 210) : ZL.CUTY[u.id];
   /** 特寫用哪張圖：[快取名, 圖檔]；這場會演到哪幾個，照出場順序先準備好 */
-  const cutPic = u => u.boss && ZL.Boss ? ['bz_' + rep.bz, ZL.Boss.pic(rep.bz)] : ZL.CUTY[u.id] != null ? [u.id, ZL.splash(u.id)] : ['g_' + (u.id || u.name), imgOf(u)];
+  const cutPic = u => u.boss && ZL.Boss ? ['bz_' + rep.bz, ZL.Boss.pic(rep.bz)] : ZL.CUTY[u.id] != null ? [u.id + awx(u), ZL.splash(u.id, u.aw)] : ['g_' + (u.id || u.name), imgOf(u)];
   const cutNeed = bt => { const m = new Map(); for (const e of bt.log) if (e.k === 'cast') { const T = R.TAC[e.s], x = (U[e.a[0]] || [])[e.a[1]]; if (T && x && ((T.innate && R.GEN[x.u.id]) || T.boss)) { const c = cutPic(x.u); m.set(c[0], c); } } return [...m.values()]; };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
     const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G ? colOf(x.u.id) : {}).c1 || RC[G ? G.s : 3], im = c.querySelector('img');
-    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
+    c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = cutY(x.u); im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id, x.u.aw) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
     if (ZL.Music) ZL.Music.hit(1100, .35);
     if (ZL.Cut) {      // 有 WebGL 就用新的特寫
-      const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
+      const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id + awx(x.u) : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (awx(x.u) ? ZL.AWK[x.u.id] : ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : awx(x.u) ? ' · 覺醒' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
       if (ok) return; c.className = cls;
     }
     c.classList.toggle('unx', !!x.u.sig); c.querySelector('small').textContent = x.u.name + (x.u.sig ? ' · 人器合一' : ''); { const b = c.querySelector('.sk b'); b.textContent = T.n; b.className = ZL.br(T.n).trim(); b.style.fontSize = T.n.length > 5 ? '84px' : ''; } SFX.whoosh(0.5);
@@ -170,7 +172,7 @@
   /** 陣前單挑：畫面斜切成兩半，兵器對撞幾次，輸的那一半退下去 */
   async function duel(e) {
     const my = run, a = U[0][e.a[1]], d = U[1][e.d], el = document.createElement('div'), P = R.DUEL, no = e.v === 0, W = e.v === 2 ? d : a, L = W === a ? d : a; el.className = 'bduel' + (no ? ' no' : '');
-    const half = (x, s) => { const big = ZL.CUTY[x.u.id], G = R.GEN[x.u.id], c = (G ? colOf(x.u.id) : {}).c1 || SLRGB[slOf(x.u)]; return `<div class="hf ${s ? 'r' : 'l'}" style="--c:${c}"><img src="${big != null ? ZL.splash(x.u.id) : imgOf(x.u)}" alt="" style="object-position:50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [.5, .2])[1] * 100 - 6)}%"><b class="${ZL.br(x.u.name).trim()}">${x.u.name}</b></div>`; };
+    const half = (x, s) => { const big = cutY(x.u), G = R.GEN[x.u.id], c = (G ? colOf(x.u.id) : {}).c1 || SLRGB[slOf(x.u)]; return `<div class="hf ${s ? 'r' : 'l'}" style="--c:${c}"><img src="${big != null ? ZL.splash(x.u.id, x.u.aw) : imgOf(x.u)}" alt="" style="object-position:50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [.5, .2])[1] * 100 - 6)}%"><b class="${ZL.br(x.u.name).trim()}">${x.u.name}</b></div>`; };
     el.innerHTML = `<div class="wr">${half(a, 0)}${half(d, 1)}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M56 0L44 100"/></svg></div><div class="ct"><b class="br">${no ? '叫陣' : '單挑'}</b><span></span></div>`; root.appendChild(el);
     const cl = x => (R.GEN[x.u.id] ? colOf(x.u.id) : {}).c1 || SLRGB[slOf(x.u)], vd = ZL.Vx && !no ? ZL.Vx.duel(el, cl(a), cl(d), sp / SPD[0]) : null; if (vd) el.classList.add('gl');      // 兩股氣勢對撞（WebGL），沒有的話用原本的線條
     const $e = q => el.querySelector(q), wr = $e('.wr'), hl = $e('.hf.l'), hr = $e('.hf.r'), ct = $e('.ct b'), sp2 = $e('.ct span'), [cx, cy] = ZL.mid();
@@ -266,7 +268,7 @@
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       const demo = opt.demo; root.classList.toggle('demo', !!demo); root.querySelector('.ctl').style.display = ''; U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); openN = 0; acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      const vi = r.a.concat(r.d).map(u => u.id), vn = ZL.Vx ? vxNeed(bt, vi) : null, cn = ZL.Cut ? cutNeed(bt) : [], vr = ZL.Vx ? ZL.Vx.warm(vi, vn).then(() => my === run && cn.length && ZL.Cut.warm(cn)).catch(() => {}) : null; cn.forEach(c => ZL.GL.load(c[1])); if (!demo && bt.stat) { const b = (def ? bt.stat[1] : bt.stat[0]).map((z, k) => [z.d + z.h * .8, k]).sort((p, q) => q[0] - p[0])[0], g = b && (def ? r.d : r.a)[b[1]]; if (g && R.GEN[g.id]) new Image().src = ZL.splash(g.id); } document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
+      const vi = r.a.concat(r.d).map(u => u.id), vn = ZL.Vx ? vxNeed(bt, vi) : null, cn = ZL.Cut ? cutNeed(bt) : [], vr = ZL.Vx ? ZL.Vx.warm(vi, vn).then(() => my === run && cn.length && ZL.Cut.warm(cn)).catch(() => {}) : null; cn.forEach(c => ZL.GL.load(c[1])); if (!demo && bt.stat) { const b = (def ? bt.stat[1] : bt.stat[0]).map((z, k) => [z.d + z.h * .8, k]).sort((p, q) => q[0] - p[0])[0], g = b && (def ? r.d : r.a)[b[1]]; if (g && R.GEN[g.id]) new Image().src = ZL.splash(g.id, g.aw); } document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return; if (vr) { await Promise.race([vr, new Promise(f => setTimeout(f, 1500))]); if (my !== run) return; }      // 第一次打的時候等特效圖載好，最多多等一下下
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
@@ -301,7 +303,7 @@
   /** 本場最佳：打最多（治療也算）的那位，半身大圖和最痛的一招 */
   function mvpOf(us, st, good) {
     if (!st || !st.length) return ''; const i = st.map((s, k) => [s.d + s.h * .8, k]).sort((a, b) => b[0] - a[0])[0][1], u = us[i], s = st[i], G = R.GEN[u.id]; if (!u) return ''; const bm = Object.entries(s.by || {}).filter(([k]) => k !== 'atk' && k[0] !== '+' && R.TAC[k]).sort((a, b) => b[1] - a[1])[0], heal = s.h > s.d;
-    return `<div class="mvp" style="--c:${G ? colOf(u.id).c1 || SLRGB[slOf(u)] : '200,180,140'}"><div class="mvi${G ? '' : ' nog'}"><img src="${G ? ZL.splash(u.id) : imgOf(u)}" alt="" onload="this.className='ok'" style="object-position:50% ${(ZL.CUTY[u.id] || 0) * .7}%"></div><div class="mvt"><small>${good ? '本場最佳' : '奮戰到底'}</small><b>${u.name}</b><span><u data-n="${heal ? s.h : s.d}">${fmt(heal ? s.h : s.d)}</u> ${heal ? '治療' : '傷害'}</span>${bm ? `<em>${ZL.tacI(bm[0])}${R.TAC[bm[0]].n}　${ZL.short(bm[1])}</em>` : ''}</div></div>`;
+    return `<div class="mvp" style="--c:${G ? colOf(u.id).c1 || SLRGB[slOf(u)] : '200,180,140'}"><div class="mvi${G ? '' : ' nog'}"><img src="${G ? ZL.splash(u.id, u.aw) : imgOf(u)}" alt="" onload="this.className='ok'" style="object-position:50% ${(cutY(u) || 0) * (awx(u) ? 1 : .7)}%"></div><div class="mvt"><small>${good ? '本場最佳' : '奮戰到底'}</small><b>${u.name}</b><span><u data-n="${heal ? s.h : s.d}">${fmt(heal ? s.h : s.d)}</u> ${heal ? '治療' : '傷害'}</span>${bm ? `<em>${ZL.tacI(bm[0])}${R.TAC[bm[0]].n}　${ZL.short(bm[1])}</em>` : ''}</div></div>`;
   }
   /** 看大招播完：下面一條，寫這招是什麼 */
   function demoEnd() {
@@ -313,6 +315,7 @@
   }
   function close() { run++; if (ZL.Air) ZL.Air.battle(null); if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
-  const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
+  /** 開打前先載圖。ids 後面加 :x 的是覺醒的武將 */
+  const cache = new Set(); ZL.preBattle = (l, terr) => { const X = new Set(l.filter(n => /:x$/.test(n)).map(n => n.slice(0, -2))), ids = l.map(n => n.replace(':x', '')); ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { const p = ZL.CUTY[n] != null && ZL.splash(n, X.has(n)); if (p && !cache.has(p)) { cache.add(p); new Image().src = p; } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n + (X.has(n) ? 'x' : ''), ZL.splash(n, X.has(n))])); };
   ZL.Battle = { play, close, mvp: mvpOf };
 })();

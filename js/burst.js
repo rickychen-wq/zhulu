@@ -19,7 +19,14 @@
     xuhuang: [.623, .16, .42, .76], madai: [.688, .244, .24, .5], wenchou: [.489, .22, .62, .54], pangde: [.428, .256, .76, .49], yanliang: [.543, .11, .5, .42], yuejin: [.55, .208, .3, .48], yujin: [.514, .145, .5, .3], zhangfei: [.377, .234, .78, .16],
     zhanghe: [.554, .145, .22, .41], zhangliao: [.696, .193, .7, .44], zhangjiao: [.529, .222, .33, .38], zhaoyun: [.598, .21, .47, .47], zhoucang: [.537, .217, .76, .45], zhoutai: [.6, .175, .3, .48]
   };
-  ZL.splash = id => `assets/splash/${id}.webp`;
+  /* 覺醒：五星武將突破到第 3 階換的立繪（splash、card、face 各有一張 -x）；數字跟 FACE 一樣 */
+  const AWK = ZL.AWK = {
+    guanyu: [.517, .171, .80, .15], zhugeliang: [.496, .152, .66, .26], liubei: [.505, .178, .72, .10], caocao: [.496, .162, .185, .25], simayi: [.50, .214, .79, .16], sunquan: [.51, .294, .79, .167],
+    zhouyu: [.51, .235, .80, .405], lubu: [.493, .30, .48, .65], sunce: [.483, .239, .80, .29], machao: [.489, .275, .89, .47], guojia: [.43, .152, .75, .174], sunshangxiang: [.548, .188, .89, .16]
+  };
+  /** 我的這位武將覺醒了沒 */
+  ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return !!(AWK[id] && g && (g.up || 0) >= R.AWAKE); };
+  ZL.splash = (id, aw) => `assets/splash/${id}${aw && AWK[id] ? '-x' : ''}.webp`;
   const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, RAR = { 3: { c1: '70,150,255', c2: '205,230,255', k: 'ember' }, 4: { c1: '175,90,255', c2: '236,214,255', k: 'ember' }, 5: { c1: '255,170,50', c2: '255,236,180', k: 'ember' } };
   const rgb = s => s.split(',').map(x => x / 255), deep = c => { const m = Math.max(...c), n = Math.min(...c); return c.map(x => Math.pow((x - n * .82) / (m - n * .82 || 1), 1.5) * .92 * m + .012); };
   /** 每一段什麼時候：s2/s3 換鏡頭，burn 開始燒，hit 現身，left 滑到左邊，txt 開始寫字，in 開頭那道光 */
@@ -64,8 +71,8 @@
   /* ---------- 場景 ---------- */
   const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; };
   function scene(o) {
-    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height), big = !!FACE[id];
-    const end = big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
+    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = o.aw ? AWK[id] : FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height), big = !!FACE[id];
+    const end = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
     /** 人放在哪：把圖上的 (ax, ay) 對到場景 (x, y)，圖高 H → [中心 x, 中心 y, H] */
     const at = (x, y, H, ax, ay) => [x + (.5 - ax) * H * ar, y + (.5 - ay) * H, H];
     const pose = t => {
@@ -116,11 +123,11 @@
   const snd = (n, ...a) => { if (!fast) SFX[n](...a); }, spark = (x, y, ...a) => { if (!fast) FX.spark(...ZL.sc(x, y), ...a); }, quake = n => { if (!fast) FX.shake = Math.max(FX.shake, n); };
   function hurry() { if (fast || !el) return; fast = true; wakes.slice().forEach(f => f()); if (scn && GL.on(scn)) GL.seek(scn.K.hit + 1.6); el.getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} }); }
 
-  function build(id, T, lv, src) {
-    const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
-    el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv; el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
-    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div>${SAY[id] ? `<div class="say">「${SAY[id]}」</div>` : ''}<div class="inf"></div></div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
-    const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); }; $('#stage').appendChild(el); return el;
+  function build(id, T, lv, src, o) {
+    const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
+    el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv + (o.aw ? ' awk' : ''); el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
+    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${SAY[id] ? `<div class="say">「${SAY[id]}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
+    const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); }; if (o.rite) el.classList.add('rt'); $('#stage').appendChild(el); return el;
   }
   /** 跟著手指、滑鼠、手機傾斜晃動；沒人碰就自己輕輕晃 */
   function sway() {
@@ -132,23 +139,38 @@
     return () => { on = false; removeEventListener('deviceorientation', tilt); };
   }
 
+  /* 突破儀式：能量收進身體、從腳燒到頭，右邊的菱晶一顆顆亮起來，最後一顆砸進去，數值往上跳。rite＝{ to 第幾階, st: [[名稱, 之前, 之後]…], next 演完接著演的（覺醒） } */
+  const RITE = { d: 0, s1: 0, s2: 0, s3: 0, burn: .95, hit: 1.5, left: 1.62, txt: 1.74 }, AWEND = id => [mix(.5, AWK[id][0], .4), mix(.42, AWK[id][1] + .22, .5), 930];
+  const riteHTML = r => `<div class="rite"><h3 class="br">突破</h3><div class="gm">${[1, 2, 3, 4, 5].map(i => `<i class="${i < r.to ? 'on' : i === r.to ? 'nw' : ''}${i === R.AWAKE && r.aw ? ' ax' : ''}"><u></u></i>`).join('')}</div><p>第 ${r.to} 階　全屬性 +${Math.round(r.to * R.UP_K * 100)}%</p><dl>${r.st.map(x => `<div><dt>${x[0]}</dt><dd data-a="${x[1]}" data-b="${x[2]}">${x[1]}</dd><em>+${x[2] - x[1]}</em></div>`).join('')}</dl></div>`;
+  async function rite(r) {
+    const q = s => el.querySelector('.rite ' + s), g = [...el.querySelectorAll('.rite .gm i')], nw = q('.gm .nw u'), box = i => ZL.stagePos(g[i]); el.querySelector('.rite').classList.add('go');
+    An(q('h3'), [{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)' }); await wait(200); snd('boom'); quake(10);
+    for (let i = 0; i < r.to - 1; i++) { An(g[i].firstChild, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'none' }], { duration: 170 }); snd('anvil', i); if (!fast) FX.spark(...box(i), 10, '255,226,150', [2, 8]); await wait(95); }
+    snd('whoosh', .3); An(nw, [{ opacity: 0, transform: 'translate(-430px,30px) scale(9) rotate(-160deg)' }, { opacity: 1, transform: 'translate(-200px,12px) scale(5) rotate(-60deg)', offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.5,0,.9,.5)' }); await wait(415); snd('gong'); snd('glass'); quake(22); if (!fast) { FX.spark(...box(r.to - 1), 90, '255,226,150', [4, 18], [.4, 1.2]); if (navigator.vibrate) navigator.vibrate(40); }
+    An(q('.gm'), [{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 260 }); An(q('p'), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300 }); await wait(160);
+    const dd = [...el.querySelectorAll('.rite dl>div')], e = el; dd.forEach((d, i) => { An(d, [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 80 }); const v = d.querySelector('dd'), a = +v.dataset.a, b = +v.dataset.b, t0 = performance.now() + 240 + i * 80, f = () => { if (!e.isConnected) return; const k = fast ? 1 : cl((performance.now() - t0) / 520, 0, 1); v.textContent = Math.round(mix(a, b, outC(k))); if (k < 1) requestAnimationFrame(f); }; f(); }); await wait(760); snd('chime', 4);
+  }
+
   async function play(id, o) {
-    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || G.s, T = ZL.TH[id] || RAR[G.s], src = FACE[id] ? ZL.splash(id) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = plan(lv, o.white);
-    build(id, T, lv, src); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id]; if (o.white) el.classList.add('wh0');
+    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || G.s, T = ZL.TH[id] || RAR[G.s], src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);
+    build(id, T, lv, src, o); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id]; if (o.white) el.classList.add('wh0');
+    if (o.rite && o.rite.next) GL.load(ZL.splash(id, 1));      // 覺醒的圖先載
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
     const [img, kit] = await Promise.all([GL.load(src).then(i => i || GL.load(`assets/gen/${ZL.GI[id].img}.webp`)), GL.ok() ? ZL.Summon.kit().catch(() => null) : null, document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]);
-    let gl = false; if (img && kit) { try { scn = scene({ id, th: T, lv, img, K, kit, white: o.white }); gl = GL.mount(el, scn); } catch (e) { console.warn('burst', e.message); } } if (!gl) { scn = null; el.classList.add('nogl'); } el.classList.remove('wh0');
+    let gl = false; if (img && kit) { try { scn = scene({ id, th: T, lv: o.rite ? 5 : lv, img, K, kit, white: o.white, aw: o.aw }); gl = GL.mount(el, scn); } catch (e) { console.warn('burst', e.message); } } if (!gl) { scn = null; el.classList.add('nogl'); } el.classList.remove('wh0');
     const unsway = sway(); el.addEventListener('click', hurry); if (calm || !gl) hurry();
     if (!fast) {
       if (K.d) { snd('whoosh', .5); await until(.48); snd('boom'); quake(6); }
-      if (lv > 4) { await until(K.s1); snd('drum'); snd('whoosh', .6); await until(K.s2); snd('drum'); snd('slash'); await until(K.s3); snd('gong'); snd('drum'); await until(K.s3 + .52); snd('drum'); quake(4); await until(K.s3 + .7); snd('swell', .95); }
+      if (o.rite) { snd('drum'); await until(.3); snd('drum'); snd('swell', 1.1); quake(4); await until(.58); snd('drum'); quake(6); await until(.8); snd('drum'); quake(8); }
+      else if (lv > 4) { await until(K.s1); snd('drum'); snd('whoosh', .6); await until(K.s2); snd('drum'); snd('slash'); await until(K.s3); snd('gong'); snd('drum'); await until(K.s3 + .52); snd('drum'); quake(4); await until(K.s3 + .7); snd('swell', .95); }
       await until(K.burn); snd('fire'); await until(K.hit); snd('burst', lv); quake(lv > 4 ? 30 : lv > 3 ? 18 : 9); if (navigator.vibrate) navigator.vibrate(lv > 4 ? [70, 40, 130] : 35); await until(K.txt);
     }
-    for (const [i, b] of [...el.querySelectorAll('.nv b')].entries()) { An(b, [{ clipPath: 'polygon(0% 0%,0% 0%,0% 0%)', transform: 'scale(1.5)', filter: 'brightness(2.6)' }, { clipPath: 'polygon(0% 0%,260% 0%,0% 260%)', transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 330, easing: 'cubic-bezier(.35,.1,.2,1)' }); snd('whoosh', 0.28); spark(960, (G.n.length > 2 ? 195 : 225) + i * (G.n.length > 2 ? 152 : 206), 26, T.c2, [3, 14]); await wait(lv > 4 ? 210 : 110); }
+    if (o.rite) { await rite(o.rite); if (o.rite.next) { const e = el, s = scn; e.style.pointerEvents = 'none'; await new Promise(r => setTimeout(r, fast ? 200 : 900)); const w = document.createElement('div'); w.className = 'rw0'; e.appendChild(w); SFX.swell(.4); await w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, fill: 'forwards', easing: 'ease-in' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; el = null; busy = false; setTimeout(() => e.remove(), 260); return play(id, o.rite.next); } }
+    else { for (const [i, b] of [...el.querySelectorAll('.nv b')].entries()) { An(b, [{ clipPath: 'polygon(0% 0%,0% 0%,0% 0%)', transform: 'scale(1.5)', filter: 'brightness(2.6)' }, { clipPath: 'polygon(0% 0%,260% 0%,0% 260%)', transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 330, easing: 'cubic-bezier(.35,.1,.2,1)' }); snd('whoosh', 0.28); spark(960, (G.n.length > 2 ? 195 : 225) + i * (G.n.length > 2 ? 152 : 206), 26, T.c2, [3, 14]); await wait(lv > 4 ? 210 : 110); }
     An($e('.tv'), [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); await wait(lv > 4 ? 160 : 60);
     for (const [i, s] of [...el.querySelectorAll('.st i')].entries()) { An(s, [{ opacity: 0, transform: 'scale(4) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.5,0,.8,.6)' }); await wait(lv > 4 ? 130 : 90); snd('anvil', i); quake(5); spark(848 + i * 58, 68, 12, '255,226,140', [3, 10]); }
     An($e('.sp'), [{ opacity: 0, transform: 'scale(3.2) rotate(14deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-7deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(210); snd(lv > 4 ? 'boom' : 'drum'); quake(lv > 4 ? 14 : 6);
-    if (SAY[id]) An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(lv > 4 ? 460 : 260);
+    if (SAY[id]) An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(lv > 4 ? 460 : 260); }
     el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block'; if ($e('.shb')) $e('.shb').style.display = 'flex';
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
     const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;

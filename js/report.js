@@ -43,7 +43,7 @@
     document.querySelectorAll('.rban').forEach(x => x.remove());
     const el = document.createElement('div'); el.className = 'rban ' + tone(r);
     el.innerHTML = `<b>${title(r)}</b><span>${sub(r)}${more ? `（還有 ${more} 份新戰報）` : ''}</span>${extra(r) ? `<em class="lt">${extra(r)}</em>` : ''}${quote(r)}${r.loot && !main(r) || r.mr ? `<div class="rw" style="justify-content:center;margin-top:5px">${ZL.rw(Object.assign({ mr: r.mr }, main(r) ? null : r.loot))}</div>` : ''}<div class="bb">${foeOf(r) ? '<button class="btn red sm" data-b="rev">反擊</button>' : ''}${r.bt ? '<button class="btn gold sm" data-b="play">觀看戰鬥</button>' : ''}<button class="btn ghost sm" data-b="rep">查看戰報</button></div>`;
-    $('#stage').appendChild(el); if (r.bt) ZL.preBattle(r.a.concat(r.d).map(u => u.id).filter(id => R.GEN[id]), terrOf(r));
+    $('#stage').appendChild(el); if (r.bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => u.id + (u.aw ? ':x' : '')), terrOf(r));
     el.onclick = e => { const b = e.target.closest('button'); el.remove(); if (b && b.dataset.b === 'rev') { SFX.tap(); ZL.Alarm.strike(foeOf(r), R.key(...r.tile)); } else if (b) b.dataset.b === 'play' ? ZL.Battle.play(r) : ZL.openReports(r._id); };
     const [mx, my] = ZL.mid();
     if (tone(r) === 'win') { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 12; ZL.pop(mx, my - 20, 110, '255,205,105', { k: 1 }); }
@@ -71,7 +71,7 @@
       ${extra(r) ? `<p class="xtra ${(def && r.kind !== 'raided') || r.kind === 'raid' ? 'good' : ''}">${extra(r)}</p>` : ''}${(r.loot && !def) || r.mr ? `<div class="rw"><span class="dim">${def ? '獲得' : '戰利品'}</span>${ZL.rw(Object.assign({ mr: r.mr }, def ? null : r.loot))}${r.rev ? '<em class="au">報仇成功 戰功 ×1.5</em>' : ''}</div>` : ''}
       ${x ? `<div class="ana"><div>${ZL.dmgHTML(us, x.stat[m], '我方傷害')}</div><div>${ZL.dmgHTML(them, x.stat[1 - m], '對方傷害')}</div></div><div class="ana"><div>${ZL.factorHTML(x, m)}</div><div>${logHTML(r, bt, m)}</div></div>` : ''}`}</div>
       <div class="row"><button class="btn ghost sm" data-a="map">到地圖看</button>${foeOf(r) ? '<button class="btn red sm" data-a="rev">反擊</button>' : ''}${bt ? '<button class="btn gold sm" data-a="play">播放戰鬥</button>' : ''}${bt && tone(r) === 'win' ? ZL.Share.btn('in', 'data-a="share"') : ''}</div>`;
-    if (bt) ZL.preBattle(r.a.concat(r.d).map(u => u.id).filter(id => R.GEN[id]), bt.terr);
+    if (bt) ZL.preBattle(r.a.concat(r.d).filter(u => R.GEN[u.id]).map(u => u.id + (u.aw ? ':x' : '')), bt.terr);
   }
   /** 關鍵時刻：大傷害、倒下、控制、天氣改變 */
   function logHTML(r, bt, m) {

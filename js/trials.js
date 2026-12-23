@@ -83,7 +83,7 @@
     if (S.ban) g = g.map(id => S.ban.includes(id) ? null : id);
     if (S.bz) { const u = R.bzMe(v, ZL.now()).g; g = g.map(id => u[id] ? null : id); }
     if (S.lim) g = g.map(id => id && !R.trialBan(v, Object.assign({}, S, { lim: Object.assign({}, S.lim, { cost: 99 }) }), [id]) ? id : null);
-    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.concat(R.trialFoes(S).map(u => u.id)).filter(id => R.GEN[id]), S.terr);
+    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.map(id => id && ZL.awake(id) ? id + ':x' : id).concat(R.trialFoes(S).map(u => u.id)).filter(id => id && R.GEN[id.replace(':x', '')]), S.terr);
   }
   const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; if (ch >= AV && V()) setTimeout(all, 30); };
   const keep = () => { try { localStorage.setItem('zl-tl-' + N.uid, JSON.stringify({ g, fm })); } catch (e) {} };
