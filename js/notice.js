@@ -23,9 +23,14 @@
   function gift(g) {
     showing = true;
     const el = document.createElement('div'); el.id = 'gift'; el.className = 'glass';
-    el.innerHTML = `<small>管理員送你</small><b>${g.text}</b><div class="rw">${rw(g.r)}</div><button class="btn gold">收下</button>`;
+    el.innerHTML = `<small>管理員送你</small><b>${ZL.esc(g.text)}</b><div class="rw">${rw(g.r)}</div><button class="btn gold">收下</button>`;
     $('#stage').appendChild(el); SFX.chime(3); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]);
-    el.querySelector('button').onclick = () => { SFX.tap(); mark('zl-gift-', g.t); el.classList.add('out'); setTimeout(() => el.remove(), 400); showing = false; setTimeout(check, 400); };
+    el.querySelector('button').onclick = async e => {
+      e.currentTarget.disabled = true; SFX.tap(); mark('zl-gift-', g.t); el.classList.add('out'); setTimeout(() => el.remove(), 400);
+      // 送了武將：一位一位登場（最多三位，再多就不演了）
+      const l = (g.r.gens || []).filter(id => ZL.view.gens[id]); if (l.length <= 3) for (const id of l) { await new Promise(r => setTimeout(r, 300)); try { await ZL.Burst(id, { note: '新的武將', aw: ZL.awake(id) }); } catch (x) { console.warn('gift', x.message); } }
+      showing = false; setTimeout(check, 400);
+    };
   }
 
   /* ---------- 公告 ---------- */

@@ -17,9 +17,9 @@
 <style>
 :root{color-scheme:dark;--bg:#07080c;--card:rgba(20,22,30,.72);--line:rgba(233,196,122,.22);--line2:rgba(255,255,255,.07);--gold:#e9c47a;--gold2:#fff0c2;--txt:#efe6d2;--dim:#9c9484;--wei:#4f86e8;--shu:#3fb46f;--wu:#e0503e;--red:#ff8a78;--green:#8ef0b8;--serif:'Noto Serif TC',serif;--sans:'Noto Sans TC',system-ui,sans-serif;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
-html,body{background:var(--bg);color:var(--txt);font:15px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
-body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,rgba(233,196,122,.12),transparent 55%),url(assets/bg-hall.webp) center/cover fixed;background-blend-mode:normal}
-body::before{content:'';position:fixed;inset:0;background:linear-gradient(rgba(7,8,12,.82),rgba(7,8,12,.95));z-index:-1}
+html{background:var(--bg)}html,body{color:var(--txt);font:15px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+body{min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 50% -10%,rgba(233,196,122,.14),transparent 55%),linear-gradient(rgba(7,8,12,.84),rgba(7,8,12,.95)),url(assets/bg-hall.webp) center/cover;z-index:-1}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,select,textarea{font:inherit;color:var(--txt);background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;width:100%;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--line)}
@@ -153,6 +153,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 .lg .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}.lg .chips span{font-size:12.5px;color:var(--dim);padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.25);border:1px solid var(--line2)}.lg .chips b{color:var(--ink,#f0e6cf)}
 .lg p{font-size:13px;line-height:1.6;margin-top:4px}.lg .get{color:var(--gold2)}
 </style>
+<link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
 <div id="login" style="display:none">
@@ -188,8 +189,26 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/rules.js"></script>
+<script src="js/tactics.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/trial.js"></script>
+<script src="js/gear.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/siege.js"></script>
+<script src="js/story.js"></script>
 <script src="js/lords.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/meet.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/pact.js"></script>
+<script src="js/fame.js"></script>
+<script src="js/auction.js"></script>
+<script src="js/trend.js"></script>
+<script src="js/social.js"></script>
 <script src="js/festival.js"></script>
+<script src="js/policy.js"></script>
+<script src="js/adminp.js"></script>
 <script>
 (function () {
   const R = window.ZLR, $ = s => document.querySelector(s);
@@ -201,6 +220,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   const dur = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d} 天 ${h} 小時` : h ? `${h} 小時 ${m} 分` : `${m} 分鐘`; };
   const toInput = t => { const d = new Date(t + 8 * 3600e3); return d.toISOString().slice(0, 16); };
   const fromInput = v => Date.parse(v + ':00+08:00');
+  const inGate = uid => ((D && D.meta.gate || {}).allow || []).includes(uid);
   let toastT;
   const toast = m => { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); };
 
@@ -219,16 +239,17 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     }
   }
   function logout(msg) { PW = ''; try { localStorage.removeItem(PWK); } catch (e) {} $('#app').style.display = 'none'; $('#login').style.display = ''; $('#lgErr').textContent = msg || ''; }
-  async function load() {
-    try { D = await call('overview'); render(); }
+  let old = false;
+  async function load(quiet) {
+    try { D = await call('overview'); old = false; if (!quiet) render(); }
     catch (e) { $('#body').innerHTML = `<div class="card empty">讀取失敗：${esc(e.message)}</div>`; }
   }
 
   /* ---------- 畫面 ---------- */
   function render() {
     if (!D) return;
-    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === page));
-    $('#body').innerHTML = `<div class="page on">${({ home, players, give, ann, season, legacy })[page]()}</div>`;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (page === 'player' ? 'players' : page)));
+    $('#body').innerHTML = `<div class="page on">${({ home, players, give, ann, season, legacy, player: () => window.ADM.P.page() })[page]()}</div>`; window.ADM.P.bar();
   }
   function home() {
     const s = D.meta.season || {}, all = D.players, ps = all.filter(p => !p.ai), lords = all.filter(p => p.ai), c = D.meta.count || {}, ai = D.meta.ai || { on: true };
@@ -265,7 +286,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     let ps = D.players.filter(p => (sort === 'ai' ? p.ai : !p.ai) && (!key || (p.alias + p.acct).toLowerCase().includes(key)));
     const by = { score: (a, b) => b.score - a.score, last: (a, b) => b.last - a.last, power: (a, b) => b.power - a.power, new: (a, b) => b.created - a.created, ai: (a, b) => b.score - a.score }[sort];
     ps = ps.sort(by);
-    return `
+    if (window.ADM.P.isTable()) return window.ADM.P.views() + window.ADM.P.table();
+    return `${window.ADM.P.views()}
       <div class="tools"><input id="q" placeholder="搜尋化名或帳號" value="${esc(q)}"><select id="sort">${[['score', '依勢力'], ['last', '依上線'], ['power', '依戰力'], ['new', '依註冊'], ['ai', 'AI 諸侯']].map(([v, n]) => `<option value="${v}" ${v === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="plist">${ps.map(p => `
         <button class="card pl" data-uid="${p.uid}"><img src="assets/ui/emb-${p.fac}.webp" alt="">
@@ -313,7 +335,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     LG.rows.forEach(r => { let v = 0; for (const k in RAW) if (top[k] > 0) v += Math.min(1, RAW[k](r) / top[k]) * (LG.weight[k] || 0); r.v = v / (W || 1); }); const best = Math.max(0.01, ...use.map(r => r.v)); LG.rows.forEach(r => { r.pct = Math.min(100, Math.round(r.v / best * 100)); }); LG.rows.sort((a, b) => (isMe(a) && !lgMe ? 1 : 0) - (isMe(b) && !lgMe ? 1 : 0) || b.v - a.v); LG.use = Object.keys(top).filter(k => top[k] > 0);
   }
   async function legacyLoad(redo) { if (lgBusy) return; lgBusy = true; try { LG = await call('legacy', redo ? { redo: true } : {}); if (LG.rows && LG.rows.length && LG.rows[0].lvSum != null) lgScore(); } catch (e) { LG = { err: e.message }; } lgBusy = false; if (page === 'legacy') render(); }
-  function legacy() {
+  let lgTab = 'adj';
+  const legacy = () => `<div class="chips vw"><button data-lgt="adj" class="${lgTab === 'adj' ? 'on' : ''}">我做過的調整</button><button data-lgt="old" class="${lgTab === 'old' ? 'on' : ''}">測試服紀錄</button></div>${lgTab === 'adj' ? window.ADM.P.logAll() : legacyOld()}`;
+  function legacyOld() {
     if (!LG) { legacyLoad(); return '<div class="loading"><div style="text-align:center"><i></i><div>讀取紀錄…</div></div></div>'; }
     if (LG.err) return `<div class="card empty">讀取失敗：${esc(LG.err)}</div>`;
     const W = LG.weight, WN = { land: '土地', star: '名將', gen: '武將養成', bld: '建設', trial: '試煉', gear: '兵器', war: '戰功' };
@@ -350,61 +374,17 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       <div class="card"><h3>歷屆賽季</h3><div class="hist">${h.map(x => `<div class="card h"><b>${esc(x.name)}</b> <span class="dim">· ${dt(x.end)} · ${x.players} 人</span><div style="margin-top:6px;font-size:13.5px">勝利：<span style="color:${FAC[x.winner][1]}">${FAC[x.winner][0]}</span>${x.byLuo ? '（佔領洛陽）' : ''}　冠軍：${x.top[0] ? esc(x.top[0].a) + '（' + fmt(x.top[0].s) + '）' : '—'}</div></div>`).join('') || '<p class="dim">還沒有結算過</p>'}</div></div>`;
   }
 
-  /* ---------- 玩家詳情 ---------- */
-  function sheet(html) { $('#sheet .box').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('on'); }
+  /* ---------- 底部抽屜 ---------- */
+  function sheet(html) { const b = $('#sheet .box'), was = $('#sheet').classList.contains('on'); b.innerHTML = '<div class="grab"></div>' + html; if (!was) b.scrollTop = 0; b.style.animation = was ? 'none' : ''; $('#sheet').classList.add('on'); }
   const closeSheet = () => $('#sheet').classList.remove('on');
-  const inGate = uid => ((D.meta.gate || {}).allow || []).includes(uid);
-  function playerSheet(uid) {
-    const p = D.players.find(x => x.uid === uid); if (!p) return;
-    sheet(`<div class="ph"><img src="assets/ui/emb-${p.fac}.webp" alt=""><div><b>${esc(p.alias)}</b><div class="dim" style="font-size:13px">帳號 ${esc(p.acct)} · ${FAC[p.fac][0]} · ${ago(p.last)}上線</div></div>${p.ban ? '<span class="tag ban">停權中</span>' : ''}</div>
-      <div class="grid3">
-        <div><small>勢力分數</small><b>${fmt(p.score)}</b></div><div><small>土地</small><b>${p.land} 格</b></div><div><small>主城府</small><b>Lv${p.palace}</b></div>
-        <div><small>最強戰力</small><b>${fmt(p.power)}</b></div><div><small>總兵力</small><b>${fmt(p.troops)}${p.starve ? ' 斷糧' : ''}</b></div><div><small>武將</small><b>${p.gens} 位</b></div>
-        <div><small>招募令</small><b>${fmt(p.tokens)}</b></div><div><small>銅幣</small><b>${fmt(p.coin)}</b></div><div><small>勝場</small><b>${fmt(p.wins)}</b></div>
-        ${R.RES.map(k => `<div><small>${k}</small><b>${fmt(p.res[k])}</b></div>`).join('')}
-        <div><small>駐守／埋伏</small><b>${p.gar.length ? p.gar.map(g => g.amb ? '埋伏' : '駐守').join('、') : '無'}</b></div><div><small>通知</small><b>${p.push ? '已開' : '未開'}</b></div>
-      </div>
-      <h3>發獎勵給他</h3><div id="giveOne">${giveForm(false)}</div>
-      <div class="row"><button class="btn gold" id="giveOneGo">發送</button></div>
-      ${p.ai ? '' : `<div class="sec"><h3>重設登入密碼</h3><div class="form"><label>新密碼（6 到 32 個字）<input id="usrPw" type="text" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label><button class="btn ghost" id="usrPwGo">換成這組密碼</button></div>
-        <p class="dim" id="usrPwOk" style="font-size:12.5px;margin-top:8px">忘記密碼時用。舊密碼查不到，只能換新的；換完之後，原本登入的手機要用新密碼重新登入。</p></div>`}
-      <div class="sec"><h3>管理</h3><div class="row" style="margin-top:0">
-        <button class="btn ghost" id="passGo">${inGate(uid) ? '取消維護中通行' : '維護中允許進入'}</button>
-        <button class="btn ${p.ban ? 'ghost' : 'danger'}" id="banGo">${p.ban ? '解除停權' : '停權'}</button>
-        <button class="btn danger" id="delGo">刪除角色</button></div>
-        <p class="dim" style="font-size:12px;margin-top:8px">刪除角色會放掉他的土地、名字和國家名額（適合刪測試帳號），帳號本身可以選擇一起刪。</p></div>`);
-    $('#giveOneGo').onclick = async e => {
-      const a = readGive($('#giveOne')); a.uid = uid;
-      e.target.disabled = true;
-      try { await call('give', a); toast(`已發給 ${p.alias}`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
-    };
-    if ($('#usrPwGo')) $('#usrPwGo').onclick = async e => {
-      const i = $('#usrPw'), np = i.value; if (np.length < 6) { toast('新密碼至少 6 個字'); i.focus(); return; }
-      if (np !== np.trim()) { toast('前後不要有空白'); return; }
-      if (!confirm(`把「${p.alias}」的登入密碼換掉？舊密碼會馬上失效。`)) return;
-      e.target.disabled = true;
-      try { const r = await call('userPw', { uid, newPw: np }); i.value = ''; toast('密碼換好了'); $('#usrPwOk').innerHTML = `換好了。到遊戲登入頁，帳號打 <b style="color:var(--gold,#e8c36a)">${esc(r.acct || p.acct)}</b>，密碼打剛剛那組新的。`; } catch (err) { toast(err.message); }
-      e.target.disabled = false;
-    };
-    $('#passGo').onclick = async e => {
-      e.target.disabled = true; const on = !inGate(uid);
-      try { await call('gateAllow', { uid, on }); toast(on ? `維護中 ${p.alias} 也能進來` : `已取消 ${p.alias} 的通行`); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
-    };
-    $('#banGo').onclick = async e => {
-      if (!p.ban && !confirm(`停權「${p.alias}」？他將無法進行任何操作。`)) return;
-      e.target.disabled = true;
-      try { await call('ban', { uid, on: !p.ban }); toast(p.ban ? '已解除停權' : '已停權'); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
-    };
-    $('#delGo').onclick = async e => {
-      if (!confirm(`確定刪除「${p.alias}」的角色？土地、建築、武將都會消失，不能復原。`)) return;
-      const auth = confirm('要連同登入帳號一起刪除嗎？\n按「確定」一起刪，按「取消」只刪角色（他可以重新建角色）。');
-      e.target.disabled = true;
-      try { await call('remove', { uid, auth }); toast('已刪除'); closeSheet(); load(); } catch (err) { toast(err.message); e.target.disabled = false; }
-    };
-  }
+  /** 換頁。有改了還沒存的先問一聲；別的頁改過資料就重抓一次 */
+  function go(p) { if (page === 'player' && p !== 'player' && window.ADM.P.dirty()) { if (!confirm('還有改了沒存的，確定離開？')) return; window.ADM.P.drop(); } page = p; closeSheet(); render(); scrollTo(0, 0); if (old && p !== 'player') load(); }
+  // 給 adminp.js（玩家詳細頁、總表、調整紀錄）用
+  window.ADM = { $, esc, fmt, ago, dt, toast, call, FAC, sheet, closeSheet, giveForm, readGive, inGate, load, go, draw: () => render(), stale: () => { old = true; }, get D() { return D; }, get page() { return page; } };
+  window.ADM.P = window.ADMP(window.ADM);
 
   /* ---------- 事件 ---------- */
-  document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; page = b.dataset.p; render(); scrollTo(0, 0); };
+  document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.p); };
   $('#reload').onclick = () => { $('#body').innerHTML = '<div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div>'; load(); };
   $('#sheet .bk').onclick = closeSheet;
   $('#body').addEventListener('input', e => {
@@ -412,8 +392,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   });
   $('#body').addEventListener('change', e => { if (e.target.id === 'sort') { sort = e.target.value; render(); } if (e.target.id === 'lgMe') { lgMe = e.target.checked; lgScore(); render(); return; } const k = e.target.dataset.pay; if (k) { pay[k] = Math.max(0, +e.target.value | 0); try { localStorage.setItem(PAYK, JSON.stringify(pay)); } catch (x) {} const op = [...document.querySelectorAll('.lg')].map(d => d.open); render(); document.querySelectorAll('.lg').forEach((d, i) => { d.open = op[i]; }); } });
   $('#body').addEventListener('click', async e => {
-    const pl = e.target.closest('.pl'); if (pl) { playerSheet(pl.dataset.uid); return; }
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.lgt) { lgTab = t.dataset.lgt; render(); return; }
     const busy = async (fn, ok) => { t.disabled = true; try { await fn(); toast(ok); await load(); } catch (err) { toast(err.message); t.disabled = false; } };
     if (t.id === 'gateTog') {
       const on = !((D.meta.gate || {}).on);
@@ -481,6 +461,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   function demoCall(op, a) {
     if (op === 'event') { demoEv = a.off ? { off: 1 } : a.reset ? null : { id: 'mdemo', n: a.n || '加開', from: a.from, to: a.to }; return Promise.resolve({ ev: demoEv }); }
     if (op === 'legacy') { const rnd = R.rng(9), N = [['赤壁孤狼', 'shu'], ['曹營夜梟', 'wei'], ['江東小霸王', 'wu'], ['鐵騎無名', 'wei'], ['錦帆少年', 'wu']], rows = N.map(([a, f], i) => { const q = 1 - i * 0.19; return { uid: 'u' + i, a, f, acct: 'demo' + i, days: 4 - (i >> 1), land: Math.round(38 * q), share: Math.round(38 * q / 1.2 * 10) / 10, city: i ? [] : ['成都', '漢中'], s5: Math.round(9 * q), s4: Math.round(14 * q), up5: 2, lvSum: Math.round(260 * q), bld: Math.round(46 * q), gear: { 3: Math.round(9 * q) }, gearLv: 9, mt: 0, s5list: [['lubu', 33, 4, 6], ['zhouyu', 20, 1, 2], ['guanyu', 10, 2, 3]].slice(0, 3 - (i >> 1)), up: Math.round(12 * q), maxLv: Math.round(33 * q), palace: Math.round(14 * q), spent: Math.round(812000 * q), stage: Math.round(21 * q), stars: Math.round(48 * q), gearN: Math.round(40 * q), wins: Math.round(120 * q), res: { 糧: 99000, 木: 88000, 鐵: 60000, 石: 42000 }, coin: Math.round(1020000 * q * q), tokens: 19, pct: Math.round(100 * q) }; }); return Promise.resolve({ t: Date.now(), n: 5, land: 118, weight: { land: 20, star: 20, gen: 15, bld: 15, trial: 10, gear: 10, war: 10 }, rows }); }
+    if (op === 'player') { const x = D.players.find(y => y.uid === a.uid) || D.players[0], rnd = R.rng(x.uid.length * 7 + (+x.uid.slice(1) || 3)), p = R.newPlayer(x.uid, x.alias, x.fac, [9, 9], Date.now() - 4e8); Object.keys(R.GEN).forEach(id => { if (rnd() < .5) p.gens[id] = R.newGen(); }); Object.values(p.gens).forEach(g => { g.exp = R.expFor(1 + Math.floor(rnd() * 40)); g.up = Math.floor(rnd() * 5); g.n = 9; }); p.bld.palace = 8; p.ai = x.ai ? { ty: x.ai } : undefined; R.GEAR_IDS.filter(() => rnd() < .2).forEach(b => R.addGear(p, b)); p.push = 1; return Promise.resolve({ p, acct: x.acct, made: p.created, last: x.last, title: 1, rep: [{ t: Date.now() - 3e5, kind: 'attack', name: '漢中', lv: 5, win: true, taken: true }, { t: Date.now() - 9e6, kind: 'defend', name: '宛城', dwin: false, by: { a: '曹營夜梟' } }] }); }
+    if (op === 'alog') return Promise.resolve({ l: [{ id: 'a', t: Date.now() - 6e5, u: 'u0', a: '赤壁孤狼', k: 'edit', ch: [['gens.guanyu.own', 0, 1], ['gens.guanyu.up', 0, 3], ['tokens', 12, 50]], x: '補償 bug', un: 0 }] });
+    if (op === 'edit' || op === 'undo' || op === 'userPw') return Promise.reject(new Error('示範資料不能存'));
     if (op !== 'overview') return Promise.resolve({});
     const now = Date.now(), names = [['ricky', '赤壁孤狼', 'shu'], ['amy0214', '曹營夜梟', 'wei'], ['kevin', '江東小霸王', 'wu'], ['jason_c', '鐵騎無名', 'wei'], ['yuting', '錦帆少年', 'wu'], ['bobo', '臥龍門生', 'shu'], ['leo99', '許都狐', 'wei'], ['mia', '赤壁東風', 'wu'], ['test01', '測試帳號', 'shu']];
     const rnd = R.rng(5);

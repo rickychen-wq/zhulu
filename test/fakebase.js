@@ -63,7 +63,7 @@ const fakes = {
   'firebase-functions/v2': { setGlobalOptions() {}, logger: { info: log('info'), warn: log('warn'), error: log('error') } },
   'firebase-admin/app': { initializeApp() {} },
   'firebase-admin/firestore': { getFirestore: () => db, FieldValue: { increment: n => n } },
-  'firebase-admin/auth': { getAuth: () => ({ listUsers: async () => ({ users }), deleteUser: async uid => { const i = users.findIndex(u => u.uid === uid); if (i >= 0) users.splice(i, 1); }, updateUser: async (uid, o) => { const u = users.find(x => x.uid === uid); if (!u) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); if (o.password) u.pw = o.password; return u; } }) },
+  'firebase-admin/auth': { getAuth: () => ({ listUsers: async () => ({ users }), getUser: async uid => { const u = users.find(x => x.uid === uid); if (!u) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); return Object.assign({ metadata: {} }, u); }, deleteUser: async uid => { const i = users.findIndex(u => u.uid === uid); if (i >= 0) users.splice(i, 1); }, updateUser: async (uid, o) => { const u = users.find(x => x.uid === uid); if (!u) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); if (o.password) u.pw = o.password; return u; } }) },
   'firebase-admin/messaging': { getMessaging: () => ({ sendEachForMulticast: async m => { sent.push(m); return { responses: m.tokens.map(() => ({ success: true })) }; } }) }
 };
 const orig = Module._load;

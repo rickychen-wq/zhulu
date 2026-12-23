@@ -51,6 +51,16 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
 
   /* ---------- 招募、傳承、裝戰法 ---------- */
   const u1 = () => D('players/u1');
+  /* ---------- 後台直接調整：改什麼就是什麼、範圍外的擋下來、留紀錄、可以復原、會跳出來告訴玩家 ---------- */
+  { const n0 = F.logs.length, q0 = u1(), coin0 = q0.coin, tk0 = q0.tokens, rev0 = q0.rev, no = Object.keys(R.GEN).find(g => !q0.gens[g] && R.GEN[g].s === 5);
+    await assert.rejects(admin({ op: 'edit', uid: 'u1', set: { 'gens.nobody.own': 1 } }), /沒有這個欄位/); await assert.rejects(admin({ op: 'edit', uid: 'u1', set: { ['gens.' + no + '.up']: 3 } }), /先送給他/);
+    await assert.rejects(admin({ op: 'edit', uid: 'u1', set: { __proto__x: 1 } }), /沒有這個欄位/); await assert.rejects(admin({ op: 'edit', uid: 'u1', set: { 'uid': 'x' } }), /沒有這個欄位/); await assert.rejects(admin({ op: 'edit', uid: 'u1', set: {} }), /沒有改到/); await assert.rejects(admin({ op: 'edit', uid: 'zz', set: { coin: 1 } }), /找不到/);
+    const r = await admin({ op: 'edit', uid: 'u1', tell: 1, text: '測試', set: { ['gens.' + no + '.own']: 1, ['gens.' + no + '.up']: 3, ['gens.' + no + '.lv']: 30, coin: coin0 + 500, 'open.arena': 1, ['gear.+.s_' + (R.GEAR['s_' + no] ? no : 'guanyu')]: 1, 'tac.shuiyan': 4 } }), q = u1();
+    assert.equal(q.gens[no].up, 3); assert.equal(R.genLv(q.gens[no].exp), 30); assert.equal(R.soulsOf(q.gens[no]), 0); assert.equal(q.coin, coin0 + 500); assert.ok(R.arOpen(q)); assert.equal(q.tac.shuiyan, 4); assert.ok(q.rev > rev0); assert.deepEqual(q.gift.r.gens, [no]); assert.equal(q.gift.r.coin, 500); assert.equal(typeof r.p.push, 'number', '推播代碼不帶出去');
+    const L = (await admin({ op: 'alog', uid: 'u1' })).l[0]; assert.equal(L.k, 'edit'); assert.ok(L.ch.some(c => c[0] === 'gens.' + no + '.own')); q.coin -= 200; await admin({ op: 'undo', id: L.id }); const z = u1(); assert.ok(!z.gens[no]); assert.equal(z.coin, coin0 - 200, '復原是扣回多給的，他自己花掉的不管'); assert.ok(!R.opn(z, 'arena')); assert.ok(!z.tac.shuiyan); await assert.rejects(admin({ op: 'undo', id: L.id }), /已經復原過/); await assert.rejects(admin({ op: 'undo', id: 'x/y' }), /不能復原/);
+    await admin({ op: 'give', uid: 'u1', tokens: 5, text: '補償' }); const G = (await admin({ op: 'alog' })).l[0]; assert.deepEqual(G.ch, [['tokens', tk0, tk0 + 5]]); await admin({ op: 'undo', id: G.id }); assert.equal(u1().tokens, tk0); await admin({ op: 'give', uid: 'all', coin: 10 }); await assert.rejects(admin({ op: 'undo', id: (await admin({ op: 'alog' })).l[0].id }), /不能復原/);
+    const w = await admin({ op: 'player', uid: 'u1' }); assert.equal(w.p.alias, 'ADMIN'); assert.ok(Array.isArray(w.rep)); assert.ok(!JSON.stringify(w.rep).includes('"bt"')); const ov = (await admin({ op: 'overview' })).players.find(x => x.uid === 'u1'); assert.ok(ov.g && ov.trial >= 0 && ov.face);
+    await act('u1', 'build', { id: 'farm' }).catch(e => assert.match(e.message, /不足|佇列|升級|最高|主城府/)); assert.equal(F.logs.slice(n0).filter(x => x[0] === 'error').length, 0); }
   await admin({ op: 'give', uid: 'u1', tokens: 200, coin: 50000 });
   for (let i = 0; i < 12; i++) await act('u1', 'recruit', { n: 10, b: R.bannersAt(Date.now())[0].id });
   const dup = Object.keys(u1().gens).filter(g => R.soulsOf(u1().gens[g]) > 0); assert.ok(dup.length > 5);

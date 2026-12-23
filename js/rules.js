@@ -236,7 +236,8 @@
   R.QUEUE = 2;
   /* 一層一層打開，新手才不會一次看到太多東西 */
   R.FORGE_PALACE = 4;           // 鍛造坊、戰功商店
-  R.dayOpen = p => R.trialTop(p) >= 3 || p.bld.palace >= 6;     // 每日戰局：通過試煉第 3 關，或主城府 Lv6
+  R.opn = (p, k) => !!(p.opn && p.opn[k]);     // 管理員在後台直接幫他開的功能：day、auc、arena、boss、asura
+  R.dayOpen = p => R.opn(p, 'day') || R.trialTop(p) >= 3 || p.bld.palace >= 6;     // 每日戰局：通過試煉第 3 關，或主城府 Lv6
 
   /* ================= 糧草 ================= */
   R.UPKEEP = 0.02;      // 每 1 兵每小時吃 0.02 糧（5,000 兵 = 100 糧/時）

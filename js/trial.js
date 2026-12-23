@@ -147,7 +147,7 @@
    * 每週一換一座新的塔，全服面對一樣的敵人。一層比一層強，沒有盡頭；每天只有 5 次戰敗的機會（打贏不扣）。
    * 文件 world/asura：{ wk, s:{ uid:{a,f,n,t,g} }, last:{ wk, n, top:[…], s:{uid:名次} } }，玩家身上 p.as＝{ wk, n 已通過幾層, d, f 今天敗幾次, cl 領過哪一週 } */
   R.AS = { open: 10, tries: 5 };
-  R.asOpen = p => R.trialTop(p) >= R.AS.open;
+  R.asOpen = p => R.opn(p, 'asura') || R.trialTop(p) >= R.AS.open;
   /** 這一週是哪一週：用星期一的日期當代號（台灣時間） */
   R.week = now => R.day(now - ((new Date(now + 8 * 3600e3).getUTCDay() + 6) % 7) * 864e5);
   const ASN = ['血戰', '死局', '殺陣', '絕境', '鬼門', '刀山', '火海', '冥河', '無間', '修羅道'], AC = {}, BEAT = { cav: '弓兵', inf: '騎兵', arc: '步兵' };
