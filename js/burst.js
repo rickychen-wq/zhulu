@@ -67,7 +67,7 @@
     const at = (x, y, H, ax, ay) => [x + (.5 - ax) * H * ar, y + (.5 - ay) * H, H];
     const pose = t => {
       if (t < K.s2) { const u = seg(t, K.s1, K.s2); return at(640 + (90 - 180 * u) * dirv, 372, 2250 + 160 * u, F[0], F[1]); }
-      if (t < K.s3) { const u = seg(t, K.s2, K.s3); return at(640 - (120 - 240 * u) * dirv, 350, 1950 - 120 * u, F[2], F[3]); }
+      if (t < K.s3) { const u = seg(t, K.s2, K.s3); return at(640 + (F[2] - .5) * 560 - (90 - 180 * u) * dirv, 350, 1950 - 120 * u, F[2], F[3]); }
       const u = seg(t, K.s3, K.hit), A = at(640, 238 - 14 * u, lv > 4 ? 1010 + 90 * io(u) : 1000 + 40 * u, F[0], F[1] + .02), B = end ? at(410, 360, end[2], end[0], end[1]) : at(430, 208, 830, F[0], F[1]), k = outC(seg(t, K.left, K.left + .62)), z = 1 + (t > K.hit ? .11 * Math.exp(-(t - K.hit) * 7) : 0); return A.map((x, i) => mix(x, B[i], k) * (i === 2 ? z : 1));
     };
     S.pose = pose;

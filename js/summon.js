@@ -37,7 +37,7 @@
       float v=n*up*exp(-r*1.5)*smoothstep(.0,.1,r)+exp(-r*11.)*.5;gl_FragColor=vec4(hue(v*uA),0.);}`;
   const FPIL = `varying vec2 uv;uniform sampler2D uT,uN;uniform float uA,uTime,uTex,uRise;${HUE}
     void main(){float n=texture2D(uN,vec2(uv.x*1.3,uv.y*.55-uTime*.55)).r,m=texture2D(uN,vec2(uv.x*3.1+.3,uv.y*.9-uTime*1.1)).g;vec2 q=uv+vec2((n-.5)*.11*(.25+uv.y),0.);float x=(q.x-.5)*2.,sp=.10+.5*uv.y,core=exp(-x*x*(150.-90.*uv.y)),wide=exp(-x*x/(sp*sp*1.4));float v=core*(.75+.5*m)+wide*.34*smoothstep(.3,.95,n*.8+m*.5);for(int i=0;i<4;i++){float k=float(i)*1.5708+uv.y*7.5-uTime*4.2,xk=sin(k)*sp*.92,z=.35+.65*smoothstep(-1.,1.,cos(k));v+=z*(.0065+.004*uv.y)/(abs(x-xk)+.012)*exp(-abs(x-xk)*7.);}
-      if(uTex>.5)v=v*.55+texture2D(uT,q).r*(.55+1.0*m);v*=smoothstep(uRise,uRise-.22,uv.y+(n-.5)*.16)*smoothstep(1.,.7,uv.y)*smoothstep(0.,.16,uv.y);gl_FragColor=vec4(hue(v*uA*1.25),0.);}`;
+      if(uTex>.5)v=v*.55+texture2D(uT,q).r*(.55+1.0*m);v*=smoothstep(uRise,uRise-.22,uv.y+(n-.5)*.16)*smoothstep(1.,.8,uv.y)*smoothstep(0.,.13,uv.y);gl_FragColor=vec4(hue(v*uA*1.25),0.);}`;
   /** 書縫裡漏出來的一線光 */
   const FSEAM = `varying vec2 uv;uniform float uA,uTime;${HUE}void main(){float x=(uv.x-.5)*2.,y=uv.y*2.-1.,k=1.-y*y;float v=(exp(-x*x*900.)*1.6+exp(-abs(x)*13.)*.34)*k*(.8+.2*sin(uTime*37.+uv.y*9.));gl_FragColor=vec4(hue(v*uA),0.);}`;
   const FDRG = `varying vec2 uv;uniform sampler2D uT,uN;uniform float uA,uTime,uP;uniform vec3 uTint;
@@ -106,7 +106,7 @@
       // 光
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend('add'); const bill = (p, pos, w, h, r, u) => { g.use(p, Object.assign({ uOff: [0, 0], uDeep, uVP: VP, uC: pos, uSz: [w * 2, h * 2], uR: [Math.cos(r), Math.sin(r), g.asp, .5] }, u)); g.draw(Q); };
       g.use(P.ray, { uN: T.N, uS: S2, uTint: tint, uDeep, uA: cl(E, 0, 2) * (.62 + .5 * hit) * (.25 + .75 * o), uTime: t + S.seed, uAsp: g.asp, uUp: .75 }); g.draw(Q);
-      const pr = L.tb > 0 ? outC(seg(since, 0, .34)) * 1.25 : 0, pil = pr * (1 - L.s) * (1 - .72 * calm); if (pil > .01) { const lo = M.pt(VP, M.pt(BM, [0, -BH * .40, .10]))[1], hh = (1.25 - lo) / 2; bill(P.pil, cen, .46 + .14 * L.pw, hh, 0, { uOff: [0, lo + hh - sp[1]], uT: T.pillar || T.N, uTex: T.pillar ? 1 : 0, uN: T.N, uTint: tint, uA: pil * (.55 + .20 * L.pw), uTime: t, uRise: pr * 1.25 }); }
+      const pr = L.tb > 0 ? outC(seg(since, 0, .34)) * 1.25 : 0, pil = pr * (1 - L.s) * (1 - .72 * calm); if (pil > .01) { const lo = M.pt(VP, M.pt(BM, [0, -BH * .40, .10]))[1], hh = (1.75 - lo) / 2; bill(P.pil, cen, .46 + .14 * L.pw, hh, 0, { uOff: [0, lo + hh - sp[1]], uT: T.pillar || T.N, uTex: T.pillar ? 1 : 0, uN: T.N, uTint: tint, uA: pil * (.55 + .20 * L.pw), uTime: t, uRise: pr * 1.25 }); }
       { const a = M.pt(VP, M.pt(BM, [0, -BH * .5, .08])), b = M.pt(VP, M.pt(BM, [0, BH * .5, .08])), k = o * Math.max(L.s, t < K.b3 ? seg(t, K.open + .1, K.b3) : 0); if (k > .01) bill(P.seam, cen, .30, (b[1] - a[1]) * .5, 0, { uOff: [0, (a[1] + b[1]) / 2 - sp[1]], uA: k * 1.5, uTime: t }); }
       if (L.tb > 0 && since < .75) { const k = outC(seg(since, 0, .75)); bill(P.add, cen, .25 + .95 * k * L.pw ** .6, .25 + .95 * k * L.pw ** .6, S.seed + since * .5, { uT: T.burst, uTint: tint, uA: 1.35 * (1 - k) * L.pw }); }
       if (T.bolt && (L.s > .1 || (L.tb === K.b4 && since < .8))) { const w = Math.floor(t * 15), h = Math.abs(Math.sin(w * 12.9)) > .45 ? 1 : 0; if (h) bill(P.add, cen, .42 + .12 * Math.sin(w), .42 + .12 * Math.sin(w), w * 1.7, { uT: T.bolt, uTint: mix3(tint, [1, 1, 1], .3), uA: 1.1 * (L.s > .1 ? L.s : 1 - since / .8) }); }
@@ -116,7 +116,7 @@
       if (o > .4) dots(54, { uA: cl(E, 0, 1.3) * 1.5 * (1 - L.s) * (1 - .55 * calm), uGly: 1, uRad: 1.1, uSpd: .8 });
       for (const [b, k, p] of B) if (t >= b && t < b + 2.4) dots(Math.round((k === 5 ? 620 : 360) * low), { uK: 1, uGly: 2, uTime: t, uT0: b, uA: 1.1, uSpd: .75 + .38 * p, uTint: COL[k] });
       gl.depthMask(true); const wh = t < K.out ? Math.pow(seg(t, K.out - .34, K.out), 2.2) : Math.exp(-late * 4.2);
-      return { c: S2, bloom: .72 + .35 * hit, th: .5, zoom: .16 * hit + .20 * wh * (t < K.out ? 1 : 0), ab: 0, vig: .95 + .5 * L.s, flash: cl(.95 * hit, 0, 2), white: cl((L.tb > 0 ? .55 * L.pw * Math.exp(-since * 26) : 0) + wh, 0, 1), fc: mix3(tint, [1, 1, 1], .15), sat: 1.12, dim: 1 - .34 * calm };
+      return { aa: 1, c: S2, bloom: .72 + .35 * hit, th: .5, zoom: .16 * hit + .20 * wh * (t < K.out ? 1 : 0), ab: 0, vig: .95 + .5 * L.s, flash: cl(.95 * hit, 0, 2), white: cl((L.tb > 0 ? .55 * L.pw * Math.exp(-since * 26) : 0) + wh, 0, 1), fc: mix3(tint, [1, 1, 1], .15), sat: 1.12, dim: 1 - .34 * calm };
     };
     /* 聲音和震動：到了那個時間點就觸發一次 */
     S.cues = [[.02, () => SFX.whoosh(.7)], [K.land - .08, () => { SFX.drum(); FX.shake = 5; }], [.8, () => SFX.drum()], [K.open, () => { SFX.whoosh(.6); SFX.gong(); }]].concat(...B.map(([b, k]) => [[b - (k === 5 ? .72 : .5), () => { if (k > 3) SFX.whoosh(.55); }], [b - .3, () => { if (k > 3) SFX.drum(); }], [b, () => { SFX.boom(); SFX.chime(k); FX.shake = [0, 0, 0, 10, 18, 30][k]; if (k === 5) { SFX.gong(); setTimeout(() => SFX.gong(), 260); } if (navigator.vibrate) navigator.vibrate(k === 5 ? [60, 40, 120] : 40); }]]), [[K.out - .3, () => SFX.whoosh(.35)]]).sort((a, b) => a[0] - b[0]);
