@@ -427,7 +427,7 @@
       if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; if (m.u !== N.uid && m.v !== N.uid && !R.pal(N.map, m.f, (me() || {}).fac)) { const g0 = m.ph === 'go', q0 = g0 ? (wall - m.t0) / (m.t1 - m.t0) : 1 - (wall - m.t1) / (m.t2 - m.t1); if (!sees(key(...tileAt(...track(m).at(Math.max(0, Math.min(1, q0))))))) continue; } const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, B = center(...m.to), Q = track(m), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
       cx.setLineDash([10, 10]); cx.lineDashOffset = (go ? -1 : 1) * t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.stroke(Q.path); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
-      if (cam.z > .55) troop(Q, go ? p : 1 - p, go ? 1 : -1, m, t, wx.night); flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
+      if (cam.z > .55) troop(Q, go ? p : 1 - p, go ? 1 : -1, m, t, wx.night); if (go && p >= 1) clash(...B, t); flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
     }
     if (claims.length && (claims.some(q => q.t0) || !covered())) {
       let n = 0; for (let i = 0; i < claims.length; i++) { const q = claims[i]; if (!q.t0) { q.t0 = now + (n++) * 130; if (vis(q.x, q.y) && (q.mine || q.lost)) { const P = [(q.x - cam.x) * cam.z + W / 2, (q.y - cam.y) * cam.z + H / 2], c = ZL.FACTIONS[q.f].rgb; setTimeout(() => { if (ZL.page !== 'map') return; if (q.mine) { SFX.drum(); SFX.chime(3); ZL.pop(P[0], P[1], 40, c, { k: .36 }); } else { SFX.bad(); FX.spark(P[0], P[1], 30, '255,90,66', [3, 10]); } }, 160 + (n - 1) * 130); } }
@@ -467,6 +467,13 @@
   }
   function ring(x, y, col, t) { const p = (t % 1.6) / 1.6; cx.strokeStyle = col + (1 - p) * 0.8 + ')'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 10 + p * 22, 0, 7); cx.stroke(); }
   const HD = {}; const head = id => { if (!R.GEN[id]) return null; if (!HD[id]) { const i = HD[id] = new Image(); i.onload = () => { i.ok = true; }; i.src = ZL.av(id); } return HD[id].ok ? HD[id] : null; };
+  /** 到了目的地、正在打：一團塵土、幾道刀光、旁邊兩把交叉的劍 */
+  let puffC = null; const puff = () => { if (!puffC) { puffC = document.createElement('canvas'); puffC.width = puffC.height = 48; const g = puffC.getContext('2d'), a = g.createRadialGradient(24, 22, 2, 24, 24, 24); a.addColorStop(0, 'rgba(236,220,190,.95)'); a.addColorStop(.5, 'rgba(190,168,132,.55)'); a.addColorStop(1, 'rgba(150,128,98,0)'); g.fillStyle = a; g.fillRect(0, 0, 48, 48); } return puffC; };
+  function clash(x, y, t) {
+    cx.save(); for (let i = 0; i < 14; i++) { const c = t * .7 + i / 14, p = c % 1, a = i * 2.4 + Math.floor(c) * 1.7, d = 7 + p * 26, z = 11 + p * 17; cx.globalAlpha = Math.min(1, p * 9) * Math.sqrt(1 - p); cx.drawImage(puff(), x + Math.cos(a) * d - z, y + 5 + Math.sin(a) * d * .5 - p * 11 - z, z * 2, z * 2); }
+    const s = Math.floor(t * 6), q = t * 6 % 1, r = k => { const v = Math.sin(s * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; cx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const a = -.9 + r(k) * 1.8 + (k & 1 ? 1.5 : 0), l = (17 + r(k + 5) * 17) * (.55 + q * .6), X = x + (r(k + 9) - .5) * 34, Y = y - 3 + (r(k + 13) - .5) * 18; for (const [w, c, m] of [[2.6, '255,150,60', .55], [.95, '255,250,232', 1]]) { cx.globalAlpha = (1 - q) * m; cx.fillStyle = `rgb(${c})`; cx.beginPath(); cx.ellipse(X, Y, l, w * (1 - q * .6), a, 0, 7); cx.fill(); } } cx.restore();
+    const b = 1 + .16 * Math.abs(Math.sin(t * 6.5)), z = Math.min(1.4, Math.max(.9, 1 / cam.z)); cx.save(); cx.translate(x + 21 * z, y - 33 * z); cx.scale(b * z, b * z); cx.fillStyle = 'rgba(74,14,8,.94)'; cx.beginPath(); cx.arc(0, 0, 10, 0, 7); cx.fill(); cx.strokeStyle = '#ffd487'; cx.lineWidth = 1.4; cx.stroke(); cx.translate(-6.6, -6.6); cx.scale(.55, .55); cx.strokeStyle = '#fff3d6'; cx.lineWidth = 2.7; cx.lineCap = 'round'; cx.stroke(SWD); cx.restore();
+  }
   /** 跟在後面的兵：兩個一排沿著路走，腳下揚起塵土；剛出城的時候一排一排走出來 */
   const ROBE = { wei: '#2c4c8c', shu: '#2c6a46', wu: '#8a2d24' };
   function troop(Q, q, s, m, t, nt) {
