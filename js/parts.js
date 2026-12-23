@@ -24,6 +24,11 @@
   ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
   const OLD = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
   ZL.unitImg = u => { if (R.GEN[u.id]) return ZL.face(u.id, u.aw); if (u.boss) return ZL.art('boss', u.id + '-f') ? `assets/boss/${u.id}-f.webp` : 'assets/npc/man.webp'; const k = ZL.npcKey(u); return ZL.art('npc', k) ? `assets/npc/${k}.webp` : `assets/${OLD[u.tp] || 'npc-bandit'}.webp`; };
+  /** 戰場背景 */
+  const TERRB = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river', 城池: 'city' };
+  ZL.fieldImg = t => TERRB[t] && ZL.art('bt', TERRB[t]) ? `assets/bt/${TERRB[t]}.webp` : 'assets/bg-battle.webp';
+  /** 半身像：把臉放在框裡的 (x, y)，整張圖高 H；flip＝面向左邊 */
+  ZL.bust = (u, x, y, H, flip) => { const g = R.GEN[u.id], [fx, fy] = g ? (u.aw && ZL.AWK[u.id]) || ZL.FACE[u.id] || ZL.FOCUS[u.id] || [.5, .2] : [.55, .2], W = H * 2 / 3; return `<img class="bst" src="${g ? ZL.splash(u.id, u.aw) : ZL.unitImg(u)}" alt="" decoding="async" style="width:${W.toFixed(0)}px;height:${H}px;left:${(x - (flip ? 1 - fx : fx) * W).toFixed(0)}px;top:${(y - fy * H).toFixed(0)}px${flip ? ';transform:scaleX(-1)' : ''}">`; };
   ZL.unitAv = u => R.GEN[u.id] ? ZL.av(u.id, u.aw) : ZL.unitImg(u);
   /** 敵軍一位：頭像、兵種、戰法 */
   ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitAv(u)})">${ZL.tyI(u.tp)}${i === 0 ? ZL.ldI : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;

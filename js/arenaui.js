@@ -32,7 +32,7 @@
   }
   function click(k) {
     SFX.tap(); if (k === 'join' || k === 'def') { choose(); return; }
-    if (k === 'claim') { N.call('arClaim', {}).then(x => { ZL.apply(); ZL.renderRes(); SFX.gong(); FX.spark(...ZL.mid(), 90, '255,214,140', [4, 15]); ZL.toast(`結算第 ${x.rank} 名，獎勵到手！`); ZL.Trial.again(); }).catch(e => ZL.toast(e.message)); return; }
+    if (k === 'claim') { N.call('arClaim', {}).then(x => { ZL.apply(); ZL.renderRes(); ZL.gain(x.r, { t: `第 ${x.rank} 名`, s: '演武場結算' }); ZL.Trial.again(); }).catch(e => ZL.toast(e.message)); return; }
     const d = doc(); if (d && d.u[k]) ZL.Trial.duel(R.arStage(d, k, ZL.now()));
   }
   setInterval(() => { const b = document.querySelector('#tdet [data-art]'); if (b && ZL.page === 'trial') b.textContent = ZL.fmtT(Math.max(0, (R.arNext(ZL.now()) - ZL.now()) / 1000)); }, 1000);

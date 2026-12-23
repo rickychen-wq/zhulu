@@ -50,8 +50,8 @@
     const b = el.querySelector('[data-s=go]'); if (b) b.onclick = async () => { SFX.tap(); try { await navigator.share({ files: [file] }); } catch (e) { if (e && e.name !== 'AbortError') ZL.toast('這支手機不能直接分享，長按圖片可以存起來'); } };
   }
   /* ---------- 各種場合的內容 ---------- */
-  const fmt = ZL.fmt, face = u => ({ src: ZL.unitAv(u), s: (R.GEN[u.id] || {}).s }), heads = l => l.filter(Boolean).map(face), sum = (l, k) => l.reduce((a, u) => a + (u[k] || 0), 0), lost = l => sum(l, 'start') - sum(l, 'end'), lead = l => (l.find(u => u && R.GEN[u.id]) || {}).id, terr = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river', 城池: 'city' };
-  const field = t => terr[t] && ZL.art('bt', terr[t]) ? `assets/bt/${terr[t]}.webp` : 'assets/bg-battle.webp', two = b => [heads(b.a), heads(b.d)];
+  const fmt = ZL.fmt, face = u => ({ src: ZL.unitAv(u), s: (R.GEN[u.id] || {}).s }), heads = l => l.filter(Boolean).map(face), sum = (l, k) => l.reduce((a, u) => a + (u[k] || 0), 0), lost = l => sum(l, 'start') - sum(l, 'end'), lead = l => (l.find(u => u && R.GEN[u.id]) || {}).id;
+  const field = ZL.fieldImg, two = b => [heads(b.a), heads(b.d)];
   const war = b => [['我軍折損', fmt(lost(b.a))], ['殲敵', fmt(lost(b.d))], ['回合', b.rounds || '－']];
   /** 抽卡：一位或十位 */
   const pull = ids => { const l = ids.slice().sort((a, b) => R.GEN[b].s - R.GEN[a].s), id = l[0], G = R.GEN[id], n5 = ids.filter(i => R.GEN[i].s === 5).length, ten = ids.length > 1; return { hero: id, bg: 'assets/bg-market.webp', title: ten && n5 > 1 ? `一發${'零一二三四五六七八九十'[n5]}金` : G.n, sub: ten && n5 > 1 ? ids.filter(i => R.GEN[i].s === 5).map(i => R.GEN[i].n).join('、') : `${'★'.repeat(G.s)}　「${ZL.GI[id].title}」　${ZL.FACTIONS[G.f].full}`, note: ten ? `十連抽到 ${n5} 位五星武將` : `招牌戰法【${R.TAC['g_' + id].n}】`, faces: ten ? l : null }; };

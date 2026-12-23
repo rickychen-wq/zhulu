@@ -71,7 +71,7 @@
       if (!b || b.disabled) return; const k = b.dataset.k;
       if (k === 'up') hammer(id, gid); else if (k === 'star') call('gearStar', { id }, r => { SFX.gong(); FX.shake = 9; burst(120); ZL.toast(`升到 ${r.s} 星！`); sheet(id, gid); });
       else if (k === 'lock') call('gearLock', { id }, () => { SFX.tap(); sheet(id, gid); }); else if (k === 'wear') { SFX.tap(); who(id); }
-      else if (k === 'melt') { if (B.q >= 4 && !confirm(`分解「${B.n}」？會得到玄鐵 ${mg.xt}${mg.bp ? `、圖紙 ${mg.bp}` : ''}，不能復原。`)) return; call('melt', { ids: [id] }, r => { SFX.boom(); ZL.toast(`得到玄鐵 ${r.xt}${r.bp ? `、圖紙 ${r.bp}` : ''}`); ZL.pickClose(); }); }
+      else if (k === 'melt') { if (B.q >= 4 && !confirm(`分解「${B.n}」？會得到玄鐵 ${mg.xt}${mg.bp ? `、圖紙 ${mg.bp}` : ''}，不能復原。`)) return; call('melt', { ids: [id] }, r => { SFX.boom(); ZL.pickClose(); ZL.gain({ xt: r.xt, bp: r.bp }, { mini: 1 }); }); }
     });
   }
   const burst = n => { const a = $('#anv'); if (!a) return; if (n >= 100) ZL.pop(...ZL.stagePos(a), n, '255,190,100', { k: n > 150 ? 1.1 : .8 }); else FX.spark(...ZL.stagePos(a), n, '255,196,110', [4, 15], [.4, 1.1]); };
@@ -116,8 +116,8 @@
   function shopClick(e, redraw) {
     const D = (e.target.closest('[data-af],[data-ff],[data-g],[data-fb],[data-junk],[data-mb]') || {}).dataset; if (!D) return false; const el = e.target.closest('button'); if (el && el.disabled) return true;
     if (D.af) { af = D.af; SFX.tap(); redraw(); } else if (D.ff) { ff = D.ff; SFX.tap(); redraw(); } else if (D.g) { SFX.tap(); sheet(D.g); } else if (D.fb) { SFX.tap(); forgeSheet(D.fb); }
-    else if (D.junk) { const v = V(), worn = new Set(Object.values(v.gens).flatMap(g => g.eq || [])), ids = Object.keys(v.gear).filter(x => !worn.has(x) && !v.gear[x].k && G[v.gear[x].b].q <= 2 && !(v.gear[x].l > 3)); call('melt', { ids }, r => { SFX.boom(); ZL.toast(`分解 ${r.n} 件，得到玄鐵 ${r.xt}`); redraw(); }); }
-    else if (D.mb) call('meritBuy', { id: D.mb }, r => { SFX.chime(4); if (r.gear) { const [x, y] = ZL.mid(); FX.spark(x, y, 90, '190,150,255', [4, 14]); SFX.gong(); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>史詩兵器箱</h3><div style="display:grid;place-items:center;gap:8px;padding:12px">${ZL.gearI(r.gear[0], { c: 'big' })}${qn(r.gear[0])}</div>`); } else ZL.toast('兌換成功'); redraw(); });
+    else if (D.junk) { const v = V(), worn = new Set(Object.values(v.gens).flatMap(g => g.eq || [])), ids = Object.keys(v.gear).filter(x => !worn.has(x) && !v.gear[x].k && G[v.gear[x].b].q <= 2 && !(v.gear[x].l > 3)); call('melt', { ids }, r => { SFX.boom(); ZL.gain({ xt: r.xt, bp: r.bp }, { s: `分解 ${r.n} 件` }); redraw(); }); }
+    else if (D.mb) call('meritBuy', { id: D.mb }, r => { SFX.chime(4); if (r.gear) { const [x, y] = ZL.mid(); FX.spark(x, y, 90, '190,150,255', [4, 14]); SFX.gong(); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>史詩兵器箱</h3><div style="display:grid;place-items:center;gap:8px;padding:12px">${ZL.gearI(r.gear[0], { c: 'big' })}${qn(r.gear[0])}</div>`); } else ZL.gain(r.r, { mini: 1 }); redraw(); });
     return true;
   }
   const tips = { gear: '', forge: '', merit: '' };

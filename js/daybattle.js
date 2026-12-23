@@ -83,7 +83,7 @@
     (navigator.clipboard ? navigator.clipboard.writeText(txt + '\n' + url) : Promise.reject()).then(() => ZL.toast('成績已複製，貼到群組給大家看')).catch(() => ZL.toast('這個瀏覽器不能複製'));
   }
   function claim() {
-    N.call('dayClaim', {}).then(x => { ZL.apply(); SFX.gong(); FX.spark(...ZL.mid(), 90, '255,214,140', [4, 15]); ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>昨天的每日戰局</h3><div class="scy" style="text-align:center;padding:14px 0"><p style="font:900 44px var(--serif);color:var(--gold2)">第 ${x.rank} 名</p><p class="dim">${x.of} 人參加</p><div class="rw" style="justify-content:center;margin-top:10px;font-size:15px">${ZL.rw(x.r)}</div></div>`); card(); }).catch(e => { ZL.toast(e.message); card(); });
+    N.call('dayClaim', {}).then(x => { ZL.apply(); ZL.gain(x.r, { t: `第 ${x.rank} 名`, s: `昨天的每日戰局 · ${x.of} 人參加` }); card(); }).catch(e => { ZL.toast(e.message); card(); });
   }
 
   function open() { const v = V(), p = D() && D().prev; if (!v) return; N.watchDay(); load(); on = true; $('#dprep').classList.add('on'); draw(); SFX.whoosh(0.3); if (p && p.s[N.uid] && (v.dl || {}).claim !== p.day) claim(); }

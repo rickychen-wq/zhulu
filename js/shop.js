@@ -56,7 +56,7 @@
 
   async function claim() {
     busy = true; all();
-    try { await N.call('daily'); SFX.chime(5); ZL.toast('補給到手！'); const [x, y] = ZL.stagePos($('#daily')); FX.spark(x, y, 80, '255,214,140', [4, 14]); FX.rise(x, y + 40, 40, '255,214,140'); }
+    try { const r = await N.call('daily'), py = r.pay || {}; ZL.gain([{ tokens: r.tokens, coin: r.coin, items: r.items }, py.n ? { coin: py.coin, res: { 糧: py.糧 } } : null, r.ti ? { coin: R.TITLE_COIN[r.ti] } : null], { t: '每日補給', s: py.n || r.ti ? [py.n ? `國家有 ${py.n} 座城，俸祿一起發` : '', r.ti ? `${R.TITLES[r.ti]}的俸祿也在裡面` : ''].filter(Boolean).join('，') : '' }); }
     catch (e) { ZL.toast(e.message || '領取失敗'); }
     busy = false; ZL.apply(); all(); ZL.renderRes();
   }

@@ -106,7 +106,7 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
     if (d.i) { SFX.tap(); const st = R.storyOf(V()); cur = +d.i; if (cur === st.i && !seen().includes('p' + cur)) { close(); open(cur); } else render(); return; }
     if (d.go) { SFX.tap(); go(d.go); return; }
-    if (d.q) { busy = true; render(); try { await N.call('claimQuest', { id: d.q }); SFX.chime(5); FX.spark(...ZL.stagePos(b), 50, '255,214,140', [3, 12]); ZL.toast('獎勵到手'); } catch (er) { ZL.toast(er.message || '領取失敗'); } busy = false; ZL.apply(); ZL.renderRes(); ZL.Quest.refresh(true); render(); return; }
+    if (d.q) { busy = true; render(); try { const r = await N.call('claimQuest', { id: d.q }); FX.spark(...ZL.stagePos(b), 50, '255,214,140', [3, 12]); ZL.gain(r.r, { mini: 1 }); } catch (er) { ZL.toast(er.message || '領取失敗'); } busy = false; ZL.apply(); ZL.renderRes(); ZL.Quest.refresh(true); render(); return; }
     if (d.a === 'replay') { SFX.tap(); const st = R.storyOf(V()); await talk(cur < st.i ? T[cur].pre.concat(T[cur].go, T[cur].win) : T[cur].pre, T[cur].bg); return; }
     if (d.a === 'pick') { SFX.tap(); close(); pickHero(); return; }
     if (d.a === 'go') { SFX.drum(); const i = cur; close(); if (!seen().includes('g' + i)) { await talk(T[i].go, T[i].bg); mark('g' + i); } ZL.Trial.story(R.storyStage(V(), i)); }

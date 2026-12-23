@@ -19,7 +19,14 @@
   }
   const cnt = l => l.filter(x => !x.done && x.cur >= x.q.need).length;
   const bqs = v => R.BQ.map((q, i) => ({ q, b: ZL.BONDS[i], done: !!(v.quests || {})[q.id], cur: q.cur(v) }));
-  const tabs = tip => { const v = ZL.view; return `<div class="tabs">${[['new', '新手目標', cnt(R.questState(v))], ['daily', '每日任務', cnt(R.dqState(v, ZL.now()))], ['bond', '羈絆', cnt(bqs(v))]].map(([k, n, c]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}${c ? `<i>${c}</i>` : ''}</button>`).join('')}<small>${tip}</small></div>`; };
+  const tabs = tip => { const v = ZL.view; return `<div class="tabs">${[['new', '新手目標', cnt(R.questState(v))], ['daily', '每日任務', cnt(R.dqState(v, ZL.now()))], ['bond', '羈絆', cnt(bqs(v))]].map(([k, n, c]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}${c ? `<i>${c}</i>` : ''}</button>`).join('')}${cnt(cur()) > 1 ? `<button class="btn gold sm qall" data-all="1" ${busy ? 'disabled' : ''}>全部領取</button>` : `<small>${tip}</small>`}</div>`; };
+  const cur = () => { const v = ZL.view; return tab === 'bond' ? bqs(v) : tab === 'daily' ? R.dqState(v, ZL.now()) : R.questState(v); }, OP = id => id.startsWith('d_') ? 'claimDaily' : 'claimQuest';
+  /** 這一頁能領的一次領完 */
+  async function claimAll() {
+    const ids = cur().filter(x => !x.done && x.cur >= x.q.need).map(x => x.q.id), got = []; busy = true;
+    for (const id of ids) { try { got.push((await N.call(OP(id), { id })).r); } catch (e) { ZL.toast(e.message || '領取失敗'); break; } }
+    busy = false; ZL.apply(); sig = ''; card(); if ($('#qlist').classList.contains('on')) list(); ZL.renderRes(); if (got.length) ZL.gain(got, { t: '論功行賞', s: `一次領了 ${got.length} 份獎勵` });
+  }
   /** 羈絆圖鑑：湊齊就能領一次獎；編在同一隊還有加成 */
   function bonds() {
     const v = ZL.view, l = bqs(v), k = x => x.done ? 2 : x.cur >= x.q.need ? 0 : 1, n = l.filter(x => x.cur >= x.q.need).length;
@@ -42,14 +49,13 @@
   async function claim(id, btn) {
     busy = true; if (btn) btn.disabled = true;
     try {
-      const r = await N.call(id.startsWith('d_') ? 'claimDaily' : 'claimQuest', { id });
-      SFX.chime(5); setTimeout(() => SFX.gong(), 200); ZL.toast('目標完成，獎勵到手！');
-      const [x, y] = btn ? ZL.stagePos(btn) : ZL.mid(); FX.spark(x, y, 80, '255,214,140', [4, 14]); FX.rise(x, y + 30, 40, '255,214,140');
+      const r = await N.call(OP(id), { id }), [x, y] = btn ? ZL.stagePos(btn) : ZL.mid(); FX.spark(x, y, 60, '255,214,140', [4, 14]); ZL.gain(r.r, { mini: 1 });
     } catch (e) { ZL.toast(e.message || '領取失敗'); }
     busy = false; ZL.apply(); sig = ''; card(); if ($('#qlist').classList.contains('on')) list(); ZL.renderRes();
   }
   $('#qlist').addEventListener('click', e => {
     if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); $('#qlist').classList.remove('on'); return; }
+    if (e.target.closest('[data-all]')) { if (!busy) claimAll(); return; }
     const b = e.target.closest('[data-q]'); if (b && !b.disabled) { claim(b.dataset.q, b); return; }
     const t = e.target.closest('.tabs button'); if (t) { SFX.tap(); tab = t.dataset.t; list(); return; }
     const g = e.target.closest('[data-go]'); if (g) { SFX.tap(); $('#qlist').classList.remove('on'); ZL.go(GO[g.dataset.go] || DGO[g.dataset.go] || 'map'); }
