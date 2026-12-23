@@ -359,6 +359,27 @@
       return (g, t, p) => { const e = env(t, .12, 1.1, 1.65); p.dark = .5 * e; p.sat = .8; rays(g, c, fx, y0, 700, .9 * env(t, .08, .5, .9), .16); for (const [k, a, w] of K) beam(g, k > 0 ? c : c2, fx + d * 40, y0, tx + d * 420, ty + 40 + k * 260, w, t, a, .26, 1.05, .2); streak(g, c2, 640, ty + 20, 1700, 360, .9 * e, d, { n: 70, v: 2, sz: 1.3 }); rise(g, W, tx, 380, 1100, 760, 1.2 * e, { n: 130, v: -.35, sz: 1.3, dx: d * .8 });
         to.forEach(([x, y], i) => { const a = .52 + i * .06; ring(g, c2, x, y + FEET, 620, 180, .74, 1.15 * env(t - a, .08, .6, 1), 14); pillar(g, c, x, y + FEET + 8, 260, 560, 1.1 * env(t - a, .06, .4, .95)); spark(g, c2, x, y, t - a, { n: 80, v: 2.6, a: 1.6, life: .85, sz: 1.3 }); }); boomP(p, c, tx, ty, t, .54, .7); }; }, { c1: '120,205,255', c2: '236,250,255' }]
   });
+  /* ---------- 執棋人：黑白棋盤 ---------- */
+  /** 地上的棋盤線，k 0～1 從中間往外畫 */
+  const board = (g, c, x, y, w, k, a) => { for (let i = 0; i < 9; i++) { const v = i / 8 - .5; line(g, c, x - w * .5 + v * 160, y + v * w * .30, x + w * .5 + v * 160, y + v * w * .30, 34, k, a); line(g, c, x + v * w - 80, y - w * .15, x + v * w + 80, y + w * .15, 34, k, a); } };
+  Object.assign(T, {
+    /* 焚棋：棋盤燒起來，兩邊都躲不掉 */
+    q_fire: [1.7, .7, (o, c, c2) => {
+      const { to, mine } = o, A = to.concat(mine); SFX.chime(2); o.at(.25, () => SFX.fire()); hitAt(o, .66, () => { SFX.fire(); SFX.boom(); }, 16);
+      return (g, t, p) => { const e = env(t, .15, 1.15, 1.65); p.dark = .6 * e; board(g, t < .5 ? c2 : c, 640, 585, 1500, outC(seg(t, 0, .4)), .75 * e); A.forEach(([x, y], i) => { const a = .42 + i * .05; flame(g, c, x, y + FEET + 18, 340, 520 * outC(seg(t, a, a + .25)), 1.2 * env(t - a, .08, .5, 1), i * 2.7); }); rise(g, '255,190,90', 640, 400, 1500, 740, 1.2 * env(t - .3, .1, .8, 1.3), { n: 90, v: .8 }); boomP(p, c, 640, 420, t, .68, .6); }; }, { c1: '255,110,34', c2: '240,244,255' }],
+    /* 禁聲令：一子落下，全場沒有聲音 */
+    q_mute: [1.7, .6, (o, c, c2) => {
+      const { to, mine } = o, A = to.concat(mine); hitAt(o, .3, () => SFX.drum(), 16); o.at(.62, () => SFX.ctl());
+      return (g, t, p) => { const e = env(t, .12, 1.2, 1.65); p.dark = .7 * e; p.sat = 1 - .95 * e; board(g, c, 640, 585, 1500, outC(seg(t, .3, .7)), .7 * e); beam(g, c2, 640, -160, 640, 585, 260, t, .12, .18, 1.6, .2); for (const a of [.3, .46, .62]) { const q = seg(t, a, a + .7); if (q > 0) { ring(g, c, 640, 585, 2400, 720, .06 + .88 * outC(q), 1.2 * (1 - q) * (1 - q), 30); ring(g, c2, 640, 360, 2000, 2000, .1 + .85 * outC(q), .6 * (1 - q) * (1 - q), 40); } } A.forEach(([x, y], i) => ring(g, c2, x, y - 90, 170, 170, .8, .9 * env(t - .55 - i * .03, .1, .4, .85), 26)); boomP(p, c2, 640, 560, t, .3, .8); }; }, { c1: '214,222,240', c2: '255,255,255' }],
+    /* 看穿：一隻眼睛睜開，視線鎖住一個人 */
+    q_read: [1.4, .56, (o, c, c2) => {
+      const { fx, fy, to, d } = o, X = fx, Y = fy - 230; SFX.ctl(); o.at(.3, () => SFX.chime(3));
+      return (g, t, p) => { const e = env(t, .14, .95, 1.35), k = io(seg(t, .04, .3)); p.dark = .5 * e; arc(g, c, X, Y - 40 * k + 26, 420, 0, .62, 1.15 * e, 1, .8); arc(g, c, X, Y + 40 * k - 26, 420, PI, .62, 1.15 * e, 1, .8); circle(g, c2, X, Y, 150 * k, 150 * k, 1.2 * e, t * 5); rays(g, c2, X, Y, 460 * k, .9 * e, .2); to.forEach(([x, y], i) => { beam(g, c, X, Y, x, y - 60, 130, t, .34 + i * .06, .18, 1.35, .3); slit(g, c2, X, Y, x, y - 60, 44, t, .36 + i * .06, .14, .2, .35, 1.1); hoop(g, c, x, y - 60, 520, t, .52 + i * .06, .45, 1.1); ring(g, c2, x, y - 60, 260, 260, .78, .9 * env(t - .5, .1, .35, .75), 22); }); }; }, { c1: '150,190,255', c2: '245,248,255' }],
+    /* 心神不寧：腳下的棋盤在轉 */
+    q_daze: [1.4, .5, (o, c, c2) => {
+      const { mine, to } = o, A = mine.concat(to); SFX.ctl(); o.at(.2, () => SFX.whoosh(1.4));
+      return (g, t, p) => { const e = env(t, .14, .95, 1.35); p.dark = .5 * e; p.sat = .5; A.forEach(([x, y], i) => { const k = outC(seg(t, i * .06, .35 + i * .06)); circle(g, c, x, y + FEET, 520 * k, 154 * k, 1.1 * e, t * 5); circle(g, c2, x, y - 170, 200 * k, 64 * k, 1.1 * e, -t * 7); for (const s of [0, 1]) arc(g, s ? c : c2, x, y, 420, t * (s ? 6 : -5) + s * 2, .62, .8 * e, s ? 1 : -1, .9); }); }; }, { c1: '170,160,230', c2: '255,255,255' }]
+  });
   /* 頭目借用同一套編排，換顏色 */
   const as = (f, c1, c2, m) => [f[0], f[1], f[2], Object.assign({ c1, c2 }, m)], V5 = Vx.SIG;
   Object.assign(T, {
