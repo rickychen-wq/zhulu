@@ -103,8 +103,8 @@
   const line = (g, c, x0, y0, x1, y1, w, k, a) => { const l = Math.hypot(x1 - x0, y1 - y0); if (a > .004 && k > 0) quad(g, 'lin', FLIN, (x0 + x1) / 2, (y0 + y1) / 2, l, w, Object.assign(hu(c), { uRot: -Math.atan2(y1 - y0, x1 - x0), uK: k * 1.12, uA: a })); };
   /** 打中：閃光、放射拉伸、地上和正面各一圈、火星 */
   function impact(g, p, c, c2, x, y, t, at, o) {
-    const s = t - at; if (s < 0) return; o = o || {}; const k = o.k || 1, q = seg(s, 0, .55), n = N2(x, y); p.c = [n[0] * .5 + .5, n[1] * .5 + .5]; p.fc = rgb(c); p.flash = Math.max(p.flash, .5 * k * Math.exp(-s * 9)); p.white = Math.max(p.white, .12 * k * Math.exp(-s * 22)); p.zoom = Math.max(p.zoom, .15 * k * Math.exp(-s * 8));
-    rays(g, c, x, y, 1150 * k, 1.5 * Math.exp(-s * 6), .1); ring(g, c, x, y + 170, 1250 * k, 360 * k, .1 + .82 * outC(q), 1.5 * (1 - q) * (1 - q), 30); ring(g, c2, x, y, 1000 * k, 1000 * k, .08 + .85 * outC(seg(s, 0, .42)), 1.1 * Math.pow(1 - seg(s, 0, .42), 2), 40); spark(g, c2, x, y, s, { n: 110, v: 3.1 * k, a: 1.7, life: .95, sz: 1.15 });
+    const s = t - at; if (s < 0) return; o = o || {}; const k = o.k || 1, q = seg(s, 0, .55), n = N2(x, y); p.c = [n[0] * .5 + .5, n[1] * .5 + .5]; p.fc = rgb(c); p.flash = Math.max(p.flash, .36 * k * Math.exp(-s * 9)); p.white = Math.max(p.white, .06 * k * Math.exp(-s * 24)); p.zoom = Math.max(p.zoom, .15 * k * Math.exp(-s * 8));
+    rays(g, c, x, y, 1150 * k, 1.2 * Math.exp(-s * 6.5), .2); ring(g, c, x, y + 170, 1250 * k, 360 * k, .2 + .72 * outC(q), 1.4 * (1 - q) * (1 - q), 30); ring(g, c2, x, y, 1000 * k, 1000 * k, .24 + .7 * outC(seg(s, 0, .42)), 1.15 * seg(s, 0, .08) * Math.pow(1 - seg(s, 0, .42), 2), 40); spark(g, c2, x, y, s, { n: 110, v: 3.1 * k, a: 1.7, life: .95, sz: 1.15 });
   }
 
   /* ---------- 五星招牌：[全長, 打中, 準備 → 每一格] ---------- */

@@ -19,7 +19,7 @@
   const fin = (g, p, c, c2, x, y, t, a, k, kind, d) => {
     const s = t - a; if (s < 0 || s > 1.3) return; cen(p, x, y, c); p.flash = Math.max(p.flash, .3 * k * Math.exp(-s * 9)); p.white = Math.max(p.white, .035 * k * Math.exp(-s * 26)); p.zoom = Math.max(p.zoom, .12 * k * Math.exp(-s * 8)); const q = seg(s, 0, .5), z = (1 - q) * (1 - q);
     rays(g, c, x, y, (kind === 'r' ? 1150 : 860) * k, .95 * Math.exp(-s * 8), .22); if (kind !== 's') ring(g, c, x, y + FEET, 1200 * k, 345 * k, .22 + .7 * outC(q), 1.25 * z, 26);
-    if (kind === 'r') ring(g, c2, x, y, 1000 * k, 1000 * k, .24 + .7 * outC(seg(s, 0, .42)), Math.pow(1 - seg(s, 0, .42), 2), 40); if (kind === 'g') ring(g, c2, x, y + FEET, 760 * k, 220 * k, .22 + .7 * outC(seg(s, .06, .6)), 1.1 * Math.pow(1 - seg(s, .06, .6), 2), 22);
+    if (kind === 'r') ring(g, c2, x, y, 1000 * k, 1000 * k, .24 + .7 * outC(seg(s, 0, .42)), seg(s, 0, .07) * Math.pow(1 - seg(s, 0, .42), 2), 40); if (kind === 'g') ring(g, c2, x, y + FEET, 760 * k, 220 * k, .22 + .7 * outC(seg(s, .06, .6)), 1.1 * Math.pow(1 - seg(s, .06, .6), 2), 22);
     if (kind === 'f') { spark(g, c2, x, y, s, { n: 120, dir: d > 0 ? .12 : PI - .12, cone: 1.25, v: 5.2 * k, a: 1.6, life: .8, grav: .9, sz: 1.25 }); streak(g, c, x + d * 260, y, 620, 230, 1.1 * Math.exp(-s * 5), d, { n: 30, v: 3 }); }
     else if (kind === 'u') { spark(g, c, x, y + FEET - 20, s, { n: 120, dir: PI / 2, cone: 1.9, v: 4.6 * k, a: 1.6, life: 1, grav: 2, sz: 1.3 }); pillar(g, c, x, y + FEET + 10, 380 * k, 620 * k, .8 * Math.exp(-s * 5)); }
     else spark(g, c2, x, y, s, { n: 100, v: 3 * k, a: 1.6, life: .9, sz: 1.15 });
