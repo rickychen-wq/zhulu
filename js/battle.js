@@ -9,6 +9,8 @@
     sunce: 'gold', machao: 'azure', guojia: 'violet', dianwei: 'black', xuchu: 'crimson', weiyan: 'crimson', jiangwei: 'jade', luxun: 'crimson', lumeng: 'crimson', dongzhuo: 'black', xuhuang: 'azure', pangde: 'black', madai: 'azure', guanping: 'jade', huanggai: 'crimson', chengpu: 'gold', yanliang: 'gold', sunshangxiang: 'crimson', caoren: 'azure', zhanghe: 'violet', huangyueying: 'jade', yuanshao: 'gold', huatuo: 'jade', wenchou: 'black', guanxing: 'jade', zhoutai: 'crimson' };
   const SLRGB = { black: '255,90,60', gold: '255,214,120', jade: '120,255,170', crimson: '255,120,80', azure: '150,210,255', violet: '200,150,255' };
   const slOf = u => SL[u.id] || (R.GEN[u.id] ? { shu: 'jade', wei: 'azure', wu: 'crimson', qun: 'violet' }[R.GEN[u.id].f] : 'black');
+  /** 每位武將自己的顏色（特寫、火星、單挑都用同一組） */
+  const colOf = id => (ZL.Vx ? ZL.Vx.col(id) : ZL.TH[id]) || {}, ownFx = id => !!(ZL.TH[id] || ZL.Vx && ZL.Vx.own(id));
   const EC = { fire: '255,150,70', thunder: '170,200,255', water: '110,190,255', arrow: '255,226,160', int: '205,160,255', heal: '150,255,190', dot: '255,150,80' };
   let root = null, sc = null, run = 0, sp = 1.6, U = [[], []], rep = null, B = null, mor = [100, 100], seenCut = null, doneCb = null, acted = null, round = 0, opt = {};
   const wait = ms => new Promise(r => setTimeout(r, ms / sp));
@@ -96,7 +98,7 @@
   ZL.CUTY = { guanyu: 11, zhugeliang: 6, liubei: 14, caocao: 0, simayi: 8, sunquan: 8, zhouyu: 10, lubu: 13, sunce: 7, machao: 10, guojia: 0, sunshangxiang: 7, caoren: 17, dianwei: 19, diaochan: 0, dongzhuo: 0, ganning: 2, huangyueying: 0, huangzhong: 25, huatuo: 0, jiangwei: 10, lumeng: 0, luxun: 0, taishici: 18, weiyan: 22, xiahoudun: 24, xuchu: 0, yuanshao: 13, chengpu: 0, dingfeng: 19, guanping: 15, guanxing: 18, huanggai: 13, huaxiong: 0, liaohua: 15, lingtong: 14, xuhuang: 0, madai: 15, wenchou: 12, pangde: 24, yanliang: 0, yuejin: 7, yujin: 2, zhangfei: 9, zhanghe: 2, zhangliao: 6, zhangjiao: 0, zhaoyun: 11, zhoucang: 10, zhoutai: 6 };
   /** 大招特寫：每位武將每場只演一次完整版 */
   async function cutIn(x, id) {
-    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G && ZL.TH[x.u.id] || {}).c1 || (G && G.s === 4 && SLRGB[slOf(x.u)]) || RC[G ? G.s : 3], im = c.querySelector('img');
+    const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G ? colOf(x.u.id) : {}).c1 || RC[G ? G.s : 3], im = c.querySelector('img');
     c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
     if (ZL.Cut) {      // 有 WebGL 就用新的特寫
       const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
@@ -114,13 +116,13 @@
   /** 新的特效層（vx.js）。演得了就回傳 true，不然用原本的貼圖 */
   const hv = (k, x, y, o) => !!ZL.Vx && ZL.Vx.hit(k, x, y, Object.assign({ host: sc, sp: Math.min(2.2, sp / SPD[0]) }, o));
   /** 這場會用到哪些動畫圖集：照戰鬥紀錄找 */
-  function vxNeed(bt) {
-    const s = new Set(); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; if (T && h && !ZL.Sig.has((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
+  function vxNeed(bt, ids) {
+    const s = new Set(ids.flatMap(id => (ZL.Vx.own(id) || {}).fl || [])); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; if (T && h && !ownFx((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
   }
   const elOf = id => { const f = (R.TAC[id] || { fx: [] }).fx.find(f => f.k === 'dmg' || f.k === 'det'); return f ? f.el || (f.i ? 'int' : 'phy') : null; };
   /** 一次命中的視覺 */
   function impact(att, x, el, big) {
-    const [cx, cy] = mid(x); if (big === 'sig') { spark(cx, cy, 30, (ZL.TH[att.u.id] || {}).c2 || EC[el] || SLRGB[slOf(att.u)], [4, 15]); SFX.clang(); return; }      // 專屬特效、大場面已經演過了，這裡只補火花
+    const [cx, cy] = mid(x); if (big === 'sig') { spark(cx, cy, 30, colOf(att.u.id).c2 || EC[el] || SLRGB[slOf(att.u)], [4, 15]); SFX.clang(); return; }      // 專屬特效、大場面已經演過了，這裡只補火花
     const vx = hv(el || 'phy', cx, cy, { side: att.side, big, c: EC[el] || SLRGB[slOf(att.u)] });
     if (vx) { SFX[{ fire: 'fire', thunder: 'thunder', water: 'water', int: 'ctl', arrow: 'arrow' }[el] || 'clang'](); return; }
     if (el === 'fire') { sprite('fire', cx, cy + 10, big ? 330 : 240, big ? 330 : 240, { dur: 760 }); SFX.fire(); }
@@ -164,9 +166,9 @@
   /** 陣前單挑：畫面斜切成兩半，兵器對撞幾次，輸的那一半退下去 */
   async function duel(e) {
     const my = run, a = U[0][e.a[1]], d = U[1][e.d], el = document.createElement('div'), P = R.DUEL, no = e.v === 0, W = e.v === 2 ? d : a, L = W === a ? d : a; el.className = 'bduel' + (no ? ' no' : '');
-    const half = (x, s) => { const big = ZL.CUTY[x.u.id], G = R.GEN[x.u.id], c = (G && ZL.TH[x.u.id] || {}).c1 || SLRGB[slOf(x.u)]; return `<div class="hf ${s ? 'r' : 'l'}" style="--c:${c}"><img src="${big != null ? ZL.splash(x.u.id) : imgOf(x.u)}" alt="" style="object-position:50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [.5, .2])[1] * 100 - 6)}%"><b class="${ZL.br(x.u.name).trim()}">${x.u.name}</b></div>`; };
+    const half = (x, s) => { const big = ZL.CUTY[x.u.id], G = R.GEN[x.u.id], c = (G ? colOf(x.u.id) : {}).c1 || SLRGB[slOf(x.u)]; return `<div class="hf ${s ? 'r' : 'l'}" style="--c:${c}"><img src="${big != null ? ZL.splash(x.u.id) : imgOf(x.u)}" alt="" style="object-position:50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [.5, .2])[1] * 100 - 6)}%"><b class="${ZL.br(x.u.name).trim()}">${x.u.name}</b></div>`; };
     el.innerHTML = `<div class="wr">${half(a, 0)}${half(d, 1)}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M56 0L44 100"/></svg></div><div class="ct"><b class="br">${no ? '叫陣' : '單挑'}</b><span></span></div>`; root.appendChild(el);
-    const cl = x => (R.GEN[x.u.id] && ZL.TH[x.u.id] || {}).c1 || SLRGB[slOf(x.u)], vd = ZL.Vx && !no ? ZL.Vx.duel(el, cl(a), cl(d), sp / SPD[0]) : null; if (vd) el.classList.add('gl');      // 兩股氣勢對撞（WebGL），沒有的話用原本的線條
+    const cl = x => (R.GEN[x.u.id] ? colOf(x.u.id) : {}).c1 || SLRGB[slOf(x.u)], vd = ZL.Vx && !no ? ZL.Vx.duel(el, cl(a), cl(d), sp / SPD[0]) : null; if (vd) el.classList.add('gl');      // 兩股氣勢對撞（WebGL），沒有的話用原本的線條
     const $e = q => el.querySelector(q), wr = $e('.wr'), hl = $e('.hf.l'), hr = $e('.hf.r'), ct = $e('.ct b'), sp2 = $e('.ct span'), [cx, cy] = ZL.mid();
     A(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 140 }); A(hl, [{ transform: 'translateX(-104%)' }, { transform: 'translateX(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' }); A(hr, [{ transform: 'translateX(104%)' }, { transform: 'translateX(0)' }], { duration: 420, delay: 90, easing: 'cubic-bezier(.2,.9,.3,1)' }); SFX.gong(); SFX.whoosh(.5);
     A(ct, [{ opacity: 0, transform: 'scale(3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, delay: 480, easing: 'cubic-bezier(.5,0,.9,.5)' }); await wait(730); if (my !== run) { el.remove(); return; } SFX.boom(); shake(14); FX.spark(cx, cy, 70, '255,226,160', [5, 18]); await wait(420);
@@ -188,12 +190,16 @@
     if (!ZL.Vx || !hits.length) return false; const seen = new Set(), to = hits.filter(t => !seen.has(t[0] + '-' + t[1]) && seen.add(t[0] + '-' + t[1]) && U[t[0]][t[1]]).map(t => mid(U[t[0]][t[1]])), p = ZL.Vx.cast(e.s, { el, big, host: sc, side: att.side, to, c: EC[el] || SLRGB[slOf(att.u)], sp: sp / SPD[0] * 1.1 }); if (!p) return false;
     if (el === 'phy') lunge(att, 110); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(220); return true;
   }
+  /** 開場要不要演專屬特效：五星和指揮戰法一定演；四星、三星的被動，整場都沒有別的機會演才演，而且一場最多兩位（開場才不會太久） */
+  let openN = 0;
+  const openSig = (id, T, s) => ZL.TH[id] || T.t === 'cmd' ? true : !B.log.some(x => x.s === s && x.k !== 'open') && (opt.demo || openN++ < 2);
   async function ev(e) {
     if (e.k === 'duel') { await duel(e); return; }
     const att = U[e.a[0]] && U[e.a[0]][e.a[1]], T = e.s && R.TAC[e.s];
     if (e.k === 'mor') { for (const t of e.t) eff(null, t); if (e.h) { e.h.forEach((us, s) => us.forEach((v, i) => { if (U[s][i] && U[s][i].hp > 0) setHp(U[s][i], v); })); mor = e.m.slice(); hud(); } await wait(180); return; }
     if (!att) return; const mark = () => { acted[e.a[0] + '-' + e.a[1]] = round; };
-    if (e.k === 'open' && e.t.length && T.innate && T.t !== 'act' && SET.fx !== 'low' && ZL.Sig.has(att.u.id)) {      // 五星的指揮戰法：開場就演專屬特效
+    if (e.k === 'open' && e.t.length && T.innate && T.t !== 'act' && SET.fx !== 'low' && ZL.Sig.has(att.u.id) && openSig(att.u.id, T, e.s)) {      // 指揮戰法：開場就演專屬特效；之後再觸發就不用重演
+      seenCut.add('p' + e.a.join() + e.s);
       const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), foes = at(1 - att.side), mine = at(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); for (const t of e.t) eff(att, t, null, e.s); await wait(260); return;
     }
@@ -239,8 +245,8 @@
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
-      const demo = opt.demo; root.classList.toggle('demo', !!demo); root.querySelector('.ctl').style.display = ''; U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt)).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
+      const demo = opt.demo; root.classList.toggle('demo', !!demo); root.querySelector('.ctl').style.display = ''; U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); openN = 0; acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
+      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt, r.a.concat(r.d).map(u => u.id))).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return; if (vr) { await Promise.race([vr, new Promise(f => setTimeout(f, 1500))]); if (my !== run) return; }      // 第一次打的時候等特效圖載好，最多多等一下下
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }

@@ -59,7 +59,7 @@
   };
   /** 播一套。host＝要放進哪個元素（1280×720 的場景） */
   function play(id, o) {
-    const F = FXS[id]; if (!F || SET.fx === 'low') return Promise.resolve(); if (ZL.Vx) { const p = ZL.Vx.sig(id, o); if (p) return p; }     // 有圖版的走新的特效引擎
+    const F = FXS[id]; if (SET.fx === 'low') return Promise.resolve(); if (ZL.Vx) { const p = ZL.Vx.sig(id, o); if (p) return p; } if (!F) return Promise.resolve();     // 有圖版的走新的特效引擎
     const sp = o.sp || 1, cv = document.createElement('canvas'), ox = Math.ceil(ZL.V.sx / ZL.V.sk), oy = Math.ceil(ZL.V.sy / ZL.V.sk); cv.width = (W + ox * 2) * Q; cv.height = (H + oy * 2) * Q; cv.className = 'sigcv'; Object.assign(cv.style, { left: -ox + 'px', top: -oy + 'px', width: W + ox * 2 + 'px', height: H + oy * 2 + 'px' }); o.host.appendChild(cv);      // 螢幕比 16:9 寬或高的部分也要畫到
     const g = cv.getContext('2d'), T = TH[id]; let dk = null; o = Object.assign({ dir: o.side ? -1 : 1, mine: [] }, o); if (!o.to || !o.to.length) o.to = [[o.side ? 350 : 930, 340]];
     const draw = F[1](o, T), dur = F[0] / Math.min(2.6, sp), t0 = performance.now(), dark = c => { if (!dk) { dk = document.createElement('div'); dk.className = 'sigdk'; o.host.prepend(dk); } dk.style.background = c; };      // 變暗的那層放在武將後面
@@ -81,5 +81,5 @@
   const frame = (id, t, cv, o) => { cv.width = W * Q; cv.height = H * Q; const g = cv.getContext('2d'), T = TH[id], draw = FXS[id][1](o, T), dark = c => { g.globalCompositeOperation = 'source-over'; g.fillStyle = c; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; }; for (let x = 0; x <= t + 1e-6; x += t / 12) { g.setTransform(Q, 0, 0, Q, 0, 0); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; draw(g, x, dark); } };
   /** 先把貼圖載好 */
   const warm = () => ['sl-jade', 'sl-crimson', 'sl-gold', 'sl-azure', 'fire', 'ring', 'heal', 'ink', 'arrows', 'thunder'].forEach(im);
-  ZL.Sig = { has: id => !!FXS[id], play, frame, warm, ambient, slash, glow, ball };
+  ZL.Sig = { has: id => !!FXS[id] || !!(ZL.Vx && ZL.Vx.own(id) && ZL.Vx.has(id)), play, frame, warm, ambient, slash, glow, ball };
 })();

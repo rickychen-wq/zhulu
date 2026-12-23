@@ -2,7 +2,8 @@
  * 場景＝{ draw(g, t, dt) → { bloom, flash, zoom, ab, vig, sat… }, res 解析度倍率 }；回傳 over:1 就是透明疊在畫面上（發光的地方加亮、dark 壓暗底下）；t 是秒。拍測試影片時可以用 ZL.GL.clock 自己給時間。沒有 WebGL 就是 ZL.GL.ok() === false。 */
 (function () {
   const TAU = Math.PI * 2, V = ZL.V;
-  let gl = null, two = false, cv = null, tried = false, half = null, W = 0, H = 0, scene = null, t0 = 0, last = 0, raf = 0, q = 1, slow = 0, frames = 0, idle = 0;
+  let gl = null, two = false, cv = null, tried = false, half = null, W = 0, H = 0, scene = null, t0 = 0, last = 0, raf = 0, q = 1, slow = .016, frames = 0, idle = 0, skip = 0, was = 0, q0 = 1, fixed = false;
+  const QK = 'zl-glq'; try { const o = JSON.parse(localStorage.getItem(QK) || 'null'); if (o && Date.now() - o.t < 6048e5 && o.q >= .5 && o.q <= 1) q = o.q; } catch (e) {}      // 這支手機上次降到多少，記一個禮拜
   const progs = {}, texs = {}, meshes = {}; let F = null;
 
   /* ---------- 矩陣（直行優先，跟 WebGL 一樣） ---------- */
@@ -99,16 +100,22 @@
   /* ---------- 每一格 ---------- */
   function render(t, dt) { if (!gl || !scene) return; size(); bind(F.a); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, scene.over ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); cur = null; const o = scene.draw(GL, t, dt) || {}; gl.depthMask(true); post(o); }
   const now = () => (GL.clock == null ? performance.now() / 1000 : GL.clock);
+  /** 手機跑不動就降一點解析度。戰鬥裡的特效都很短，所以要跨特效一直累積；降了也沒變快，代表是省電模式鎖 30 格或別的東西慢，就調回來 */
+  function pace(d) {
+    frames++; slow = slow * .92 + d * .08; if (fixed) return;
+    if (was) { if (frames > 45) { if (slow > was * .9) { q = q0; fixed = true; } was = 0; frames = 0; try { localStorage.setItem(QK, JSON.stringify({ q, t: Date.now() })); } catch (e) {} } }
+    else if (frames > 24 && slow > .027 && q > .55) { was = slow; q0 = q; q *= .8; frames = 0; }
+  }
   function loop() {
-    if (!scene) { raf = 0; return; } raf = requestAnimationFrame(loop); const n = now(), dt = Math.min(.05, Math.max(0, n - last)); if (GL.clock == null) { frames++; slow = slow * .92 + (n - last) * .08; if (frames > 24 && slow > .027 && q > .55) { q *= .8; frames = 0; slow = .016; } }      // 手機跑不動就降一點解析度
+    if (!scene) { raf = 0; return; } raf = requestAnimationFrame(loop); const n = now(), dt = Math.min(.05, Math.max(0, n - last)); if (GL.clock == null) { if (skip) skip = 0; else pace(Math.min(.06, n - last)); }
     last = n; if (GL.clock == null) render(n - t0, dt);
   }
   /** 換上一個場景。el＝要放畫布的地方 */
-  function mount(el, s, at) { if (!init()) return false; clearTimeout(idle); if (cv.parentNode !== el) el.insertBefore(cv, el.firstChild); scene = s; t0 = now() - (at || 0); last = now(); frames = 0; slow = .016; cv.style.display = ''; try { size(); render(at || 0, 0); } catch (e) { console.warn('gl', e.message); scene = null; return false; } if (!raf) raf = requestAnimationFrame(loop); return true; }
+  function mount(el, s, at) { if (!init()) return false; clearTimeout(idle); if (cv.parentNode !== el) el.insertBefore(cv, el.firstChild); scene = s; t0 = now() - (at || 0); last = now(); skip = 1; cv.style.display = ''; try { size(); render(at || 0, 0); } catch (e) { console.warn('gl', e.message); scene = null; return false; } if (!raf) raf = requestAnimationFrame(loop); return true; }
   /** 收起來。30 秒沒人用就把貼圖丟掉，省記憶體 */
   function stop(s) { if (s && scene !== s) return; scene = null; if (cv) { cv.style.display = 'none'; if (cv.parentNode) cv.remove(); } clearTimeout(idle); idle = setTimeout(tidy, 30e3); }
   function tidy() { if (scene || !gl) return; for (const k in texs) { gl.deleteTexture(texs[k].t); delete texs[k]; } if (F) { [F.a, F.b, F.c, F.d, F.e].forEach(drop); F = null; } for (const k in imgs) delete imgs[k]; }
   /** 熱身：趁沒人看的時候先把每個時間點畫一次，著色器都編好，正式演的時候才不會頓一下 */
   async function warm(s, times) { for (const t of times) { await new Promise(r => setTimeout(r, 70)); if (scene || !init()) return false; scene = s; try { size(); render(t, .016); } catch (e) { console.warn('warm', e.message); scene = null; return false; } scene = null; } clearTimeout(idle); idle = setTimeout(tidy, 90e3); return true; }
-  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, warm, render, free(n) { if (texs[n] && gl) gl.deleteTexture(texs[n].t); delete texs[n]; }, blend, VQ, clock: null, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, get idle() { return !scene; }, set q(x) { q = x; } };
+  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, warm, render, free(n) { if (texs[n] && gl) gl.deleteTexture(texs[n].t); delete texs[n]; }, blend, VQ, clock: null, get q() { return q; }, pace, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, get idle() { return !scene; }, set q(x) { q = x; } };
 })();
