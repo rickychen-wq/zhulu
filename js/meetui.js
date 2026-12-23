@@ -96,7 +96,7 @@
     });
   }
   function flash(res) {
-    const cv = el.querySelector('.mcmp canvas'), [x, y] = ZL.stagePos(cv), c = RC[res]; if (res > 1) { SFX.gong(); if (res === 3) SFX.chime(5); FX.shake = res === 3 ? 14 : 6; FX.spark(x, y, res === 3 ? 170 : 80, c, [4, res === 3 ? 20 : 13], [.5, 1.2]); FX.rise(x, y + 40, res === 3 ? 60 : 26, c); } else { SFX.bad(); if (!res) { FX.shake = 12; FX.spark(x, y, 60, c, [3, 12]); } }
+    const cv = el.querySelector('.mcmp canvas'), [x, y] = ZL.stagePos(cv), c = RC[res]; if (res > 1) { SFX.gong(); if (res === 3) SFX.chime(5); FX.shake = res === 3 ? 14 : 6; ZL.pop(x, y, res === 3 ? 170 : 80, c, { k: res === 3 ? 1.3 : .75 }); FX.rise(x, y + 40, res === 3 ? 60 : 26, c); } else { SFX.bad(); if (!res) { FX.shake = 12; FX.spark(x, y, 60, c, [3, 12]); } }
   }
   const pickSay = (g, res) => { const l = SAY[res]; return l[(g.length * 7 + Math.floor(ZL.now() / 1000)) % l.length]; };
   async function go(i) {

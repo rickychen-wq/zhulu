@@ -54,20 +54,22 @@
   const FSHL = `varying vec2 uv;uniform float uA,uK,uSd;${HUE}void main(){vec2 p=uv*2.-1.;float r=length(p);if(r>1.){gl_FragColor=vec4(0.);return;}float z=sqrt(1.-r*r);vec2 q=vec2(atan(p.x,z),asin(clamp(p.y,-1.,1.)))*3.4,s=vec2(1.,1.7320508);vec4 hc=floor(vec4(q,q-vec2(.5,1.))/s.xyxy)+.5,h=vec4(q-hc.xy*s,q-(hc.zw+.5)*s);vec2 g=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw;g=abs(g);float e=max(dot(g,s*.5),g.x),L=smoothstep(.40,.49,e),d=length(vec3(p,z)-vec3(uSd*.78,.2,.6)),w=exp(-abs(d-uK*2.3)*5.5),f=pow(1.-z,2.1);float v=f*1.15+L*(.16+1.25*w)+w*.16+smoothstep(.90,.985,r)*.5;gl_FragColor=vec4(hue(v*uA*smoothstep(1.,.975,r)),0.);}`;
   /** 地上的法陣（雕花圓環圖，自己轉） */
   const FCIR = `varying vec2 uv;uniform sampler2D uT;uniform float uA,uSpin;${HUE}void main(){vec2 p=uv-.5;float c=cos(uSpin),s=sin(uSpin);p=mat2(c,s,-s,c)*p;float r=length(p)*2.,v=texture2D(uT,p+.5).r;gl_FragColor=vec4(hue(v*uA*1.3*smoothstep(1.,.95,r)),0.);}`;
+  /** 單挑中間那道縫：兩邊的氣往中間撞，邊緣一直翻騰 */
+  const FSEAM = `varying vec2 uv;uniform sampler2D uN;uniform vec2 uL;uniform float uTime,uA,uHit,uAsp;uniform vec3 uC1,uC2;void main(){float d=(uv.x-mix(uL.y,uL.x,uv.y))*uAsp,n=texture2D(uN,vec2(uv.y*1.1-uTime*.55,d*.5+uTime*.12)).r,m=texture2D(uN,vec2(uv.y*3.3+uTime*1.1,.3+d)).g,w=d+(n-.5)*(.085+.10*uHit)+(m-.5)*.032;float s=texture2D(uN,vec2(abs(d)*.42-uTime*1.5,uv.y*5.5)).b*texture2D(uN,vec2(abs(d)*.9-uTime*2.4,uv.y*13.)).r;float st=pow(smoothstep(.20,.62,s),1.5)*exp(-abs(d)*(4.2-1.8*uHit)),core=min(.0042/(abs(w)+.0014),1.9),g=exp(-abs(w)*15.);vec3 c=mix(uC1,uC2,smoothstep(-.03,.03,w));gl_FragColor=vec4((vec3(1.,.97,.9)*core+c*(g*(.8+uHit)+st*(1.+1.4*uHit)))*uA,0.);}`;
   /** 飛過去的箭光：頭利尾長 */
   const FSHT = `varying vec2 uv;uniform float uK,uA;${HUE}void main(){float y=abs(uv.y-.5)*2.,t=clamp((uK-uv.x)/.42,0.,1.),on=step(uv.x,uK)*(1.-t),w=mix(.10,.45,smoothstep(0.,.10,uK-uv.x))*(1.-t*.7);float v=on*(exp(-y*y/(w*w*.12+.0008))*1.6+exp(-y*y/(w*w+.002))*.45)+exp(-pow((uv.x-uK)*26.,2.)-y*y*18.)*1.3;gl_FragColor=vec4(hue(v*uA),0.);}`;
 
   /* ---------- 場景 ---------- */
-  const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; }, U = p => p * ZL.V.sk / ZL.V.VH, IM = {}, OK = {}; let host = null, box = null, L = [], tms = new Set(), now = 0, seed = 0;
+  const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; }, U = p => p * ZL.V.sk / ZL.V.VH, IM = {}, OK = {}; let host = null, box = null, full = false, L = [], tms = new Set(), now = 0, seed = 0;
   const S = { res: .8, over: 1, draw(g, t) {
     const o = { over: 1, vig: 0, bloom: .5, th: .62, cov: .9, sat: 1.05, flash: 0, white: 0, zoom: 0, dark: 0, dim: 1, c: [.5, .5], fc: [1, 1, 1] }, gl = g.gl; now = t + seed; gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend('add');
     for (let i = L.length - 1; i >= 0; i--) { const e = L[i], k = (t - e.t0) * e.sp; if (k > e.dur) { L.splice(i, 1); continue; } e.draw(g, Math.max(0, k), o); }
     gl.depthMask(true); if (!L.length) requestAnimationFrame(shut); return o;
   } };
-  const shut = () => { if (L.length) return; GL.stop(S); if (box) box.remove(); };
+  const shut = () => { if (L.length) return; GL.stop(S); full = false; if (box) { box.remove(); box.style.zIndex = ''; } };
   /** 蓋在場景上，跟螢幕一樣大（螢幕比 16:9 寬或高的部分也要畫到） */
   function open() {
-    if (GL.on(S)) return true; if (!host || !host.isConnected || !GL.idle) return false; const V = ZL.V; if (!box) { box = document.createElement('div'); box.className = 'vxl'; } Object.assign(box.style, { left: -V.sx / V.sk + 'px', top: -V.sy / V.sk + 'px', width: V.VW / V.sk + 'px', height: V.VH / V.sk + 'px' }); host.appendChild(box); return GL.mount(box, S);
+    if (GL.on(S)) return true; if (!host || !host.isConnected || !GL.idle) return false; const V = ZL.V; if (!box) { box = document.createElement('div'); box.className = 'vxl'; } Object.assign(box.style, full ? { left: 0, top: 0, width: '100%', height: '100%' } : { left: -V.sx / V.sk + 'px', top: -V.sy / V.sk + 'px', width: V.VW / V.sk + 'px', height: V.VH / V.sk + 'px' }); host.appendChild(box); return GL.mount(box, S);
   }
   function add(e) { if (!GL.on(S)) { L = []; seed = Math.random() * 30; } e.t0 = GL.on(S) ? GL.t : 0; L.push(e); if (open()) return true; L = []; return false; }
 
@@ -247,11 +249,36 @@
     const n = o.to.length, k = n ? pick(id, o.el, o.big, n) : null, F = k && CAST[k]; if (!F || !usable()) return null; if (!IM['f_' + k]) { load('f_' + k); return null; } const [x, y] = avg(o.to), sp = Math.min(3, o.sp || 1); host = o.host;
     const fn = F[2]({ d: o.side ? -1 : 1, c: o.c, x, y, to: o.to, n, at: (s, f) => late(s / sp, f) }); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
   }
+  /** 陣前單挑：el＝蓋滿畫面的那層。回傳 { hit(第幾合強度, 往哪推, 是不是最後一合), win(哪邊), end() }，不能演就是 null */
+  function duel(el, ca, cb, sp) {
+    if (!usable() || !GL.idle) return null; host = el; full = true; const c1 = rgb(ca), c2 = rgb(cb), E = [], W = '255,240,205'; let T0 = 0, dx = [0, 0, 0], end = 0, w = -1, X = 640, Y = 350;
+    const draw = (g, t, p) => {
+      T0 = t; const h = E.reduce((a, e) => Math.max(a, Math.exp(-(t - e.t) * 6) * e.k), 0), k = outC(seg(t, dx[2], dx[2] + .2)), sx = mix(dx[0], dx[1], k) / ZL.V.VW, a = seg(t, .34, .5) * (end ? 1 - seg(t, end, end + .35) : 1), ex = w < 0 || !end ? 0 : (w ? -1 : 1) * .5 * io(seg(t, end, end + .4));
+      if (a > 0) { g.use(pg('seam', GL.VQ, FSEAM), { uN: GL.noise(), uL: [.5708 + sx + ex, .4292 + sx + ex], uTime: now, uA: a, uHit: Math.min(1.2, h), uAsp: g.asp, uC1: c1, uC2: c2 }); g.draw(g.quad()); }
+      if (t > .4 && t < 1.3) { impact(g, p, W, W, X, Y, t, .42, { k: 1.1 }); }
+      for (const e of E) { const s = t - e.t; if (s > 1.2) continue; const z = 900 + 260 * e.k; arc(g, ca, e.x, e.y, z, e.r, seg(s, 0, .13), 1.6 * (1 - seg(s, .11, .42)), 1, .7); arc(g, cb, e.x, e.y, z, e.r + 1.9, seg(s, .03, .16), 1.6 * (1 - seg(s, .14, .46)), -1, .7); rays(g, W, e.x, e.y, 900 * e.k, 1.5 * Math.exp(-s * 8), .08); ring(g, W, e.x, e.y, 1100 * e.k, 1100 * e.k, .06 + .85 * outC(seg(s, 0, .4)), 1.2 * Math.pow(1 - seg(s, 0, .4), 2), 40); spark(g, W, e.x, e.y, s, { n: 90, v: 3.4 * e.k, a: 1.7, life: .8, sz: 1.2 }); p.flash = Math.max(p.flash, .42 * e.k * Math.exp(-s * 11)); p.zoom = Math.max(p.zoom, .10 * e.k * Math.exp(-s * 9)); cen(p, e.x, e.y, W); if (s < .3) for (let i = 0; i < 2; i++) bolt(g, i ? cb : ca, e.x, e.y, e.x + Math.cos(e.r + i * 3.1) * 560, e.y + Math.sin(e.r + i * 3.1) * 330, 190, 1 - seg(s, .1, .3), i * 2 + e.r); }
+      if (end) { const c = w ? cb : ca, s = t - end; rays(g, c, 640, 330, 1900, .75 * env(s, .2, 1, 1.7), .5); rise(g, c, 640, 380, 1700, 800, 1.3 * env(s, .15, 1.1, 1.8), { n: 80, v: .7, sz: 1.2 }); if (s < 1) impact(g, p, c, W, 640, 350, t, end, { k: 1.5 }); }
+    };
+    if (!add({ dur: 1e9, sp: Math.min(2.4, sp || 1), draw })) { full = false; return null; }
+    return { hit(k, d, last) { E.push({ t: T0, k: k * (last ? 1.5 : 1), x: X + rnd(-30, 30), y: Y + rnd(-60, 60), r: rnd(-.6, .6) }); dx = [-d * 26, d * k * 40, T0]; }, win(s) { w = s; end = T0 + .02; }, end() { L = []; GL.stop(S); if (box) box.remove(); full = false; } };
+  }
+  /** 慶祝：突破、鍛造、名號、破局這些時刻，在舞台座標 (px, py) 爆一團光。o＝{ c 顏色, k 大小, up 光柱往上衝 } */
+  function pop(px, py, o) {
+    if (!usable() || (!GL.idle && !(GL.on(S) && full))) return false; const V = ZL.V, x = (px - V.sx) / V.sk, y = (py - V.sy) / V.sk, c = o.c || GOLD, W = '255,246,224', k = o.k || 1, dr = Math.random() < .5 ? 1 : -1; load('@ring'); host = document.getElementById('stage'); full = true;
+    const ok = add({ dur: 1.7, sp: 1, draw: (g, t, p) => {
+      const e = env(t, .06, .7, 1.6), q = outC(seg(t, 0, .5)); p.flash = Math.max(p.flash, .34 * k * Math.exp(-t * 7)); p.white = Math.max(p.white, .05 * k * Math.exp(-t * 18)); p.zoom = Math.max(p.zoom, .07 * k * Math.exp(-t * 7)); cen(p, x, y, c);
+      rays(g, c, x, y, 1500 * k, 1.15 * e * (.55 + .45 * Math.exp(-t * 3)), .12); circle(g, c, x, y, 700 * k * (.35 + .65 * q), 700 * k * (.35 + .65 * q), .85 * e, t * .9 * dr); circle(g, W, x, y, 430 * k * (.35 + .65 * q), 430 * k * (.35 + .65 * q), .45 * e, -t * 1.4 * dr);
+      if (o.up) { pillar(g, c, x, y + 300 * k, 420 * k, 900 * k, 1.1 * env(t - .04, .08, .6, 1.3)); pillar(g, W, x, y + 300 * k, 170 * k, 900 * k, .7 * env(t - .04, .08, .4, 1)); }
+      for (const d of [0, .12]) { const s = seg(t - d, 0, .55); ring(g, d ? c : W, x, y, 1500 * k, 1500 * k, .06 + .85 * outC(s), t > d ? 1.25 * (1 - s) * (1 - s) : 0, 40); } spark(g, W, x, y, t, { n: 130, v: 3.4 * k, a: 1.7, life: 1.2, sz: 1.2 }); spark(g, c, x, y, t - .06, { n: 90, v: 2.4 * k, a: 1.5, life: 1.4, grav: .9, sz: 1.3 }); rise(g, c, x, y, 620 * k, 560 * k, e, { n: 44, v: .6, sz: 1.1 });
+    } }); if (!ok) { full = false; return false; } box.style.zIndex = 96; return true;
+  }
+  /** 有新引擎就爆光，沒有就噴火星 */
+  ZL.pop = (x, y, n, c, o) => { if (!pop(x, y, Object.assign({ c }, o))) FX.spark(x, y, n, c, [4, 18], [.6, 1.4]); };
   /** 射過去的箭：從 a 到 b */
   function shot(a, b, o) { if (!usable()) return false; host = o.host; const w = .24; return add({ dur: w + .1, sp: Math.min(2.4, o.sp || 1), draw: (g, t) => { shoot(g, o.c || '255,220,150', a[0], a[1], b[0], b[1], 90, 1.35 * Math.pow(seg(t, 0, w + .06), 1.25), 1.6 * (1 - seg(t, w, w + .1))); } }); }
   /** 一次命中的特效。演得了就回傳 true */
   function hit(kind, x, y, o) { if (L.length > 16) return true; const F = HIT[kind]; if (!F || !usable() || !o.host) return false; if (F[2] && !IM[F[2]]) return false; host = o.host; o.d = o.side ? -1 : 1; return add({ dur: F[0], sp: Math.min(2.4, o.sp || 1), kd: kind, draw: F[1](x, y, o) }); }
-  function clear() { L = []; tms.forEach(clearTimeout); tms.clear(); GL.stop(S); if (box) box.remove(); }
+  function clear() { L = []; full = false; if (box) box.style.zIndex = ''; tms.forEach(clearTimeout); tms.clear(); GL.stop(S); if (box) box.remove(); }
   /** 打完把動畫圖集丟掉，省記憶體 */
   function drop() { for (const k in IM) if (k.startsWith('f_')) { GL.free('v_' + k); delete IM[k]; } }
   let warmed = false;
@@ -264,5 +291,5 @@
   }
   /** 哪些武將已經有圖版 */
   ZL.VXP = { guanyu: 1, caocao: 1, simayi: 1, sunquan: 1, lubu: 1, sunce: 1, liubei: 1, zhouyu: 1 };
-  ZL.Vx = { has, sig, hit, cast, shot, pick, warm, clear, drop, load, SIG, HIT, CAST, scene: S, get n() { return L.length; } };
+  ZL.Vx = { has, sig, hit, cast, shot, duel, pop, pick, warm, clear, drop, load, SIG, HIT, CAST, scene: S, get n() { return L.length; } };
 })();

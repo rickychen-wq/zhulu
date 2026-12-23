@@ -4,7 +4,7 @@
   let mode = 'gen', filter = 'all', cur = null, tab = 'st', edit = null, tcur = null, tf = 'all';
   const V = () => ZL.view;
   const call = (op, a, ok) => N.call(op, a).then(r => { ZL.apply(); ok && ok(r); all(); ZL.renderRes(); }).catch(e => ZL.toast(e.message || '操作失敗'));
-  const burst = (n = 60) => { const [x, y] = ZL.stagePos($('#gdetail')); FX.spark(x, y, n, '255,214,140', [4, 14], [0.5, 1.2]); };
+  const burst = (n = 60) => { const b = $('#gdetail'), [x, y] = ZL.stagePos(b); ZL.pop(x - b.offsetWidth * .24, y - 10, n, '255,205,105', { k: n > 100 ? 1.1 : n > 70 ? .8 : .6, up: n > 100 }); };
 
   /* ---------- 左邊：清單 ---------- */
   function bar() {

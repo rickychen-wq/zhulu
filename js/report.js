@@ -46,7 +46,7 @@
     $('#stage').appendChild(el); if (r.bt) ZL.preBattle(r.a.concat(r.d).map(u => u.id).filter(id => R.GEN[id]), terrOf(r));
     el.onclick = e => { const b = e.target.closest('button'); el.remove(); if (b && b.dataset.b === 'rev') { SFX.tap(); ZL.Alarm.strike(foeOf(r), R.key(...r.tile)); } else if (b) b.dataset.b === 'play' ? ZL.Battle.play(r) : ZL.openReports(r._id); };
     const [mx, my] = ZL.mid();
-    if (tone(r) === 'win') { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 12; FX.spark(mx, my - 20, 110, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(mx, my + 60, 40, '255,214,140', 160); }
+    if (tone(r) === 'win') { SFX.boom(); setTimeout(() => SFX.gong(), 180); FX.shake = 12; ZL.pop(mx, my - 20, 110, '255,205,105', { k: 1 }); }
     else { SFX.bad(); FX.shake = 7; FX.spark(mx, my - 20, 40, '255,120,100', [3, 10]); }
     setTimeout(() => { if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 450); } }, 5200);
     if (ZL.SET.autoplay && r.bt) setTimeout(() => { if (el.isConnected) { el.remove(); ZL.Battle.play(r); } }, 1400);

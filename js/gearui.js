@@ -48,7 +48,7 @@
     });
   }
   /** 人器合一：第一次裝上專屬神器的演出 */
-  function unite(gid) { const B = G['s_' + gid], el = document.createElement('div'); el.className = 'unite'; el.innerHTML = `<div class="ray"></div><div class="pt" style="background-image:url(${ZL.face(gid)})"></div>${ZL.gearI('s_' + gid, { c: 'lgx' })}<h2 class="br">人器合一</h2><p>${R.GEN[gid].n} × ${B.n}</p>`; $('#stage').appendChild(el); SFX.boom(); setTimeout(() => SFX.gong(), 380); FX.shake = 12; const [x, y] = ZL.mid(); setTimeout(() => FX.spark(x, y - 20, 150, '255,190,110', [5, 20], [.6, 1.5]), 380); el.onclick = () => el.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 2600); }
+  function unite(gid) { const B = G['s_' + gid], el = document.createElement('div'); el.className = 'unite'; el.innerHTML = `<div class="ray"></div><div class="pt" style="background-image:url(${ZL.face(gid)})"></div>${ZL.gearI('s_' + gid, { c: 'lgx' })}<h2 class="br">人器合一</h2><p>${R.GEN[gid].n} × ${B.n}</p>`; $('#stage').appendChild(el); SFX.boom(); setTimeout(() => SFX.gong(), 380); FX.shake = 12; const [x, y] = ZL.mid(); setTimeout(() => ZL.pop(x, y - 20, 150, '255,170,80', { k: 1.35, up: 1 }), 380); el.onclick = () => el.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 2600); }
 
   /* ================= 單件詳情、強化 ================= */
   const head = it => { const B = G[it.b], q = Q(it.b), o = R.gearOwner(V(), idOf(it)); return `<div class="gh">${ZL.gearOf(it, { c: 'lgx' })}<div>${qn(it.b)}<span><em class="qt q${B.q}">${q.n}</em>${R.SLOT_N[B.s]}${B.own ? ` · ${R.GEN[B.own].n}專屬` : B.set ? ` · ${R.SETS[B.set].n}` : ''}</span><span class="dim">${o ? R.GEN[o].n + '穿著' : '沒有人穿'}</span></div></div>`; };
@@ -74,7 +74,7 @@
       else if (k === 'melt') { if (B.q >= 4 && !confirm(`分解「${B.n}」？會得到玄鐵 ${mg.xt}${mg.bp ? `、圖紙 ${mg.bp}` : ''}，不能復原。`)) return; call('melt', { ids: [id] }, r => { SFX.boom(); ZL.toast(`得到玄鐵 ${r.xt}${r.bp ? `、圖紙 ${r.bp}` : ''}`); ZL.pickClose(); }); }
     });
   }
-  const burst = n => { const a = $('#anv'); if (a) FX.spark(...ZL.stagePos(a), n, '255,196,110', [4, 15], [.4, 1.1]); };
+  const burst = n => { const a = $('#anv'); if (!a) return; if (n >= 100) ZL.pop(...ZL.stagePos(a), n, '255,190,100', { k: n > 150 ? 1.1 : .8 }); else FX.spark(...ZL.stagePos(a), n, '255,196,110', [4, 15], [.4, 1.1]); };
   /** 敲三下，第三下揭曉 */
   async function hammer(id, gid) {
     busy = true; const a = $('#anv'), t0 = performance.now(), wait = ms => new Promise(r => setTimeout(r, ms)); let r, err; const q = N.call('gearUp', { id }).then(x => { r = x; }, e => { err = e; });

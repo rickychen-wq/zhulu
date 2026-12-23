@@ -114,7 +114,7 @@
   /** 一局結束：贏了演破局和對話，輸了讓執棋人唸一句 */
   const lose = i => { const l = T[i].lose; return l[Math.floor(Math.random() * l.length)]; };
   async function win(S, r) {
-    const i = S.n - 1, el = document.createElement('div'); el.id = 'broke'; el.innerHTML = `<div class="ray"></div><h2 class="br">破局</h2><p>第${NC[i]}局　${S.name}</p><div class="rw">${ZL.rw(r.got)}</div>`; $('#stage').appendChild(el); SFX.boom(); setTimeout(() => { SFX.gong(); FX.shake = 12; FX.spark(...ZL.mid(), 140, '190,150,255', [5, 20], [0.6, 1.5]); }, 160);
+    const i = S.n - 1, el = document.createElement('div'); el.id = 'broke'; el.innerHTML = `<div class="ray"></div><h2 class="br">破局</h2><p>第${NC[i]}局　${S.name}</p><div class="rw">${ZL.rw(r.got)}</div>`; $('#stage').appendChild(el); SFX.boom(); setTimeout(() => { SFX.gong(); FX.shake = 12; ZL.pop(...ZL.mid(), 140, '176,110,255', { k: 1.5 }); }, 160);
     await new Promise(x => { el.onclick = x; setTimeout(x, 3200); }); el.classList.add('out'); setTimeout(() => el.remove(), 400);
     await talk(T[i].win, T[i].bg); if (r.end) { await pickHero(); return; } ZL.toast(`第${NC[i + 1]}章「${R.STORY[i + 1].n}」開始了`); open(i + 1);
   }

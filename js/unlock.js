@@ -14,7 +14,7 @@
   const key = () => 'zl-unl-' + N.uid, load = () => { try { return JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) { return null; } }, save = l => { try { localStorage.setItem(key(), JSON.stringify(l)); } catch (e) {} };
   function show(x) {
     const el = document.createElement('div'); el.id = 'unl'; el.innerHTML = `<div class="uba"><i style="background-image:url(${x.img})${x.p ? `;background-position:${x.p}` : ''}"></i><div class="utx"><small>新開放</small><h2 class="br">${x.n}</h2><p>${x.d}</p><span><button class="btn gold" data-u="go">去看看</button><button class="btn ghost" data-u="x">等一下</button></span></div></div>`;
-    $('#stage').appendChild(el); SFX.whoosh(.4); setTimeout(() => { if (!el.isConnected) return; const [mx, my] = ZL.mid(); SFX.gong(); FX.shake = 8; FX.spark(mx, my, 60, '255,214,130', [5, 17]); FX.rise(mx, my + 80, 30, '255,214,140'); }, 340);
+    $('#stage').appendChild(el); SFX.whoosh(.4); setTimeout(() => { if (!el.isConnected) return; const [mx, my] = ZL.mid(); SFX.gong(); FX.shake = 8; ZL.pop(mx, my, 60, '255,205,105', { k: .9 }); }, 340);
     el.onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; SFX.tap(); el.classList.add('out'); setTimeout(() => el.remove(), 260); if (b.dataset.u === 'go') setTimeout(x.go, 200); };
   }
   /** 看有沒有剛開放的。第一次用這支手機登入的老玩家：先把已經開的記起來，不要一次跳一堆 */

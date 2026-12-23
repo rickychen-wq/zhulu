@@ -25,7 +25,7 @@
   const COL = { 1: '216,160,110', 2: '126,226,150', 3: '196,140,255', 4: '255,214,130', 5: '255,130,90', 6: '214,226,245' };
   ZL.stamp = o => new Promise(done => {
     const el = document.createElement('div'); el.id = 'fgot'; el.className = 'n' + o.q; el.innerHTML = `<i class="pry"></i><div class="fbg"><img src="${o.img}" alt=""></div><h2 class="${ZL.br(o.n).trim()}">${o.n}</h2><p>${o.d}</p>${o.rw ? `<span class="rw">${o.rw}</span>` : ''}<div class="row2"><button class="btn ghost" data-g="x">收下</button>${o.share ? ZL.Share.btn('', 'data-g="s"') : ''}</div>`; $('#stage').appendChild(el); SFX.whoosh(.5); const w = o.q > 5 ? 3 : o.q;
-    setTimeout(() => { if (!el.isConnected) return; const [cx, cy] = ZL.mid(); SFX.boom(); setTimeout(() => SFX.gong(), 140); FX.shake = 10 + w * 3; FX.spark(cx, cy - 60, 50 + w * 22, COL[o.q], [4, 12 + w * 2]); }, 360);
+    setTimeout(() => { if (!el.isConnected) return; const [cx, cy] = ZL.mid(); SFX.boom(); setTimeout(() => SFX.gong(), 140); FX.shake = 10 + w * 3; ZL.pop(cx, cy - 60, 50 + w * 22, COL[o.q], { k: .75 + w * .11 }); }, 360);
     el.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; if (b.dataset.g === 's') { ZL.Share.open(o.share); return; } SFX.tap(); el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 240); };
   });
   const got = (id, r) => { const x = R.FAME[id]; return ZL.stamp({ img: img(id), n: x.n, d: x.d, q: x.q, rw: ZL.rw(r.r), share: { hero: ZL.avatarOf(V()), title: x.n, sub: x.d, note: `名號 ${st().filter(q => q.done).length}/${R.FAME_IDS.length}` } }); };

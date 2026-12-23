@@ -85,7 +85,7 @@
   function hammer(i) {
     const d = doc(), L = d.l[i], key = d.day + i; if (!L.x || done[key] || !isOn()) return; done[key] = 1; all(); if (!L.b) { SFX.whoosh(.4); return; }
     const me = L.b.u === uid(), h = document.createElement('div'); h.className = 'auhm'; h.innerHTML = '<b class="br">成交</b>'; el.querySelector('.aus').appendChild(h); SFX.whoosh(.4);
-    setTimeout(() => { if (!h.isConnected) return; const [x, y] = ZL.stagePos(h); SFX.boom(); setTimeout(() => SFX.gong(), 130); FX.shake = 14; FX.spark(x, y, 110, '255,214,130', [5, 19]); }, 300);
+    setTimeout(() => { if (!h.isConnected) return; const [x, y] = ZL.stagePos(h); SFX.boom(); setTimeout(() => SFX.gong(), 130); FX.shake = 14; ZL.pop(x, y, 110, '255,205,105', { k: 1.05 }); }, 300);
     if (me) setTimeout(() => prize(L), 1500); setTimeout(() => { if (!isOn()) return; const k = doc().l.findIndex(q => !q.x && ZL.now() < q.e); if (k >= 0 && !me) { cur = k; shown[k] = cnt(doc().l[k]); all(); } }, 3600);
   }
   const foe = L => { const z = R.auRival(L); return z ? `。${z.a}盯上你了` : ''; }, wonKey = L => N.au.day + L.i;
