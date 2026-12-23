@@ -378,7 +378,7 @@
   function marchList() {
     const now = ZL.now(), ms = Object.values(N.live.m || {}).filter(m => m.u === N.uid && now < m.t2).sort((a, b2) => a.t0 - b2.t0);
     const inc = ZL.Alarm ? ZL.Alarm.list() : [];
-    ZL.setHTML($('#marches'), ZL.Siege.cards() + inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${R.isAI(m.u) ? ZL.lordI(m.u, 'big') : `<img src="${ZL.av(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
+    ZL.setHTML($('#marches'), ZL.Siege.cards() + inc.slice(0, 3).map(m => { const t = byKey[key(...m.to)]; return `<button class="mc foe" data-k="${key(...m.to)}">${(R.isAI(m.u) && ZL.lordI(m.u, 'big')) || `<img src="${ZL.av(m.lead)}" alt="">`}<div><div class="h"><b>敵襲 ${ZL.esc(m.a)}</b><span>${fmtT((m.t1 - now) / 1000)}</span></div><div class="s">往${m.raid ? '你的主城' : ' ' + tName(t)}　${m.raid ? '叫部隊回家守' : '點一下派兵防守'}</div><span class="bar"><i style="width:${(Math.min(1, (now - m.t0) / (m.t1 - m.t0)) * 100).toFixed(0)}%"></i></span></div></button>`; }).join('') + ms.map(m => {
       const t = byKey[key(...m.to)], go = m.ph === 'go' && now < m.t1, p = go ? (now - m.t0) / (m.t1 - m.t0) : m.ph === 'go' ? 1 : (now - m.t1) / (m.t2 - m.t1), left = ((go ? m.t1 : m.t2) - now) / 1000;
       return `<button class="mc ${go ? 'go' : m.ph === 'go' ? 'fight' : m.win ? 'win' : 'lose'}" data-k="${key(...m.to)}"><img src="${ZL.av(m.lead)}" alt=""><div><div class="h"><b>${m.fake ? '疑兵' : `第${NUM[m.sq]}隊`} ${R.GEN[m.lead].n}</b><span>${m.ph === 'go' && !go ? '' : fmtT(left)}</span></div><div class="s">${go && m.ra ? `集結 ${tName(t)}　${(R.rallyOf(N.live, m.ra) || { n: 1 }).n} 隊一起到` : go ? (m.raid ? `劫掠 ${ZL.esc((own(t.k) || {}).a || '敵軍')} 的主城` : '前往 ' + tName(t)) : m.ph === 'go' ? '交戰中…' : (m.win ? '凱旋' : m.draw ? '撤退' : '敗退') + '回城'}</div><span class="bar"><i style="width:${(Math.min(1, Math.max(0, p)) * 100).toFixed(0)}%"></i></span></div></button>`;
     }).join(''));
@@ -392,7 +392,7 @@
   /* ---------- 繪製：需要的時候才畫 ---------- */
   { const go = () => { ready = true; mapChanged('map'); }; over.onload = go; if (over.complete && over.naturalWidth) go(); }
   /** 多久重畫一次（毫秒）；0＝不用畫。只有別人的部隊在走，一秒兩次就夠，手機才不會燙 */
-  const anim = () => { if (claims.length) return claims.some(q => q.t0) ? 16 : 260; if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length || R.decree(N.live, (me() || {}).fac, w) ? 500 : 0; };
+  const anim = () => { if (claims.length) return claims.some(q => q.t0) ? 16 : 260; if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; if (!m.hid && cam.z > .55) { const go = m.ph === 'go', p = go ? (w - m.t0) / (m.t1 - m.t0) : 1 - (w - m.t1) / (m.t2 - m.t1), [x, y] = track(m).at(Math.max(0, Math.min(1, p))); if (Math.abs(x - cam.x) < W / cam.z / 2 + 30 && Math.abs(y - cam.y) < H / cam.z / 2 + 30 && sees(key(...tileAt(x, y)))) o = 2; } } if (o === 2) return 90; return o || ZL.Siege.mine().length || R.decree(N.live, (me() || {}).fac, w) ? 500 : 0; };
   function kick() { dirty = true; if (!raf && active) { clearTimeout(tmr); tmr = 0; raf = requestAnimationFrame(loop); } }
   function loop(now) {
     raf = 0; if (!active || !ready || document.hidden) return;
@@ -409,7 +409,7 @@
     // 把一格一格的折線磨圓：每段取中點，中間用二次曲線接起來
     const path = new Path2D(); path.moveTo(...P[0]); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], c = P[i + 1], e = c ? [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2] : b, s = pt[pt.length - 1]; if (c) path.quadraticCurveTo(...b, ...e); else path.lineTo(...b); for (let j = 1; j <= 6; j++) { const q = j / 6; pt.push(c ? [(1 - q) ** 2 * s[0] + 2 * q * (1 - q) * b[0] + q * q * e[0], (1 - q) ** 2 * s[1] + 2 * q * (1 - q) * b[1] + q * q * e[1]] : [s[0] + (b[0] - s[0]) * q, s[1] + (b[1] - s[1]) * q]); } }
     const len = [0]; for (let i = 1; i < pt.length; i++) len.push(len[i - 1] + Math.hypot(pt[i][0] - pt[i - 1][0], pt[i][1] - pt[i - 1][1])); const all = len[len.length - 1] || 1;
-    x = { path, at: p => { const d = Math.max(0, Math.min(1, p)) * all; let i = 1; while (i < len.length - 1 && len[i] < d) i++; if (len.length < 2) return pt[0]; const q = (d - len[i - 1]) / ((len[i] - len[i - 1]) || 1); return [pt[i - 1][0] + (pt[i][0] - pt[i - 1][0]) * q, pt[i - 1][1] + (pt[i][1] - pt[i - 1][1]) * q]; } };
+    x = { path, len: all, at: p => { const d = Math.max(0, Math.min(1, p)) * all; let i = 1; while (i < len.length - 1 && len[i] < d) i++; if (len.length < 2) return pt[0]; const q = (d - len[i - 1]) / ((len[i] - len[i - 1]) || 1); return [pt[i - 1][0] + (pt[i][0] - pt[i - 1][0]) * q, pt[i - 1][1] + (pt[i][1] - pt[i - 1][1]) * q]; } };
     if (TR.size > 60) TR.delete(TR.keys().next().value); TR.set(id, x); return x;
   }
   let col = null, wxId = ''; const perf = [];
@@ -427,7 +427,7 @@
       if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; if (m.u !== N.uid && m.v !== N.uid && !R.pal(N.map, m.f, (me() || {}).fac)) { const g0 = m.ph === 'go', q0 = g0 ? (wall - m.t0) / (m.t1 - m.t0) : 1 - (wall - m.t1) / (m.t2 - m.t1); if (!sees(key(...tileAt(...track(m).at(Math.max(0, Math.min(1, q0))))))) continue; } const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, B = center(...m.to), Q = track(m), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
       cx.setLineDash([10, 10]); cx.lineDashOffset = (go ? -1 : 1) * t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.stroke(Q.path); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
-      flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
+      if (cam.z > .55) troop(Q, go ? p : 1 - p, go ? 1 : -1, m, t, wx.night); flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
     }
     if (claims.length && (claims.some(q => q.t0) || !covered())) {
       let n = 0; for (let i = 0; i < claims.length; i++) { const q = claims[i]; if (!q.t0) { q.t0 = now + (n++) * 130; if (vis(q.x, q.y) && (q.mine || q.lost)) { const P = [(q.x - cam.x) * cam.z + W / 2, (q.y - cam.y) * cam.z + H / 2], c = ZL.FACTIONS[q.f].rgb; setTimeout(() => { if (ZL.page !== 'map') return; if (q.mine) { SFX.drum(); SFX.chime(3); ZL.pop(P[0], P[1], 40, c, { k: .36 }); } else { SFX.bad(); FX.spark(P[0], P[1], 30, '255,90,66', [3, 10]); } }, 160 + (n - 1) * 130); } }
@@ -467,6 +467,13 @@
   }
   function ring(x, y, col, t) { const p = (t % 1.6) / 1.6; cx.strokeStyle = col + (1 - p) * 0.8 + ')'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, 10 + p * 22, 0, 7); cx.stroke(); }
   const HD = {}; const head = id => { if (!R.GEN[id]) return null; if (!HD[id]) { const i = HD[id] = new Image(); i.onload = () => { i.ok = true; }; i.src = ZL.av(id); } return HD[id].ok ? HD[id] : null; };
+  /** 跟在後面的兵：兩個一排沿著路走，腳下揚起塵土；剛出城的時候一排一排走出來 */
+  const ROBE = { wei: '#2c4c8c', shu: '#2c6a46', wu: '#8a2d24' };
+  function troop(Q, q, s, m, t, nt) {
+    const L = Q.len, n = m.back ? 3 : 4, z = Math.min(1.05, Math.max(.8, .92 / Math.sqrt(cam.z))), C = ROBE[m.f] || '#6a4a3a', S = [], d0 = q * L;
+    for (let i = 0; i < n; i++) { const d = d0 - s * (13 + i * 9.5) * z; if (d < 2 || d > L - 2) continue; const a = Q.at(d / L), b = Q.at(Math.max(0, Math.min(1, (d + s * 3) / L))), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * 4.6 * z, ny = dx / l * 3 * z, dir = dx >= -.05 ? 1 : -1; if (i === n - 1) for (let k = 0; k < 3; k++) { const p = (t * .8 + k / 3) % 1; cx.fillStyle = `rgba(214,196,160,${.30 * (1 - p)})`; cx.beginPath(); cx.arc(a[0] - dx / l * (4 + p * 12), a[1] - 1 - p * 5, 2 + p * 5, 0, 7); cx.fill(); } S.push([a[0] + nx, a[1] + ny, i, dir], [a[0] - nx, a[1] - ny, i + .4, dir]); }
+    S.sort((a, b) => a[1] - b[1]); for (const [x, y, i, dir] of S) ZL.CityLife.soldier(cx, x, y + 3, z * .78, C, t * 9 + i * 1.3, dir, nt);
+  }
   /** 行軍的部隊：帶隊武將的頭像，下面一個國家色的尖角 */
   function flag(x, y, col, id) {
     const im = head(id), cy = y - 23, r = 12.5; cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y + 1, 9, 4, 0, 0, 7); cx.fill();

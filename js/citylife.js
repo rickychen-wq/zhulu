@@ -59,5 +59,7 @@
   }
   function kick() { if (!tmr && live() && cv) { last = performance.now(); tmr = setTimeout(() => requestAnimationFrame(loop), 30); } }
   setInterval(kick, 600); document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-  ZL.CityLife = { sync, kick, walk, sky, RT, get t() { return T; }, set t(v) { T = v; } };
+  /** 給大地圖用：在別的畫布上畫一個小兵，s＝大小 */
+  function soldier(G, x, y, s, c, f, dir, nt) { const o = g; g = G; G.save(); G.translate(x, y); G.scale(s, s); man(0, 0, c, f, dir, 's', 0, nt); G.restore(); g = o; }
+  ZL.CityLife = { soldier, sync, kick, walk, sky, RT, get t() { return T; }, set t(v) { T = v; } };
 })();
