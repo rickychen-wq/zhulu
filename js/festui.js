@@ -11,7 +11,7 @@
 
   /* ---------- 地圖上的按鈕 ---------- */
   const pill = document.createElement('button'); pill.id = 'evBtn'; pill.className = 'pill'; pill.style.display = 'none'; $('#mapL').appendChild(pill); pill.onclick = () => { SFX.tap(); open(); };
-  function sync() { const x = view(); pill.style.display = x ? '' : 'none'; if (!x) return; const c = can().length, hot = x.due > 0 || c > 0; pill.classList.toggle('hot', hot); ZL.setHTML(pill, `<img src="assets/item/${c && !x.due ? 'hongbao' : 'baozhu'}.webp" alt=""><b>${x.due ? '福氣可領' : c ? '有紅包' : `福氣 ${fmt(x.fu)}`}</b>`); }
+  function sync() { const x = view(); pill.style.display = x ? '' : 'none'; if (!x) return; const c = can().length, hot = x.due > 0 || c > 0; pill.classList.toggle('hot', hot); pill.classList.toggle('ic', !hot); pill.setAttribute('aria-label', '年獸來襲活動'); ZL.setHTML(pill, `<img src="assets/item/${c && !x.due ? 'hongbao' : 'baozhu'}.webp" alt=""><b>${x.due ? '福氣可領' : c ? '有紅包' : `福氣 ${fmt(x.fu)}`}</b>`); }
 
   /* ---------- 活動頁 ---------- */
   function open(t, id) {
@@ -36,7 +36,7 @@
       const f = B.querySelector('.fms'); if (f) { if (y >= 0) f.scrollLeft = y; else { const c = f.children[Math.max(0, i - 1)]; if (c) f.scrollLeft = c.offsetLeft - 20; } }
     } else if (tab === 'skin') {
       const own = !!(v.skn || {})[sel], g = v.gens[sel], on = own && g && g.sk, h = v.horn || 0;
-      ZL.setHTML(L, `<img class="sp" src="assets/splash/${sel}-n.webp" alt="" style="--fx:${ZL.SKN[sel][0]};--fy:${ZL.SKN[sel][1]}"><div class="cap"><b class="${ZL.br(R.SKIN_N[sel]).trim()}">${R.SKIN_N[sel]}</b><p>${R.GEN[sel].n}　新春造型</p>${!g ? '<button class="btn ghost" disabled>還沒有這位武將</button>' : own ? `<button class="btn ${on ? 'ghost' : 'gold'}" data-a="wear">${on ? '換回原本的樣子' : '換上'}</button>` : `<button class="btn ${h >= E.horn ? 'gold' : 'ghost'}" data-a="buy" ${h >= E.horn && x && !busy ? '' : 'disabled'}>${ZL.rw({ horn: E.horn })}換這一套</button>`}</div>`);
+      ZL.setHTML(L, `<img class="sp" data-g="1" src="assets/splash/${sel}-n.webp" alt="" style="--fx:${ZL.SKN[sel][0]};--fy:${ZL.SKN[sel][1]}"><div class="cap"><b class="${ZL.br(R.SKIN_N[sel]).trim()}">${R.SKIN_N[sel]}</b><p>${R.GEN[sel].n}　新春造型</p>${!g ? '<button class="btn ghost" disabled>還沒有這位武將</button>' : own ? `<button class="btn ${on ? 'ghost' : 'gold'}" data-a="wear">${on ? '換回原本的樣子' : '換上'}</button>` : `<button class="btn ${h >= E.horn ? 'gold' : 'ghost'}" data-a="buy" ${h >= E.horn && x && !busy ? '' : 'disabled'}>${ZL.rw({ horn: E.horn })}換這一套</button>`}</div>`);
       ZL.setHTML(B, `<div class="sk1"><h5>年獸角 <img src="assets/item/horn.webp" alt=""><b>${h}</b></h5><span>${E.horn} 根換一套，永久擁有。福氣獎勵和打倒年獸都會給</span></div><div class="sks">${R.SKINS.map(k => `<button class="skc${k === sel ? ' on' : ''}${(v.skn || {})[k] ? ' own' : ''}${v.gens[k] ? '' : ' no'}" data-s="${k}"><img src="assets/card/${k}-n.webp" alt="" loading="lazy"><b>${R.GEN[k].n}</b>${(v.skn || {})[k] ? `<i>${v.gens[k] && v.gens[k].sk ? '穿著中' : '已擁有'}</i>` : ''}</button>`).join('')}</div>`);
     } else {
       const n = v.hb || 0, l2 = packs();
@@ -54,6 +54,7 @@
     if (e.target.closest('.x')) { SFX.tap(); close(); return; } const t = e.target.closest('[data-t]'); if (t && t !== el) { SFX.tap(); tab = t.dataset.t; draw(); return; }
     const w = e.target.closest('[data-w]'); if (w) { SFX.tap(); close(); GO[w.dataset.w](); return; } const s = e.target.closest('[data-s]'); if (s) { SFX.tap(); sel = s.dataset.s; draw(); return; }
     const wi = e.target.closest('[data-wi]'); if (wi) { SFX.tap(); wish = +wi.dataset.wi; draw(); return; } const h = e.target.closest('[data-hb]'); if (h) { SFX.tap(); pack(h.dataset.hb); return; }
+    if (tab === 'skin' && e.target.closest('.fl') && !e.target.closest('button')) { ZL.Gal.open(sel, 'n'); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const k = b.dataset.a; SFX.tap();
     if (k === 'boss') { close(); GO.boss(); } else if (k === 'claim') run('evClaim', {}, r => ZL.gain(r.got, { t: '福氣滿滿' }));
     else if (k === 'send') run('hbSend', { text: WISH[wish] }, () => { SFX.chime(4); ZL.toast('紅包發出去了，福氣 +10'); });
@@ -83,7 +84,7 @@
 
   /* ---------- 煙火：活動期間的晚上，在地圖和主城的天空放；放著沒動就停，省電 ---------- */
   let act = Date.now(); document.addEventListener('pointerdown', () => { act = Date.now(); }, { capture: true, passive: true });
-  const quiet = () => document.hidden || SET.fx === 'low' || !V() || Date.now() - act > 60e3 || !(ZL.page === 'map' || ZL.page === 'city') || /battling|pulling/.test(document.body.className) || document.querySelector('.ov.on,#fest.on,#boss.on,#auc.on,#rank.on,#fin,#hbo,#brief,#news,#ny,.res,#guide.on,#talk.on') || !R.evOn(ZL.now()) || !R.wxAt(ZL.now()).night;
+  const quiet = () => document.hidden || SET.fx === 'low' || !V() || Date.now() - act > 60e3 || !(ZL.page === 'map' || ZL.page === 'city') || /battling|pulling/.test(document.body.className) || document.querySelector('.ov.on,#fest.on,#boss.on,#auc.on,#rank.on,#fin,#hbo,#brief,#news,#ny,#gal,.res,#guide.on,#talk.on') || !R.evOn(ZL.now()) || !R.wxAt(ZL.now()).night;
   const night = () => ZL.FW.salvo($('#pg-' + ZL.page), Math.random() < .35 ? 3 : Math.random() < .6 ? 2 : 1, { a: ZL.page === 'map' ? [.16, .74, .2, .46] : [.2, .9, .16, .38] });
   (function loop() { setTimeout(() => { if (!quiet()) night(); loop(); }, 6000 + Math.random() * 6500); })();
   setInterval(() => { if (isOn() && !document.hidden && SET.fx !== 'low' && !document.querySelector('#hbo,#burst,#gain,#ny')) ZL.FW.salvo(el.querySelector('.bg'), 1, { a: [.08, .5, .16, .4], w: .15 + Math.random() * .1 }); }, 3400);
@@ -107,7 +108,7 @@
     $('#stage').appendChild(o); SFX.swell(.6); let done = false; const end = () => { if (done) return; done = true; o.classList.add('out'); setTimeout(() => o.remove(), 420); setTimeout(ok, 160); };
     setTimeout(() => { if (done) return; SFX.burst(5); SFX.gong(); FX.shake = 18; ZL.FW.grand(o.querySelector('.sky'), { s: 1, sp: .6 }); }, 700); setTimeout(() => { o.onclick = end; }, 900); setTimeout(end, 6200);
   });
-  const calm = () => !!V() && V().land.length > 0 && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#news,#brief,#talk.on,#gift,#gain,.res,#guide.on');
+  const calm = () => !!V() && V().land.length > 0 && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#gal,#news,#brief,#talk.on,#gift,#gain,.res,#guide.on');
   (function watch() {
     const now = ZL.now(), x = R.greetNext(now), g = R.greetAt(now), ms = x ? x.t - now : 9e9; if (x && ms < 10400 && ms > 1500 && calm()) newyear(x.g, x.t); else if (g && shown !== g.d && V() && V().gr !== g.d && calm()) newyear(g);
     setTimeout(watch, ms < 60e3 ? 500 : 15e3);
