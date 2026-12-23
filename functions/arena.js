@@ -7,7 +7,7 @@
   R.AR = { open: 5, tries: 5, tr: 10000, h: 21, log: 40, hits: 3 };
   /** 第一次打到這個名次，多給的招募令 */
   R.AR_BEST = [[20, 1], [10, 2], [5, 3], [3, 5], [1, 10]];
-  R.arOpen = p => R.trialTop(p) >= R.AR.open;
+  R.arOpen = p => R.opn(p, 'arena') || R.trialTop(p) >= R.AR.open;
   /** 每天 21:00 的獎勵 */
   R.arReward = r => r === 1 ? { tokens: 4, coin: 800, bp: 2 } : r <= 3 ? { tokens: 3, coin: 600, bp: 1 } : r <= 10 ? { tokens: 2, coin: 400 } : r <= 20 ? { tokens: 1, coin: 300 } : { coin: 200 };
   /** 今天的場地：地形、天氣、日夜，每天不一樣 */

@@ -6,7 +6,7 @@
   const O = R.ops, MIN = 60e3, HOUR = 3600e3, DAY = 24 * HOUR, fail = m => { throw new R.Err(m); };
   const A = R.AU = { open: 4, h0: 20.5, ends: [20 + 5 / 6, 20 + 11 / 12, 21], snipe: 20e3, ext: 3 * MIN, step: 0.05, log: 14 };
   const midnight = now => { const d = now + 8 * HOUR; return d - d % DAY - 8 * HOUR; }, nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; };
-  R.auOpen = p => R.trialTop(p) >= A.open;
+  R.auOpen = p => R.opn(p, 'auc') || R.trialTop(p) >= A.open;
 
   /* ================= 今晚拍什麼 ================= */
   const S5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), S4 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 4), GEN = Object.keys(R.GEAR), LEG = GEN.filter(i => R.GEAR[i].q === 5), SET = GEN.filter(i => R.GEAR[i].q === 4);

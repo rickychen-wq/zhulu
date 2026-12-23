@@ -74,7 +74,7 @@
       tip: '年獸怕紅色、火光和巨響。出戰前記得丟爆竹。', weak: [['吳國武將上場（紅色）', 0.2, fac('wu', 1), '吳國武將'], ['帶「火系」戰法（火光）', 0.25, fire, '火系戰法'], ['帶咆哮、擂鼓、落雷', 0.2, ({ A }) => A.some(u => u.tac.some(t => ['paoxiao', 'guwu', 'luolei', 'g_zhangfei', 'g_zhangjiao'].includes(t.id))), '咆哮、擂鼓、落雷']], loot: ['歲獸之角', 'all', '全軍全屬性'] }
   };
   R.BZ_IDS = Object.keys(P).sort((a, b) => (P[a].w || 7) - (P[b].w || 7));
-  R.bzOpen = p => R.trialTop(p) >= BZ.open;
+  R.bzOpen = p => R.opn(p, 'boss') || R.trialTop(p) >= BZ.open;
   R.bzKey = day => { if (R.evAt && R.evAt(day)) return 'nian'; const w = new Date(day + 'T12:00:00Z').getUTCDay(); return R.BZ_IDS.find(k => P[k].w === w); };
   /** 這一刻是不是討伐時間 */
   R.bzLive = now => { const h = hour(now); return h >= BZ.h0 && h < BZ.h1; };
