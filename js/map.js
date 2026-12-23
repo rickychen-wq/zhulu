@@ -63,7 +63,8 @@
       if (t.ok) g.drawImage(t.im, a, b, w, h); else { const p = lv === 2 && tiles.get(`1_${x >> 1}_${y >> 1}`); if (p && p.ok) g.drawImage(p.im, (x & 1) * 256, (y & 1) * 256, 256, 256, a, b, w, h); else { const q = S / 2, sw = Math.min(q, over.width - x * q), sh = Math.min(q, over.height - y * q); if (sw > 0 && sh > 0) g.drawImage(over, x * q, y * q, sw, sh, a, b, w * sw / q, h * sh / q); } }
     }
     const wx = R.wxAt(now); g.globalCompositeOperation = 'multiply'; g.fillStyle = wx.night ? '#8f9cd0' : TINT[wx.id] || TINT.sun; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; if (wx.id === 'fog' && !wx.night) { g.fillStyle = 'rgba(190,202,214,.12)'; g.fillRect(0, 0, pw, ph); }
-    g.setTransform(s, 0, 0, s, -L.x * s, -L.y * s); g.lineCap = g.lineJoin = 'round'; cx = g; Z = z;
+    if (wx.id === 'snow') { g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,.5)'; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'screen'; g.fillStyle = wx.night ? 'rgba(60,72,104,.42)' : 'rgba(128,144,170,.42)'; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; }
+    g.setTransform(s, 0, 0, s, -L.x * s, -L.y * s); g.lineCap = g.lineJoin = 'round'; cx = g; Z = z; if (wx.id === 'snow') { g.globalAlpha = wx.night ? .42 : .64; ZL.Air.snow(g, L.x, L.y, L.w, L.h); g.globalAlpha = 1; }
     // 領土：裡面淡淡一層，越靠近國界越亮
     const fill = {}, line = {}, grid = new Path2D(), mineP = new Path2D(), mineE = new Path2D(); let mineN = 0;
     near(L.x, L.y, L.x + L.w, L.y + L.h, t => {
@@ -412,6 +413,7 @@
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
     const s2 = dlgT || sel; if (s2 && !s2.no) { const [x, y] = center(s2.c, s2.r); hexPath(cx, x, y, HR - 1); cx.strokeStyle = dlgT ? 'rgba(255,140,110,.95)' : `rgba(255,236,170,${0.6 + 0.4 * Math.sin(t * 5)})`; cx.lineWidth = 3; cx.stroke(); }
     cx.restore(); mini.draw(); if (ZL.Meet) { const f = (c, r) => { const q = center(c, r); return [(q[0] - cam.x) * cam.z + W / 2, (q[1] - cam.y) * cam.z + H / 2]; }; ZL.Meet.place(f, W, H); ZL.Boss.place(f, W, H); }
+    if (ZL.Air) ZL.Air.cam(cam.x, cam.y, cam.z);
   }
   const SWD = new Path2D('M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3'), EMB = {};
   const emb = f => { if (!EMB[f]) { const i = EMB[f] = new Image(); i.onload = () => { i.ok = true; redo(); }; i.src = `assets/ui/emb-${f}.webp`; } return EMB[f]; };

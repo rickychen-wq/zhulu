@@ -4,7 +4,7 @@
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
     { img: 'assets/ui/news-fx.webp', p: '40% 40%', t: '戰鬥特效', d: '50 位各有大招', go: () => ZL.go('gen') },
-    { img: 'assets/ui/news-summon.webp', t: '天書招募', d: '藍光、紫光、金光', go: () => ZL.go('rec') },
+    { img: 'assets/ui/news-summon.webp', t: '天書招募', d: '藍光一路到金光', go: () => ZL.go('rec') },
     { img: 'assets/banner3.webp', p: '24% 50%', t: '名將輪換', d: '每兩天換一檔', go: () => ZL.go('rec') },
     { img: 'assets/boss/lubu.webp', p: '30% 50%', t: '全服討伐', d: '每晚七點打頭目', go: () => { ZL.go('map'); ZL.Boss.open(); } },
     { img: 'assets/bg-market.webp', p: '46% 50%', t: '拍賣會', d: '每晚 20:30 喊價', go: () => { if (R.auOpen(ZL.view)) { ZL.go('map'); ZL.Auction.open(); } else { ZL.go('trial'); ZL.toast(`試煉打過第 ${R.AU.open} 關開放拍賣會`); } } },

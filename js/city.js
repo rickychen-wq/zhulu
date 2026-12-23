@@ -11,12 +11,13 @@
   const HAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 4.500 20 10l-2.500 2.500L12 7zM13 8 4.500 16.500a1.800 1.800 0 0 0 0 2.500l.5.500a1.800 1.800 0 0 0 2.500 0L16 11"/></svg>';
 
   function scene() {
-    const v = V(), full = v.queue.length >= R.QUEUE, night = R.wxAt(ZL.now()).night; nt = night;
-    ZL.setHTML($('#cscene'), `<img class="gr" src="assets/city/ground${night ? '-n' : ''}.webp" alt="">` + B.map(b => {
+    const v = V(), full = v.queue.length >= R.QUEUE, wx = R.wxAt(ZL.now()), night = wx.night, S = $('#cscene'); nt = night + wx.id;
+    if (!S.children.length) S.innerHTML = '<img class="gr" alt=""><div class="un"></div><div class="bl"></div><div class="lf"></div>'; { const u = `assets/city/ground${night ? '-n' : ''}.webp`; if (S.children[0].getAttribute('src') !== u) S.children[0].src = u; }
+    ZL.setHTML(S.children[2], B.map(b => {
       const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = !q && !full && lv < R.bldMax(v, b.id) && !lack(v, R.bldCost(b.id, lv)).length, k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
       return `<button class="cyb${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}" data-id="${b.id}" style="left:${x}px;top:${y}px;width:${k.toFixed(0)}px;z-index:${y}" aria-label="${b.name}"><img src="${pic(b.id, lv)}" alt=""></button>
         <span class="cyt${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}${(v.of || {})[b.id] ? ' of' : ''}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}">${(v.of || {})[b.id] ? `<img src="${ZL.av(v.of[b.id])}" alt="">` : ''}<b>${b.name}</b><em>${lv ? lv : '未建'}</em>${can ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
-    }).join('')); $('#cscene').classList.toggle('nt', night);
+    }).join('')); S.className = (night ? 'nt ' : '') + 'w-' + wx.id; if (ZL.CityLife) ZL.CityLife.sync(S.children[1], S.children[3]);
   }
   /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
   function cam() {
@@ -67,7 +68,7 @@
     lvs = now;
   }
   function tick() {
-    const now = ZL.now(); if (nt !== null && ZL.page === 'city' && R.wxAt(now).night !== nt) scene();
+    const now = ZL.now(); if (nt !== null && ZL.page === 'city') { const w = R.wxAt(now); if (w.night + w.id !== nt) scene(); }
     V().queue.forEach((q, i) => { const p = Math.min(1, (now - q.start) / (q.end - q.start)) * 100 + '%', left = ZL.fmtT((q.end - now) / 1000), t = $(`[data-q="${i}"]`), b = $(`[data-qb="${i}"]`), g = $(`[data-pg="${q.id}"]`), s = $(`[data-t="${q.id}"]`); if (t) t.textContent = left; if (s) s.textContent = left; if (b) b.style.width = p; if (g) g.style.width = p; });
   }
   const all = () => { if (V()) { scene(); queue(); detail(); cam(); } };
