@@ -13,10 +13,12 @@
   function scene() {
     const v = V(), full = v.queue.length >= R.QUEUE, wx = R.wxAt(ZL.now()), night = wx.night, S = $('#cscene'); nt = night + wx.id;
     if (!S.children.length) S.innerHTML = '<img class="gr" alt=""><div class="un"></div><div class="bl"></div><div class="lf"></div>'; { const u = `assets/city/ground${night ? '-n' : ''}.webp`; if (S.children[0].getAttribute('src') !== u) S.children[0].src = u; }
+    // 能升級的等級圈是綠的；箭頭只給最該升的那一棟（主城府優先，再來是等級最低的）
+    const cans = full ? [] : B.map(b => b.id).filter(id => !v.queue.some(z => z.id === id) && v.bld[id] < R.bldMax(v, id) && !lack(v, R.bldCost(id, v.bld[id])).length), best = cans.includes('palace') ? 'palace' : cans.slice().sort((a, b) => v.bld[a] - v.bld[b])[0];
     ZL.setHTML(S.children[2], B.map(b => {
-      const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = !q && !full && lv < R.bldMax(v, b.id) && !lack(v, R.bldCost(b.id, lv)).length, k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
+      const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = cans.includes(b.id), k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
       return `<button class="cyb${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}" data-id="${b.id}" style="left:${x}px;top:${y}px;width:${k.toFixed(0)}px;z-index:${y}" aria-label="${b.name}"><img src="${pic(b.id, lv)}" alt=""></button>
-        <span class="cyt${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}${(v.of || {})[b.id] ? ' of' : ''}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}">${(v.of || {})[b.id] ? `<img src="${ZL.av(v.of[b.id])}" alt="">` : ''}<b>${b.name}</b><em>${lv ? lv : '未建'}</em>${can ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
+        <span class="cyt${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}${(v.of || {})[b.id] ? ' of' : ''}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}">${(v.of || {})[b.id] ? `<img src="${ZL.av(v.of[b.id])}" alt="">` : ''}<b>${b.name}</b><em>${lv ? lv : '未建'}</em>${b.id === best ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
     }).join('')); S.className = (night ? 'nt ' : '') + 'w-' + wx.id; if (ZL.CityLife) ZL.CityLife.sync(S.children[1], S.children[3]);
   }
   /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
@@ -25,7 +27,7 @@
     let x = L + aw / 2 - cx * s, y = T + H / 2 - cy * s; x = Math.min(320 * s, Math.max(S.VW - 1860 * s, x)); y = Math.min(90 * s, Math.max(S.VH - 810 * s, y)); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`; $('#queue').style.gap = P ? '7px' : (300 * s).toFixed(0) + 'px'; $('#queue').classList.toggle('l', !!P);
   }
   function queue() {
-    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<button class="q on" data-id="${q.id}">${HAM}<span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></button>` : `<div class="q">${HAM}<span class="dim">工匠${i ? '二' : '一'}　閒著</span></div>`; }).join('')); tick();
+    const v = V(); ZL.setHTML($('#queue'), [0, 1].map(i => { const q = v.queue[i]; return q ? `<button class="q on" data-id="${q.id}">${HAM}<span>${byId(q.id).name} → Lv${q.to}</span><b data-q="${i}"></b><i data-qb="${i}"></i></button>` : `<div class="q idle"${i && !v.queue[0] ? ' style="visibility:hidden"' : ''}>${HAM}<span>${v.queue[0] ? '一位工匠閒著' : '兩位工匠閒著'}</span></div>`; }).join('')); tick();
   }
   function detail() {
     const el = $('#bdet'); el.classList.toggle('on', !!cur); if (!cur) return;

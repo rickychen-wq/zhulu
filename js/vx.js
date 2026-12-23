@@ -2,6 +2,7 @@
  * ZL.Vx.sig(武將, { host, side, from, to, mine, sp }) → Promise，打中的那一刻完成，餘光自己演完；不能演就回傳 null，改用舊的樣式。座標是 1280×720 的場景，時間是秒。 */
 (function () {
   const { SET, SFX, FX, GL } = ZL, TAU = Math.PI * 2, cl = (v, a, b) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), io = t => t * t * (3 - 2 * t), outC = t => 1 - Math.pow(1 - t, 3), mix = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
+  const STAR = [[.499, .095], [.675, .168], [.785, .35], [.807, .586], [.702, .807], [.499, .885], [.293, .807], [.189, .586], [.208, .35], [.32, .168]];      // 郭嘉星盤上十顆星的位置
   const back = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2), aft = (t, a, k) => t < a ? 0 : Math.exp(-(t - a) * k), rgb = s => s.split(',').map(x => x / 255), deep = ZL.Burst.SH.deep, HUE = ZL.Summon.HUE;
   /** 打中的瞬間停一下（n 秒裡只走 k 倍），再繼續 */
   const stop = (t, a, n, k) => t < a ? t : t < a + n ? a + (t - a) * k : t - n * (1 - k);
@@ -169,17 +170,18 @@
     /* 八根石柱從地上升起，陣圖轉動 */
     zhugeliang: [2, .8, (o, c, c2) => {
       const x = mix(640, o.mx, .55), y = 350; SFX.chime(4); o.at(.15, () => SFX.swell(.6)); hitAt(o, .74, () => SFX.gong(), 14);
-      return (g, t, p) => { const k = seg(t, .05, .7), e = env(t, .2, 1.4, 1.95), B = seg(t, 1.4, 1.95); p.dark = .52 * e; shade(g, x, y, 1300, 900, .4 * e); ring(g, c, x, 560, 1350, 400, .2 + .7 * outC(k), 1.1 * e, 20); plate(g, 'zhugeliang', x, y, 850 + 30 * t, { rev: [2, 1.25 * k, .12, .12], flow: [.006, 1.6, 0, .5], gain: 0.82, hot: 0.2, burn: B });
+      return (g, t, p) => { const k = seg(t, .05, .7), e = env(t, .2, 1.4, 1.95), B = seg(t, 1.4, 1.95); p.dark = .52 * e; shade(g, x, y, 1300, 900, .4 * e); ring(g, c, x, 560, 1350, 400, .2 + .7 * outC(k), 1.1 * e, 20); plate(g, 'zhugeliang', x, y, 850 + 30 * t, { rev: [2, 1.25 * k, .12, .12], flow: [.006, 1.6, 0, .5], gain: 0.66, hot: 0.12, burn: B });
         for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * .9; pillar(g, c, x + Math.cos(a) * 440, 560 + Math.sin(a) * 120, 90, 520, .7 * env(t - .2 - i * .03, .15, 1, 1.5)); } rise(g, c2, x, 380, 1200, 720, e, { n: 60, v: .5 }); if (t > .74) { p.flash = .45 * aft(t, .74, 7); p.fc = rgb(c); p.white = .12 * aft(t, .74, 20); } }; }],
     /* 冰騎兵衝過整個戰場 */
     machao: [1.7, .62, (o, c, c2) => {
       const { d, tx, ty } = o, h = 900, w = h * 1.5; SFX.whoosh(.7); for (let i = 0; i < 5; i++) o.at(i * .09, () => SFX.drum()); hitAt(o, .6, () => { SFX.boom(); SFX.clang(); }, 24);
       return (g, t, p) => { const s = stop(t, .62, .09, .2), hx = tx + d * 1800 * (s - .62), cx = hx - d * .38 * w, cy = ty + 10 + 9 * Math.sin(t * 34), B = seg(t, .95, 1.6), e = env(t, .15, .95, 1.6); p.dark = .46 * e; shade(g, cx, cy, w, h * .9, .4 * e); streak(g, c, 640, 360, 1700, 720, 1.2 * e, d, { n: 80, v: 2.4, sz: 1.2 });
-        for (const i of [2, 1]) plate(g, 'machao', cx - d * 100 * i, cy, h, { fx: d, a: .22 / i, flow: [.06, 1.1, 1.4, 0], burn: B }); plate(g, 'machao', cx, cy, h, { fx: d, a: seg(t, 0, .08), wave: [.010, 6, 18, .8], flow: [.016, 1.6, 1.3, 0], gain: 0.82, hot: 0.19, burn: B }); impact(g, p, c, c2, tx, ty, t, .62, { k: 1.1 }); rise(g, c2, 640, 360, 1500, 760, e, { n: 70, v: .5, dx: d * .8 }); }; }],
-    /* 十顆星連成陣，星光一起打下來 */
+        for (const i of [2, 1]) plate(g, 'machao', cx - d * 100 * i, cy, h, { fx: d, a: .14 / i, flow: [.06, 1.1, 1.4, 0], burn: B }); plate(g, 'machao', cx, cy, h, { fx: d, a: seg(t, 0, .08), wave: [.010, 6, 18, .8], flow: [.016, 1.6, 1.3, 0], gain: .66 - .26 * aft(t, .62, 5), hot: 0.12, burn: B }); impact(g, p, c, c2, tx, ty, t, .62, { k: .85 }); rise(g, c2, 640, 360, 1500, 760, e, { n: 70, v: .5, dx: d * .8 }); }; }],
+    /* 十顆星一顆一顆亮起來，連成陣，星光一起打下來 */
     guojia: [1.95, .9, (o, c, c2) => {
-      const { tx, ty } = o, x = mix(640, tx, .8), y = 345; SFX.chime(5); for (let i = 0; i < 6; i++) o.at(.08 + i * .1, () => SFX.tick()); hitAt(o, .86, () => { SFX.thunder(); SFX.burst(4); }, 20);
-      return (g, t, p) => { const k = seg(t, 0, .7), e = env(t, .2, 1.3, 1.9), B = seg(t, 1.3, 1.9); p.dark = .62 * e; shade(g, x, y, 1000, 1000, .35 * e); plate(g, 'guojia', x, y, 860 + 40 * t, { rot: .16 * t, rev: [4, 1.1 * k, .1, .05], rc: [.5, .5, .25], flow: [.004, 1.6, .1, .1], gain: 0.86, hot: 0.23, burn: B });
+      const { tx, ty } = o, x = mix(640, tx, .8), y = 345; SFX.chime(5); for (let i = 0; i < 10; i++) o.at(.05 + i * .055, () => SFX.tick()); hitAt(o, .86, () => { SFX.thunder(); SFX.burst(4); }, 20);
+      return (g, t, p) => { const k = seg(t, 0, .7), e = env(t, .2, 1.3, 1.9), B = seg(t, 1.3, 1.9); p.dark = .62 * e; shade(g, x, y, 1000, 1000, .35 * e); plate(g, 'guojia', x, y, 860 + 40 * t, { rot: .16 * t, rev: [3, .04 + 1.25 * outC(seg(t, .3, .8)), .22, .24], rc: [.5, .5, 0], flow: [.004, 1.6, .1, .1], gain: 0.78, hot: 0.2, burn: B });
+        for (let i = 0; i < 10; i++) { const q = t - .05 - i * .055; if (q < 0 || q > .75) continue; const h = 860 + 40 * t, [sx, sy] = STAR[i], a = .16 * t, X = (sx - .5) * 1.5 * h, Y = (sy - .5) * h, px = x + X * Math.cos(a) - Y * Math.sin(a), py = y + X * Math.sin(a) + Y * Math.cos(a), z = Math.min(1, q * 14) * (1 - seg(q, .3, .75)); circle(g, c, px, py, 150 * (.6 + .4 * z), 150 * (.6 + .4 * z), 1.1 * z, 0); ring(g, c, px, py, 220, 220, .1 + .8 * outC(seg(q, 0, .35)), 1.1 * (1 - seg(q, 0, .35)), 12); }
         if (t > .8 && t < 1.25) for (let i = 0; i < 10; i++) { const a = i * TAU / 10 - Math.PI / 2 + .16 * t; bolt(g, c, x + Math.cos(a) * 380, y + Math.sin(a) * 370, tx, ty, 120, 1.1 * (1 - seg(t, 1, 1.25)), i * 1.7); } impact(g, p, c, c2, tx, ty, t, .88); rise(g, c2, x, 380, 1200, 720, .8 * e, { n: 50, v: .3 }); }; }],
     /* 鳳凰箭射穿，後面跟著一波火箭 */
     sunshangxiang: [1.65, .5, (o, c, c2) => {
@@ -295,6 +297,6 @@
     const T = { res: S.res, over: 1, draw(g) { now = 1; g.gl.disable(g.gl.DEPTH_TEST); g.blend('add'); if (id) plate(g, id, 640, 360, 300, {}); ring(g, c, 640, 360, 300, 300, .5, 1); arc(g, c, 640, 360, 300, 0, .6, 1); rays(g, c, 640, 360, 300, 1); pillar(g, c, 640, 360, 100, 300, 1); shade(g, 640, 360, 300, 300, .2); bolt(g, c, 500, 300, 700, 400, 100, 1); spark(g, c, 640, 360, .2, {}); rise(g, c, 640, 360, 300, 300, 1); streak(g, c, 640, 360, 300, 300, 1, 1); if (fk) flip(g, fk.slice(2), 640, 360, 300, .5, {}); flame(g, c, 640, 500, 200, 200, 1, 0); dome(g, c, 640, 360, 200, .5, 1, 1); circle(g, c, 640, 360, 200, 90, 1, 0); shoot(g, c, 300, 300, 800, 400, 90, .5, 1); line(g, c, 300, 300, 800, 400, 90, .5, 1); return { over: 1 }; } }; if (!await GL.warm(T, [.1])) warmed = false;
   }
   /** 哪些武將已經有圖版 */
-  ZL.VXP = { guanyu: 1, caocao: 1, simayi: 1, sunquan: 1, lubu: 1, sunce: 1, liubei: 1, zhouyu: 1 };
+  ZL.VXP = { guanyu: 1, caocao: 1, simayi: 1, sunquan: 1, lubu: 1, sunce: 1, liubei: 1, zhouyu: 1, zhugeliang: 1, machao: 1, guojia: 1, sunshangxiang: 1 };
   ZL.Vx = { has, own, col: id => ZL.TH[id] || own(id) || {}, P: { arc, ring, rays, pillar, shade, bolt, spark, rise, streak, flip, flame, dome, circle, shoot, line, impact, plate, hitAt, seg, outC, io, mix, env, stop, aft, rnd, cl, rgb, cen, avg, back, TAU, FEET, GOLD, FIRE, VIO }, sig, hit, cast, shot, duel, pop, pick, warm, clear, drop, load, SIG, HIT, CAST, scene: S, get n() { return L.length; } };
 })();

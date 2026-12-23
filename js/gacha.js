@@ -14,11 +14,9 @@
     ZL.setHTML($('#recbox'), `<div class="pools">${opens().map(b => `<button data-b="${b.id}" class="${b.id === bn.id ? 'on' : ''}">${b.name}</button>`).join('')}</div>
       ${R.BN_ON > 2 ? `<p class="bnt">${left2()}</p>` : ''}
       <p class="sub">五星出現時，${names.join('、')}各佔 25%</p>
-      <div class="odds"><div><span style="color:var(--s5)">★★★★★</span><b>2%</b></div><div><span style="color:var(--s4)">★★★★</span><b>10%</b></div><div><span style="color:var(--s3)">★★★</span><b>88%</b></div></div>
+      <div class="odds"><span style="color:var(--s5)">五星 <b>2%</b></span><span style="color:var(--s4)">四星 <b>10%</b></span><span style="color:var(--s3)">三星 <b>88%</b></span></div>
       <div class="pity">再 <b class="au">${left}</b> 抽必出五星<div class="pg"><i style="width:${v.pity / R.PITY * 100}%"></i></div></div>
-      <div class="have"><span>持有招募令</span><b><img class="rimg" src="assets/item/token.webp" alt=""> ${v.tokens}</b></div>
-      <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small>招募令 ×1</small></button><button class="btn gold" data-n="10">招募 10 次<small>招募令 ×10</small></button></div>
-      <p class="note">${v.first10 ? '第一次十連必出五星' : '十連必出四星以上'}</p>`);
+      <div class="row"><button class="btn ghost" data-n="1">招募 1 次<small><img class="rimg sm" src="assets/item/token.webp" alt="招募令">×1</small></button><button class="btn gold" data-n="10">招募 10 次<small><img class="rimg sm" src="assets/item/token.webp" alt="招募令">×10 · ${v.first10 ? '必出五星' : '必出四星'}</small></button></div>`);
     let nx = $('#pg-rec .bnn'); if (R.BN_ON > 2) { if (!nx) { nx = document.createElement('div'); nx.className = 'bnn'; $('#pg-rec').appendChild(nx); } ZL.setHTML(nx, [['看大招', bn.feat], ['下一檔', opens(1).flatMap(b => b.feat)]].map(([n, l]) => `<span>${n}</span>${l.map(id => `<button data-demo="${id}" aria-label="看${R.GEN[id].n}的大招"><img src="${ZL.av(id)}" alt=""></button>`).join('')}`).join('<i></i>')); }
   }
   /* 可以按「跳過」：等待全部立刻結束，動畫直接跳到最後 */

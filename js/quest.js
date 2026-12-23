@@ -9,19 +9,13 @@
   function pick(st) { const s = R.storyOf(ZL.view), ids = s.goals.map(x => x.q.id); return st.find(x => !x.done && x.cur >= x.q.need) || st.find(x => ids.includes(x.q.id) && !x.done) || (s.ready ? null : st.find(x => !x.done)) || null; }
   function card() {
     const v = ZL.view; if (!v) return;
-    const st = R.questState(v), x = pick(st), done = st.filter(s => s.done).length, S = R.storyOf(v), DQ = R.dqState(v, ZL.now()), NCH = '一二三四五六七八';
-    const el = $('#quest'), stl = S.end && S.pick ? '' : `<button class="stl${ZL.Story.need() ? ' hot' : ''}" id="qStory"><b>主線</b><span>${S.end ? '選一位五星武將' : `第${NCH[S.i]}章 ${S.C.n}`}</span><em>${S.end ? '領取' : S.ready ? '入局' : `${S.goals.filter(g => g.ok).length}/${S.goals.length}`} ›</em></button>`, wire = () => { const b = $('#qStory'); if (b) b.onclick = () => { SFX.tap(); ZL.Story.open(); }; };
-    if (!x) { el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk" id="qAll">每日 ${DQ.filter(s => s.done).length}/${DQ.length} ›</button></div><div class="nm">${S.ready ? `第${NCH[S.i]}局「${S.C.q}」在等你` : '目標全部完成！每日任務記得回來領'}</div>`; wire(); $('#qAll').onclick = () => { SFX.tap(); tab = 'daily'; list(); }; return; }
-    const ready = x.cur >= x.q.need;
-    const dq = R.dqState(v, ZL.now()), dr = cnt(dq) + cnt(bqs(v));
-    el.innerHTML = `${stl}<div class="hd"><b>目標</b><button class="lk${dr ? ' hot' : ''}" id="qAll">每日 ${dq.filter(s => s.done).length}/${dq.length} · 全部 ›</button></div>
-      <div class="nm">${x.q.n}</div>
-      <div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div>
-      <div class="ft"><span class="rw">${rw(x.q.r)}</span>${ready ? `<button class="btn gold" id="qGet" ${busy ? 'disabled' : ''}>領取</button>` : `<span class="n">${x.cur}/${x.q.need}</span><button class="btn ghost" id="qGo">前往</button>`}</div>`;
-    el.classList.toggle('ready', ready); wire();
-    const g = $('#qGet'); if (g) g.onclick = () => claim(x.q.id, g);
-    const o = $('#qGo'); if (o) o.onclick = () => { SFX.tap(); ZL.go(GO[x.q.id] || 'map'); };
-    $('#qAll').onclick = () => { SFX.tap(); list(); };
+    const st = R.questState(v), x = pick(st), S = R.storyOf(v), dq = R.dqState(v, ZL.now()), dr = cnt(dq) + cnt(bqs(v)) + cnt(st.filter(s => s !== x)), NCH = '一二三四五六七八', el = $('#quest'), ready = !!x && x.cur >= x.q.need, call = ZL.Story.need();
+    // 一張卡只說一件事：現在的目標。主線和每日縮成上面兩個小字，獎勵和其他目標點開才看
+    el.innerHTML = `<div class="hd">${S.end && S.pick ? '<b>目標</b>' : `<button class="lk st${call ? ' hot' : ''}" id="qStory">主線 ${S.end ? '領取' : call || S.ready ? '入局' : `${S.goals.filter(g => g.ok).length}/${S.goals.length}`}</button>`}<button class="lk${dr ? ' new' : ''}" id="qAll">每日 ${dq.filter(s => s.done).length}/${dq.length}</button></div>
+      <div class="ln"><button class="nm" id="qNm">${x ? x.q.n : S.ready ? `第${NCH[S.i]}局「${S.C.q}」在等你` : '目標全部完成'}</button>${!x ? '' : ready ? `<button class="btn gold" id="qGet" ${busy ? 'disabled' : ''}>領取</button>` : '<button class="btn ghost" id="qGo">前往</button>'}</div>${x && !ready ? `<div class="pg"><i style="width:${x.cur / x.q.need * 100}%"></i></div>` : ''}`;
+    el.classList.toggle('ready', ready);
+    const on = (id, f) => { const b = $(id); if (b) b.onclick = () => { SFX.tap(); f(b); }; };
+    on('#qStory', () => ZL.Story.open()); on('#qAll', () => { tab = 'daily'; list(); }); on('#qNm', () => { tab = 'new'; list(); }); on('#qGo', () => ZL.go(GO[x.q.id] || 'map')); const g = $('#qGet'); if (g) g.onclick = () => claim(x.q.id, g);
   }
   const cnt = l => l.filter(x => !x.done && x.cur >= x.q.need).length;
   const bqs = v => R.BQ.map((q, i) => ({ q, b: ZL.BONDS[i], done: !!(v.quests || {})[q.id], cur: q.cur(v) }));

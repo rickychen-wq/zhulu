@@ -31,7 +31,7 @@
     const P = R.PLOTS[id], el = document.createElement('div'); el.className = 'plr3 ' + (r.ok ? 'ok' : 'no'); el.innerHTML = `<div class="cd3" style="background-image:url(assets/plot/${id}.webp)"><b class="br">${P.n}</b><em>${id === 'feint' ? '出發' : r.ok ? '得逞' : '被識破'}</em></div><p>${id === 'feint' ? `假部隊往${name}去了，對方已經收到敵襲預警` : ZL.esc(r.text || '')}</p>${r.got ? `<div class="rw" style="justify-content:center">${ZL.rw({ res: r.got })}</div>` : ''}`;
     $('#stage').appendChild(el); if (r.ok) { SFX.whoosh(0.4); setTimeout(() => { SFX.gong(); ZL.pop(...ZL.mid(), 70, { fire: '255,120,50', borrow: '255,205,105', empty: '120,190,255' }[id] || '176,120,255', { k: .95 }); }, 320); } else setTimeout(() => SFX.bad(), 320); const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }; el.onclick = bye; setTimeout(bye, 3200);
   }
-  function render() { const v = V(), b = $('#plotBtn'); if (!v || !b) return; const n = R.plotN(v), on = n || (v.bld.strat || 0); b.style.display = on ? '' : 'none'; if (on) ZL.setHTML(b, `${ZL.plI}<b>錦囊 ${n}</b>${v.sh ? '<span class="good">暗度</span>' : ''}${v.em > ZL.now() ? '<span class="good">空城</span>' : ''}`); }
+  function render() { const v = V(), b = $('#plotBtn'); if (!v || !b) return; const n = R.plotN(v), on = n || (v.bld.strat || 0); b.style.display = on ? '' : 'none'; if (on) ZL.setHTML(b, `${ZL.plI}${n ? `<b>${n}</b>` : ''}${v.sh ? '<span class="good">暗度</span>' : ''}${v.em > ZL.now() ? '<span class="good">空城</span>' : ''}`); }
   $('#plotBtn').onclick = () => { SFX.tap(); bag(); };
   ZL.Plot = { bag, target, render, icon: id => `<i class="pi2c" style="background-image:url(assets/plot/${id}.webp)"></i>` };
 })();

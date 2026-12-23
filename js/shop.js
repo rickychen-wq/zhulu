@@ -6,15 +6,15 @@
   const icon = id => `assets/item/${id}.webp`;
   const nameOf = id => id === 'token' ? '招募令' : R.ITEMS[id].n;
   const descOf = id => id === 'token' ? '名將招募用，十連必出四星以上' : R.ITEMS[id].d;
-  const coinI = '<i class="coin"></i>';
+  const coinI = '<i class="coin"></i>', brief = id => { const it = R.ITEMS[id]; return id === 'token' ? '招募一次' : it.min ? `縮短 ${it.min} 分鐘` : it.res ? `+${fmt(it.v)}` : `經驗 +${fmt(it.exp)}`; };      // 商店格子裡只寫重點
 
   function daily() {
     const v = V(), done = v.daily === R.day(ZL.now());
     const now = new Date(ZL.now() + 8 * 3600e3), left = 24 * 3600 - (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds());
     const rw = [['token', R.DAILY.tokens], ['coin', R.DAILY.coin]].concat(Object.entries(R.DAILY.items));
-    $('#daily').innerHTML = `<div class="hd"><img src="${icon('supply')}" alt=""><b>每日補給</b><span>${done ? '今天已領取' : '00:00 重置'}</span></div>
+    $('#daily').innerHTML = `<div class="hd"><img src="${icon('supply')}" alt=""><b>每日補給</b></div>
       <div class="rw4">${rw.map(([id, n]) => `<div><img src="${icon(id)}" alt=""><em>${id === 'coin' ? fmt(n) : '×' + n}</em></div>`).join('')}</div>
-      ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : `<div class="sal no"><b>國家俸祿</b><span>有城池，每天多領</span></div>`; })()}
+      ${(() => { const s = R.salary(N.map, v); return s.n ? `<div class="sal"><b>國家俸祿</b><span>${ZL.FACTIONS[v.fac].full}佔 ${s.n} 座城</span><em>${coinI}+${s.coin}</em><em>${ZL.ri('糧', 'sm')}+${fmt(s.糧)}</em></div>` : ''; })()}
       <button class="btn gold" id="dGet" ${done || busy ? 'disabled' : ''}>${done ? `${ZL.fmtT(left)} 後再領` : '領取'}</button>`;
     const b = $('#dGet'); if (b) b.onclick = claim;
   }
@@ -32,15 +32,15 @@
     document.querySelectorAll('#shopbox .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     let html = '';
     if (tab === 'shop') {
-      $('#shopbox .tip').textContent = R.isTr(now, 'fair') ? '大集日，全部七折' : '每天限購，00:00 重置';
+      $('#shopbox .tip').textContent = R.isTr(now, 'fair') ? '大集日，全部七折' : '';
       html = R.SHOP.map(it => {
         const left = R.shopLeft(v, now, it.id), can = left > 0 && (v.coin || 0) >= R.price(it, now) && !busy;
-        return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${descOf(it.id)}</p><div class="ft"><small>今日剩 ${left}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(R.price(it, now)) : '已售完'}</button></div></div>`;
+        return `<div class="it"><img src="${icon(it.id)}" alt=""><b>${nameOf(it.id)}</b><p>${brief(it.id)}</p><div class="ft"><small>${left ? `剩 ${left}` : ''}</small><button class="btn ${can ? 'gold' : 'ghost'}" data-buy="${it.id}" ${can ? '' : 'disabled'}>${left > 0 ? coinI + fmt(R.price(it, now)) : '已售完'}</button></div></div>`;
       }).join('');
     } else if (tab !== 'bag') {
       $('#shopbox .tip').textContent = ZL.Gear.tips[tab]; const g = $('#shopbox .grid'), lock = tab !== 'gear' && v.bld.palace < R.FORGE_PALACE; g.className = 'grid gx'; if (lock) { ZL.setHTML(g, `<p class="none"><b>主城府 Lv${R.FORGE_PALACE} 開放</b><br>${tab === 'forge' ? '鍛造神器和套裝。神器給專屬的武將裝上，會「人器合一」' : '用戰功換圖紙、玄鐵、錦囊'}</p>`); return; } ZL.setHTML(g, tab === 'gear' ? ZL.Gear.arsenal() : tab === 'forge' ? ZL.Gear.forge() : ZL.Gear.merit()); return;
     } else {
-      $('#shopbox .tip').textContent = '點「使用」立即生效';
+      $('#shopbox .tip').textContent = '';
       const ids = Object.keys(R.ITEMS).filter(id => bag[id]);
       html = ids.length ? ids.map(id => {
         const it = R.ITEMS[id], hint = it.min && !(v.queue || []).length ? '先在主城升級建築' : '';

@@ -19,8 +19,8 @@
   /* ---------- 試煉頁上面那一條 ---------- */
   function card() {
     const el = $('#dayCard'), v = V(); if (!el || !v) return; const c = C(), m = mine(), l = left(), rk = ready() ? rankOf() : 0, prev = D() && D().prev, claim = prev && prev.s[N.uid] && (v.dl || {}).claim !== prev.day;
-    if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b><small>未開放</small></span><span class="n">全服打同一題</span><span class="r"></span><em>通過第 3 關開放</em>'); return; }
-    ZL.setHTML(el, `<span class="d"><b>每日戰局</b><small>${today().slice(5).replace('-', '/')}</small></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}${m.st > 1 ? ` · 連續 ${m.st} 天` : ''}` : '全服同一題'}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
+    if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b></span><span class="n"></span><span class="r"></span><em>第 3 關後開放</em>'); return; }
+    ZL.setHTML(el, `<span class="d"><b>每日戰局</b></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}` : ''}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
     el.classList.toggle('new', !m || !!claim);
   }
 
@@ -38,7 +38,7 @@
     ZL.setHTML(el, `<div class="in"><div class="hd"><button class="bk2" data-a="back" aria-label="返回">‹</button><h3>每日戰局　${c.name}</h3><div class="env">${ZL.envHTML(c.terr, c.wx, c.night)}<span class="lim">統御上限 ${c.lim}</span></div><button class="btn ghost sm" data-a="rank" style="margin-left:auto">排行榜</button></div>
       <div class="duel"><div class="side"><h5>我軍 每人 ${fmt(R.DAY.tr)} 兵<span class="dim">全員 Lv${R.DAY.lv}，加點已配好</span></h5><div class="tms" id="dMine">${g.map(slot).join('')}</div></div><div class="vs">VS</div>
       <div class="side f"><h5>敵軍 · ${R.FORMS[c.foe.form].n}${ZL.formI(c.foe.form)}</h5><div class="tms">${E.map(foe).join('')}</div></div></div>
-      <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}<div class="fxs"><span class="${vs > 0 ? 'g' : vs < 0 ? 'b' : ''}">${vs > 0 ? '剋制敵陣' : vs < 0 ? '被敵陣剋制' : '陣形互不相剋'}</span></div>${ZL.costHTML(cost, c.lim)}
+      <div class="ctl">${ZL.formBtn(fm, 'data-a="form"')}${vs ? `<div class="fxs"><span class="${vs > 0 ? 'g' : 'b'}">${vs > 0 ? '剋制敵陣' : '被敵陣剋制'}</span></div>` : ''}${ZL.costHTML(cost, c.lim)}
         <div class="scb"><div><small>我的最高</small><b>${m ? m.v : '－'}</b></div><div class="${m && m.v > d.ref ? 'beat' : ''}"><small>軍師</small><b>${d.ref}</b></div></div>${m && m.team ? sqs((d.s[N.uid] || {}).rs || []) : '<p class="hint2">每次連打 7 場取平均。贏越多、剩越多兵，分數越高</p>'}
         ${ban && l > 0 ? `<p class="warn">${ban}</p>` : ''}<button class="btn red" data-a="go" ${ban || busy || l <= 0 ? 'disabled' : ''}>${l <= 0 ? '明天再來' : busy ? '交戰中' : `出戰（剩 ${l} 次）`}</button></div>
       <div class="plr two"><div class="rowx" id="dPool">${c.pool.map(id => ZL.cardHTML(id, { lv: R.DAY.lv, own: true, cls: g.includes(id) ? 'used' : '', tag: g.includes(id) ? '出戰' : '' })).join('')}</div><div class="tcp"><small>今天的戰法　剩 ${c.tac.length - used.size} 個</small><div>${c.tac.map(t => ZL.tacI(t, { c: used.has(t) ? 'off' : '', a: `data-tip="${t}:${R.DAY.tl}"` })).join('')}</div></div></div></div>`);

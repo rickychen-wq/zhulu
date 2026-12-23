@@ -43,7 +43,8 @@ vec3 fire=vec3(1.,.36,.07),wh=vec3(1.,.82,.46);float fl=.72+.28*sin(uT*21.+n*30.
       let w = 0, fl = 0; for (const h of HIT) { const s = t - h[2]; if (s > 0) { w += .20 * Math.exp(-s * 26); fl += .45 * Math.exp(-s * 9); } } if (bl > 0) { w += .85 * Math.exp(-bl * 24); fl += .62 * Math.exp(-bl * 7); } return { bloom: .62, th: .72, white: w, flash: fl, fc: [1, .66, .30], c: C, zoom: bl > 0 ? .20 * Math.exp(-bl * 11) : .05 * fl, vig: .7, sat: 1.04, dim: 1, aa: 1 };
     } };
   }
-  const src = r => [`assets/bt/city.webp`, `assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp`];
+  /** 三種城門：洛陽的金瓦宮門、關隘的雪山木門、其他城的紅漆大門 */
+  const src = r => [`assets/ui/wall-${r.clv === 3 ? 2 : /[關閣]$/.test(r.name) ? 3 : 1}.webp`, `assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp`];
   function play(host, o) {
     if (SET.fx === 'low' || !GL.ok() || !GL.idle || !o.wall || !o.pic) return null; let s; try { s = scene(o); } catch (e) { console.warn('breach', e.message); return null; } if (!GL.mount(host, s)) return null;
     const tm = [], at = (t, f) => tm.push(setTimeout(f, t * 1000)); let dead = false; if (ZL.Music) ZL.Music.dim(.35);
@@ -51,5 +52,5 @@ vec3 fire=vec3(1.,.36,.07),wh=vec3(1.,.82,.46);float fl=.72+.28*sin(uT*21.+n*30.
     at(BLOW - .36, () => SFX.swell(.34)); const blow = new Promise(r => at(BLOW, () => { SFX.burst(4); SFX.boom(); SFX.glass(); SFX.thunder(); FX.shake = 34; FX.spark(...ZL.mid(), 150, '255,196,110', [7, 28], [.6, 1.6], .25); r(); }));
     return { blow, scene: s, end() { if (dead) return; dead = true; tm.forEach(clearTimeout); if (ZL.Music) ZL.Music.dim(1); GL.stop(s); GL.free('br_w'); GL.free('br_p'); }, skip() { tm.forEach(clearTimeout); GL.seek(BLOW); SFX.burst(4); } };
   }
-  ZL.Breach = { play, scene, src, HIT, BLOW, async load(r) { const [a, b] = src(r), [x, y] = await Promise.all([GL.load(a), GL.load(b)]); return { wall: x, pic: y, crop: [.508, .335, 2.15] }; } };
+  ZL.Breach = { play, scene, src, HIT, BLOW, async load(r) { const [a, b] = src(r), [x, y] = await Promise.all([GL.load(a), GL.load(b)]); return { wall: x, pic: y, crop: [.5, .60, 1.04] }; } };
 })();

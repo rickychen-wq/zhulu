@@ -15,7 +15,7 @@
   function sync() {
     const v = V(); if (!v) return; const l = left(), s = l.map(x => x.id + x.k + x.at).join() + R.day(ZL.now());
     if (s !== sig) { sig = s; list = l; lay.innerHTML = l.map((x, i) => `<button class="mtm" data-i="${x.id}" style="--d:${i * 0.9}s" aria-label="奇遇：${R.MEETS[x.k].n}"><span style="background-image:url(${pics(x.k)})"></span><i></i></button>`).join(''); spot(); }
-    pill.style.display = ''; pill.classList.toggle('hot', big()); ZL.setHTML(pill, big() ? '<img src="assets/ui/tmap.webp" alt=""><b>藏寶圖</b>' : `<b>奇遇 ${l.length || R.hm(R.meetNext(ZL.now()))}</b>`);
+    pill.style.display = big() || l.length ? '' : 'none'; pill.classList.toggle('hot', big()); ZL.setHTML(pill, big() ? '<img src="assets/ui/tmap.webp" alt=""><b>藏寶圖</b>' : `<i class="mtx">!</i><b>${l.length}</b>`); pill.setAttribute('aria-label', `奇遇 ${l.length}`);
   }
   function spot() { if (!proj) return; const [f, W, H] = proj; [...lay.children].forEach((b, i) => { const x = list[i], [px, py] = f(...x.at), off = px < -40 || py < -10 || px > W + 40 || py > H + 80; b.style.display = off ? 'none' : ''; if (!off) b.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; }); }
   lay.addEventListener('click', e => { const b = e.target.closest('.mtm'); if (b) { SFX.tap(); open(b.dataset.i); } });

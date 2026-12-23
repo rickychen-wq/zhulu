@@ -14,18 +14,20 @@
   };
   const html = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = s; ZL.fades(); } };
   ZL.setHTML = html;
+  /** 上方列只放這一頁用得到的；每小時多少、倉庫多大，點一下才看 */
+  const SHOW = { map: R.RES, city: R.RES, army: ['糧', '木'], gen: ['$'], shop: ['$'], rec: ['令'] }, IC = { $: ['coin', '銅幣'], 令: ['token', '招募令'] };
   ZL.renderRes = () => {
     const v = ZL.view; if (!v) return;
-    html($('#res'), R.RES.map(k => {
-      const [val, cap, ph] = P.res[k], full = val >= cap;
-      return `<div class="rs${ph < 0 ? ' neg' : ''}${full ? ' full' : ''}${k === '糧' && v.starve ? ' starve' : ''}" data-k="${k}">${ZL.ri(k)}<span class="v"><b>${short(val)}</b><small>${full ? '倉庫滿了' : (ph >= 0 ? '+' : '') + short(ph) + '/時'}</small></span><u style="width:${Math.min(100, val / cap * 100).toFixed(0)}%"></u></div>`;
-    }).join('') + `<div class="rs tok" data-k="$"><img src="assets/item/coin.webp" alt=""><span class="v"><b>${short(v.coin || 0)}</b><small>銅幣</small></span><img src="assets/item/token.webp" alt=""><span class="v"><b>${fmt(v.tokens)}</b><small>招募令</small></span></div>`);
+    html($('#res'), (SHOW[cur] || []).map(k => {
+      if (IC[k]) return `<button class="rs" data-k="${k}"><img src="assets/item/${IC[k][0]}.webp" alt="${IC[k][1]}"><b>${short((k === '$' ? v.coin : v.tokens) || 0)}</b></button>`;
+      const [val, cap, ph] = P.res[k]; return `<button class="rs${ph < 0 ? ' neg' : ''}${val >= cap ? ' full' : ''}${k === '糧' && v.starve ? ' starve' : ''}" data-k="${k}" aria-label="${k}">${ZL.ri(k)}<b>${short(val)}</b><u><i style="width:${Math.min(100, val / cap * 100).toFixed(0)}%"></i></u></button>`;
+    }).join(''));
     $('#starve').classList.toggle('on', !!v.starve);
   };
-  $('#res').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; ZL.SFX.tap(); const k = b.dataset.k, v = ZL.view; if (k === '$') { go('shop'); return; } const [val, cap, ph] = P.res[k]; ZL.toast(`${k} ${fmt(val)} / ${fmt(cap)}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產 ${fmt(ph + R.upkeep(v))}，兵吃 ${fmt(R.upkeep(v))}）` : ''}`); };
+  $('#res').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; ZL.SFX.tap(); const k = b.dataset.k, v = ZL.view; if (IC[k]) { ZL.toast(`${IC[k][1]} ${fmt((k === '$' ? v.coin : v.tokens) || 0)}`); return; } const [val, cap, ph] = P.res[k]; ZL.toast(`${k} ${fmt(val)} / ${fmt(cap)}${val >= cap ? '（倉庫滿了）' : ''}　每小時 ${ph >= 0 ? '+' : ''}${fmt(ph)}${k === '糧' ? `（產 ${fmt(ph + R.upkeep(v))}，兵吃 ${fmt(R.upkeep(v))}）` : ''}`); };
   function header() {
     const v = ZL.view; if (!v) return; const f = ZL.FACTIONS[v.fac], lead = ZL.avatarOf(v), av = $('#me .av');
-    $('#alias').textContent = v.alias; $('#meSub').textContent = `${f.full} · 領地 ${R.landN(v)}/${R.landMax(v)}`;
+    $('#alias').textContent = v.alias; $('#meSub').textContent = `領地 ${R.landN(v)}/${R.landMax(v)}`;
     av.style.borderColor = f.color; if (lead && av._l !== lead) { av._l = lead; av.style.backgroundImage = `url(${ZL.av(lead)})`; }
   }
 
@@ -47,23 +49,26 @@
     document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'pg-' + p));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
     ZL.FX.calm();
-    if (pages[p]) pages[p].show(true);
+    if (pages[p]) pages[p].show(true); ZL.renderRes(); dots();
     if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
   }
   ZL.go = go;
   $('#nav').onclick = e => { const b = e.target.closest('button'); if (b) { ZL.SFX.tap(); go(b.dataset.p); } };
   addEventListener('hashchange', () => go(location.hash.slice(1)));
   ZL.fit();
-  /** 選單上的紅點：有事可以做的時候才亮 */
+  /** 選單上的紅點：有東西可以領會一直亮；其他的（工匠閒著、有點數、能十連…）點進去看過就消掉，等下一件新的事。現在這一頁不亮 */
+  let dotS = null; const dotK = () => 'zl-dot-' + N.uid;
   function dots() {
-    const v = ZL.view, now = ZL.now(); if (!v) return;
-    const on = {
-      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need() || ZL.Boss.need(),
-      city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)),
-      gen: Object.keys(v.gens).some(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && v.squads.some(s => s.g.includes(id)); }),
-      shop: v.daily !== R.day(now), rec: v.tokens >= 10, trial: ZL.Day.need()
+    const v = ZL.view, now = ZL.now(); if (!v) return; if (!dotS) { try { dotS = JSON.parse(localStorage.getItem(dotK())) || {}; } catch (e) { dotS = {}; } }
+    const lead = new Set(v.squads.flatMap(s => s.g)), on = {
+      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need() || ZL.Boss.need(), shop: v.daily !== R.day(now),
+      city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)) && 'q' + v.queue.length,
+      gen: Object.keys(v.gens).filter(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && lead.has(id); }).map(id => id + (v.gens[id].up || 0)).join(),
+      rec: v.tokens >= 10 && 'r' + Math.floor(v.tokens / 10), trial: ZL.Day.need() && R.day(now)
     };
-    document.querySelectorAll('#nav button').forEach(b => b.querySelector('.qd').classList.toggle('on', !!on[b.dataset.p]));
+    let ch = 0; for (const p of ['city', 'gen', 'rec', 'trial']) { const k = on[p] ? String(on[p]) : ''; if (!k ? dotS[p] : p === cur && dotS[p] !== k) { if (k) dotS[p] = k; else delete dotS[p]; ch = 1; } if (k && dotS[p] === k) on[p] = 0; }
+    if (ch) try { localStorage.setItem(dotK(), JSON.stringify(dotS)); } catch (e) {}
+    document.querySelectorAll('#nav button').forEach(b => b.querySelector('.qd').classList.toggle('on', !!on[b.dataset.p] && b.dataset.p !== cur));
   }
 
   /* ---------- 啟動 ---------- */
