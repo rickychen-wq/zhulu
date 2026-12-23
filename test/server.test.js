@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢每天不同，會讓數字變來變去，這裡先關掉
 const act = (uid, op, a) => fn.act({ auth: uid ? { uid } : null, data: { op, a } });
@@ -197,5 +197,8 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
       D('players/u1').gens.guanyu = D('players/u1').gens.guanyu || R.newGen(); const sk = await act('u1', 'skin', { g: 'guanyu', k: 'buy' }); assert.ok(sk.out.first && D('players/u1').horn === 1 && D('players/u1').gens.guanyu.sk === 'n'); D('players/u1').ev.fu = 120; assert.equal((await act('u1', 'evClaim')).out.got.length, 2);
       await admin({ op: 'event', reset: 1 }); assert.equal(D('world/meta').ev, null); assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300));
     } finally { Date.now = real; } }
+  /* ---------- 國策：捐獻寫進國家、官員推行、同國的人馬上有效果 ---------- */
+  { const t0 = F.logs.length, p1 = D('players/u1'), f = p1.fac, m = D('world/meta'); m.pol = null; m.of = Object.assign({ wei: [], shu: [], wu: [] }, { [f]: ['u1'] }); p1.coin = 5000; p1.dn = null; await act('u1', 'donate', { k: 'coin' }); assert.equal(D('world/meta').pol[f].pt, 10); assert.equal(D('players/u1').coin, 4500); const two = await Promise.allSettled([act('u1', 'donate', { k: 'coin' }), act('u1', 'donate', { k: 'coin' })]); assert.ok(two.every(x => x.status === 'rejected')); assert.equal(D('world/meta').pol[f].pt, 10);
+    D('world/meta').pol[f].pt = 300; const r0 = R.prod(D('players/u1')).鐵; await act('u1', 'polSet', { b: 'b' }); assert.equal(D('world/meta').pol[f].b, 1); assert.ok(R.prod(D('players/u1')).鐵 > r0); assert.match(D('chat/' + f).m.at(-1).x, /屯田/); assert.match(R.logText(D('world/meta').log.at(-1)), /屯田/); await assert.rejects(act('u2', 'polSet', { b: 'b' }), /官職/); await act('u1', 'polFeast'); await act('u1', 'feast'); await assert.rejects(act('u1', 'feast'), /沒有可以領/); assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300)); R.npUse(null); }
   console.log('伺服器測試通過；一份戰報約', Math.round(JSON.stringify(rep).length / 102.4) / 10, 'KB');
 })().catch(e => { console.error(e); process.exit(1); });

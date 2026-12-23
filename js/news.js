@@ -1,13 +1,13 @@
 /* 更新內容：大改版之後第一次進來會跳出來，每一項都能直接點過去。個人頁也打得開 */
 (function () {
-  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.8';
+  const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.9';
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
     { img: 'assets/ui/news-nian.webp', p: '50% 22%', t: '年獸來襲', d: '打年獸、搶紅包', go: () => ZL.Fest.open('fu') },
     { img: 'assets/ui/news-skin.webp', p: '40% 24%', t: '新春造型', d: '八位武將換新衣', go: () => ZL.Fest.open('skin') },
-    { img: 'assets/ui/news-field.webp', p: '50% 40%', t: '覺醒上陣', d: '戰場換新模樣', go: () => ZL.Gen.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 'up') },
-    { img: 'assets/ui/news-tri.webp', p: '50% 30%', t: '三國主城', d: '三種不同風景', go: () => ZL.go('city') },
-    { img: 'assets/ui/news-stk.webp', p: '50% 20%', t: '武將貼圖', d: '聊天直接傳', go: () => { ZL.go('map'); setTimeout(() => ZL.Chat.toggle(true), 300); } },
+    { img: 'assets/ui/news-pol.webp', p: '50% 30%', t: '國策', d: '全國一起捐獻', go: () => { ZL.go('map'); ZL.Rank.open('pol'); } },
+    { img: 'assets/ui/news-adv.webp', p: '50% 14%', t: '軍師獻計', d: '幫你挑出三策', go: () => ZL.go('trial') },
+    { img: 'assets/ui/news-gal.webp', p: '50% 14%', t: '立繪鑑賞', d: '點武將大圖看全身', go: () => ZL.Gal.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 1) },
     { img: 'assets/ui/news-ny.webp', p: '50% 46%', t: '跨年倒數', d: '零點放煙火秀', go: () => { ZL.go('map'); setTimeout(() => ZL.Fest.newyear(), 300); } }
   ];
   function close(el) { try { localStorage.setItem('zl-news-' + N.uid, VER); } catch (e) {} el.classList.remove('on'); setTimeout(() => el.remove(), 320); }

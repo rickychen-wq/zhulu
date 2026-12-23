@@ -118,7 +118,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, frame: {}, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameSet: {}, frame: {}, donate: { meta: 1 }, polVote: { meta: 1 }, polSet: { meta: 1, chat: 1 }, polFeast: { meta: 1, chat: 1 }, feast: { meta: 1 }, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -146,7 +146,7 @@ async function run(uid, op, args, list) {
     const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
     const meta = cached || data(ms) || { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, mapv: R.MAPV };
-    const season = meta.season || DEFAULT_SEASON(now), p = data(ps); R.evSet(meta);
+    const season = meta.season || DEFAULT_SEASON(now), p = data(ps); R.evSet(meta); R.npUse(meta);
     check(meta, p, uid);
     if (p) { R.settle(p, now, season.speed); p.seen = now; }
     const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au);
@@ -291,6 +291,8 @@ async function rankUp(now, all) {
   rankAt = now; await RANK.set(R.rankDoc(all, now));
   try { const nt = []; await db.runTransaction(async tx => { nt.length = 0; const d = R.arRoll(data(await tx.get(ARE)), now); tx.set(ARE, bump(R.arTidy(d, all, now, rnd(), nt))); }); if (nt.length) await pushWarn(nt); } catch (e) { logger.error('arena', e); }
   try { await db.runTransaction(async tx => { tx.set(BOS, bump(R.bzTidy(R.bzRoll(data(await tx.get(BOS)), now), all, now))); }); } catch (e) { logger.error('boss', e); }
+  // 國策：諸侯每個鐘頭捐一點；沒有真人當官的國家，國力夠了就照請願自己推行
+  try { const m0 = data(await META.get()) || {}, info = R.npInfo(all, m0, now); let hit = false; await db.runTransaction(async tx => { const m = data(await tx.get(META)); if (!m || !m.season || m.season.ending) return; const chats = {}, had = {}; for (const f in info) { chats[f] = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; had[f] = chats[f].m; } const c = { now, meta: m, chats }; hit = R.npTick(c, info); if (!hit) return; if (c.wlog) R.addLog(m, c.wlog); tx.set(META, m); for (const f in info) if (chats[f].m !== had[f]) tx.set(db.doc('chat/' + f), chats[f]); }); if (hit) metaVal = null; } catch (e) { logger.error('policy', e); }
   const of = R.officersOf(all, now), old = (data(await META.get()) || {}).of || {}; if (JSON.stringify(of) === JSON.stringify(old)) return;
   await META.update({ of }); metaVal = null;
   for (const f in of) if (of[f][0] && of[f][0] !== (old[f] || [])[0]) await db.runTransaction(async tx => { const CH = db.doc('chat/' + f), c = data(await tx.get(CH)) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '任命', t: now, x: `${all[of[f][0]].alias} 戰功第一，升任${R.FAC_NAME[f]}${R.TITLES[1]}！可以在地圖點一座城發布國家號令`, sys: true }]).slice(-60); tx.set(CH, c); });
@@ -550,7 +552,7 @@ async function beat() {
     try { await backup('before-1.0'); await setGate({ on: true, allow: [(meta.aliases || {}).ADMIN].filter(Boolean) }); logger.info('gate closed'); } catch (e) { logger.error('gate', e); }
     return;
   }
-  gated(meta, ''); seasonNow = meta.season || null; R.evSet(meta);
+  gated(meta, ''); seasonNow = meta.season || null; R.evSet(meta); R.npUse(meta);
   if (ms.exists && (meta.mapv || 1) < R.MAPV) { try { await moveMap(); } catch (e) { logger.error('moveMap', e); await META.update({ moving: null }).catch(() => {}); } return; }
   if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now);

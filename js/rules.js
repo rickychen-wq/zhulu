@@ -176,7 +176,7 @@
   R.RAID_SAFE = 4 * HOUR;       // 被搶之後的保護時間
   R.RAID_DAY = 3;               // 一天最多被搶幾次
   R.RAID_OUT = 5;               // 一天最多出去搶幾次
-  R.raidKeep = p => 4000 + Math.round(p.bld.store * 2000 * (1 + R.ofc(p, 'store')));                 // 倉庫保護量：這個數字以下搶不走
+  R.raidKeep = p => Math.round((4000 + p.bld.store * 2000 * (1 + R.ofc(p, 'store'))) * (1 + R.po(p, 'kp')));                 // 倉庫保護量：這個數字以下搶不走
   /** 打其他主公最少要走多久，讓對方有時間反應（毫秒）。目標是真人比較久，主城又比土地久 */
   R.warnMs = (ai, home, season) => season && season.warn != null ? season.warn * 1000 * (home ? 2 : 1) : (home ? (ai ? 4 : 10) : (ai ? 2 : 5)) * 60e3;
   /** 某位主公的主城那一格：{ k, o, f, a, np 新手保護到, rs 劫掠保護到 } */
@@ -226,7 +226,7 @@
   R.bldMax = (p, id) => id === 'palace' ? 20 : Math.min(R.BLD[id].max || 20, p.bld.palace);
   R.bldCost = (id, lv) => { const k = Math.pow(1.55, lv), m = id === 'palace' ? 1.6 : 1; return { 糧: Math.round(400 * k * m), 木: Math.round(500 * k * m), 鐵: Math.round(350 * k * m), 石: Math.round(280 * k * m) }; };
   /** 升級需要的「遊戲秒數」（真實時間 = 遊戲秒數 ÷ 賽季倍速） */
-  R.bldSec = (id, lv, p, now) => Math.round(60 * Math.pow(2, lv) * (id === 'palace' ? 1.5 : 1) * (p ? 1 - R.ofc(p, 'palace') : 1) * R.tr(now, 'build'));
+  R.bldSec = (id, lv, p, now) => Math.round(60 * Math.pow(2, lv) * (id === 'palace' ? 1.5 : 1) * (p ? (1 - R.ofc(p, 'palace')) * (1 - R.po(p, 'bl')) : 1) * R.tr(now, 'build'));
   R.cap = p => 10000 + Math.round(p.bld.store * 6000 * (1 + R.ofc(p, 'store')));
   R.troopCap = p => 2000 + p.bld.barracks * 1000;
   R.squadSlots = p => clamp(p.bld.drill, 1, 5);
@@ -246,10 +246,12 @@
   R.troopsOf = p => p.squads.reduce((a, s) => a + s.tr.reduce((x, y) => x + y, 0), 0);
   R.upkeep = p => R.troopsOf(p) * R.UPKEEP + p.squads.reduce((a, s) => a + (s.st === 'gar' && s.amb ? s.tr.reduce((x, y) => x + y, 0) * R.UPKEEP * (R.AMB_UPKEEP - 1) : 0), 0);
   /** 每小時產量（還沒扣軍糧） */
+  R.po = () => 0; R.npUse = () => {};      // 國策的效果，真的內容在 policy.js
   R.prod = p => {
     const o = { 糧: 200, 木: 200, 鐵: 200, 石: 200 };
     for (const id of ['farm', 'lumber', 'mine', 'quarry']) o[R.BLD[id].res] += Math.round(p.bld[id] * 300 * (1 + R.ofc(p, id)));
     for (const k of p.land || []) { if (p.fi && p.fi[k]) continue; const t = R.tile(...R.unkey(k)), tp = R.tileProd(t); o[tp.res] += tp.n; }
+    const po = R.po(p, 'pr'); if (po) for (const r of RES) o[r] = Math.round(o[r] * (1 + po));      // 國策「屯田」
     return o;
   };
   R.rates = p => { const o = R.prod(p); o.糧 -= R.upkeep(p); return o; };
@@ -421,11 +423,11 @@
   };
   /** 把玩家的一隊轉成戰鬥單位。full＝當作滿兵（試煉、模擬用） */
   R.squadUnits = (p, i, full) => {
-    const s = p.squads[i], ids = s.g.filter(Boolean), bond = R.bondFx(ids), cap = R.troopCap(p), tb = tro(p);
+    const s = p.squads[i], ids = s.g.filter(Boolean), bond = R.bondFx(ids), cap = R.troopCap(p), tb = tro(p), dm = R.po(p, 'dm'), tk = R.po(p, 'tk');
     return s.g.map((id, j) => {
       if (!id) return null;
       const g = p.gens[id] || {}, lv = R.genLv(g.exp);
-      return R.mkUnit(id, { lv, up: g.up, sk: g.sk, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id), tro: tb }, j);
+      const U = R.mkUnit(id, { lv, up: g.up, sk: g.sk, pt: g.pt, il: g.il, tac: (g.t || []).map((t, k) => t && lv >= R.TAC_SLOT_LV[k] ? [t, (p.tac || {})[t] || 1] : null), troops: full ? cap : s.tr[j], max: cap, bond, gear: R.gearOf(p, id), tro: tb }, j); U.dmg += dm; if (tk) U.grd = (U.grd || 0) - tk; return U;      // 國策「銳兵」「精甲」
     }).filter(Boolean);
   };
 
@@ -534,7 +536,7 @@
   /* ================= 行軍 ================= */
   R.marchSecPerHex = (p, i) => {
     const s = p.squads[i], slow = Math.max(...s.g.filter(Boolean).map(id => R.TROOP_SPEED[R.GEN[id].tp]));
-    return Math.round(90 * slow / (1 + p.bld.relay * 0.05 + R.ofc(p, 'relay')));
+    return Math.round(90 * slow * (1 - R.po(p, 'mv')) / (1 + p.bld.relay * 0.05 + R.ofc(p, 'relay')));
   };
   /** now：下雪天行軍慢 20% */
   /** 走得越遠越快：8 格以內照走，之後走大路，只算六成 */
@@ -786,6 +788,7 @@
   };
   /** 賽季結算：計分、發獎勵、重置土地與主城，回傳結果摘要。players 是 { uid: player } */
   R.settleSeason = (players, map, meta, now, rnd) => {
+    meta.pol = null;      // 國策每一季重新開始
     const season = meta.season || R.newSeason(null, now);
     const nat = { wei: 0, shu: 0, wu: 0 }, gone = [];
     Object.values(players).forEach(p => { nat[p.fac] = (nat[p.fac] || 0) + R.seasonScore(p); });
@@ -1034,11 +1037,12 @@
     const ruse = !!(raid && !gs && foe.em > now);      // 空城計：城裡沒人，但他不敢進來
     const G = gs ? null : raid ? R.militia(foe) : R.guardNow(R.guard(t, !!foe, foe ? foe.bld.wall : 0), ctx.live, k, now);
     const D = gs ? R.squadUnits(foe, gi) : G.units, form = [s.fm || null, gs ? gs.fm || null : G.form], fd = R.field(t, now), dist = R.way(p.home, m.to);
+    if (!gs && !raid) A.forEach(u => { u.dmg += R.po(p, 'np'); });      // 國策「知天」
     if (raid) { fd.terr = '城池'; if (gs) D.forEach(u => { u.def *= 1 + foe.bld.wall * R.WALL_DEF * (1 + R.ofc(foe, 'wall')); }); }
     const RA = m.ra ? R.rallyOf(ctx.live, m.ra) : null, rn = RA ? RA.n : 1;      // 集結：不怕遠、人越多士氣越高
     const od = !raid && !!R.decreeAt(ctx.live, p.fac, k, now);      // 這裡是國家號令指定的城
     const rev = !!(foe && R.grudge(p, foe.uid, now)), seed = Math.floor(ctx.rnd() * 2 ** 31);
-    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: R.duelOpt(m.dl, now), morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0)), 100 - (gs && foe.starve ? 15 : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
+    const b = R.battle(A, D, seed, { form, terr: fd.terr, wx: fd.wx, night: fd.night, amb, duel: R.duelOpt(m.dl, now), morale: [Math.min((m.ra ? 120 : 110) + (od ? R.DEC.mor : 0) + (ownR ? Math.max(0, R.pactMor(ctx.meta, p.fac, ownR.f, now)) : 0), (od ? R.DEC.mor : 0) + (m.ra ? 100 + Math.min(20, R.RALLY_MORALE * (rn - 1)) : R.marchMorale(dist)) - (p.starve ? 15 : 0) + (rev ? 10 : 0) + R.shrine(p) - (ruse ? 25 : 0) + (ownR ? R.pactMor(ctx.meta, p.fac, ownR.f, now) : 0) + R.po(p, 'mo')), 100 - (gs && foe.starve ? 15 : 0) + (gs ? R.po(foe, 'mo') : 0)], starveA: p.starve, starveD: gs ? foe.starve : false });
     { const e = b.log.find(x => x.k === 'duel'); if (e && e.v === 1) R.tally(p, 'duel'); else if (e && e.v === 2 && gs) R.tally(foe, 'duel'); }
     // 兵力結算
     b.a.forEach(u => { const j = A.find(x => x.id === u.id).slot; s.tr[j] = u.end; });
@@ -1075,7 +1079,7 @@
       }
       p.wins = (p.wins || 0) + 1; R.dqAdd(p, now, 'win');
       { const n = (l, k) => l.reduce((x, u) => x + (u[k] || 0), 0), sa = n(b.a, 'start'); if (sa < n(b.d, 'start') * .7) R.tally(p, 'few'); if (lv >= 4 && sa - n(b.a, 'end') <= sa * .02) R.tally(p, 'clean'); }
-      A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill')) * R.tr(now, 'drill')); });
+      A.forEach(u => { const g = p.gens[u.id]; g.exp = Math.round((g.exp || 0) + 40 * lv * (gs ? 1.5 : 1) * (1 + R.ofc(p, 'drill') + R.po(p, 'xp')) * R.tr(now, 'drill')); });
       if (od) mr *= R.DEC.mr;
       if (rev) { mr *= 1.5; loot.coin += 100; const x = p.foes[foe.uid]; if (--x.n <= 0) delete p.foes[foe.uid]; }
       loot.coin *= R.tr(now, 'bounty'); loot.tp *= R.tr(now, 'study'); mr *= R.tr(now, 'merit');
@@ -1095,7 +1099,7 @@
       if (foe && !b.draw && gs) mrD = merit(foe, (raid ? R.MERIT.home : amb ? R.MERIT.amb(lv) : R.MERIT.def(lv)) * R.tr(now, 'merit'));
       if (foe) R.foeAdd(foe, p, 'try', k, now);
     }
-    if (gs) D.forEach(u => { const g = foe.gens[u.id]; if (g) g.exp = (g.exp || 0) + (b.win ? 10 : 30) * lv; });
+    if (gs) D.forEach(u => { const g = foe.gens[u.id]; if (g) g.exp = (g.exp || 0) + Math.round((b.win ? 10 : 30) * lv * (1 + R.po(foe, 'xp'))); });
     if (foe && foe.ai && R.aiHit) R.aiHit(foe, p, now, ctx.rnd);        // 諸侯被打，會提早行動
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
@@ -1314,11 +1318,11 @@
     const p = needP(ctx), d = R.day(ctx.now);
     if (p.daily === d) fail('今天的補給已經領過了，明天再來');
     p.ct = p.ct || {}; p.ct.ds = p.daily === R.day(ctx.now - 864e5) ? (p.ct.ds || 1) + 1 : 1; p.ct.log = Math.max(p.ct.log || 0, p.ct.ds);
-    p.daily = d; p.tokens += R.DAILY.tokens; p.coin = (p.coin || 0) + R.DAILY.coin; p.bag = p.bag || {};
+    p.daily = d; p.tokens += R.DAILY.tokens; const dc = R.DAILY.coin * (1 + R.po(p, 'dy')); p.coin = (p.coin || 0) + dc; p.bag = p.bag || {};
     for (const id in R.DAILY.items) p.bag[id] = (p.bag[id] || 0) + R.DAILY.items[id];
     const pay = R.salary(ctx.map, p); if (pay.n) { p.coin += pay.coin; p.res.糧 = Math.max(p.res.糧, Math.min(R.cap(p), p.res.糧 + pay.糧)); }
     const ti = R.titleOf(ctx.meta, p.uid); if (ti) p.coin += R.TITLE_COIN[ti]; if (ti === 1) p.ct.t1 = 1;
-    return Object.assign({ pay, ti }, R.DAILY);
+    return Object.assign({ pay, ti }, R.DAILY, { coin: dc });
   };
   O.buy = (ctx, a) => {
     const p = needP(ctx), it = R.SHOP.find(x => x.id === a.id), n = Math.max(1, Math.min(10, a.n | 0 || 1));
@@ -1352,6 +1356,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -20,7 +20,7 @@
   /** 打贏守城部隊之後：記貢獻、扣城防、歸零就破城 */
   R.cityStrike = (ctx, x) => {
     const { p, k, t } = x, now = ctx.now, lv = t.city.lv, hp0 = R.cityHp(ctx.live, k, now, lv), C = ctx.live.ct = ctx.live.ct || {}, c = R.cityState(ctx.live, k, now) || { d: {} };
-    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1) * R.tr(now, 'siege'))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
+    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1) * (1 + R.po(p, 'sg')) * R.tr(now, 'siege'))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
     me.n += hit; me.h++; c.d[p.uid] = me; c.hp = hp0 - hit; c.t = now; C[k] = c;
     const out = { hit, hp: c.hp, mx: R.CITY_HP[lv], rn: x.rn, fall: c.hp <= 0 };
     if (out.fall) { R.cityFall(ctx, x, c); delete C[k]; }
@@ -56,6 +56,7 @@
     if (e.k === 'rally') return `${F[e.f]} ${e.a} 號召攻打${e.c}`;
     if (e.k === 'pact') return `${F[e.f]}和${F[e.g]}結盟，一起對付${F[e.c]}！24 小時內互不侵犯`;
     if (e.k === 'unpact') return `${F[e.f]} ${e.a} 背棄盟約！${F[e.g]}上下同仇敵愾`;
+    if (e.k === 'pol') return `${F[e.f]}推行國策「${e.c}」`;
     if (e.k === 'auc') return `${F[e.f]} ${e.a} 花 ${e.v.toLocaleString('en-US')} 銅幣標下【${e.c}】`;
     if (e.k === 'boss') return `${e.n > 1 ? `${e.n} 個人一起打倒了` : '打倒了'}${e.c} Lv${e.lv}！最後一擊：${F[e.f]} ${e.a}`;
     return e.x || '';

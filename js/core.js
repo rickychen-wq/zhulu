@@ -43,7 +43,7 @@
   if ($('#rotGo')) $('#rotGo').onclick = () => { rotDismissed = true; fit(true); };
   ZL.fit = () => fit(true);
   /** 這串字能不能用毛筆字型（少數幾個字沒有，整串就維持原本字型，不混搭） */
-  ZL.br = s => /[歲吳姬櫬沉琊盔眾睜絕褚邳郃鄴鎏鐮龐]/.test(s) ? '' : ' br';
+  ZL.br = s => /[歲銳吳姬櫬沉琊盔眾睜絕褚邳郃鄴鎏鐮龐]/.test(s) ? '' : ' br';
   /** 場景座標（1280×720）→ 舞台座標 */
   ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
   /** 元素中心在舞台上的位置 */

@@ -14,7 +14,7 @@
   R.PLOT_IDS = Object.keys(R.PLOTS); R.PLOT_MAX = 5;
   R.plotN = p => Object.values((p.pl || {}).n || {}).reduce((a, b) => a + b, 0);
   /** 軍機處寫一張錦囊要多久（真實時間） */
-  R.plotMs = p => (p.bld.strat || 0) ? Math.max(3, 8.5 - p.bld.strat * 0.5) * HOUR * (1 - R.ofc(p, 'strat')) : 0;
+  R.plotMs = p => (p.bld.strat || 0) ? Math.max(3, 8.5 - p.bld.strat * 0.5) * HOUR * (1 - R.ofc(p, 'strat')) * (1 - R.po(p, 'pm')) : 0;
   R.addPlot = (p, id) => { p.pl = p.pl || { n: {}, t: 0, k: 0 }; if (R.plotN(p) >= R.PLOT_MAX) return false; p.pl.n[id] = (p.pl.n[id] || 0) + 1; return true; };
   /** 隨時間寫出新的錦囊（每個人算出來一樣，不用亂數） */
   R.plotGrow = (p, now) => {

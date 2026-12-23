@@ -157,7 +157,7 @@
     db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(s.data())) || { t: {} }; rebuild(); done('map'); emit('map'); });
     db.doc('world/live').onSnapshot(s => { const d = s.exists ? s.data() : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
     db.doc('world/meta').onSnapshot(s => {
-      N.meta = s.exists ? s.data() : {}; R.evSet(N.meta);
+      N.meta = s.exists ? s.data() : {}; R.evSet(N.meta); R.npUse(N.meta);
       const g = N.meta.gate; if (g && g.on && !(g.allow || []).includes(uid)) { location.replace('index.html'); return; }   // 維護中：回到公告畫面
       N.moving = (N.meta.mapv || 1) < R.MAPV; document.documentElement.classList.toggle('moving', N.moving);      // 伺服器正在換地圖：蓋一層說明
       // 伺服器已經是更新的地圖，這支手機還停在舊版：清掉快取重開一次
@@ -199,7 +199,7 @@
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
     if (!db || !db.meta) seed();
   }
-  function sync() { db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
+  function sync() { R.npUse(db.meta); db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
   const demoTalk = () => db.talk || (db.talk = { m: [{ u: 'ai_zhangxiu', a: '張繡', f: 'wei', t: Date.now() - 2400e3, s: 'ganning' }, { u: 'ai_menghuo', a: '孟獲', f: 'shu', t: Date.now() - 1500e3, x: '北邊的，城門有沒有關好？' }, { u: 'ai_zulang', a: '祖郎', f: 'wu', t: Date.now() - 900e3, s: 'zhangfei' }] });
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
@@ -243,6 +243,7 @@
     if (ctx.say && db.p && ctx.say.f === db.p.fac) { db.chat.m = db.chat.m.concat([ctx.say.m]).slice(-60); emit('chat'); }
     save(); sync(); emit('map'); if (Object.keys(db.live.m).length !== t0) emit('live');
   }
+  let polAt = 0;
   function demoTick() {
     const now = Date.now();
     for (const m of Object.values(db.live.m)) if (m.ph === 'go' && m.t1 <= now) {
@@ -251,6 +252,8 @@
       emit('p'); emit('map'); emit('live'); emit('reports'); N.announce(fresh);
     }
     if (db.p) { demoRally(now); demoLords(now); }
+    // 國策：諸侯每個鐘頭捐一點，別的國家會自己推行
+    if (db.p && now - polAt > 20e3) { polAt = now; if (!db.meta.pol) db.meta.pol = { [db.p.fac]: Object.assign({}, R.npOf({}, db.p.fac), { pt: 96, a: 1, b: 1, last: null }) }; const c = { now, meta: db.meta, chats: { [db.p.fac]: db.chat } }; if (R.npTick(c, R.npInfo(Object.assign({ me: db.p }, db.others), db.meta, now))) { if (c.wlog) R.addLog(db.meta, c.wlog); save(); sync(); emit('meta'); emit('chat'); } }
     // 紅包：整點會發一包，同國的諸侯也會來搶
     if (db.p && db.chat) { const id = R.hbHour(now), l = Object.values(db.others).filter(p => p.ai && p.fac === db.p.fac); let ch = id && R.hbSys(db.chat, id, now, 6); if (l.length && Math.random() < .4 && db.chat.m.some(x => x.hb && R.hbLeft(x.hb) > 1 && now - x.t > 3000)) { const p = l[Math.floor(Math.random() * l.length)]; ch = R.hbAi(db.chat, p.uid, p.alias, Math.random) || ch; } if (ch) { save(); sync(); emit('chat'); } }
     const before = Object.keys(db.live.m).length;
