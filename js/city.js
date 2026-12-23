@@ -12,14 +12,14 @@
 
   function scene() {
     const v = V(), full = v.queue.length >= R.QUEUE, wx = R.wxAt(ZL.now()), night = wx.night, S = $('#cscene'); nt = night + wx.id;
-    if (!S.children.length) S.innerHTML = '<img class="gr" alt=""><div class="un"></div><div class="bl"></div><div class="lf"></div>'; { const u = `assets/city/ground${night ? '-n' : ''}.webp`; if (S.children[0].getAttribute('src') !== u) S.children[0].src = u; }
+    if (!S.children.length) S.innerHTML = '<img class="gr" alt=""><div class="un"></div><div class="bl"></div><div class="lf"></div>'; { const u = `assets/city/ground-${['wei', 'shu', 'wu'].includes(v.fac) ? v.fac : 'shu'}${night ? '-n' : ''}.webp`; if (S.children[0].getAttribute('src') !== u) S.children[0].src = u; }
     // 能升級的等級圈是綠的；箭頭只給最該升的那一棟（主城府優先，再來是等級最低的）
     const cans = full ? [] : B.map(b => b.id).filter(id => !v.queue.some(z => z.id === id) && v.bld[id] < R.bldMax(v, id) && !lack(v, R.bldCost(id, v.bld[id])).length), best = cans.includes('palace') ? 'palace' : cans.slice().sort((a, b) => v.bld[a] - v.bld[b])[0];
     ZL.setHTML(S.children[2], B.map(b => {
       const [x, y, w] = POS[b.id], lv = v.bld[b.id], q = v.queue.find(z => z.id === b.id), can = cans.includes(b.id), k = w * (0.93 + 0.1 * Math.min(1, lv / 14));
       return `<button class="cyb${b.id === cur ? ' sel' : ''}${lv ? '' : ' lock'}${q ? ' up' : ''}" data-id="${b.id}" style="left:${x}px;top:${y}px;width:${k.toFixed(0)}px;z-index:${y}" aria-label="${b.name}"><img src="${pic(b.id, lv)}" alt=""></button>
         <span class="cyt${b.id === cur ? ' sel' : ''}${can ? ' can' : ''}${lv ? '' : ' lock'}${(v.of || {})[b.id] ? ' of' : ''}" style="left:${x}px;top:${y - 9}px;z-index:${y + 1}">${(v.of || {})[b.id] ? `<img src="${ZL.av(v.of[b.id])}" alt="">` : ''}<b>${b.name}</b><em>${lv ? lv : '未建'}</em>${b.id === best ? '<u>↑</u>' : ''}</span>${q ? `<span class="wk" style="left:${x}px;top:${y - w * 0.62}px;z-index:${y + 2}">${HAM}<b data-t="${b.id}"></b><i><u data-pg="${b.id}"></u></i></span>` : ''}`;
-    }).join('')); S.className = (night ? 'nt ' : '') + 'w-' + wx.id; if (ZL.CityLife) ZL.CityLife.sync(S.children[1], S.children[3]);
+    }).join('')); S.className = (night ? 'nt ' : '') + 'w-' + wx.id + ' n-' + v.fac; if (ZL.CityLife) ZL.CityLife.sync(S.children[1], S.children[3]);
   }
   /** 鏡頭：平常看整座城；選了建築就拉近，讓它留在面板左邊 */
   function cam() {
