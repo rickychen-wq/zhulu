@@ -113,7 +113,25 @@
   /** 村落、古戰場、古寺：名字標在格子下緣 */
   function poiTag(t) { const u = 1 / Math.min(1.5, Math.max(0.85, Z)), v = me(), got = v && v.poi && v.poi[t.k], n = R.POI_D[t.poi].n; cx.font = `700 ${11.5 * u}px "Noto Serif TC",serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const w = cx.measureText(n).width + 11 * u, y = t.y + 19; cx.fillStyle = 'rgba(8,9,14,.66)'; cx.beginPath(); cx.roundRect(t.x - w / 2, y - 8 * u, w, 16 * u, 4 * u); cx.fill(); cx.fillStyle = got || t.poi === 't' ? '#d9cfb6' : '#ffdf8e'; cx.fillText(n, t.x, y + 0.5 * u); }
   let fr = new Set(), rr = new Set();
-  function mapChanged(w) { if (w !== 'live') { fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); stale = true; mini.dirty = true; if (ZL.page === 'map') hud(); } if (ZL.page === 'map') marchList(); kick(); }
+  /* ---------- 土地換手的演出 ---------- */
+  let snap = null; const claims = [];
+  /** 跟上一次的地圖比，哪些格子換人了。第一次載入、賽季重來（一次換太多）不演 */
+  function handover() {
+    const T = N.map.t || {}, cur = {}, ch = []; for (const q in T) { const o = T[q]; cur[q] = o.f + (o.o === N.uid ? '!' : ''); if (snap && snap[q] !== cur[q] && !o.h && byKey[q]) ch.push({ x: byKey[q].x, y: byKey[q].y, f: o.f, mine: o.o === N.uid, lost: /!$/.test(snap[q] || ''), t0: 0 }); }
+    const go = snap && ch.length < 25; snap = cur; if (go) { claims.push(...ch); if (claims.length > 40) claims.splice(0, claims.length - 40); }
+  }
+  /** 畫面上有橫幅、視窗的時候先等著，關掉才演 */
+  const covered = () => !!document.querySelector('.rban,.ov.on,#unl,#news,#brief,#meet.on,#pick.on') || document.body.classList.contains('battling');
+  function claimMark(q, s) {
+    const c = ZL.FACTIONS[q.f].rgb, big = q.mine || q.lost, k = big ? 1 : .7, e = 1 - Math.pow(1 - Math.min(1, s / .34), 3), out = Math.max(0, 1 - Math.max(0, s - .55) / 1.2);
+    hexPath(cx, q.x, q.y, HR * e); cx.fillStyle = `rgba(${c},${.62 * k * out})`; cx.fill(); hexPath(cx, q.x, q.y, HR * e * .97); cx.strokeStyle = `rgba(${q.lost ? '255,90,66' : '255,244,214'},${.95 * k * out})`; cx.lineWidth = 2.6; cx.stroke();
+    for (const d of big ? [.1, .28, .46] : [.14]) { const p = (s - d) / .85; if (p > 0 && p < 1) { hexPath(cx, q.x, q.y, HR * (1 + 2.1 * (1 - Math.pow(1 - p, 3)))); cx.strokeStyle = `rgba(${q.lost ? '255,80,60' : c},${(1 - p) * (1 - p) * k})`; cx.lineWidth = 5 * (1 - p) + 1; cx.stroke(); } }
+    if (!q.mine) return; const h = 150 * Math.min(1, s / .24), g = cx.createLinearGradient(0, q.y + 10, 0, q.y - h); g.addColorStop(0, `rgba(255,243,208,${.78 * out})`); g.addColorStop(.28, `rgba(${c},${.44 * out})`); g.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = g; cx.fillRect(q.x - HR * .5, q.y - h, HR, h + 10);
+    const v = Math.min(1, Math.max(0, (s - .16) / .42)); if (v <= 0) return; const bn = v < .55 ? (v / .55) * (v / .55) : 1 - .10 * Math.sin((v - .55) / .45 * Math.PI), al = s > 1.9 ? Math.max(0, (2.4 - s) / .5) : 1, z = Math.min(1.5, Math.max(.95, 1.1 / cam.z)), w = Math.sin(s * 9) * 2.6, im = emb(q.f);
+    cx.save(); cx.globalAlpha = al; cx.translate(q.x - 8 * z, q.y + 6 - (1 - bn) * 130); cx.scale(z, z); cx.strokeStyle = '#ffe7a8'; cx.lineWidth = 2.8; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, 6); cx.lineTo(0, -56); cx.stroke();
+    cx.beginPath(); cx.moveTo(1, -55); cx.quadraticCurveTo(18, -60 + w, 38, -53 + w); cx.lineTo(33, -41 + w); cx.lineTo(38, -28 + w); cx.quadraticCurveTo(18, -35 + w, 1, -28); cx.closePath(); cx.fillStyle = ZL.FACTIONS[q.f].color; cx.fill(); cx.strokeStyle = '#ffe9b4'; cx.lineWidth = 1.5; cx.stroke(); if (im.ok) cx.drawImage(im, 6, -53 + w * .6, 20, 20); cx.restore();
+  }
+  function mapChanged(w) { if (w !== 'live') { handover(); fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); stale = true; mini.dirty = true; if (ZL.page === 'map') hud(); } if (ZL.page === 'map') marchList(); kick(); }
 
   /* ---------- 小地圖：看全局、點一下就飛過去 ---------- */
   const mini = (() => {
@@ -349,7 +367,7 @@
   /* ---------- 繪製：需要的時候才畫 ---------- */
   { const go = () => { ready = true; mapChanged('map'); }; over.onload = go; if (over.complete && over.naturalWidth) go(); }
   /** 多久重畫一次（毫秒）；0＝不用畫。只有別人的部隊在走，一秒兩次就夠，手機才不會燙 */
-  const anim = () => { if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length || R.decree(N.live, (me() || {}).fac, w) ? 500 : 0; };
+  const anim = () => { if (claims.length) return claims.some(q => q.t0) ? 16 : 260; if (sel || dlgT) return 45; const w = ZL.now(); let o = 0; for (const m of Object.values(N.live.m || {})) if (w < m.t2) { if (m.u === N.uid || (m.v === N.uid && m.ph === 'go')) return 55; o = 1; } return o || ZL.Siege.mine().length || R.decree(N.live, (me() || {}).fac, w) ? 500 : 0; };
   function kick() { dirty = true; if (!raf && active) { clearTimeout(tmr); tmr = 0; raf = requestAnimationFrame(loop); } }
   function loop(now) {
     raf = 0; if (!active || !ready || document.hidden) return;
@@ -385,6 +403,10 @@
       cx.setLineDash([10, 10]); cx.lineDashOffset = (go ? -1 : 1) * t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.stroke(Q.path); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
       flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
+    }
+    if (claims.length && (claims.some(q => q.t0) || !covered())) {
+      let n = 0; for (let i = 0; i < claims.length; i++) { const q = claims[i]; if (!q.t0) { q.t0 = now + (n++) * 130; if (vis(q.x, q.y) && (q.mine || q.lost)) { const P = [(q.x - cam.x) * cam.z + W / 2, (q.y - cam.y) * cam.z + H / 2], c = ZL.FACTIONS[q.f].rgb; setTimeout(() => { if (ZL.page !== 'map') return; if (q.mine) { SFX.drum(); SFX.chime(3); ZL.pop(P[0], P[1], 40, c, { k: .36 }); } else { SFX.bad(); FX.spark(P[0], P[1], 30, '255,90,66', [3, 10]); } }, 160 + (n - 1) * 130); } }
+        const s = (now - q.t0) / 1000; if (s > (q.mine ? 2.4 : 1.8)) { claims.splice(i--, 1); continue; } if (s > 0 && vis(q.x, q.y)) claimMark(q, s); }
     }
     const od = R.decree(N.live, (me() || {}).fac, wall); if (od) decreeMark(od, t);
     for (const x of ZL.Siege.mine()) rallyMark(x, wall, t);
