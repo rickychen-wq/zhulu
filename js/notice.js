@@ -1,49 +1,23 @@
 /* 系統通知：賽季結算畫面、管理員禮物、公告 */
 (function () {
-  const { $, fmt, FX, SFX } = ZL, N = ZL.Net, R = window.ZLR;
+  const { $, FX, SFX } = ZL, N = ZL.Net;
   const seen = k => { try { return localStorage.getItem(k + N.uid) || ''; } catch (e) { return ''; } };
   const mark = (k, v) => { try { localStorage.setItem(k + N.uid, v); } catch (e) {} };
   const rw = ZL.rw;
   let showing = false;
 
-  /* ---------- 賽季結算 ---------- */
-  function season(n) {
-    showing = true;
-    const f = ZL.FACTIONS[n.winner], mine = ZL.FACTIONS[ZL.view.fac];
-    const el = document.createElement('div'); el.id = 'snote';
-    el.innerHTML = `<div class="bg"></div>
-      <div class="wrap">
-        <small class="kick">賽季落幕</small>
-        <h2>${n.name}</h2>
-        <div class="win"><img src="assets/ui/emb-${n.winner}.webp" alt=""><div><b style="color:${f.color}">${f.full}</b><span>${n.byLuo ? '佔領洛陽，一統天下' : '勢力最大，稱霸本季'}</span></div></div>
-        <div class="cols2">
-          <div class="me">
-            <h4>你的戰績</h4>
-            <div class="rkn"><b>${n.rank}</b><span>/ ${n.of} 名</span></div>
-            <p>賽季分數 ${fmt(n.score)}${n.won ? ` · <span style="color:${mine.color}">勝利國</span>` : ''}</p>
-            <h4>獲得獎勵</h4>
-            <div class="rw">${rw(n.reward)}${n.nation ? rw(n.nation) : ''}</div>
-          </div>
-          <div>
-            <h4>本季排行</h4>
-            ${(n.top || []).map(x => `<div class="tp${x.a === ZL.view.alias ? ' au' : ''}"><em>${x.r}</em><i style="background:${ZL.FACTIONS[x.f].color}"></i><span>${x.a}</span><b>${fmt(x.s)}</b></div>`).join('')}
-            <h4>三國勢力</h4>
-            ${['wei', 'shu', 'wu'].map(k => `<div class="tp"><i style="background:${ZL.FACTIONS[k].color}"></i><span>${ZL.FACTIONS[k].full}</span><b>${fmt((n.nat || {})[k] || 0)}</b></div>`).join('')}
-          </div>
-        </div>
-        <p class="note">土地、建築、資源已經重置；武將、戰法、陣形、道具都保留。新賽季開始了！</p>
-        <button class="btn gold" id="snGo">迎接新賽季</button>
-      </div>`;
-    $('#stage').appendChild(el);
-    requestAnimationFrame(() => el.classList.add('on'));
-    SFX.gong(); setTimeout(() => SFX.boom(), 300); FX.shake = 10;
-    setTimeout(() => { const [mx, my] = ZL.mid(); FX.spark(mx, my - 90, 120, '255,214,140', [5, 18], [0.6, 1.4]); FX.rise(mx, my * 1.8, 60, '255,214,140', 260); }, 400);
-    $('#snGo').onclick = () => {
-      SFX.drum(); mark('zl-sn-', n.id); el.classList.remove('on'); setTimeout(() => el.remove(), 500); showing = false;
-      if (ZL.Map) { ZL.go('map'); ZL.Map.lookAt(...ZL.view.home, 1.3); }
-      setTimeout(check, 800);
-    };
+  /* ---------- 賽季結算：演出在 finale.js，用到才載入 ---------- */
+  const got = {};
+  ZL.need = n => got[n] || (got[n] = new Promise((ok, no) => { const x = document.createElement('script'); x.src = `js/${n}.js`; x.onload = ok; x.onerror = () => { delete got[n]; x.remove(); no(new Error(n)); }; document.head.appendChild(x); }));
+  const finale = async f => { if (ZL.GL && ZL.Vx) await ZL.need('cine').catch(() => {}); await ZL.need('finale'); return f(); };
+  async function season(n) {
+    if (showing) return; showing = true;
+    try { await finale(() => ZL.Finale.play(n, { next: ((N.meta || {}).season || {}).name })); }
+    catch (e) { console.warn('finale', e.message); document.querySelectorAll('#fin').forEach(x => x.remove()); ZL.gain([n.reward, n.nation], { t: '賽季落幕', s: `${n.name}　第 ${n.rank} 名` }); }
+    mark('zl-sn-', n.id); showing = false; if (ZL.Map) { ZL.go('map'); ZL.Map.lookAt(...ZL.view.home, 1.3); } setTimeout(check, 900);
   }
+  /** 後台的「預覽結算演出」：game.html#finale */
+  async function preview() { if (showing || !ZL.view) return; showing = true; try { await finale(() => ZL.Finale.preview()); } catch (e) { console.warn('finale', e.message); ZL.toast('預覽放不出來'); } showing = false; }
 
   /* ---------- 管理員禮物 ---------- */
   function gift(g) {
@@ -72,5 +46,5 @@
     if (!a) document.querySelectorAll('#annb').forEach(x => x.remove());
   }
   N.on(w => { if (w === 'p' || w === 'meta' || w === 'ready') setTimeout(check, 300); });
-  ZL.Notice = { check, season };
+  ZL.Notice = { check, season, preview };
 })();

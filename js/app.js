@@ -91,9 +91,9 @@
     document.body.classList.toggle('demo', mode === 'demo');
     ZL.apply(); badge(); if (ZL.Map) ZL.Map.mapChanged('map');
     $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 600);
-    go(location.hash.slice(1) || 'map'); tick();
+    const fin = location.hash === '#finale'; go(fin ? 'map' : location.hash.slice(1) || 'map'); tick();
     setInterval(tick, 1000);
-    N.watchBz(); ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
+    N.watchBz(); if (fin) { setTimeout(() => ZL.Notice.preview(), 900); ZL.Push.start(); return; } ZL.Guide.maybe(); ZL.Brief.start(ZL.News.maybe()); ZL.Notice.check(); ZL.Push.start();
   });
   /* 有新版就自己換：手機會把遊戲留在背景好幾天，切回來時問一下版本；正在戰鬥、抽卡、打字就等一下 */
   if (location.protocol === 'https:') {

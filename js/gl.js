@@ -1,5 +1,5 @@
 /* 抽卡、登場用的 WebGL 小引擎：一張畫布大家輪流用（ZL.GL.mount），場景先畫到離屏、取亮的地方做光暈，再合成到螢幕。
- * 場景＝{ draw(g, t, dt) → { bloom, flash, zoom, ab, vig, sat… }, res 解析度倍率 }；回傳 over:1 就是透明疊在畫面上（發光的地方加亮、dark 壓暗底下）；t 是秒。拍測試影片時可以用 ZL.GL.clock 自己給時間。沒有 WebGL 就是 ZL.GL.ok() === false。 */
+ * 場景＝{ draw(g, t, dt) → { bloom, flash, zoom, ab, vig, sat… }, res 解析度倍率, asp 固定寬高比 }；回傳 over:1 就是透明疊在畫面上（發光的地方加亮、dark 壓暗底下）；t 是秒。拍測試影片時可以用 ZL.GL.clock 自己給時間。沒有 WebGL 就是 ZL.GL.ok() === false。 */
 (function () {
   const TAU = Math.PI * 2, V = ZL.V;
   let gl = null, two = false, cv = null, tried = false, half = null, W = 0, H = 0, scene = null, t0 = 0, last = 0, raf = 0, q = 1, slow = .016, frames = 0, idle = 0, skip = 0, was = 0, q0 = 1, fixed = false;
@@ -74,7 +74,8 @@
   }
   const drop = r => { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); if (r.d) gl.deleteRenderbuffer(r.d); };
   function size() {
-    const k = Math.min(ZL.SET && ZL.SET.fx === 'low' ? 1.1 : 2.2, devicePixelRatio || 1) * q * (scene && scene.res || 1), w = Math.max(320, Math.round(V.VW * V.s * k)), h = Math.max(200, Math.round(V.VH * V.s * k)); if (F && w === W && h === H) return; W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
+    const k = Math.min(ZL.SET && ZL.SET.fx === 'low' ? 1.1 : 2.2, devicePixelRatio || 1) * q * (scene && scene.res || 1), A = scene && scene.asp, vw = A ? Math.max(V.VW, V.VH * A) : V.VW, vh = A ? vw / A : V.VH, w = Math.max(320, Math.round(vw * V.s * k)), h = Math.max(200, Math.round(vh * V.s * k)); if (F && w === W && h === H) return;      // asp：這一幕固定比例（畫布放在自己裁切的框裡）
+    W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
     const w4 = W >> 2, h4 = H >> 2, w8 = W >> 4, h8 = H >> 4; F = { a: target(W, H, true), b: target(w4, h4), c: target(w4, h4), d: target(w8, h8), e: target(w8, h8) };
   }
   const VQ = 'attribute vec2 a0;varying vec2 uv;void main(){uv=a0*.5+.5;gl_Position=vec4(a0,0.,1.);}';

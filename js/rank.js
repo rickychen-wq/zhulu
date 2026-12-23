@@ -19,6 +19,12 @@
     const l = R.boardOf(rows(), tab), me = l.findIndex(x => x.u === N.uid);
     return `${podium(l, tab)}<div class="rside"><p class="nt">${NOTE[tab]}</p><div class="rl">${l.slice(3).map((x, i) => row(x, i + 3, tab)).join('') || '<p class="none">第四名以後還沒有人</p>'}</div>${me >= 0 ? `<div class="mine">${row(l[me], me, tab)}</div>` : ''}</div>`;
   }
+  /** 大獎：現在誰領先，季末就是誰的 */
+  function best() {
+    const l = rows(), now = R.awardsOf(l), mine = l.find(x => x.u === N.uid) || {}, S = (N.meta || {}).season || {}, d = S.end ? Math.max(0, Math.ceil((S.end - ZL.now()) / 864e5)) : 0, hs = ((N.meta || {}).history || []).slice(-3).reverse();
+    return `<div class="awb">${R.AWARD.map(w => { const x = now.find(y => y.k === w.k), my = mine.z ? w.v(mine.z) : 0, me = x && x.u === N.uid; return x ? `<div class="awc${me ? ' me' : ''}" style="--f:${F(x.f).rgb}"><img src="${pic(x.g)}" alt=""><b class="${ZL.br(w.n)}">${w.n}</b><span>${esc(x.a)}　${w.t(x.v, x.x)}</span><small>${me ? '現在是你的' : my ? `你 ${w.t(my, (mine.z || {}).xg)}` : w.d}</small></div>` : `<div class="awc nil"><b class="${ZL.br(w.n)}">${w.n}</b><span>還沒有人</span><small>${w.d}</small></div>`; }).join('')}</div>
+      <div class="awf"><span>${d ? `還有 <b>${d}</b> 天結算。` : ''}季末領先的人得獎：招募令 ×${R.AWARD_RW.tokens} 和一枚勳章</span>${hs.length ? `<div class="hs">${hs.map(h => `<span><img src="assets/ui/emb-${h.winner}.webp" alt="">${esc(String(h.name).split(' · ')[0])}　${h.top && h.top[0] ? esc(h.top[0].a) : ''}</span>`).join('')}</div>` : ''}</div>`;
+  }
   /** 朝堂：三國各四個官位 */
   function court() {
     const l = rows(), by = Object.fromEntries(l.map(x => [x.u, x])), of = (N.meta || {}).of || {}, mine = ZL.view && ZL.view.fac, r = title(N.uid);
@@ -52,8 +58,8 @@
   function draw() {
     const el = $('#rank'); if (!el) return;
     el.querySelectorAll('.rtab button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
-    el.classList.toggle('pb', tab === 'pact' && ZL.art('ui', 'pact')); el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : '');
-    el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : doc ? (tab === 'court' ? court() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
+    el.classList.toggle('pb', tab === 'pact' && ZL.art('ui', 'pact')); el.querySelector('.bd').className = 'bd' + (tab === 'court' ? ' court' : tab === 'pact' ? ' pact' : tab === 'best' ? ' best' : '');
+    el.querySelector('.bd').innerHTML = tab === 'pact' ? pact() : doc ? (tab === 'court' ? court() : tab === 'best' ? best() : board()) : `<p class="none">${err || '正在翻開名冊……'}</p>`;
     el.querySelector('.hd small').textContent = doc ? `${rows().length} 位主公 · ${R.hm(doc.t)} 更新` : '';
     ZL.fades();
   }
@@ -66,7 +72,7 @@
   function open(k) {
     document.querySelectorAll('#rank').forEach(x => x.remove()); tab = k || 's';
     const el = document.createElement('div'); el.id = 'rank';
-    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['court', '朝堂'], ['pact', '外交']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
+    el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">群英榜</h2><div class="rtab">${R.BOARDS.concat([['best', '大獎'], ['court', '朝堂'], ['pact', '外交']]).map(([i, n]) => `<button data-k="${i}">${n}</button>`).join('')}</div><small></small><button class="x" aria-label="關閉">×</button></div><div class="bd"></div>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.gong(); draw(); load();
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.classList.contains('x')) return close();

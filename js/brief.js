@@ -75,7 +75,7 @@
 
   /* ---------- 什麼時候出現 ---------- */
   /** 畫面上有沒有別的東西（跳出來的頁面、戰鬥、演出）。空的才適合跳新的 */
-  const clear = ZL.clear = () => !document.body.classList.contains('battling') && !['#snote', '#gift', '#news', '#pfx', '#fall', '#broke', '#burst', '#fgot', '#shr', '#hero5', '#brief', '#unl', '#fame', '.res', '.unite', '#talk.on', '#guide.on', '#boss.on', '#meet.on', '#auc.on', '#rank', '#story.on', '#tprep.on', '#dprep.on', '#pushCard', '.ov.on'].some(q => $(q)) && $('#gacha').style.display !== 'block';
+  const clear = ZL.clear = () => !document.body.classList.contains('battling') && !['#fin', '#gift', '#news', '#pfx', '#fall', '#broke', '#burst', '#fgot', '#shr', '#hero5', '#brief', '#unl', '#fame', '.res', '.unite', '#talk.on', '#guide.on', '#boss.on', '#meet.on', '#auc.on', '#rank', '#story.on', '#tprep.on', '#dprep.on', '#pushCard', '.ov.on'].some(q => $(q)) && $('#gacha').style.display !== 'block';
   /** o 是離開那一刻的紀錄。資料要等伺服器同步，所以晚一點點才開 */
   function maybe(o) { const v = V(); if (!o || !v || !v.land.length) return; const ms = ZL.now() - o.t; if (ms < SHORT) return; plan = ms >= LONG; setTimeout(() => { if (!clear()) { plan = false; return; } if (plan) open(o); else { small(o); save(); } }, 700); }
   let wake = null;

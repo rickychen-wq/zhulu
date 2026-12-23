@@ -64,5 +64,5 @@
     const had = !!p.gens[a.g]; if (had) p.gens[a.g].n++; else p.gens[a.g] = R.newGen(); s.pick = a.g; return { g: a.g, dup: had };
   };
   /** 做過幾次：錦囊、劫掠、集結、破城、每日戰局（目標用） */
-  R.tally = (p, k) => { p.ct = p.ct || {}; p.ct[k] = (p.ct[k] || 0) + 1; };
+  R.tally = (p, k) => { p.ct = p.ct || {}; p.ct[k] = (p.ct[k] || 0) + 1; if (R.ssTally) R.ssTally(p, k); };
 });

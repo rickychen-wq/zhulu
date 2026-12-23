@@ -6,6 +6,8 @@
   ZL.avatarOf = v => v.avatar || v.squads[0].g[0] || Object.keys(v.gens)[0];
   const toggle = (k, on, a, b) => `<div class="tg" data-k="${k}"><button class="${on ? 'on' : ''}" data-v="1">${a}</button><button class="${on ? '' : 'on'}" data-v="0">${b}</button></div>`;
   const pushHint = () => ({ demo: '示範模式不能開', install: '先加入主畫面', unsupported: '此瀏覽器不支援', denied: '被手機封鎖了', on: '已開啟', off: '戰報、被攻擊時通知' })[ZL.Push.state()];
+  /** 勳章：每一季拿過的名次和大獎，新的在前面 */
+  const NO = '〇一二三四五六七八九十', medals = v => { const l = (v.md || []).slice().reverse(); return l.length ? `<div class="mdl">${l.map(x => { const t = x.k === 'win' ? '勝利國' : /^r\d$/.test(x.k) ? `第${NO[+x.k[1]]}名` : (R.AWARDS[x.k] || {}).n; return t ? `<span class="k-${x.k}${ZL.br(t)}"><small>第${NO[x.n] || x.n}季</small>${t}</span>` : ''; }).join('')}</div>` : ''; };
   function render() {
     const v = ZL.view; if (!v) return;
     const f = ZL.FACTIONS[v.fac], av = G(ZL.avatarOf(v)), S = ZL.SET;
@@ -21,7 +23,7 @@
       return;
     }
     const cost = (v.renamed || 0) ? R.RENAME_COST : 0, aw = ZL.awake(av.id), T = ZL.Burst.theme(av.id, aw), ti = R.titleOf(N.meta, N.uid), nm = R.fameOf(v);
-    const rec = () => `<div class="pst9">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+    const rec = () => `<div class="pst9">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>${medals(v)}
       <div class="pbt"><button class="btn ghost${ZL.Fame.need() ? ' dot' : ''}" data-a="fame">名號 ${Object.keys(v.fa || {}).length}/${R.FAME_IDS.length}</button><button class="btn ghost" data-a="rank">群英榜</button><button class="btn ghost" data-a="news">更新內容</button>${ZL.Share.btn('in', 'data-a="card"')}</div>`;
     const set = () => `<div class="scy"><div class="set">
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>

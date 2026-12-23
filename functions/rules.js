@@ -794,14 +794,19 @@
     const list = Object.values(players).map(p => ({ p, score: R.seasonScore(p) })).sort((a, b) => b.score - a.score || (b.p.mt || 0) - (a.p.mt || 0) || (b.p.wins || 0) - (a.p.wins || 0));
     const luo = (map.t || {})[R.key(LUO.c, LUO.r)];
     const winner = luo && !luo.h ? luo.f : Object.keys(nat).sort((a, b) => nat[b] - nat[a])[0];
-    const top = list.slice(0, 10).map((x, i) => ({ r: i + 1, a: x.p.alias, f: x.p.fac, s: x.score }));
-    const sum = { id: season.id, n: season.n || 1, name: season.name, end: now, winner, byLuo: !!(luo && !luo.h), nat, top, players: list.length };
+    const face = p => p.avatar || (p.squads[0] || { g: [] }).g.find(Boolean) || 'guanyu';
+    const top = list.slice(0, 10).map((x, i) => ({ r: i + 1, a: x.p.alias, f: x.p.fac, g: face(x.p), s: x.score }));
+    // 全服大獎：每個獎一位得主
+    const aw = R.awardsOf ? R.awardsOf(list.map(x => ({ u: x.p.uid, a: x.p.alias, f: x.p.fac, g: face(x.p), s: x.score, z: R.ssRow(x.p) }))) : [];
+    const sum = { id: season.id, n: season.n || 1, name: season.name, end: now, winner, byLuo: !!(luo && !luo.h), nat, top, aw, players: list.length };
     // 重置地圖：先清空，再幫每位玩家重新找出生點
     map.t = {};
     list.forEach((x, i) => {
       const p = x.p, rank = i + 1, rw = R.rankReward(rank), won = p.fac === winner;
       R.giveReward(p, rw); if (won) R.giveReward(p, R.NATION_REWARD);
-      p.seasonNote = { id: season.id, name: season.name, rank, of: list.length, score: x.score, winner, won, byLuo: sum.byLuo, reward: rw, nation: won ? R.NATION_REWARD : null, nat, top: top.slice(0, 5), t: now };
+      const my = aw.filter(y => y.u === p.uid).map(y => y.k); my.forEach(() => R.giveReward(p, R.AWARD_RW));
+      p.md = (p.md || []).concat([rank <= 3 ? 'r' + rank : null, won ? 'win' : null, ...my].filter(Boolean).map(k => ({ n: sum.n, k }))).slice(-60);      // 勳章：第幾季、什麼獎
+      p.seasonNote = { id: season.id, n: sum.n, name: season.name, rank, of: list.length, score: x.score, winner, won, byLuo: sum.byLuo, reward: rw, nation: won ? R.NATION_REWARD : null, nat, top: top.slice(0, 5), aw, my, ss: R.ssNote ? R.ssNote(p) : null, mt: p.mt || 0, t: now };
       p.history = (p.history || []).concat([{ id: season.id, name: season.name, rank, score: x.score, won }]).slice(-12);
     });
     list.forEach(x => {
@@ -809,12 +814,12 @@
       const home = R.pickHome(p.fac, map, rnd);
       map.t[R.key(...home)] = { o: p.uid, f: p.fac, a: p.alias, h: 1, np: now + R.NEWBIE_MS };
       const tc = R.troopCap(fresh);
-      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0, poi: {} });
+      Object.assign(p, { home, last: now, res: fresh.res, bld: fresh.bld, queue: [], land: [], starve: false, done: [], dq: null, shop: null, mt: 0, ss: null, foes: {}, rd: null, rb: null, fi: {}, em: 0, sh: 0, poi: {} });
       p.squads = p.squads.map((s, i) => ({ g: s.g, tr: s.g.map(id => (i === 0 && id ? tc : 0)), st: 'home', m: null, back: 0, ok: false, fm: s.fm || 'fangyuan' }));
       // 校場重置成 Lv2，只保留前兩隊的編成
       p.squads.forEach((s, i) => { if (i >= R.squadSlots(p)) { s.g = [null, null, null]; s.tr = [0, 0, 0]; } });
     });
-    meta.history = (meta.history || []).concat([sum]).slice(-20);
+    meta.history = (meta.history || []).concat([sum]).slice(-12);
     meta.season = R.newSeason(season, now, season.days);
     if (meta.ai) meta.ai.at = 0;
     return Object.assign({ gone }, sum);
@@ -1094,6 +1099,8 @@
     if (foe && foe.ai && R.aiHit) R.aiHit(foe, p, now, ctx.rnd);        // 諸侯被打，會提早行動
     m.ph = 'back'; m.win = b.win; m.draw = b.draw;
     s.ok = true;
+    // 這一季的個人紀錄（季末回顧與大獎）
+    if (R.ssBattle) { const got = stolen ? Object.values(stolen).reduce((x, y) => x + y, 0) : 0; R.ssBattle(p, b, 0, { win: b.win, n: raid ? foe.alias : name, foe, sl: b.win ? got : 0 }); if (gs) R.ssBattle(foe, b, 1, { win: !b.win && !b.draw, n: p.alias, foe: p, sl: b.win ? 0 : got }); }
     const gar = gs ? { amb, a: foe.alias, f: foe.fac, home: raid } : null, by = { a: p.alias, f: p.fac, u: p.uid }, q = R.lordQuote ? R.lordQuote(p, foe, b, ctx.rnd) : null;
     const rep = { t: now, kind: raid ? 'raid' : 'attack', tile: m.to, name, lv, win: b.win, draw: b.draw, taken, ruse, rounds: b.rounds, a: b.a, d: b.d, foe: ownR ? { a: ownR.a, f: ownR.f, u: ownR.o } : null, bt: R.packBattle(b, form, fd), guard: G ? G.name : null, mid: m.id, loot, city: !!t.city, gar, chase, stolen, mr, rev, q, siege, rn: m.ra ? rn : 0, od: od ? 1 : 0, find: find || null };
     // 有真人參與的大事才寫進「天下大事」

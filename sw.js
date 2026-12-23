@@ -1,6 +1,6 @@
 // 逐鹿 Service Worker：網頁和程式網路優先；圖片快取優先，而且跨版本保留，更新時不用整批重新下載。
 // 改版時把版本號 +1。每張圖在新版本第一次用到時，會在背景問一次伺服器有沒有換過（沒換過只花幾百 bytes）。
-const V = 'zhulu-v89', IMG = 'zhulu-img';
+const V = 'zhulu-v90', IMG = 'zhulu-img';
 // 推播：用 Firebase Cloud Messaging，通知內容由伺服器送來，這裡負責顯示與點擊後打開遊戲
 try {
   self.window = self;
@@ -31,7 +31,7 @@ async function adopt() {
   return img;
 }
 // 檔名沒變、內容換過的圖：升級時先丟掉快取的舊圖，下次用到才會直接拿新的（每一批只做一次）
-const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/], ['53', /brush\.woff2/], ['55', /brush\.woff2|\/assets\/(tac|st|form)\/|\/assets\/ui\/news-fame|\/assets\/boss\/lubu/], ['64', /\/assets\/vx\/f_chain/], ['88', /brush\.woff2/], ['89', /brush\.woff2/], ['87', /\/assets\/gear\/s_(lubu|zhaoyun|sunshangxiang)\./]];
+const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/], ['53', /brush\.woff2/], ['55', /brush\.woff2|\/assets\/(tac|st|form)\/|\/assets\/ui\/news-fame|\/assets\/boss\/lubu/], ['64', /\/assets\/vx\/f_chain/], ['88', /brush\.woff2/], ['89', /brush\.woff2/], ['90', /brush\.woff2/], ['87', /\/assets\/gear\/s_(lubu|zhaoyun|sunshangxiang)\./]];
 async function fresh(img) {
   for (const [id, re] of FRESH) {
     const k = new URL('./__fresh' + id, location).href; if (await img.match(k)) continue;
@@ -51,7 +51,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return;
-  if (/\.mp4$/.test(u.pathname)) return;      // 影片要能一段一段讀，交給瀏覽器自己來
+  if (/\/film\/.*\.(mp4|m4a)$/.test(u.pathname)) return;      // 影片和片尾曲要能一段一段讀，交給瀏覽器自己來
   if (/\/sw\.js$/.test(u.pathname)) return;      // 查版本用的，不要經過快取
   if (isImg(u)) { e.respondWith(image(r).catch(() => fetch(r))); return; }
   // 程式每次都跟伺服器確認是不是最新的（沒變只花幾百 bytes），才不會新舊混在一起

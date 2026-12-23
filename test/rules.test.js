@@ -331,4 +331,19 @@ for (let i = 0; i < 40; i++) {
   { const run = k => { on(k); const q = R.newPlayer('t', '大勢人', 'shu', p.home, t0); q.meet = { clue: 0, tot: 0 }; q.bld.palace = 8; const e = R.meets(q, t0)[0]; R.ops.meet({ now: t0, p: q, rnd: () => .001 }, { i: e.id, o: 0, g: Object.keys(q.gens)[0] }); return [q.meet.clue, q.meet.n[e.id]]; }, a = run('none'), b = run('omen'); if (a[1] > 1) assert.equal(b[0], a[0] + 1); }
   on('none');
 }
+/* ---------- 本季紀錄、全服大獎、季末回顧 ---------- */
+{
+  const now = Date.UTC(2026, 11, 23, 4), mk = (u, a, f, home) => { const p = R.newPlayer(u, a, f, home, now); for (const g of ['lubu', 'guanyu', 'zhaoyun']) { p.gens[g] = R.newGen(); p.gens[g].exp = R.expFor(30); } return p; };
+  const A = mk('u1', '甲', 'wei', [10, 10]), B = mk('u2', '乙', 'shu', [40, 40]), ai = mk('ai1', '諸侯', 'wu', [60, 20]); ai.ai = { id: 'x' };
+  const b = { win: true, draw: false, a: [{ id: 'lubu', start: 3000, end: 2500 }, { id: 'guanyu', start: 3000, end: 3000 }], d: [{ id: 'zhaoyun', start: 5000, end: 0 }, { id: 'npc1', start: 5000, end: 100 }], stat: [[{ d: 8000 }, { d: 1900 }], [{ d: 500 }, { d: 0 }]] };
+  R.ssBattle(A, b, 0, { win: true, n: '乙', foe: B, sl: 1200 }); R.ssBattle(B, b, 1, { win: false, n: '甲', foe: A }); R.ssBattle(ai, b, 1, { win: false, n: '甲', foe: A });
+  assert.deepEqual([A.ss.w, A.ss.kt, A.ss.lt, A.ss.sl, A.ss.mx.v, A.ss.mx.g, A.ss.fw.r], [1, 9900, 500, 1200, 8000, 'lubu', 60]); assert.deepEqual([B.ss.dl, B.ss.kt, B.ss.mx.g, B.ss.nm.u1[0]], [1, 500, 'zhaoyun', 1]); assert.ok(!B.ss.mg.npc1 && !ai.ss, '小兵和諸侯不記');
+  R.tally(A, 'city'); R.tally(A, 'city'); assert.equal(A.ss.c.city, 2); assert.equal(A.ct.city, 2); for (let i = 0; i < 30; i++) R.ssBattle(A, b, 0, { win: false, n: 'x', foe: { uid: 'z' + i, alias: 'n' + i, fac: 'wu' } }); assert.ok(Object.keys(A.ss.nm).length <= 10); assert.ok(JSON.stringify(A.ss).length < 900);
+  const row = R.rankRow(A); assert.equal(row.z.x, 8000); assert.ok(!R.rankRow(ai).z); assert.ok(!Object.values(row.z).includes(0) && !JSON.stringify(row).includes('null'));
+  A.land = ['1,1', '1,2']; const map = { t: {} }, meta = { season: R.newSeason(null, now - 9e8) }, T0 = A.tokens, all = { u1: A, u2: B, ai1: ai }; const sum = R.settleSeason(all, map, meta, now, R.rng(3)), n = A.seasonNote;
+  assert.equal(sum.aw.length, 7); assert.ok(sum.aw.every(x => R.AWARDS[x.k].t(x.v, x.x).length > 1 && !/undefined|NaN/.test(R.AWARDS[x.k].t(x.v, x.x)))); assert.deepEqual(n.my.slice().sort(), sum.aw.filter(x => x.u === 'u1').map(x => x.k).sort());
+  assert.equal(n.ss.mg.g, 'lubu'); assert.equal(n.ss.mg.v, 8000 * 31); assert.equal(n.ss.nm.n, 1); assert.equal(n.ss.c.city, 2); assert.equal(A.ss, null, '新賽季歸零'); assert.ok(A.md.length >= n.my.length + 1 && A.md.every(x => x.n === 1)); assert.ok(A.tokens >= T0 + 50 + n.my.length * 10); assert.ok(n.top[0].g); assert.equal(R.ssNote({ gens: {} }), null);
+  assert.ok(JSON.stringify(n).length < 2600, '結算資料 ' + JSON.stringify(n).length); JSON.stringify(n, (k, v) => { assert.ok(v !== undefined && !Number.isNaN(v), k); return v; });
+  const again = R.settleSeason(all, map, meta, now + 1, R.rng(4)); assert.equal(again.aw.length, 0, '沒打過仗就沒有獎'); assert.equal(A.seasonNote.ss, null);
+}
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');
