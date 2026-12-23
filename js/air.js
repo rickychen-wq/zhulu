@@ -3,12 +3,19 @@
  * 雲、霧、積雪跟著地圖走（uC 是鏡頭位置、uZ 是縮放），雨和雪固定在螢幕上 */
 (function () {
   const { SET, V } = ZL, R = window.ZLR, cv = document.createElement('canvas'), calm = !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; cv.id = 'air';
-  const HEAD = `precision highp float;uniform vec2 uR,uC;uniform float uT,uZ,uN,uK,uS,uF,uB;uniform sampler2D uX;vec4 o=vec4(0.);
+  const HEAD = `precision highp float;uniform vec2 uR,uC;uniform float uT,uZ,uN,uK,uS,uF,uB,uW;uniform sampler2D uX,uM;uniform vec2 uG;vec4 o=vec4(0.);float kk=1.;
 float h2(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float nz(vec2 p){return texture2D(uX,p).r;}float fb(vec2 p){return nz(p)*.56+nz(p*2.17+.37)*.29+nz(p*4.9+.71)*.15;}
-void ov(vec3 c,float a){a=clamp(a,0.,1.);o=vec4(o.rgb*(1.-a)+c*a,o.a*(1.-a)+a);}void ad(vec3 c){o.rgb+=c;}
+void ov(vec3 c,float a){a=clamp(a,0.,1.)*kk;o=vec4(o.rgb*(1.-a)+c*a,o.a*(1.-a)+a);}void ad(vec3 c){o.rgb+=c*kk;}
 void fly(vec2 q){for(int i=0;i<2;i++){float k=float(i),s=118.-k*38.;vec2 g=q/s+k*3.7,id=floor(g),f=fract(g)-.5;float r=h2(id+k*17.);if(r>.36){vec2 e=.32*vec2(sin(uT*(.3+r*.5)+r*40.),cos(uT*(.25+r*.4)+r*70.));float d=length(f-e)*s,b=pow(.5+.5*sin(uT*(.7+r*1.3)+r*50.),3.);ad(vec3(.78,1.,.38)*b*uN*(exp(-d*d*.30)*1.2+exp(-d*.17)*.30));}}}`;
-  const MAIN = b => `${HEAD}void main(){vec2 p=vec2(gl_FragCoord.x,uR.y*uS-gl_FragCoord.y)/uS,w=(p-.5*uR)/uZ+uC,q=p+uC*uZ;vec2 e=abs(p/uR-.5)*2.;float ed=clamp(max(e.x*e.x,e.y*e.y),0.,1.);${b}gl_FragColor=o*uK;}`;
+  /* 雲海（戰爭迷霧）：uM 是每一格看不看得到；雲的邊緣用雜訊咬出來，往右下落影子，雲頂受光 */
+  const WAR = `const mat2 RA=mat2(.80,.60,-.60,.80),RB=mat2(.28,.96,-.96,.28);float mk(vec2 w){w+=64.*(vec2(nz(RA*w*.0043+.13),nz(RB*w*.0043+.57))-.5)+26.*(vec2(nz(RB*w*.013+.31),nz(RA*w*.013+.83))-.5);return texture2D(uM,vec2(w.x*uG.x,(w.y-13.)*uG.y)).r;}
+vec2 sm(vec2 p){p=p*128.+.5;vec2 i=floor(p),f=p-i;return (i+f*f*(3.-2.*f)-.5)/128.;}
+float hb(vec2 p){return texture2D(uX,sm(p)).a*.58+texture2D(uX,RA*p*2.3+.31).a*.28+texture2D(uX,RB*p*5.3+.67).a*.14;}
+float cl(vec2 w,float v){float n=hb(RB*w*.0017+vec2(uT*.0042,uT*.0013)),m=nz(RA*w*.0011+vec2(-uT*.002,uT*.003));return smoothstep(.0,.46,(1.-v)*1.26+(n-.52)*1.25+(m-.5)*.35-.24)*smoothstep(.99,.62,v);}
+void war(vec2 w){float v=mk(w),c=cl(w,v);vec2 s=w-vec2(18.,30.);ov(vec3(.01,.02,.06),.52*cl(s,mk(s))*(1.-c));
+if(c>.003){vec2 q=RA*w*.0021+vec2(uT*.0034,uT*.0012);float a=hb(q),b=hb(q+RA*vec2(-.012,-.022)),g=fb(RB*w*.0009+vec2(uT*.0016,0.)),l=clamp(.46+(a-b)*3.6,0.,1.),h=smoothstep(.28,.80,a);vec3 lo=mix(vec3(.20,.25,.34),vec3(.035,.05,.11),uN),hi=mix(vec3(.74,.78,.83),vec3(.20,.25,.39),uN),C=mix(lo,hi,clamp(l*.58+h*.34+(g-.5)*.42,0.,1.));C+=mix(vec3(.20,.17,.11),vec3(.05,.07,.13),uN)*smoothstep(0.,.4,c)*smoothstep(1.,.5,c);ov(C,c*.985);}}`;
+  const MAIN = (b, w) => `${HEAD}${w ? WAR : ''}void main(){vec2 p=vec2(gl_FragCoord.x,uR.y*uS-gl_FragCoord.y)/uS,w=(p-.5*uR)/uZ+uC,q=p+uC*uZ;vec2 e=abs(p/uR-.5)*2.;float ed=clamp(max(e.x*e.x,e.y*e.y),0.,1.);${w ? 'if(uW>.5)war(w);' : ''}kk=uK;${b}gl_FragColor=o;}`;
   /* 每種天氣：[每秒幾格, 解析度, 著色器] */
   const SH = {
     // 晴：雲的影子慢慢滑過去，左上角斜斜灑下幾道光
@@ -43,25 +50,30 @@ for(int i=0;i<6;i++){float k=float(i),s=34.+k*24.;vec2 a=p*(.8+.04*k)/s*1.2;a.y-
 for(int i=0;i<3;i++){float k=float(i),s=46.+k*30.;vec2 a=p/s;a.x+=uT*(3.2+.6*k);a.y+=uT*(.30+.1*k)+k*5.1;vec2 id=floor(a);a.y+=sin(uT*2.2+id.x*2.+k)*.16;id=floor(a);vec2 f=(fract(a)-.5)*s;float r=h2(id+k*19.);if(r>.62){f-=(vec2(h2(id+2.),h2(id+6.))-.5)*s*.6;float d=length(f*vec2(.42,1.)),b=.55+.45*sin(uT*(9.+r*8.)+r*60.);ad(mix(vec3(1.,.36,.08),vec3(1.,.78,.34),b)*(exp(-d*d*(.9-.2*k))*1.2+exp(-d*.42)*.16)*b);}}
 for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);a.y-=uT*(.20+.06*k)+k*3.3;vec2 id=floor(a);a.y+=sin(uT*1.8+id.x*2.1+k)*.13;id=floor(a);vec2 f=fract(a)-.5;float r=h2(id+k*11.);if(r>.46){vec2 c=(vec2(h2(id+5.1),h2(id+8.3))-.5)*.5;f=(f-c)*s;float t=uT*(2.+3.4*r)+r*40.,cs=cos(t),sn=sin(t);f=vec2(f.x*cs-f.y*sn,f.x*sn+f.y*cs);float z=(3.+k*1.25)*(.75+.5*r),fl=.30+.70*abs(sin(t*.8+r*9.));f.y/=fl;float d=length(vec2(f.x*.62,f.y))+.28*max(0.,f.x);vec3 cl=r>.80?vec3(.98,.74,.32):r>.70?vec3(.80,.38,.18):mix(vec3(1.,.72,.79),vec3(1.,.90,.93),fl);ov(cl*(.72+.28*fl)*(1.-.35*uN),smoothstep(z,z*(.74-.10*k),d)*(.95-.08*k));}}`]
   };
-  Object.assign(SH, BT); let bt = null;
+  Object.assign(SH, BT); let bt = null, mtex = null, M = null;
   let gl = null, bad = calm, PR = {}, buf = null, tex = null, W = 0, H = 0, S = 0, host = null, raf = 0, tmr = 0, id = '', K = 0, last = 0, at = 0, cam = [0, 0, 1], fl = 0, nf = 0, cover = false; const t0 = performance.now() - 40e3;
   /** 無縫雜訊：從 c0 格開始，每一層細一倍；拉滿到 0～1 */
   function field(N, seed, c0, oct, dec) {
     const A = new Float32Array(N * N), rnd = R.rng(seed); let amp = 1; for (let o = 0; o < oct; o++) { const c = c0 << o, G = Float32Array.from({ length: c * c }, rnd), s = N / c; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / s, v = y / s, a = u | 0, b = v | 0; let fx = u - a, fy = v - b; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); const a1 = (a + 1) % c, b1 = (b + 1) % c; A[y * N + x] += amp * ((G[b * c + a] * (1 - fx) + G[b * c + a1] * fx) * (1 - fy) + (G[b1 * c + a] * (1 - fx) + G[b1 * c + a1] * fx) * fy); } amp *= dec; }
     let lo = 9, hi = -9; for (const v of A) { if (v < lo) lo = v; if (v > hi) hi = v; } return A.map(v => (v - lo) / (hi - lo));
   }
+  /** 一團一團的雲朵：離最近的中心點越近越高（反過來的細胞雜訊），三種大小疊起來 */
+  function puffs(N, seed, c0, oct) {
+    const A = new Float32Array(N * N), rnd = R.rng(seed); let amp = 1; for (let o = 0; o < oct; o++) { const c = c0 << o, s = N / c, P = Float32Array.from({ length: c * c * 2 }, rnd); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / s, v = y / s, a = u | 0, b = v | 0; let d = 9; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = (((b + j + c) % c) * c + (a + i + c) % c) * 2, p = a + i + P[k] - u, q = b + j + P[k + 1] - v, e = p * p + q * q; if (e < d) d = e; } A[y * N + x] += amp * Math.max(0, 1 - d * .95); } amp *= .5; }
+    let lo = 9, hi = -9; for (const v of A) { if (v < lo) lo = v; if (v > hi) hi = v; } return A.map(v => (v - lo) / (hi - lo));
+  }
   function noise() {
-    const N = 128, d = Uint8Array.from(field(N, 91, 4, 4, .5), v => v * 255);
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, N, N, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t;
+    const N = 128, n1 = field(N, 91, 4, 4, .5), n2 = puffs(N, 57, 4, 3), d = new Uint8Array(N * N * 2); for (let i = 0; i < N * N; i++) { d[i * 2] = n1[i] * 255; d[i * 2 + 1] = n2[i] * 255; }
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE_ALPHA, N, N, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t;
   }
   function init() {
     if (gl || bad) return !!gl; try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' }); } catch (e) {} if (!gl) { bad = true; return false; }
-    PR = {}; buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); tex = noise(); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); return true;
+    PR = {}; buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); tex = noise(); mtex = null; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); return true;
   }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; W = 0; }); cv.addEventListener('webglcontextrestored', () => { W = 0; kick(); });
   function prog(k) {
-    if (PR[k]) return PR[k]; const mk = (ty, s) => { const h = gl.createShader(ty); gl.shaderSource(h, s); gl.compileShader(h); return h; }, p = gl.createProgram(), f = mk(gl.FRAGMENT_SHADER, MAIN(SH[k][2])); gl.attachShader(p, mk(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) { console.warn('air', k, gl.getShaderInfoLog(f)); bad = true; } return null; } const u = {}; for (const n of ['uR', 'uC', 'uT', 'uZ', 'uN', 'uK', 'uS', 'uF', 'uB']) u[n] = gl.getUniformLocation(p, n); return (PR[k] = { p, u });
+    if (PR[k]) return PR[k]; const mk = (ty, s) => { const h = gl.createShader(ty); gl.shaderSource(h, s); gl.compileShader(h); return h; }, p = gl.createProgram(), f = mk(gl.FRAGMENT_SHADER, MAIN(SH[k][2], !BT[k])); gl.attachShader(p, mk(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) { console.warn('air', k, gl.getShaderInfoLog(f)); bad = true; } return null; } const u = {}; for (const n of ['uR', 'uC', 'uT', 'uZ', 'uN', 'uK', 'uS', 'uF', 'uB', 'uW', 'uG', 'uX', 'uM']) u[n] = gl.getUniformLocation(p, n); return (PR[k] = { p, u });
   }
   /** 積雪：畫在地圖的地形上（圖示和字在上面，不會被蓋住） */
   let snowC = null, snowU = '';
@@ -72,7 +84,13 @@ for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);
   function snow(g, x, y, w, h) {
     tile(); g.save(); g.scale(2, 2); g.fillStyle = g.createPattern(snowC, 'repeat'); g.fillRect(x / 2, y / 2, w / 2, h / 2); g.restore();
   }
+  /** 哪裡看得到：data 每格一個 0～255，w×h；換的時候雲會慢慢散開。sx、sy 把地圖座標換成貼圖座標 */
+  function mask(data, w, h, sx, sy) { const first = !M || M.w !== w; M = { w, h, sx, sy, to: data, cur: first ? Float32Array.from(data) : M.cur, up: true, go: !first }; if (ZL.page === 'map' && at && !bt) draw(performance.now()); }
+  function upMask(dt) {
+    if (!M) return; if (M.go) { let mv = false; const k = 1 - Math.exp(-dt * 2.6); for (let i = 0; i < M.cur.length; i++) { const d = M.to[i] - M.cur[i]; if (d > .8 || d < -.8) { M.cur[i] += d * k; mv = true; } else M.cur[i] = M.to[i]; } M.up = true; if (!mv) M.go = false; } if (!M.up && mtex) return; const f = !mtex; if (f) mtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mtex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, M.w, M.h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, Uint8Array.from(M.cur)); if (f) for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); M.up = false;
+  }
   const page = () => ZL.page === 'map' ? 'pg-map' : ZL.page === 'city' ? 'cview' : '';
+  const can = () => !bad && SET.fx !== 'low' && !!ZL.view && !/battling|pulling/.test(document.body.className);
   const live = () => !bad && SET.fx !== 'low' && !document.hidden && (bt ? bt.el.isConnected && !!SH['bt_' + bt.id] : !cover && !!page() && !!ZL.view && !/battling|pulling/.test(document.body.className));
   function draw(now) {
     if (!init()) return false; const wx = bt ? { id: 'bt_' + bt.id, night: bt.night } : R.wxAt(ZL.now()), dt = Math.min(.1, (now - last) / 1000), el = bt ? bt.el : document.getElementById(page()), city = !bt && ZL.page === 'city'; last = now;
@@ -81,7 +99,7 @@ for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);
     const [, sc] = SH[id], q = prog(id); if (!q) return false; const s = sc * (wx.night && sc < 1 && !bt ? 1.6 : 1) * (bt ? Math.max(.6, Math.min(1, (ZL.GL && ZL.GL.q || 1) * 1.15)) : 1); if (W !== V.VW || H !== V.VH || S !== s) { W = V.VW; H = V.VH; S = s; cv.width = Math.round(W * s); cv.height = Math.round(H * s); gl.viewport(0, 0, cv.width, cv.height); }
     // 雨天偶爾遠處閃一下（兩下短的）
     if (id === 'rain' || id === 'bt_rain') { if (now > nf) { nf = now + 9e3 + Math.random() * 16e3; fl = now; } } const f = (now - fl) / 1000, F = f < .7 ? (Math.exp(-f * 16) + (f > .16 ? Math.exp(-(f - .16) * 9) * .8 : 0)) * .55 : 0;
-    gl.useProgram(q.p); const u = q.u; gl.uniform2f(u.uR, W, H); gl.uniform2f(u.uC, city ? 300 : cam[0], city ? 200 : cam[1]); gl.uniform1f(u.uZ, city ? 1 : cam[2]); gl.uniform1f(u.uT, (now - t0) / 1000 % 3600); gl.uniform1f(u.uN, wx.night ? 1 : 0); gl.uniform1f(u.uK, K); gl.uniform1f(u.uS, s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uB, bt ? .46 : id === 'snow' ? 0 : city ? .78 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+    const war = !bt && !city && !!M; if (war) upMask(dt); gl.useProgram(q.p); const u = q.u; gl.uniform1i(u.uX, 0); if (u.uM) { gl.uniform1i(u.uM, 1); gl.uniform1f(u.uW, war ? 1 : 0); if (war) gl.uniform2f(u.uG, M.sx, M.sy); } gl.uniform2f(u.uR, W, H); gl.uniform2f(u.uC, city ? 300 : cam[0], city ? 200 : cam[1]); gl.uniform1f(u.uZ, city ? 1 : cam[2]); gl.uniform1f(u.uT, (now - t0) / 1000 % 3600); gl.uniform1f(u.uN, wx.night ? 1 : 0); gl.uniform1f(u.uK, K); gl.uniform1f(u.uS, s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uB, bt ? .46 : id === 'snow' ? 0 : city ? .78 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
   function loop(now) { raf = 0; if (!live()) { at = 0; return; } if (!draw(now)) return; at = now; next(); }
   const next = () => { clearTimeout(tmr); tmr = setTimeout(() => { tmr = 0; if (!raf) raf = requestAnimationFrame(loop); }, Math.max(0, 1000 / (SH[id] || SH.rain)[0] - 9)); };
@@ -91,7 +109,8 @@ for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   ZL.Air = {
     /** 地圖每畫一次就告訴這裡鏡頭在哪；拖的時候跟著同一格重畫，雲和霧才會黏在地上 */
-    cam(x, y, z) { if (x === cam[0] && y === cam[1] && z === cam[2]) return; cam = [x, y, z]; if (!bt && ZL.page === 'map' && at && host && host.id === 'pg-map' && live()) draw(performance.now()); },
+    cam(x, y, z) { const same = x === cam[0] && y === cam[1] && z === cam[2]; cam = [x, y, z]; if (bt || !can() || ZL.page !== 'map' || (same && host && host.id === 'pg-map' && at)) return; if (draw(performance.now()) && !at) kick(); },
+    mask, get fog() { return !!M && can(); },
     /** 開打時換成戰場版的天氣；el 是蓋在武將上、血條下的那一層，null＝打完了 */
     battle(el, wx, night) { if (!el) { if (bt) { bt = null; cv.remove(); host = null; id = ''; at = 0; } return; } const o = bt; bt = { el, id: wx, night: !!night }; if (o && o.id !== wx) K = Math.min(K, 1); if (!SH['bt_' + wx]) { cv.remove(); host = null; id = ''; } kick(); },
     kick, draw, snow, SH, snowURL: () => snowU || (snowU = tile().toDataURL()), get el() { return cv; }, get on() { return !!at; }, get cover() { return cover; }, force(k) { K = 1; id = k; W = 0; }

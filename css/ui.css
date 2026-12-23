@@ -122,7 +122,7 @@ input{font:inherit;-webkit-user-select:text;user-select:text}
 .tyi{width:16px;height:16px;display:inline-block;vertical-align:-3px;color:var(--dim)}.tyi svg{width:100%;height:100%;display:block}
 
 /* ===== 地圖 ===== */
-#mapcv{position:absolute;left:0;top:0;touch-action:none}#air{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#mapcv{position:absolute;left:0;top:0;touch-action:none}#tile .fogart{background:radial-gradient(ellipse 60% 70% at 28% 62%,#dfe6ee,transparent 70%),radial-gradient(ellipse 56% 60% at 72% 44%,#c3ccd8,transparent 72%),linear-gradient(#6d7b90,#3b475a)!important}#air{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #mapL{position:absolute;z-index:30;left:calc(var(--sl) + 70px);top:calc(var(--st) + 54px);display:flex;gap:6px}
 #lgTog i{font:700 14px var(--sans);font-style:normal}#lgTog .mini{display:flex;gap:9px}
 #wx.warn{border-color:#ff9a7a}

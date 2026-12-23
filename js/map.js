@@ -20,7 +20,25 @@
   const LAND = cells.filter(t => !t.no).length;
   /** 這個範圍裡的格子 */
   function near(x0, y0, x1, y1, f) { const r0 = Math.max(0, Math.floor((y0 - HR * 2) / RH)), r1 = Math.min(ROWS - 1, Math.ceil(y1 / RH)), c0 = Math.max(0, Math.floor(x0 / HW) - 1), c1 = Math.min(COLS - 1, Math.ceil(x1 / HW)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(cells[r * COLS + c]); }
-  const own = k => (N.map.t || {})[k] || null, me = () => ZL.view, isMine = k => { const o = own(k); return o && o.o === N.uid; };
+  /* ---------- 戰爭迷霧：自己國家（和盟國）的領地、主城、城池、行軍中的部隊附近才看得到，其他地方是一片雲海 ---------- */
+  const SEE = { land: 3, home: 5, city: 6, army: 2, od: 2 }, seeB = new Uint8Array(COLS * ROWS), seeV = new Uint8Array(COLS * ROWS), DK = {}; let seeOK = false, seeT = 0;
+  const disk = (n, p) => DK[n * 2 + p] || (DK[n * 2 + p] = (() => { const o = []; for (let r = -n; r <= n; r++) for (let c = -n - 1; c <= n + 1; c++) if (R.hd([40, 40 + p], [40 + c, 40 + p + r]) <= n) o.push([c, r]); return o; })());
+  const mark = (A, c, r, n) => { for (const [x, y] of disk(n, r & 1)) { const a = c + x, b = r + y; if (a >= 0 && b >= 0 && a < COLS && b < ROWS) A[b * COLS + a] = 1; } };
+  const sees = k => { const t = seeOK && byKey[k]; return !t || seeV[t.r * COLS + t.c] > 0; }, tileAt = (x, y) => { const r = Math.max(0, Math.min(ROWS - 1, Math.round((y - HR - 6) / RH))), c = Math.max(0, Math.min(COLS - 1, Math.round((x - HW / 2) / HW - 0.5 * (r & 1)))); return [c, r]; };
+  function sight() {
+    const v = ZL.view; if (!v || !N.map) { seeOK = false; return; } seeB.fill(0); const T = N.map.t || {}; for (const k in T) { const o = T[k], t = byKey[k]; if (t && R.pal(N.map, o.f, v.fac)) mark(seeB, t.c, t.r, o.h ? SEE.home : t.city ? SEE.city : o.o === N.uid ? ZL.seeLand(v.bld.spy) : SEE.land); }
+    if (v.home) mark(seeB, v.home[0], v.home[1], SEE.home); const od = R.decree(N.live, v.fac, ZL.now()); if (od) mark(seeB, od.to[0], od.to[1], SEE.od); scouts(true);
+  }
+  /** 行軍中的部隊走到哪、看到哪 */
+  function scouts(all) {
+    const v = ZL.view, w = ZL.now(), A = Uint8Array.from(seeB); if (!v) return; for (const m of Object.values(N.live.m || {})) if (w < m.t2 && R.pal(N.map, m.f, v.fac)) { const go = w < m.t1, p = go ? (w - m.t0) / (m.t1 - m.t0) : 1 - (w - m.t1) / (m.t2 - m.t1), [x, y] = track(m).at(Math.max(0, Math.min(1, p))); mark(A, ...tileAt(x, y), SEE.army); }
+    let ch = !seeOK; for (let i = 0; i < A.length && !ch; i++) ch = A[i] !== seeV[i]; seeOK = true; if (!ch) return; seeV.set(A); stale = true; mini.dirty = true;
+    const MW2 = COLS * 2 + 1, D = new Uint8Array(MW2 * ROWS); for (const t of cells) { const q = A[t.r * COLS + t.c] ? 255 : t.city ? 150 : 0, i = t.r * MW2 + t.c * 2 + (t.r & 1); D[i] = D[i + 1] = q; if (t.r & 1 && !t.c) D[i - 1] = q; if (!(t.r & 1) && t.c === COLS - 1) D[i + 2] = q; } fogD = D; if (ZL.Air) ZL.Air.mask(D, MW2, ROWS, 1 / MW, 1 / (RH * ROWS)); if (!all) kick();
+  }
+  let fogD = null, fogC = null;
+  /** 遮罩變成一張小圖：小地圖壓暗用、省電模式沒有雲的時候也用它 */
+  const fogImg = rgb => { if (!fogD) return null; const w = COLS * 2 + 1, c = fogC || (fogC = document.createElement('canvas')); c.width = w; c.height = ROWS; const g = c.getContext('2d'), I = g.createImageData(w, ROWS); for (let i = 0; i < fogD.length; i++) { I.data[i * 4] = rgb[0]; I.data[i * 4 + 1] = rgb[1]; I.data[i * 4 + 2] = rgb[2]; I.data[i * 4 + 3] = 255 - fogD[i]; } g.putImageData(I, 0, 0); return c; };
+  const own = k => sees(k) ? (N.map.t || {})[k] || null : null, me = () => ZL.view, isMine = k => { const o = own(k); return o && o.o === N.uid; };
   const myGar = k => { const v = me(); return v ? v.squads.findIndex(s => s.st === 'gar' && s.at === k) : -1; };
   const scouted = {}, scoutGar = k => { const x = scouted[k]; return x && ZL.now() - x.t < 10 * 60e3 ? x : null; };
   const tName = R.tileName;
@@ -85,15 +103,16 @@
     g.setLineDash([3, 5]); g.strokeStyle = 'rgba(255,96,72,.9)'; g.lineWidth = 1.8; g.beginPath(); rr.forEach(kk => { const c = byKey[kk], o = own(kk); if (c && o && !(o.np > now || o.rs > now)) hexAdd(g, c.x, c.y, HR - 2); }); g.stroke(); g.setLineDash([]);
     // 等級：前線一定標，顏色代表打不打得過（綠＝穩、黃＝拚、紅＝先別）；拉近看其他地也標
     if (z > 0.6) near(L.x, L.y, L.x + L.w, L.y + L.h, t => {
-      const f = fr.has(t.k); if (t.no || t.city || !(f || z > 1.3)) return; const o = own(t.k); if (o && (o.h || o.gd || o.o === N.uid)) return; if (!col) col = lvCol(); lvTag(t, f ? col(t.lv) : null);
+      const f = fr.has(t.k); if (t.no || t.city || !(f || z > 1.3) || !sees(t.k)) return; const o = own(t.k); if (o && (o.h || o.gd || o.o === N.uid)) return; if (!col) col = lvCol(); lvTag(t, f ? col(t.lv) : null);
     });
-    near(L.x - 60, L.y - 60, L.x + L.w + 60, L.y + L.h + 60, t => { if (t.poi && z > 0.75) poiTag(t); });
+    near(L.x - 60, L.y - 60, L.x + L.w + 60, L.y + L.h + 60, t => { if (t.poi && z > 0.75 && sees(t.k)) poiTag(t); });
     // 晚上：城池和主城透出燈火
-    if (wx.night) { g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, a) => { if (!inL(x, y, r)) return; const q = g.createRadialGradient(x, y, r * 0.08, x, y, r); q.addColorStop(0, `rgba(255,186,96,${a})`); q.addColorStop(0.45, `rgba(214,120,44,${a * 0.42})`); q.addColorStop(1, 'rgba(120,50,10,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; const u = Math.max(1, Math.min(1.7, 0.72 / z)), dim = z < 0.6 ? 0.62 : 1; for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); lamp(x, y + 4, [0, 74, 104, 168][c.lv] * u, (c.lv === 3 ? 0.62 : 0.5) * dim); } for (const kk in N.map.t || {}) if (N.map.t[kk].h && byKey[kk]) lamp(byKey[kk].x, byKey[kk].y + 4, 62 * u, 0.4 * dim); for (const kk of R.POI.v) { const [x, y] = center(...kk); lamp(x, y, 44, 0.3 * dim); } g.globalCompositeOperation = 'source-over'; }
+    if (wx.night) { g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, a) => { if (!inL(x, y, r)) return; const q = g.createRadialGradient(x, y, r * 0.08, x, y, r); q.addColorStop(0, `rgba(255,186,96,${a})`); q.addColorStop(0.45, `rgba(214,120,44,${a * 0.42})`); q.addColorStop(1, 'rgba(120,50,10,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; const u = Math.max(1, Math.min(1.7, 0.72 / z)), dim = z < 0.6 ? 0.62 : 1; for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); lamp(x, y + 4, [0, 74, 104, 168][c.lv] * u, (c.lv === 3 ? 0.62 : 0.5) * dim); } for (const kk in N.map.t || {}) if (N.map.t[kk].h && byKey[kk] && sees(kk)) lamp(byKey[kk].x, byKey[kk].y + 4, 62 * u, 0.4 * dim); for (const kk of R.POI.v) { const [x, y] = center(...kk); lamp(x, y, 44, 0.3 * dim); } g.globalCompositeOperation = 'source-over'; }
     for (const c of ZL.CITIES) { const [x, y] = center(c.c, c.r); if (inL(x, y, 110)) cityIcon(c, 0); }
-    const list = Object.entries(N.map.t || {}).map(([kk, o]) => [byKey[kk], o]).filter(([t]) => t && inL(t.x, t.y, 70)).sort((a, b) => a[0].r - b[0].r), gw = 34 / Math.min(1.6, Math.max(0.7, z));
+    const list = Object.entries(N.map.t || {}).map(([kk, o]) => [byKey[kk], o]).filter(([t]) => t && sees(t.k) && inL(t.x, t.y, 70)).sort((a, b) => a[0].r - b[0].r), gw = 34 / Math.min(1.6, Math.max(0.7, z));
     for (const [t, o] of list) if (o.h) homeIcon([t.c, t.r], o, 0); else if (o.gd) garIcon(t.x, t.y - 6, 'ic-gar', gw, 1, 0);
     if (v) for (const q of v.squads) if (q.st === 'gar' && q.amb && q.at && byKey[q.at]) garIcon(byKey[q.at].x, byKey[q.at].y - 6, 'ic-amb', gw, 0.9, 0, true);
+    if (seeOK && !(ZL.Air && ZL.Air.fog)) { const f = fogImg(wx.night ? [22, 27, 44] : [104, 116, 138]); if (f) { g.globalAlpha = .93; g.imageSmoothingEnabled = true; g.drawImage(f, 0, 13, MW, RH * ROWS); g.globalAlpha = 1; } }
     cx = view; Z = cam.z;
   }
   /** 山川的名字：直的山脈就直著寫 */
@@ -118,7 +137,7 @@
   let snap = null; const claims = [];
   /** 跟上一次的地圖比，哪些格子換人了。第一次載入、賽季重來（一次換太多）不演 */
   function handover() {
-    const T = N.map.t || {}, cur = {}, ch = []; for (const q in T) { const o = T[q]; cur[q] = o.f + (o.o === N.uid ? '!' : ''); if (snap && snap[q] !== cur[q] && !o.h && byKey[q]) ch.push({ x: byKey[q].x, y: byKey[q].y, f: o.f, mine: o.o === N.uid, lost: /!$/.test(snap[q] || ''), t0: 0 }); }
+    const T = N.map.t || {}, cur = {}, ch = []; for (const q in T) { const o = T[q]; cur[q] = o.f + (o.o === N.uid ? '!' : ''); if (snap && snap[q] !== cur[q] && !o.h && byKey[q] && sees(q)) ch.push({ x: byKey[q].x, y: byKey[q].y, f: o.f, mine: o.o === N.uid, lost: /!$/.test(snap[q] || ''), t0: 0 }); }
     const go = snap && ch.length < 25; snap = cur; if (go) { claims.push(...ch); if (claims.length > 40) claims.splice(0, claims.length - 40); }
   }
   /** 畫面上有橫幅、視窗的時候先等著，關掉才演 */
@@ -132,7 +151,7 @@
     cx.save(); cx.globalAlpha = al; cx.translate(q.x - 8 * z, q.y + 6 - (1 - bn) * 130); cx.scale(z, z); cx.strokeStyle = '#ffe7a8'; cx.lineWidth = 2.8; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, 6); cx.lineTo(0, -56); cx.stroke();
     cx.beginPath(); cx.moveTo(1, -55); cx.quadraticCurveTo(18, -60 + w, 38, -53 + w); cx.lineTo(33, -41 + w); cx.lineTo(38, -28 + w); cx.quadraticCurveTo(18, -35 + w, 1, -28); cx.closePath(); cx.fillStyle = ZL.FACTIONS[q.f].color; cx.fill(); cx.strokeStyle = '#ffe9b4'; cx.lineWidth = 1.5; cx.stroke(); if (im.ok) cx.drawImage(im, 6, -53 + w * .6, 20, 20); cx.restore();
   }
-  function mapChanged(w) { if (w !== 'live') { handover(); fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); stale = true; mini.dirty = true; if (ZL.page === 'map') hud(); } if (ZL.page === 'map') marchList(); kick(); }
+  function mapChanged(w) { if (w !== 'live') { sight(); handover(); fr = me() ? R.frontier(me(), N.map) : new Set(); rr = me() ? R.raidReach(me(), N.map) : new Set(); stale = true; mini.dirty = true; if (ZL.page === 'map') hud(); } else scouts(); if (ZL.page === 'map') marchList(); kick(); }
 
   /* ---------- 小地圖：看全局、點一下就飛過去 ---------- */
   const mini = (() => {
@@ -140,7 +159,8 @@
     M.size = () => { const q = Math.max(1, k); c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = base.width = Math.round(w * q); c.height = base.height = Math.round(h * q); M.dirty = true; };
     const paint = () => {
       const s = base.width / MW; b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(over, 0, 0, base.width, base.height); b.fillStyle = 'rgba(6,8,14,.34)'; b.fillRect(0, 0, base.width, base.height); b.setTransform(s, 0, 0, s, 0, 0);
-      const P = {}; for (const kk in N.map.t || {}) { const t = byKey[kk], o = N.map.t[kk]; if (t) hexAdd(P[o.f] || (P[o.f] = new Path2D()), t.x, t.y, HR + 3); } for (const f in P) { b.fillStyle = `rgba(${ZL.FACTIONS[f].rgb},.78)`; b.fill(P[f]); }
+      const P = {}; for (const kk in N.map.t || {}) { const t = byKey[kk], o = N.map.t[kk]; if (t && sees(kk)) hexAdd(P[o.f] || (P[o.f] = new Path2D()), t.x, t.y, HR + 3); } for (const f in P) { b.fillStyle = `rgba(${ZL.FACTIONS[f].rgb},.78)`; b.fill(P[f]); }
+      { const f = fogImg([16, 20, 32]); if (f) { b.globalAlpha = .74; b.imageSmoothingEnabled = true; b.drawImage(f, 0, 13 - RH * .0, MW, RH * ROWS); b.globalAlpha = 1; } }
       for (const x of ZL.CITIES) { const t = byKey[key(x.c, x.r)]; b.fillStyle = x.lv === 3 ? '#ffe08a' : 'rgba(255,246,220,.9)'; const q = x.lv === 3 ? 58 : x.lv === 2 ? 36 : 24; b.fillRect(t.x - q / 2, t.y - q / 2, q, q); }
       const v = me(); if (v && v.home) { const t = byKey[key(...v.home)]; if (t) { b.fillStyle = '#0b0d14'; b.beginPath(); b.arc(t.x, t.y, 66, 0, 7); b.fill(); b.fillStyle = '#ffd873'; b.beginPath(); b.arc(t.x, t.y, 46, 0, 7); b.fill(); } }
     };
@@ -239,6 +259,10 @@
     sel = t; if (!quiet) closeDlg(); kick(); const el = $('#tile');
     if (!t) { el.classList.remove('on'); $('#quest').style.display = ''; $('#zoom').style.display = ''; return; }
     if (!quiet) SFX.tap();
+    if (!sees(t.k)) {
+      ZL.setHTML(el, `<div class="art fogart"></div><button class="x" aria-label="關閉">×</button><div class="in"><h3>${t.city ? t.city.name : '雲霧深處'}<small>${t.city ? (t.city.gate ? '關隘' : ['', '縣城', '郡城', '天下之中'][t.city.lv]) + ' Lv' + t.lv : `(${t.c}, ${t.r})`}</small></h3><div class="fxs" style="margin:7px 0 8px"><span>還看不到</span></div><p class="hint2" style="font-size:13.5px;line-height:1.65"><b style="color:#f3e6c6">${t.city ? '不知道現在是誰的旗子插在城上。' : '不知道雲後面有什麼。'}</b><br>國家的領地推進到 ${SEE.land} 格內，或有部隊走近，雲就會散開。升級密探所可以看得更遠</p></div>`);
+      el.classList.add('on'); $('#quest').style.display = 'none'; $('#zoom').style.display = 'none'; return;
+    }
     if (t.no) {
       const D = { 峻嶺: ['mount', '高山擋路，大軍翻不過去', '繞路，或從附近的隘口、關隘穿過去。守住隘口，就能擋住一整個方向的敵人'], 大河: ['river', '水流太急，過不去', '河上有渡口的地方才能過河。搶下渡口，對岸就進不來'], 湖泊: ['river', '湖水太深，過不去', '沿著湖岸繞過去'], 海: ['river', '汪洋大海', '這一季還沒有戰船，先在陸地上分個高下'] }[t.terr] || ['mount', '過不去', ''];
       ZL.setHTML(el, `<div class="art" style="background-image:url(assets/ui/ter-${D[0]}.webp)"></div><button class="x" aria-label="關閉">×</button><div class="in"><h3>${t.terr}<small>(${t.c}, ${t.r})</small></h3><div class="fxs" style="margin:7px 0 8px"><span style="color:var(--bad)">部隊過不去</span></div><p class="hint2" style="font-size:13.5px;line-height:1.65"><b style="color:#f3e6c6">${D[1]}。</b><br>${D[2]}</p></div>`);
@@ -390,17 +414,17 @@
   }
   let col = null, wxId = ''; const perf = [];
   function render(now) {
-    const t = (now - t0) / 1000, wall = ZL.now(), wx = R.wxAt(wall), id = wx.id + wx.night; if (id !== wxId) { wxId = id; stale = true; }
+    if (now - seeT > 900) { seeT = now; scouts(true); } const t = (now - t0) / 1000, wall = ZL.now(), wx = R.wxAt(wall), id = wx.id + wx.night; if (id !== wxId) { wxId = id; stale = true; }
     if (!layerOK()) { const q = performance.now(); drawLayer(); perf.push(Math.round(performance.now() - q)); if (perf.length > 40) perf.shift(); }
     // 先把疊層貼上來，再畫會動的東西
     const s = L.z * k, vw = W / cam.z, vh = H / cam.z, same = Math.abs(cam.z / L.z - 1) < 1e-4; let sx = (cam.x - vw / 2 - L.x) * s, sy = (cam.y - vh / 2 - L.y) * s; if (same) { sx = Math.round(sx); sy = Math.round(sy); }
     cx = view; Z = cam.z; cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#05070c'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(lay, sx, sy, same ? cv.width : vw * s, same ? cv.height : vh * s, 0, 0, cv.width, cv.height);
     cx.setTransform(k, 0, 0, k, 0, 0); cx.save(); cx.translate(W / 2, H / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y);
     const [ax, ay] = toWorld(0, 0), [bx, by] = toWorld(W, H), vis = (x, y) => x > ax - 40 && x < bx + 40 && y > ay - 40 && y < by + 40;
-    for (const kk in N.map.t || {}) { const o = N.map.t[kk]; if (o.fi > wall && byKey[kk]) { const c = byKey[kk]; if (vis(c.x, c.y)) flame(c.x + 9, c.y + 4, t); } }
+    for (const kk in N.map.t || {}) { const o = N.map.t[kk]; if (o.fi > wall && byKey[kk] && sees(kk)) { const c = byKey[kk]; if (vis(c.x, c.y)) flame(c.x + 9, c.y + 4, t); } }
     cx.lineCap = 'round';
     for (const m of Object.values(N.live.m || {})) {
-      if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, B = center(...m.to), Q = track(m), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
+      if (wall >= m.t2 || (m.hid && m.u !== N.uid)) continue; if (m.u !== N.uid && m.v !== N.uid && !R.pal(N.map, m.f, (me() || {}).fac)) { const g0 = m.ph === 'go', q0 = g0 ? (wall - m.t0) / (m.t1 - m.t0) : 1 - (wall - m.t1) / (m.t2 - m.t1); if (!sees(key(...tileAt(...track(m).at(Math.max(0, Math.min(1, q0))))))) continue; } const mine = m.u === N.uid, hot = m.v === N.uid && m.ph === 'go', c = hot ? '255,70,50' : ZL.FACTIONS[m.f].rgb, B = center(...m.to), Q = track(m), go = m.ph === 'go', p = go ? Math.min(1, (wall - m.t0) / (m.t1 - m.t0)) : Math.min(1, (wall - m.t1) / (m.t2 - m.t1));
       cx.setLineDash([10, 10]); cx.lineDashOffset = (go ? -1 : 1) * t * 30; cx.strokeStyle = mine ? 'rgba(160,255,210,.9)' : `rgba(${c},${hot ? 0.95 : 0.6})`; cx.lineWidth = mine || hot ? 3 : 1.6; cx.stroke(Q.path); cx.setLineDash([]);
       if (go) ring(...B, mine ? 'rgba(255,120,90,' : `rgba(${c},`, t);
       flag(...Q.at(go ? p : 1 - p), ZL.FACTIONS[m.f].color, m.lead);
@@ -460,7 +484,7 @@
     if (!h) { const s2 = [0, 11, 15, 21][c.lv], col = c.lv === 3 ? '#ffd98a' : f ? f.color : '#bdb4a2'; cx.fillStyle = 'rgba(8,9,14,.85)'; cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath(); cx.rect(x - s2, y - s2 * 0.75, s2 * 2, s2 * 1.5); cx.fill(); cx.stroke(); }
     if (Z > 0.5 || c.lv > 1) plate(x, y + w * 0.3, c.name, c.lv === 3 ? 15 : c.lv === 2 ? 13 : 11.5, c.lv === 3 ? '#ffe7a8' : f ? '#fff' : '#efe4c9');
     // 被打過的城：名字下面有一條城防
-    const st = R.cityState(N.live, key(c.c, c.r), ZL.now()); if (st) { const q = st.hp / R.CITY_HP[c.lv], bw = w * 0.8, by = y - w * 0.5 - 7; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = q > 0.6 ? '#7fd6a2' : q > 0.3 ? '#f0c45a' : '#ff6a4d'; cx.fillRect(x - bw / 2, by, bw * q, 4); }
+    const st = sees(key(c.c, c.r)) && R.cityState(N.live, key(c.c, c.r), ZL.now()); if (st) { const q = st.hp / R.CITY_HP[c.lv], bw = w * 0.8, by = y - w * 0.5 - 7; cx.fillStyle = 'rgba(0,0,0,.75)'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = q > 0.6 ? '#7fd6a2' : q > 0.3 ? '#f0c45a' : '#ff6a4d'; cx.fillRect(x - bw / 2, by, bw * q, 4); }
   }
   function plate(x, y, text, size, color) {
     const fs = size / Z * Math.min(1.3, Math.max(0.85, Z));
@@ -494,13 +518,13 @@
   let homed = false, sig = '';
   ZL.Map = {
     defend: (c, r) => { lookAt(c, r); defend(byKey[key(c, r)]); }, attack: (c, r, i) => { lookAt(c, r); const t = byKey[key(c, r)]; select(t); if (!why(t)) { if (i != null) dlgSq = i; openDlg(t); } },
-    show(on) { active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync(); redo(); },
+    show(on) { if (on) sight(); active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync(); redo(); },
     refresh() {
       hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync();
       const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.poi, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
       if (s !== sig) { sig = s; fr = R.frontier(v, N.map); col = null; stale = true; if (dlgT) renderDlg(); else if (sel) select(sel, true); kick(); } else if (sel && !dlgT) { const l = N.live.sg && N.live.sg[sel.k], g = myGar(sel.k); if (l || (g >= 0 && v.squads[g].arr > ZL.now())) select(sel, true); } else if (dlgT && (D.ra || ZL.Siege.at(dlgT.k))) renderDlg();
     },
     screenOf: (c, r) => { const [x, y] = center(c, r); return [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2]; },
-    perf, mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
+    perf, sees, SEE, mapChanged, lookAt, selectTile: (c, r) => select(byKey[key(c, r)]), frontier: () => [...fr]
   };
 })();
