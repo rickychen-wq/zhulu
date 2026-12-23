@@ -59,7 +59,7 @@
   /* ---------- 配將 ---------- */
   /** 討伐的頭目：一張大卡 */
   const bossSlot = (S, u) => `<div class="slot fill bzc"><img class="im" src="${ZL.Boss.pic(S.bz)}" alt=""><span class="role ld">${S.dead ? '殘部' : ['第一階段', '第二階段', '狂暴'][S.ph]}</span><span class="bt"><b>${u.name}<small>Lv${u.lv}</small></b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { a: `data-tip="${t.id}:10"` })).join('')}</span><span class="n"><span>${ZL.tyI(u.tp)}剩 ${fmt(S.dead ? 0 : u.troops)}</span></span></span></div>`;
-  const foeSlot = (u, i) => `<div class="slot fill ${/^影/.test(u.name) ? 'shade ' : ''}${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.tyI(u.tp)}${ZL.short(u.troops)}</span></span></span></div>`;
+  const foeSlot = (u, i) => `<div class="slot fill ${/^影/.test(u.name) ? 'shade ' : ''}${u.aw ? 'awk ' : ''}${R.GEN[u.id] ? 's' + R.GEN[u.id].s : 's3'}"><img class="im" src="${ZL.unitImg(u)}" alt=""><span class="role${i ? '' : ' ld'}">${i ? '副將' : '主將'}</span><span class="bt"><b>${u.name}</b><span class="tcs">${u.tac.map(t => ZL.tacI(t.id, { lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</span><span class="n"><span>${ZL.tyI(u.tp)}${ZL.short(u.troops)}</span></span></span></div>`;
   function prep() {
     const S = CUR(), v = V(), c = R.costOf(g), mx = R.trialCost(S, v), now = ZL.now(), gone = S.bz ? R.bzMe(v, now).g : {}, ban = S.bz ? R.bzBan(v, S, g, now) : R.trialBan(v, S, g), shut = S.bz && (!R.bzLive(now) ? `${R.BZ.h0}:00 開打` : R.bzMe(v, now).n >= R.BZ.tries ? '今天打完了' : ''), E = R.trialFoes(S), vs = R.formVs(fm, S.form), sn = R.simN(v);
     const l = S.lim || {}, okG = id => { const G = R.GEN[id]; return !(l.tp && G.tp !== l.tp) && !(l.star && G.s > l.star) && !(l.fac && G.f !== v.fac); };
@@ -83,7 +83,7 @@
     if (S.ban) g = g.map(id => S.ban.includes(id) ? null : id);
     if (S.bz) { const u = R.bzMe(v, ZL.now()).g; g = g.map(id => u[id] ? null : id); }
     if (S.lim) g = g.map(id => id && !R.trialBan(v, Object.assign({}, S, { lim: Object.assign({}, S.lim, { cost: 99 }) }), [id]) ? id : null);
-    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.map(id => id && ZL.awake(id) ? id + ':x' : id).concat(R.trialFoes(S).map(u => u.id)).filter(id => id && R.GEN[id.replace(':x', '')]), S.terr);
+    pick = g.indexOf(null) >= 0 ? g.indexOf(null) : null; sim = null; prep(); $('#tprep').classList.add('on'); SFX.whoosh(0.3); ZL.preBattle(g.map(id => id && ZL.awake(id) ? id + ':x' : id).concat(R.trialFoes(S).map(u => u.id + (u.aw ? ':x' : ''))).filter(id => id && R.GEN[id.replace(':x', '')]), S.terr);
   }
   const closePrep = () => { $('#tprep').classList.remove('on'); $('#tprep')._h = ''; ST = null; if (ch >= AV && V()) setTimeout(all, 30); };
   const keep = () => { try { localStorage.setItem('zl-tl-' + N.uid, JSON.stringify({ g, fm })); } catch (e) {} };

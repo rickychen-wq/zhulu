@@ -23,8 +23,8 @@
   const NPC_R = [[/黃巾/, 'yt_inf'], [/刀盾/, 'shield'], [/弩手/, 'xbow'], [/火/, 'fire'], [/夜襲/, 'night'], [/毒/, 'poison']], NPC_K = { qi: 'xiliang', dao: 'shield', gong: 'xbow', yao: 'yt_priest', man: 'man', du: 'poison' }, NPC_T = { inf: 'shield', cav: 'xiliang', arc: 'xbow' };
   ZL.npcKey = u => NPC_N[u.name] || (NPC_R.find(x => x[0].test(u.name || '')) || [])[1] || NPC_K[u.k] || NPC_T[u.tp] || 'shield';
   const OLD = { inf: 'npc-guard', cav: 'npc-chief', arc: 'npc-bandit' };
-  ZL.unitImg = u => { if (R.GEN[u.id]) return ZL.face(u.id); if (u.boss) return ZL.art('boss', u.id + '-f') ? `assets/boss/${u.id}-f.webp` : 'assets/npc/man.webp'; const k = ZL.npcKey(u); return ZL.art('npc', k) ? `assets/npc/${k}.webp` : `assets/${OLD[u.tp] || 'npc-bandit'}.webp`; };
-  ZL.unitAv = u => R.GEN[u.id] ? ZL.av(u.id) : ZL.unitImg(u);
+  ZL.unitImg = u => { if (R.GEN[u.id]) return ZL.face(u.id, u.aw); if (u.boss) return ZL.art('boss', u.id + '-f') ? `assets/boss/${u.id}-f.webp` : 'assets/npc/man.webp'; const k = ZL.npcKey(u); return ZL.art('npc', k) ? `assets/npc/${k}.webp` : `assets/${OLD[u.tp] || 'npc-bandit'}.webp`; };
+  ZL.unitAv = u => R.GEN[u.id] ? ZL.av(u.id, u.aw) : ZL.unitImg(u);
   /** 敵軍一位：頭像、兵種、戰法 */
   ZL.unitChip = (u, i, o) => `<div class="u"><div class="pt${i === 0 ? ' ld' : ''}${R.GEN[u.id] ? ' s' + R.GEN[u.id].s : ''}" style="background-image:url(${ZL.unitAv(u)})">${ZL.tyI(u.tp)}${i === 0 ? ZL.ldI : ''}</div><b>${u.name}</b>${o && o.short ? '' : `<small>Lv${u.lv} · ${ZL.short(u.troops)}</small>`}<div class="tt">${(u.tac || []).map(t => ZL.tacI(t.id, { c: 'sm', lv: t.lv, a: `data-tip="${t.id}:${t.lv}"` })).join('')}</div></div>`;
   ZL.envHTML = (terr, wx, night) => `<span title="${R.TERR[terr] || ''}">${terr}</span><span>${ZL.SVG[wx]}${R.WX[wx].n}</span>${night ? `<span>${ZL.SVG.moon}夜晚</span>` : ''}`;

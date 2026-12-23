@@ -25,16 +25,22 @@
     zhouyu: [.51, .235, .80, .405], lubu: [.493, .30, .48, .65], sunce: [.483, .239, .80, .29], machao: [.489, .275, .89, .47], guojia: [.43, .152, .75, .174], sunshangxiang: [.548, .188, .89, .16],
     zhangliao: [.50, .267, .31, .13], zhaoyun: [.546, .137, .87, .24], ganning: [.471, .162, .186, .086], diaochan: [.543, .137, .30, .314], xiahoudun: [.523, .314, .87, .114], zhangfei: [.543, .257, .814, .124], taishici: [.514, .248, .614, .105],
     huangzhong: [.509, .286, .586, .105], dianwei: [.491, .267, .49, .067], xuchu: [.491, .166, .257, .124], weiyan: [.50, .20, .214, .124], jiangwei: [.471, .229, .63, .086], luxun: [.50, .133, .786, .20], lumeng: [.50, .162, .743, .114],
-    dongzhuo: [.471, .219, .80, .076], caoren: [.549, .261, .70, .486], zhanghe: [.514, .219, .20, .143], huangyueying: [.514, .20, .814, .429], yuanshao: [.529, .19, .143, .124], huatuo: [.50, .20, .214, .143]
+    dongzhuo: [.471, .219, .80, .076], caoren: [.549, .261, .70, .486], zhanghe: [.514, .219, .20, .143], huangyueying: [.514, .20, .814, .429], yuanshao: [.529, .19, .143, .124], huatuo: [.50, .20, .214, .143],
+    yuejin: [.487, .194, .76, .053], liaohua: [.519, .158, .867, .127], lingtong: [.51, .196, .5, .306], zhangjiao: [.522, .253, .78, .074], yujin: [.494, .2, .49, .48], zhoucang: [.522, .217, .854, .105],
+    dingfeng: [.538, .198, .807, .108], huaxiong: [.497, .171, .725, .076], xuhuang: [.522, .192, .184, .245], pangde: [.424, .234, .64, .139], madai: [.668, .35, .889, .171], guanping: [.5, .15, .807, .15],
+    huanggai: [.49, .283, .854, .068], chengpu: [.535, .194, .804, .089], yanliang: [.5, .226, .8, .131], wenchou: [.503, .31, .845, .131], guanxing: [.589, .205, .272, .141], zhoutai: [.585, .257, .19, .131]
   };
-  /* 四星覺醒時的台詞和背景：火、水、雪、花、符、煙、雷、餘燼 */
+  /* 四星、三星覺醒時的台詞、背景和主題色：火、水、雪、花、符、煙、雷、餘燼 */
   const SAY4 = {
     zhangliao: ['八百人，足矣。', 'snow', '80,140,230'], zhaoyun: ['吾乃常山趙子龍也！', 'snow', '130,175,255'], ganning: ['聽到鈴聲，就來不及了。', 'wave', '50,215,170'], diaochan: ['這一舞，敬亂世。', 'petal', '255,105,140'], xiahoudun: ['父精母血，不可棄也！', 'fire', '60,110,255'], zhangfei: ['燕人張翼德在此！', 'bolt', '230,50,60'], taishici: ['大丈夫當立不世之功！', 'snow', '50,215,190'],
     huangzhong: ['老當益壯，看箭！', 'ember', '255,190,60'], dianwei: ['想過去，先問我。', 'smoke', '220,36,44'], xuchu: ['虎癡在此，誰敢來戰！', 'ember', '255,160,50'], weiyan: ['誰敢殺我？', 'smoke', '120,190,60'], jiangwei: ['丞相之志，我來扛。', 'rune', '100,225,150'], luxun: ['火，該起了。', 'fire', '255,100,40'], lumeng: ['士別三日，刮目相待。', 'wave', '110,175,255'],
-    dongzhuo: ['這天下，是老夫的！', 'smoke', '170,75,255'], caoren: ['城在，人在。', 'ember', '255,185,70'], zhanghe: ['用兵，也可以很優雅。', 'petal', '175,115,255'], huangyueying: ['木牛流馬，動起來！', 'rune', '240,195,70'], yuanshao: ['四世三公，誰與爭鋒？', 'ember', '255,200,90'], huatuo: ['人我救，亂世我也救。', 'rune', '80,235,140']
+    dongzhuo: ['這天下，是老夫的！', 'smoke', '170,75,255'], caoren: ['城在，人在。', 'ember', '255,185,70'], zhanghe: ['用兵，也可以很優雅。', 'petal', '175,115,255'], huangyueying: ['木牛流馬，動起來！', 'rune', '240,195,70'], yuanshao: ['四世三公，誰與爭鋒？', 'ember', '255,200,90'], huatuo: ['人我救，亂世我也救。', 'rune', '80,235,140'],
+    yuejin: ['先登，是我。', 'ember', '80,135,240'], liaohua: ['蜀中，還有我。', 'fire', '110,220,80'], lingtong: ['父仇，我記著。', 'petal', '255,70,90'], zhangjiao: ['蒼天已死，黃天當立！', 'bolt', '255,200,60'], yujin: ['軍令如山。', 'ember', '70,125,255'], zhoucang: ['關將軍，刀我來扛！', 'ember', '155,215,75'],
+    dingfeng: ['雪越大，我越快。', 'snow', '150,190,240'], huaxiong: ['誰敢出戰？', 'smoke', '225,45,50'], xuhuang: ['長驅直入，一斧開路。', 'bolt', '75,130,255'], pangde: ['棺材，我自己抬來了。', 'fire', '80,170,255'], madai: ['我敢殺你！', 'smoke', '185,200,150'], guanping: ['父親，看我的！', 'rune', '95,225,115'],
+    huanggai: ['這把火，我來點！', 'fire', '255,120,35'], chengpu: ['老將一矛，夠了。', 'ember', '255,135,65'], yanliang: ['河北第一，是我。', 'ember', '255,200,85'], wenchou: ['擋我者，死！', 'bolt', '160,90,255'], guanxing: ['青龍刀，由我接下。', 'fire', '60,230,120'], zhoutai: ['這一身傷，值了。', 'ember', '255,75,50']
   }, sayOf = (id, aw) => SAY[id] || (aw && SAY4[id] ? SAY4[id][0] : '');
   /** 我的這位武將覺醒了沒 */
-  ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return !!(AWK[id] && g && (g.up || 0) >= R.AWAKE); };
+  ZL.awake = id => { const g = ZL.view && (ZL.view.gens || {})[id]; return !!(AWK[id] && g && (g.up || 0) >= R.awakeAt(id)); };
   ZL.splash = (id, aw) => `assets/splash/${id}${aw && AWK[id] ? '-x' : ''}.webp`;
   const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, RAR = { 3: { c1: '70,150,255', c2: '205,230,255', k: 'ember' }, 4: { c1: '175,90,255', c2: '236,214,255', k: 'ember' }, 5: { c1: '255,170,50', c2: '255,236,180', k: 'ember' } };
   const rgb = s => s.split(',').map(x => x / 255), deep = c => { const m = Math.max(...c), n = Math.min(...c); return c.map(x => Math.pow((x - n * .82) / (m - n * .82 || 1), 1.5) * .92 * m + .012); };
@@ -150,7 +156,7 @@
 
   /* 突破儀式：能量收進身體、從腳燒到頭，右邊的菱晶一顆顆亮起來，最後一顆砸進去，數值往上跳。rite＝{ to 第幾階, st: [[名稱, 之前, 之後]…], next 演完接著演的（覺醒） } */
   const RITE = { d: 0, s1: 0, s2: 0, s3: 0, burn: .95, hit: 1.5, left: 1.62, txt: 1.74 }, AWEND = id => [mix(.5, AWK[id][0], .4), mix(.42, AWK[id][1] + .22, .5), 930];
-  const riteHTML = r => `<div class="rite"><h3 class="br">突破</h3><div class="gm">${[1, 2, 3, 4, 5].map(i => `<i class="${i < r.to ? 'on' : i === r.to ? 'nw' : ''}${i === R.AWAKE && r.aw ? ' ax' : ''}"><u></u></i>`).join('')}</div><p>第 ${r.to} 階　全屬性 +${Math.round(r.to * R.UP_K * 100)}%</p><dl>${r.st.map(x => `<div><dt>${x[0]}</dt><dd data-a="${x[1]}" data-b="${x[2]}">${x[1]}</dd><em>+${x[2] - x[1]}</em></div>`).join('')}</dl></div>`;
+  const riteHTML = r => `<div class="rite"><h3 class="br">突破</h3><div class="gm">${[1, 2, 3, 4, 5].map(i => `<i class="${i < r.to ? 'on' : i === r.to ? 'nw' : ''}${i === r.aw ? ' ax' : ''}"><u></u></i>`).join('')}</div><p>第 ${r.to} 階　全屬性 +${Math.round(r.to * R.UP_K * 100)}%</p><dl>${r.st.map(x => `<div><dt>${x[0]}</dt><dd data-a="${x[1]}" data-b="${x[2]}">${x[1]}</dd><em>+${x[2] - x[1]}</em></div>`).join('')}</dl></div>`;
   async function rite(r) {
     const q = s => el.querySelector('.rite ' + s), g = [...el.querySelectorAll('.rite .gm i')], nw = q('.gm .nw u'), box = i => ZL.stagePos(g[i]); el.querySelector('.rite').classList.add('go');
     An(q('h3'), [{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)' }); await wait(200); snd('boom'); quake(10);

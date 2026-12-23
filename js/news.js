@@ -3,7 +3,7 @@
   const { $, SFX } = ZL, R = window.ZLR, N = ZL.Net, VER = '2.6';
   /* 只放這一版最值得看的幾件事：圖、標題、一句話，點了直接過去 */
   const LIST = [
-    { img: 'assets/ui/news-awake.webp', t: '武將覺醒', d: '突破三階換立繪', go: () => ZL.Gen.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 'up') },
+    { img: 'assets/ui/news-awake.webp', t: '武將覺醒', d: '突破換上新立繪', go: () => ZL.Gen.open((Object.keys(ZL.view.gens).filter(id => ZL.AWK[id]).sort((a, b) => (ZL.view.gens[b].up || 0) - (ZL.view.gens[a].up || 0))[0]) || 'lubu', 'up') },
     { img: 'assets/ui/news-fx.webp', p: '40% 40%', t: '戰鬥特效', d: '50 位各有大招', go: () => ZL.go('gen') },
     { img: 'assets/ui/news-fog.webp', t: '雲海迷霧', d: '打到哪，看到哪', go: () => ZL.go('map') },
     { img: 'assets/ui/news-summon.webp', t: '天書招募', d: '藍光一路到金光', go: () => ZL.go('rec') },

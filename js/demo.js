@@ -9,7 +9,7 @@
     const mk = id + (ZL.awake(hero(id)) ? 'x' : ''); if (memo[mk]) return memo[mk]; const who = hero(id), s = skill(id), tk = id.startsWith('t_'), gr = id.startsWith('y_') ? { st: [40, 40, 40, 10], m: {}, tac: [[s, 6]], sets: {}, sig: { s: 3 }, items: [] } : null, fd = { terr: '平原', wx: 'sun', night: false }; let best = null;
     for (const tac of [null, 'huoji', 'huchi']) {      // 司馬懿要等敵人用戰法才會反制，張郃的槍要對面有增益才打得掉，所以後兩輪讓對面會一點東西
       for (let seed = 1; seed <= 40; seed++) {
-        const b = R.battle([R.mkUnit(who, { lv: 45, up: ZL.awake(who) ? R.AWAKE : 0, il: LV, pt: [0, 0, 0, 0], tac: tk ? [[s, LV]] : [], troops: seed > 20 ? 7000 : 12000, max: 12000, gear: gr }, 0), S('親兵', 'inf', 1, 'a'), S('弩手', 'arc', 2, 'a')], [S('刀盾兵', 'inf', 0, 'd', tac), S('弩手', 'arc', 1, 'd'), S('西涼騎', 'cav', 2, 'd')], seed, Object.assign({ form: [null, null] }, fd));
+        const b = R.battle([R.mkUnit(who, { lv: 45, up: ZL.awake(who) ? R.awakeAt(who) : 0, il: LV, pt: [0, 0, 0, 0], tac: tk ? [[s, LV]] : [], troops: seed > 20 ? 7000 : 12000, max: 12000, gear: gr }, 0), S('親兵', 'inf', 1, 'a'), S('弩手', 'arc', 2, 'a')], [S('刀盾兵', 'inf', 0, 'd', tac), S('弩手', 'arc', 1, 'd'), S('西涼騎', 'cav', 2, 'd')], seed, Object.assign({ form: [null, null] }, fd));
         const i = b.log.findIndex(e => e.s === s && e.k !== 'open' && own(e) && has(e)), e = b.log[i], n = e ? new Set(e.t.map(t => t[0] + '-' + t[1])).size : 0, v = e ? 1000 - e.r * 90 + n * 60 : 0;
         if (!best || v > best.v) best = { v, b, i }; if (e && e.r === 1 && (n > 2 || seed > 14)) break;
       }

@@ -49,9 +49,9 @@
         : t ? ZL.tacCard(t, v.tac[t] || 1, { btn: `<button class="btn ghost sm" data-eq="${i}">更換</button>` }) : `<button class="tcard" data-eq="${i}">${ZL.tacI(null)}<div class="h">裝上戰法<small>第 ${i + 2} 格</small></div><p class="dim">從戰法庫選一個來搭配</p></button>`; }).join('')}`;
   }
   function upTab(id, g) {
-    const v = V(), up = g.up || 0, so = Math.max(0, R.soulsOf(g)), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t];
+    const v = V(), up = g.up || 0, so = Math.max(0, R.soulsOf(g)), need = R.UP_COST[up], t = R.INHERIT[id], T = R.TAC[t], has = v.tac[t], at = R.awakeAt(id);
     return `<div class="blk"><h5><img class="rimg" src="assets/ui/ic-soul.webp" alt="">將魂 ${Math.max(0, so)}</h5><p>重複抽到${R.GEN[id].n}就有。可以突破，也可以拿去傳承戰法。</p></div>
-      <div class="blk"><h5>突破 <span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}${i === R.AWAKE - 1 && ZL.AWK[id] ? ' ax' : ''}"></i>`).join('')}</span><button class="btn ${up < R.UP_MAX && so >= need ? 'gold' : 'ghost'} sm" data-a="up" ${up >= R.UP_MAX || so < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '滿階' : `突破（${need} 魂）`}</button></h5><p>目前 ${up} 階，全屬性 +${Math.round(up * R.UP_K * 100)}%${up < R.UP_MAX ? `；下一階 +${Math.round((up + 1) * R.UP_K * 100)}%` : ''}</p>${ZL.AWK[id] ? `<button class="awp${up >= R.AWAKE ? ' got' : ''}" data-a="awk"><img src="${ZL.face(id, 1)}" alt=""><span><b class="br">覺醒</b><small>${up >= R.AWAKE ? '已經換上新的模樣' : `第 ${R.AWAKE} 階換上新立繪`}</small></span><em>看覺醒</em></button>` : ''}</div>
+      <div class="blk"><h5>突破 <span class="gems">${[0, 1, 2, 3, 4].map(i => `<i class="${i < up ? 'on' : ''}${i === at - 1 && ZL.AWK[id] ? ' ax' : ''}"></i>`).join('')}</span><button class="btn ${up < R.UP_MAX && so >= need ? 'gold' : 'ghost'} sm" data-a="up" ${up >= R.UP_MAX || so < need ? 'disabled' : ''}>${up >= R.UP_MAX ? '滿階' : `突破（${need} 魂）`}</button></h5><p>目前 ${up} 階，全屬性 +${Math.round(up * R.UP_K * 100)}%${up < R.UP_MAX ? `；下一階 +${Math.round((up + 1) * R.UP_K * 100)}%` : ''}</p>${ZL.AWK[id] ? `<button class="awp${up >= at ? ' got' : ''}" data-a="awk"><img src="${ZL.face(id, 1)}" alt=""><span><b class="br">覺醒</b><small>${up >= at ? '已經換上新的模樣' : `第 ${at} 階換上新立繪`}</small></span><em>看覺醒</em></button>` : ''}</div>
       ${ZL.tacCard(t, has || 1, { btn: `<button class="btn ${so ? (has ? 'ghost' : 'gold') : 'ghost'} sm" data-a="inh" ${so ? '' : 'disabled'}>${has ? `換 ${ZL.tpI}${R.TAC_PTS[T.q]}` : '傳承（1 魂）'}</button>`, extra: `<br><span class="dim">${has ? '已經學會，再傳承會換成戰法點' : `拆掉 1 個將魂，學會「${T.n}」，任何武將都能裝`}</span>` })}
       ${so > 1 && has ? `<button class="btn ghost sm" data-a="inhall">全部換掉：${so} 個將魂 → ${ZL.tpI}${so * R.TAC_PTS[T.q]}</button>` : ''}`;
   }
@@ -87,11 +87,11 @@
     if (D.inn) { call('tacUp', { g: cur }, r => { SFX.gong(); burst(); ZL.toast(`「${R.TAC[r.id].n}」升到 Lv${r.lv}`); }); return; }
     if (D.eq) { SFX.tap(); ZL.pickTac(cur, +D.eq, () => { burst(40); detail(); }); return; }
     const A = D.a;
-    if (A === 'awk') { SFX.tap(); ZL.Burst(cur, { aw: 1, lv: 5, note: ZL.awake(cur) ? `第 ${g.up} 階突破` : `突破到第 ${R.AWAKE} 階就會覺醒` }); return; }
+    if (A === 'awk') { SFX.tap(); ZL.Burst(cur, { aw: 1, lv: 5, note: ZL.awake(cur) ? `第 ${g.up} 階突破` : `突破到第 ${R.awakeAt(cur)} 階就會覺醒` }); return; }
     if (A === 'intro') { SFX.tap(); ZL.Burst(cur, { note: `Lv${R.genLv(g.exp)}　將魂 ${R.soulsOf(g)}`, aw: ZL.awake(cur) }); return; }
     if (A === 'undo') { edit = null; detail(); } else if (A === 'auto') { const mx = R.ptsOf(R.genLv(g.exp)), left = mx - g.pt.reduce((a, x) => a + x, 0), s = R.GEN[cur].st, m = s[1] > s[0] ? 1 : 0; edit = g.pt.slice(); edit[m] += Math.round(left * 0.7 / 5) * 5; edit[2] += left - Math.round(left * 0.7 / 5) * 5; SFX.tap(); detail(); }
     else if (A === 'save') { const pt = edit; edit = null; call('addPt', { g: cur, pt }, () => { SFX.chime(3); burst(40); }); }
-    else if (A === 'up') { const id = cur, a = numOf(id); call('awaken', { g: id }, r => { const b = numOf(id), aw = !!ZL.AWK[id]; ZL.Burst(id, { aw: aw && r.up > R.AWAKE, rite: { to: r.up, aw, st: SN.map((n, i) => [n, a[i], b[i]]), next: aw && r.up === R.AWAKE ? { aw: 1, white: true, lv: 5, note: '覺醒，從此換上新的模樣' } : null } }); }); }
+    else if (A === 'up') { const id = cur, a = numOf(id); call('awaken', { g: id }, r => { const b = numOf(id), aw = ZL.AWK[id] ? R.awakeAt(id) : 0; ZL.Burst(id, { aw: aw && r.up > aw, rite: { to: r.up, aw, st: SN.map((n, i) => [n, a[i], b[i]]), next: aw && r.up === aw ? { aw: 1, white: true, lv: 5, note: '覺醒，從此換上新的模樣' } : null } }); }); }
     else if (A === 'inh' || A === 'inhall') call('inherit', { g: cur, n: A === 'inhall' ? R.soulsOf(g) : 1 }, r => { if (r.fresh) { SFX.gong(); FX.shake = 8; burst(110); ZL.toast(`學會新戰法「${R.TAC[r.t].n}」！到戰法頁幫武將裝上`); } else { SFX.chime(3); ZL.toast(`得到 ${r.tp} 戰法點`); } });
     else if (A === 'tup') call('tacUp', { t: tcur }, r => { SFX.gong(); burst(); ZL.toast(`「${R.TAC[r.id].n}」升到 Lv${r.lv}`); });
     else if (A === 'reset') call('tacReset', { t: tcur }, r => { SFX.tap(); ZL.toast(`重置完成，退回 ${r.back} 戰法點`); });
