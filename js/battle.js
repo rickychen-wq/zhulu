@@ -117,7 +117,7 @@
   const hv = (k, x, y, o) => !!ZL.Vx && ZL.Vx.hit(k, x, y, Object.assign({ host: sc, sp: Math.min(2.2, sp / SPD[0]) }, o));
   /** 這場會用到哪些動畫圖集：照戰鬥紀錄找 */
   function vxNeed(bt, ids) {
-    const s = new Set(ids.flatMap(id => (ZL.Vx.own(id) || {}).fl || [])); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; if (T && h && !ownFx((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
+    const s = new Set(ids.flatMap(id => (ZL.Vx.own(id) || {}).fl || [])); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; const w = T && ZL.Vx.own('t_' + e.s); if (w) { (w.fl || []).forEach(k => s.add(k)); continue; } if (T && h && !ownFx((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
   }
   const elOf = id => { const f = (R.TAC[id] || { fx: [] }).fx.find(f => f.k === 'dmg' || f.k === 'det'); return f ? f.el || (f.i ? 'int' : 'phy') : null; };
   /** 一次命中的視覺 */
@@ -190,6 +190,11 @@
     if (!ZL.Vx || !hits.length) return false; const seen = new Set(), to = hits.filter(t => !seen.has(t[0] + '-' + t[1]) && seen.add(t[0] + '-' + t[1]) && U[t[0]][t[1]]).map(t => mid(U[t[0]][t[1]])), p = ZL.Vx.cast(e.s, { el, big, host: sc, side: att.side, to, c: EC[el] || SLRGB[slOf(att.u)], sp: sp / SPD[0] * 1.1 }); if (!p) return false;
     if (el === 'phy') lunge(att, 110); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(220); return true;
   }
+  /** 學來的戰法也有自己的一套（vx2.js 裡 t_ 開頭的）。演得了就回傳 Promise */
+  function tacSig(att, e, k) {
+    const id = 't_' + e.s; if (!ZL.Vx || SET.fx === 'low' || !ZL.Vx.own(id) || !ZL.Vx.has(id)) return null; const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = at(att.side);
+    return ZL.Vx.sig(id, { host: sc, side: att.side, from: mid(att), to: at(1 - att.side), mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * k });
+  }
   /** 開場要不要演專屬特效：五星和指揮戰法一定演；四星、三星的被動，整場都沒有別的機會演才演，而且一場最多兩位（開場才不會太久） */
   let openN = 0;
   const openSig = (id, T, s) => ZL.TH[id] || T.t === 'cmd' ? true : !B.log.some(x => x.s === s && x.k !== 'open') && (opt.demo || openN++ < 2);
@@ -203,7 +208,7 @@
       const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), foes = at(1 - att.side), mine = at(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); for (const t of e.t) eff(att, t, null, e.s); await wait(260); return;
     }
-    if (e.k === 'open') { if (!e.t.length) return; if (T.t === 'cmd' || T.q === 'S') { title(att, e.s); SFX.chime(2); hv('buff', ...mid(att), { side: att.side, c: T.t === 'cmd' ? '255,205,105' : SLRGB[slOf(att.u)] }); } for (const t of e.t) eff(att, t, null, e.s); await wait(T.t === 'cmd' ? 430 : 130); return; }
+    if (e.k === 'open') { if (!e.t.length) return; let own = null; if (T.t === 'cmd' || T.q === 'S') { title(att, e.s); own = T.t === 'cmd' && tacSig(att, e, 1.25); if (own) await own; else { SFX.chime(2); hv('buff', ...mid(att), { side: att.side, c: T.t === 'cmd' ? '255,205,105' : SLRGB[slOf(att.u)] }); } } for (const t of e.t) eff(att, t, null, e.s); await wait(own ? 240 : T.t === 'cmd' ? 430 : 130); return; }
     if (e.k === 'stun') { mark(); tag(att, '暈眩中', 'ctl'); A(att.el, [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 420, fill: 'none' }); await wait(420); return; }
     if (e.k === 'disarm') { mark(); tag(att, '被繳械', 'ctl'); await wait(320); return; }
     if (e.k === 'prep') { mark(); title(att, e.s, 'prep'); const [cx, cy] = mid(att); FX.gather(...P(cx, cy), 44, SLRGB[slOf(att.u)], 120); SFX.whoosh(0.7); await wait(520); return; }
@@ -217,6 +222,7 @@
         const seen = {}, foes = hits.filter(t => !seen[t[0] + '-' + t[1]] && (seen[t[0] + '-' + t[1]] = 1)).map(t => mid(U[t[0]][t[1]])), n = seenCut.has('n' + key); seenCut.add('n' + key); if (el === 'phy') lunge(att, 110);
         await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: U[att.side].filter(x => x.hp > 0).map(mid), sp: sp / SPD[0] * (n ? 1.35 : 1) }); await effs(att, e.t, el, e.s, 'sig'); await wait(200); return;
       }
+      { const n = seenCut.has('n' + key), p = !inn && tacSig(att, e, n ? 1.5 : 1.15); if (p) { seenCut.add('n' + key); if (el === 'phy') lunge(att, 110); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(180); return; } }
       if (await big1(att, e, el, big, hits)) return;
       if (el === 'phy') { lunge(att, 130); await wait(130); } else if (el === 'arrow') { hits.slice(0, 3).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); SFX.arrow(); await wait(330); }
       await effs(att, e.t, el, e.s, big); await wait(200); return;
@@ -227,6 +233,7 @@
       seenCut.add('p' + e.a.join() + e.s); const pts = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = pts(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: pts(1 - att.side), mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); await effs(att, e.t, el, e.s, 'sig'); await wait(160); return;
     }
+    if (!T.innate && !seenCut.has('c' + e.a.join() + e.s)) { const p = tacSig(att, e, 1.15); if (p) { seenCut.add('c' + e.a.join() + e.s); title(att, e.s, T.q === 'S' ? '' : 'sm'); if (el === 'phy' && hits.length) lunge(att, 90); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(140); return; } }
     title(att, e.s, e.s[0] === 'y' ? 'sm gold' : 'sm'); if ((T.innate || T.q === 'S') && hits.length && !seenCut.has('c' + e.a.join() + e.s)) { seenCut.add('c' + e.a.join() + e.s); if (await big1(att, e, el, true, hits)) return; }
     if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
     await effs(att, e.t, el, e.s); await wait(hits.length ? 90 : 120);

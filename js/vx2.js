@@ -1,4 +1,4 @@
-/* 四星、三星武將的專屬大招：38 位每人一套，全部用 vx.js 的積木即時編排（不用圖，最多借用動畫圖集）。
+/* 四星、三星武將的專屬大招（38 位每人一套）和學來的戰法（t_ 開頭），全部用 vx.js 的積木即時編排（不用圖，最多借用動畫圖集）。
  * 格式跟五星一樣：[全長秒, 打中秒, (o, c, c2) => (g, t, p) => {…}, { c1, c2, fl:[要用到的動畫圖集] }]。座標是 1280×720 的場景，d＝往哪邊打。 */
 (function () {
   const { SFX, Vx } = ZL, { arc, ring, rays, pillar, shade, bolt, spark, rise, streak, flip, flame, dome, circle, shoot, line, hitAt, seg, outC, io, mix, env, aft, rnd, rgb, cen, TAU, FEET, FIRE } = Vx.P, W = '255,250,240', PI = Math.PI;
@@ -207,5 +207,134 @@
       const { d, fx, fy, tx, ty } = o, K = Array.from({ length: 7 }, (_, i) => [rnd(-70, 70), rnd(-110, 90), rnd(-.9, .9) + (i % 2 ? PI : 0), .04 + i * .055]); K.forEach((k, i) => { if (i % 2 === 0) o.at(k[3], () => SFX.slash()); }); hitAt(o, .46, () => { SFX.gong(); SFX.boom(); }, 16); hitAt(o, .68, () => { SFX.slash(); SFX.clang(); }, 20);
       return (g, t, p) => { p.dark = .58 * env(t, .08, .95, 1.35); for (const [x, y, a, s] of K) { const X = Math.cos(a) * 130, Y = Math.sin(a) * 130; slit(g, c, fx + x - X, fy + y - Y, fx + x + X, fy + y + Y, 62, t, s, .08, .5 - s, .5, 1.5 + 1.2 * aft(t, .44, 6)); } if (t > .44) { rays(g, c, fx, fy, 1000, 1.2 * Math.exp(-(t - .46) * 6), .1); hoop(g, c, fx, fy, 1100, t, .46, .45, 1.2); gnd(g, c2, fx, fy, 900, t, .46, .5); } rise(g, c, fx, fy, 280, 500, 1.3 * env(t - .2, .2, .6, 1), { n: 50, v: 1.3 }); beam(g, c2, fx + d * 60, fy, tx + d * 300, ty, 140, t, .56, .13, 1.3); cut(g, c, tx, ty, 1050, d * -.5, t, .64, { m: d, a: 1.6, f: .4 }); fin(g, p, c, c2, tx, ty, t, .7, 0.9, 'f', d); }; }, { c1: '255,50,58', c2: '255,205,190' }]
   };
-  Object.assign(Vx.SIG, S);
+
+  /* ================= 學來的戰法 =================
+   * 名字前面加 t_。比招牌短一點，指揮戰法開場就演 */
+  const line3 = (o, n) => { const l = []; for (let i = 0; i < n; i++) l.push(o.to[i % o.to.length]); return l; };
+  const T = {
+    /* 水淹七軍：大浪從自己這邊推過去，把對面整排蓋掉 */
+    shuiyan: [2, .82, (o, c, c2) => {
+      const { d, tx, ty, to } = o, K = Array.from({ length: 6 }, (_, i) => [i * 120, rnd(-30, 30), 1500 + i * 60, rnd(-.12, .12)]); SFX.water(); o.at(.3, () => SFX.water()); o.at(.2, () => SFX.swell(.5)); hitAt(o, .78, () => { SFX.water(); SFX.boom(); }, 24);
+      return (g, t, p) => { const q = seg(t, 0, .84), X = mix(640 - d * 1250, tx + d * 60, Math.pow(q, 1.15)), e = env(t, .12, 1.15, 1.9), f = 1 - seg(t, .95, 1.35); p.dark = .5 * e; streak(g, c, 640, 520, 1700, 210, 1.2 * env(t, .1, 1, 1.6), d, { n: 70, v: 1.8, sz: 1.5 }); if (f > 0) { K.forEach(([b, y, z, r], i) => arc(g, i % 3 ? c : c2, X - d * b, 400 + i * 34 + y + 18 * Math.sin(t * 9 + i), z, d * (-.42 + r), .62, (.92 - i * .1) * f * seg(t, 0, .1), d, .85)); for (let i = 0; i < 5; i++) pillar(g, i % 2 ? c2 : c, X - d * (i * 95 - 60), 610, 230, 420 - i * 40, .5 * f); spark(g, c2, X + d * 90, 380, (t * 1.9) % .6, { n: 60, dir: d > 0 ? .7 : PI - .7, cone: 1.6, v: 3, grav: 2.4, life: .6, sz: 1.3, a: 1.5 * f }); }
+        to.forEach(([x, y], i) => { const a = .8 + i * .05; pillar(g, c, x, y + FEET + 14, 340, 620 * outC(seg(t, a, a + .2)), 1.3 * env(t - a, .05, .35, .85)); for (const b of [0, .14, .3]) gnd(g, c2, x, y, 760, t, a + b, .55, 1); spark(g, '200,235,255', x, y + FEET - 20, t - a, { n: 70, dir: PI / 2, cone: 1.7, v: 3.6, grav: 2.3, life: .95, sz: 1.3 }); }); boomP(p, c, tx, 420, t, .82, .8); }; }, { c1: '56,146,255', c2: '212,240,255' }],
+    /* 八門金鎖：八道金門圍住一個人，往中間收 */
+    bamen: [1.75, .86, (o, c, c2) => {
+      const { tx, ty, d } = o, f = ty + FEET; for (let i = 0; i < 8; i++) hitAt(o, .05 + i * .06, () => SFX.drum(), 4); hitAt(o, .82, () => { SFX.gong(); SFX.clang(); }, 20);
+      return (g, t, p) => { const e = env(t, .15, 1.2, 1.7), k = io(seg(t, .56, .84)), R = mix(1, .3, k); p.dark = .54 * e; circle(g, c, tx, f, 860 * mix(1, .5, k), 252 * mix(1, .5, k), 1.15 * e, d * t * 1.3); circle(g, c2, tx, f, 460, 135, .6 * e, -d * t * 2); const L = Array.from({ length: 8 }, (_, i) => { const a = i * TAU / 8 + t * .5 * d; return [Math.cos(a), Math.sin(a), .05 + i * .06]; }).sort((a, b) => a[1] - b[1]);
+        for (const [x, y, a] of L) { const q = outC(seg(t, a, a + .16)); pillar(g, c, tx + x * 370 * R, f + y * 108 * R + 8, 130, 460 * q, 1.2 * e); pillar(g, c2, tx + x * 370 * R, f + y * 108 * R + 8, 44, 380 * q, .8 * e); } if (t > .8) { hoop(g, c2, tx, ty, 780, t, .84, .45, 1.1); fin(g, p, c, c2, tx, ty, t, .86, .8, 'u', d); } }; }, { c1: '255,196,72', c2: '255,244,206' }],
+    /* 鐵騎衝陣：馬蹄一路踏過去，塵土捲起來 */
+    chongzhen: [1.3, .52, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o, K = Array.from({ length: 10 }, (_, i) => [mix(fx, tx, i / 9), (i % 2 ? 20 : -16), .02 + i * .045]); K.forEach((k, i) => { if (i % 2 === 0) o.at(k[2], () => SFX.drum()); }); hitAt(o, .5, () => { SFX.clang(); SFX.boom(); }, 24);
+      return (g, t, p) => { p.dark = .44 * env(t, .08, .8, 1.25); for (const [x, y, a] of K) { gnd(g, c, x, fy + y, 330, t, a, .36, 1.15); spark(g, '225,190,140', x, fy + FEET + y, t - a, { n: 18, dir: PI / 2, cone: 1.9, v: 1.9, grav: 1.4, life: .5, sz: 1.3 }); } rise(g, '205,165,115', mix(fx, tx, seg(t, 0, .5)), 560, 520, 190, 1.2 * env(t, .08, .6, 1), { n: 60, v: .8, sz: 1.5, dx: -d * .8 });
+        for (let i = 0; i < 5; i++) beam(g, i % 2 ? c2 : c, fx - d * 260, fy - 60 + i * 52, tx + d * 520, ty - 60 + i * 52, 120, t, .1 + i * .05, .3, 1.15, .2); beam(g, c2, fx - d * 200, fy + 20, tx + d * 460, ty + 10, 230, t, .3, .2, 1.3, .24); fin(g, p, c, c2, tx, ty, t, .52, 1.05, 'f', d); }; }, { c1: '255,158,72', c2: '255,236,204' }],
+    /* 反間計：耳語從一個人傳到另一個人，兩邊頭上都轉起疑心 */
+    fanjian: [1.6, .74, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o, B = foes(d).find(q => Math.hypot(q[0] - tx, q[1] - ty) > 80) || [tx + d * 200, ty - 60]; SFX.ctl(); o.at(.28, () => SFX.whoosh(1.2)); o.at(.5, () => SFX.whoosh(1.4)); hitAt(o, .72, () => { SFX.ctl(); SFX.burst(3); }, 12);
+      return (g, t, p) => { const e = env(t, .15, 1.1, 1.55); p.dark = .6 * e; beam(g, c, fx, fy - 60, B[0], B[1] - 60, 120, t, .06, .24, 1.3); slit(g, c2, B[0], B[1] - 60, tx, ty - 60, 70, t, .34, .14, .5, .3, 1.1); beam(g, c, tx, ty - 60, B[0], B[1] - 60, 90, t, .52, .16, 1.2); [[tx, ty, .42], B.concat(.26)].forEach(([x, y, a], i) => { const k = outC(seg(t, a, a + .3)); circle(g, i ? c2 : c, x, y - 190, 210 * k, 210 * k, 1.05 * e, (i ? -1 : 1) * t * 5); circle(g, c, x, y + FEET, 420 * k, 124 * k, .9 * e, t * 3); rise(g, c, x, y - 20, 200, 380, 1.1 * env(t - a, .1, .6, 1), { n: 34, v: .8, sz: 1.4 }); }); fin(g, p, c, c2, tx, ty, t, .74, .75, 's', d); }; }, { c1: '186,84,255', c2: '242,212,255' }],
+    /* 借東風：風起，火星全部往對面飄 */
+    jiedongfeng: [1.6, .5, (o, c, c2) => {
+      const { d, fx, fy } = o; SFX.swell(.6); o.at(.1, () => SFX.whoosh(.35)); o.at(.4, () => SFX.whoosh(.3)); o.at(.5, () => SFX.gong());
+      return (g, t, p) => { const e = env(t, .18, .95, 1.55); p.dark = .34 * e; circle(g, c, fx, fy - 170, 300 * outC(seg(t, 0, .35)), 300 * outC(seg(t, 0, .35)), .95 * e, d * t * 4); streak(g, c, 640, 300, 1800, 330, 1.15 * e, d, { n: 80, v: 2.2, sz: 1.35 }); streak(g, '255,170,80', 640, 430, 1800, 300, .9 * e, d, { n: 50, v: 1.6, sz: 1.1 }); rise(g, '255,150,60', 640, 400, 1500, 760, 1.2 * e, { n: 90, v: .5, sz: 1.2, dx: d * 1.6 }); for (let i = 0; i < 4; i++) { const a = .08 + i * .13; cut(g, i % 2 ? c2 : c, mix(260, 1020, i / 3), 300 + (i % 2) * 90, 900, d * (-.2 + i * .12), t, a, { m: d, n: .3, f: .4, a: .95, w: .95 }); } }; }, { c1: '110,232,200', c2: '232,255,246' }],
+    /* 望梅止渴：梅花落在全隊身上 */
+    wangmei: [1.5, .46, (o, c, c2) => {
+      const { mine, mx, my, d } = o; SFX.chime(4); o.at(.3, () => SFX.heal());
+      return (g, t, p) => { const e = env(t, .18, .95, 1.45); p.dark = .28 * e; mine.forEach(([x, y], i) => { pillar(g, c, x, y + FEET + 8, 250, 600, .46 * env(t - i * .07, .15, .7, 1.2)); gnd(g, c2, x, y, 560, t, .12 + i * .07, .6, 1); }); rise(g, c, mx, my - 30, 680, 680, 1.45 * e, { n: 130, v: -.42, k: 1, sz: 1.8, dx: d * .4 }); rise(g, c2, mx, my, 520, 520, e, { n: 30, v: .7 }); rays(g, c2, mx, 40, 900, .4 * e, .2); boomP(p, c, mx, my, t, .46, .35); }; }, { c1: '255,86,112', c2: '255,226,214' }],
+    /* 義薄雲天：雲開了，金光一道一道照在兄弟身上 */
+    yiboyuntian: [1.6, .52, (o, c, c2) => {
+      const { mine, mx, my } = o; SFX.gong(); o.at(.2, () => SFX.chime(5)); hitAt(o, .5, () => SFX.boom(), 8);
+      return (g, t, p) => { const e = env(t, .18, 1.05, 1.55), k = outC(seg(t, 0, .4)); p.dark = .4 * e; circle(g, c, mx, 78, 980 * k, 220 * k, 1.05 * e, t * .9); rays(g, c, mx, 70, 1100, .6 * e, .2); mine.forEach(([x, y], i) => { const a = .18 + i * .08; beam(g, c2, mix(mx, x, .5), -60, x, y + FEET, 190, t, a, .18, 1.35, .3); pillar(g, c, x, y + FEET + 10, 230, 720, 1.05 * env(t - a - .1, .08, .6, 1.05)); gnd(g, c, x, y, 640, t, a + .16, .55, 1.1); }); for (let i = 0; i < 2; i++) slit(g, c2, mine[i % mine.length][0], my + 40, mine[(i + 1) % mine.length][0], my + 40, 60, t, .5, .12, .3, .3, .9); rise(g, c, mx, my, 620, 600, 1.1 * e, { n: 50, v: .7 }); boomP(p, c, mx, my, t, .52, .55); }; }, { c1: '255,200,82', c2: '255,247,220' }],
+    /* 奇襲：全隊拖出殘影 */
+    qixi: [1.15, .36, (o, c, c2) => {
+      const { d, mine } = o; mine.forEach((m, i) => o.at(.04 + i * .07, () => SFX.whoosh(1.1)));
+      return (g, t, p) => { const e = env(t, .08, .6, 1.1); p.dark = .56 * e; mine.forEach(([x, y], i) => { const a = .04 + i * .07; for (let j = 0; j < 4; j++) slit(g, j % 2 ? c2 : c, x - d * 260, y - 90 + j * 56, x + d * (420 + j * 40), y - 90 + j * 56, 54, t, a + j * .03, .12, .12, .4, 1.15); beam(g, c2, x - d * 300, y, x + d * 620, y, 150, t, a, .2, 1.15); gnd(g, c, x, y, 460, t, a, .4, 1); }); streak(g, c, 640, 400, 1700, 340, e, d, { n: 60, v: 3 }); }; }, { c1: '120,150,255', c2: '226,234,255' }],
+    /* 焚城：火球從天上砸進城裡 */
+    fencheng: [1.85, .62, (o, c, c2) => {
+      const { d, to, tx } = o, K = line3(o, 7).map((q, i) => [q[0] + rnd(-110, 110), q[1] + FEET + rnd(-20, 24), .1 + i * .1, rnd(0, 9)]); K.forEach((k, i) => { o.at(k[2], () => SFX.whoosh(.5)); hitAt(o, k[2] + .22, () => (i % 2 ? SFX.boom() : SFX.fire()), 10); });
+      return (g, t, p) => { const e = env(t, .15, 1.25, 1.8); p.dark = .5 * e; for (const [x, y, a, s] of K) { beam(g, c, x - d * 460, y - 760, x, y, 190, t, a, .23, 1.55, .1); beam(g, c2, x - d * 460, y - 760, x, y, 70, t, a, .22, 1.4, .08); const b = a + .22; if (t > b) { rays(g, c, x, y - 30, 620, 1.1 * Math.exp(-(t - b) * 8), .16); flame(g, c, x, y + 20, 340, 560 * outC(seg(t, b, b + .2)), 1.25 * env(t - b, .05, .5, 1), s); ring(g, c, x, y, 640, 186, .15 + .78 * outC(seg(t, b, b + .5)), 1.15 * Math.pow(1 - seg(t, b, b + .5), 2), 24); spark(g, '255,205,110', x, y - 10, t - b, { n: 44, dir: PI / 2, cone: 2.1, v: 3, grav: 1.9, life: .8, sz: 1.2 }); } } rise(g, '255,170,70', tx, 380, 1000, 720, 1.1 * e, { n: 70, v: .9, sz: 1.1 }); boomP(p, c, tx, 420, t, .62, .6); }; }, { c1: '255,104,30', c2: '255,222,140' }],
+    /* 火計：火箭一支一支射過去點著 */
+    huoji: [1.35, .42, (o, c, c2) => {
+      const { d, fx, fy, to } = o, K = line3(o, 6).map((q, i) => [q[0] + rnd(-60, 60), q[1] + rnd(-20, 130), .02 + i * .06, rnd(0, 9)]); K.forEach((k, i) => { if (i % 2 === 0) o.at(k[2], () => SFX.arrow()); }); hitAt(o, .4, () => SFX.fire(), 8);
+      return (g, t, p) => { p.dark = .4 * env(t, .1, .85, 1.3); for (const [x, y, a] of K) { beam(g, c, fx + d * 50, fy - 40, x, y, 120, t, a, .22, 1.4, .1); beam(g, c2, fx + d * 50, fy - 40, x, y, 44, t, a, .21, 1.2, .1); pop(g, c, x, y, t, a + .2, .55); } to.forEach(([x, y], i) => { const a = .3 + i * .1; flame(g, c, x, y + FEET + 18, 400, 540 * outC(seg(t, a, a + .25)), 1.25 * env(t - a, .08, .5, .95), i * 3.1); flame(g, c, x - 80, y + FEET + 18, 200, 280 * outC(seg(t, a + .06, a + .3)), 1.15 * env(t - a, .1, .5, .9), i + 5); }); rise(g, '255,180,80', o.tx, o.ty, 640, 560, 1.2 * env(t - .25, .1, .6, 1), { n: 50, v: 1 }); }; }, { c1: '255,112,34', c2: '255,228,150' }],
+    /* 美人計：花瓣和一條綢帶繞著對面主將 */
+    meiren: [1.45, .56, (o, c, c2) => {
+      const { d, tx, ty } = o; SFX.chime(4); o.at(.25, () => SFX.chime(3)); hitAt(o, .54, () => SFX.ctl(), 4);
+      return (g, t, p) => { const e = env(t, .16, .95, 1.4); p.dark = .38 * e; shade(g, tx, ty, 700, 700, .3 * e); for (let i = 0; i < 5; i++) arc(g, i % 2 ? c2 : c, tx, ty + (i - 2) * 46, 520 - Math.abs(i - 2) * 40, (i % 2 ? .3 : -.3) + Math.sin(t * 5 + i) * .25, .62 * seg(t, i * .06, .3 + i * .06), .95 * e, (i % 2 ? 1 : -1) * d, 1.2); rise(g, c, tx, ty, 520, 620, 1.3 * e, { n: 80, v: .5, k: 1, sz: 1.9, dx: Math.sin(t * 2.5) }); rise(g, c2, tx, ty, 420, 560, e, { n: 30, v: .8 }); hoop(g, c, tx, ty, 720, t, .56, .5, 1); ring(g, c2, tx, ty + FEET, 560, 164, .74, .7 * e, 14); boomP(p, c, tx, ty, t, .56, .45); }; }, { c1: '255,112,168', c2: '255,226,236' }],
+    /* 咆哮：短促一吼，對面全部倒退 */
+    paoxiao: [1.2, .3, (o, c, c2) => {
+      const { d, fx, fy, to } = o, x = fx + d * 60, y = fy - 50; hitAt(o, .08, () => { SFX.boom(); SFX.gong(); }, 18); hitAt(o, .3, () => SFX.boom(), 14);
+      return (g, t, p) => { p.dark = .42 * env(t, .06, .7, 1.15); rays(g, c, x, y, 1000, 1 * env(t, .05, .3, .7), .14); for (let i = 0; i < 4; i++) { const q = seg(t, .04 + i * .09, .6 + i * .09); if (q > 0) ring(g, i % 2 ? c2 : c, x + d * 700 * outC(q), y + 40, 120 + 440 * q, 300 + 820 * q, .82, 1.15 * (1 - q), 24); } streak(g, c, 640, y + 40, 1600, 360, 1.1 * env(t, .06, .4, .8), d, { n: 50, v: 3 }); to.forEach(([a, b], i) => { pop(g, c2, a, b, t, .28 + i * .05, .55); rise(g, '190,150,255', a, b - 40, 160, 320, 1.1 * env(t - .32, .1, .4, .8), { n: 20, v: .9, sz: 1.3 }); }); boomP(p, c, x, y, t, .08, .9); }; }, { c1: '255,140,56', c2: '255,232,196' }],
+    /* 斷糧道：腳下一刀切斷，麥子飛散 */
+    duanliang: [1.25, .42, (o, c, c2) => {
+      const { d, tx, ty } = o, y = ty + FEET - 6; SFX.whoosh(.7); hitAt(o, .36, () => SFX.slash(), 14);
+      return (g, t, p) => { p.dark = .44 * env(t, .08, .75, 1.2); beam(g, c2, tx - d * 900, y, tx + d * 700, y, 110, t, .16, .2, 1.4); slit(g, c, tx - d * 620, y + 4, tx + d * 540, y - 4, 110, t, .2, .14, .3, .4, 1.35); spark(g, c, tx, y, t - .36, { n: 110, dir: PI / 2, cone: 2.4, v: 3.4, grav: 1.6, life: 1, sz: 1.3 }); rise(g, c, tx, ty, 840, 620, 1.3 * env(t - .34, .08, .5, .9), { n: 90, v: -.55, k: 1, sz: 1.4 }); gnd(g, c2, tx, ty, 1100, t, .38, .5, 1.1); boomP(p, c, tx, y, t, .38, .5); }; }, { c1: '245,196,86', c2: '255,244,212' }],
+    /* 毒箭：綠箭扎進去，毒霧冒出來 */
+    dujian: [1.25, .3, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o, [ex, ey] = past(fx, fy - 30, tx, ty, 240); SFX.arrow(); hitAt(o, .26, () => { SFX.ctl(); SFX.clang(); }, 10);
+      return (g, t, p) => { p.dark = .42 * env(t, .06, .75, 1.2); beam(g, c, fx + d * 60, fy - 30, ex, ey, 170, t, .02, .24, 1.6, .16); beam(g, c2, fx + d * 60, fy - 30, ex, ey, 60, t, .02, .22, 1.4, .12); pop(g, c, tx, ty, t, .26, .9); const e = env(t - .26, .1, .5, .95); for (let i = 0; i < 4; i++) { const s = ((t - .26) * .8 + i * .25) % 1; if (t > .26) rays(g, c, tx + (i - 1.5) * 70, ty + 90 - 190 * s, 330, .62 * e * Math.sin(PI * s), .3); } rise(g, c, tx, ty + 20, 300, 420, 1.35 * e, { n: 60, v: .55, sz: 1.7 }); ring(g, c, tx, ty + FEET, 620, 180, .7, .85 * e, 14); boomP(p, c, tx, ty, t, .28, .4); }; }, { c1: '128,232,60', c2: '234,255,190' }],
+    /* 卸甲：甲片整片掀飛 */
+    xiejia: [1, .28, (o, c, c2) => {
+      const { d, tx, ty } = o; SFX.whoosh(.8); hitAt(o, .24, () => { SFX.clang(); SFX.anvil(); }, 16);
+      return (g, t, p) => { p.dark = .36 * env(t, .06, .55, .95); cut(g, c, tx, ty, 900, d * -.9, t, .14, { m: d, n: .12, f: .34 }); if (t > .24) flip(g, 'rend', tx, ty, 600, (t - .24) / .5, { rot: d * .4, fx: d, gain: 1.15 }); fin(g, p, c, c2, tx, ty, t, .28, .75, 'f', d); spark(g, '255,214,150', tx, ty, t - .26, { n: 60, v: 2.8, grav: 2.4, life: .8, sz: 1.7, a: 1.5 }); }; }, { c1: '214,206,190', c2: '255,248,230', fl: ['rend'] }],
+    /* 暗度陳倉：正面虛晃，人已經在背後 */
+    chencang: [1.35, .6, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o, bx = tx + d * 330; SFX.whoosh(.9); o.at(.22, () => SFX.whoosh(1.3)); hitAt(o, .56, () => { SFX.slash(); SFX.boom(); }, 22);
+      return (g, t, p) => { p.dark = .58 * env(t, .08, .85, 1.3); beam(g, c, fx, fy, tx - d * 160, ty, 90, t, .02, .18, .8); beam(g, c, fx, fy + FEET, bx, ty + FEET, 90, t, .16, .24, 1.3, .14); pillar(g, c, bx, ty + FEET + 8, 170, 480, 1.2 * env(t - .38, .05, .12, .34)); beam(g, c2, bx + d * 40, ty, tx - d * 620, ty + 20, 190, t, .5, .14, 1.5, .26); cut(g, c, tx, ty, 1150, d * .5, t, .52, { m: -d, n: .13, f: .4, a: 1.6 }); fin(g, p, c, c2, tx, ty, t, .6, 1, 'f', -d); }; }, { c1: '72,226,170', c2: '226,255,242' }],
+    /* 夜劫敵營：月光下幾道冷刀 */
+    jieying: [1.4, .48, (o, c, c2) => {
+      const { d, to, tx } = o, K = line3(o, 8).map((q, i) => [q[0] + rnd(-60, 60), q[1] + rnd(-60, 60), .12 + i * .065, rnd(-2.8, 2.8), i % 2 ? 1 : -1]); SFX.whoosh(.4); K.forEach((k, i) => { if (i % 2) o.at(k[2], () => SFX.slash()); }); hitAt(o, .46, () => SFX.clang(), 14);
+      return (g, t, p) => { const e = env(t, .1, .95, 1.35); p.dark = .72 * e; p.sat = .85; circle(g, c2, tx - d * 60, 120, 190, 190, .5 * e, t * .4); rays(g, c2, tx - d * 60, 120, 620, .5 * e, .3); for (const [x, y, a, r, m] of K) cut(g, m > 0 ? c : c2, x, y, 760, r, t, a, { m, n: .1, f: .36, a: 1.4, w: .62 }); to.forEach(([x, y], i) => pop(g, c2, x, y, t, .48 + i * .06, .75)); boomP(p, c, tx, 400, t, .48, .6); }; }, { c1: '104,132,255', c2: '232,240,255' }],
+    /* 虛實：第一刀是假的，第二刀才是真的 */
+    xushi: [1.15, .5, (o, c, c2) => {
+      const { d, tx, ty } = o; SFX.whoosh(1.2); hitAt(o, .46, () => { SFX.slash(); SFX.clang(); }, 18);
+      return (g, t, p) => { p.dark = .46 * env(t, .06, .7, 1.1); cut(g, c, tx - d * 90, ty, 940, d * .8, t, .06, { m: -d, n: .16, f: .4, a: .5 }); rise(g, c, tx - d * 90, ty, 220, 380, .8 * env(t - .1, .1, .2, .5), { n: 26, v: .8, sz: 1.3 }); slit(g, c2, tx - d * 560, ty + 180, tx + d * 480, ty - 170, 130, t, .4, .08, .16, .4, 1.4); cut(g, c2, tx, ty, 1100, d * -.5, t, .42, { m: d, n: .12, f: .4, a: 1.5 }); fin(g, p, c, c2, tx, ty, t, .5, .85, 's', d); }; }, { c1: '188,150,255', c2: '246,238,255' }],
+    /* 龍膽：閃過去的同時轉一圈 */
+    longdan: [1.05, .34, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o; SFX.whoosh(1); hitAt(o, .32, () => { SFX.slash(); SFX.clang(); }, 16);
+      return (g, t, p) => { p.dark = .38 * env(t, .06, .6, 1); for (let i = 0; i < 3; i++) cut(g, i % 2 ? c2 : c, fx, fy, 480, i * 2.1 * d, t, .02 + i * .05, { m: d, n: .14, f: .28, a: 1.2, w: .95 }); beam(g, c2, fx, fy, tx + d * 420, ty, 170, t, .2, .14, 1.45, .22); cut(g, c, tx, ty, 980, d * -.65, t, .28, { m: d, f: .38 }); cut(g, c2, tx, ty, 820, d * .75, t, .34, { m: -d, f: .34, a: 1.2 }); fin(g, p, c, c2, tx, ty, t, .34, .8, 'f', d); }; }, { c1: '112,214,255', c2: '236,250,255' }],
+    /* 剛烈：挨打就炸回去 */
+    ganglie: [1, .3, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o; hitAt(o, .04, () => SFX.gong(), 8); hitAt(o, .28, () => { SFX.slash(); SFX.boom(); }, 16);
+      return (g, t, p) => { p.dark = .4 * env(t, .05, .55, .95); rays(g, c, fx, fy, 820, 1.1 * Math.exp(-t * 6), .16); hoop(g, c, fx, fy, 760, t, .02, .38, 1.1); beam(g, c, fx, fy, tx + d * 260, ty, 210, t, .14, .15, 1.45, .2); cut(g, c2, tx, ty, 920, d * -.7, t, .24, { m: d, f: .36 }); fin(g, p, c, c2, tx, ty, t, .3, .85, 'u', d); }; }, { c1: '255,86,48', c2: '255,222,180' }],
+    /* 突擊：一頭撞進去 */
+    tuji: [.95, .28, (o, c, c2) => {
+      const { d, fx, fy, tx, ty } = o; SFX.whoosh(.6); hitAt(o, .26, () => { SFX.clang(); SFX.boom(); }, 16);
+      return (g, t, p) => { p.dark = .32 * env(t, .05, .5, .9); beam(g, c, fx - d * 100, fy + 20, tx + d * 340, ty + 10, 260, t, .04, .22, 1.4, .2); beam(g, c2, fx - d * 100, fy + 20, tx + d * 340, ty + 10, 90, t, .04, .2, 1.4, .16); rise(g, '215,180,130', mix(fx, tx, .5), 570, 460, 150, 1.1 * env(t - .05, .08, .3, .7), { n: 46, v: .9, sz: 1.4 }); fin(g, p, c, c2, tx, ty, t, .28, .85, 'f', d); }; }, { c1: '255,182,96', c2: '255,242,214' }],
+    /* 連珠箭：同一個人連放七箭 */
+    lianzhu: [1.25, .3, (o, c, c2) => {
+      const { d, fx, fy } = o, K = line3(o, 8).map((q, i) => [q[0] + rnd(-46, 46), q[1] + rnd(-70, 80), .02 + i * .07]); K.forEach(k => o.at(k[2], () => SFX.arrow())); hitAt(o, .28, () => SFX.clang(), 8);
+      return (g, t, p) => { p.dark = .32 * env(t, .06, .75, 1.2); ring(g, c, fx + d * 80, fy - 30, 90, 300, .8, .9 * env(t, .06, .55, .8), 22); for (const [x, y, a] of K) { const [ex, ey] = past(fx + d * 80, fy - 30, x, y, 130); beam(g, c, fx + d * 80, fy - 30, ex, ey, 96, t, a, .16, 1.4, .12); pop(g, c2, x, y, t, a + .13, .5); } }; }, { c1: '255,208,98', c2: '255,250,228' }],
+    /* 連弩：一排弩箭平射 */
+    liannu: [1, .24, (o, c, c2) => {
+      const { d, fx, fy } = o, K = line3(o, 9).map((q, i) => [q[0] + rnd(-30, 30), q[1] - 110 + (i % 5) * 52, .02 + i * .04, (i % 5) * 34 - 68]); K.forEach((k, i) => { if (i % 2 === 0) o.at(k[2], () => SFX.arrow()); }); hitAt(o, .22, () => SFX.clang(), 8);
+      return (g, t, p) => { p.dark = .28 * env(t, .05, .55, .95); for (const [x, y, a, b] of K) { beam(g, c, fx + d * 40, fy + b, x + d * 120, y, 74, t, a, .15, 1.35, .1); pop(g, c2, x, y, t, a + .12, .4); } }; }, { c1: '160,205,255', c2: '240,248,255' }],
+    /* 擂鼓助威：鼓聲一圈一圈盪出去 */
+    guwu: [1.3, .4, (o, c, c2) => {
+      const { mine, mx, my } = o; [.02, .2, .38].forEach(a => hitAt(o, a, () => SFX.drum(), 7)); o.at(.4, () => SFX.gong());
+      return (g, t, p) => { const e = env(t, .1, .8, 1.25); p.dark = .3 * e; [.02, .2, .38].forEach((a, i) => { hoop(g, i % 2 ? c2 : c, mx, my, 900 + i * 160, t, a, .5, 1.15, 26); gnd(g, c, mx, my, 1000 + i * 160, t, a, .5, 1); }); mine.forEach(([x, y], i) => { pillar(g, c, x, y + FEET + 8, 170, 480, .85 * env(t - .2 - i * .06, .1, .5, .95)); }); rise(g, c2, mx, my, 560, 540, 1.1 * e, { n: 46, v: 1 }); boomP(p, c, mx, my, t, .38, .4); }; }, { c1: '255,138,52', c2: '255,232,190' }],
+    /* 鐵壁：一排鐵牆落下來 */
+    tiebi: [1.25, .36, (o, c, c2) => {
+      const { d, mine } = o; mine.forEach((m, i) => hitAt(o, .14 + i * .08, () => SFX.anvil(), 8)); hitAt(o, .36, () => SFX.gong(), 6);
+      return (g, t, p) => { p.dark = .34 * env(t, .08, .75, 1.2); mine.forEach(([x, y], i) => { const a = .02 + i * .08, X = x + d * 130; beam(g, c2, X, -120, X, y + FEET, 200, t, a, .13, 1.4, .18); slit(g, c, X, y - 240, X, y + FEET + 10, 170, t, a + .08, .06, .5, .3, 1.25); gnd(g, c2, X, y, 520, t, a + .12, .42, 1.1); spark(g, '255,226,170', X, y + FEET - 4, t - a - .12, { n: 30, dir: PI / 2, cone: 2.4, v: 2.4, grav: 2, life: .6, sz: 1.1 }); }); }; }, { c1: '158,184,220', c2: '240,246,255' }],
+    /* 威風：站著不動，氣勢就壓過去 */
+    weifeng: [1.35, .42, (o, c, c2) => {
+      const { d, fx, fy, to } = o; SFX.gong(); hitAt(o, .36, () => SFX.boom(), 12);
+      return (g, t, p) => { const e = env(t, .14, .8, 1.3); p.dark = .5 * e; rays(g, c, fx, fy - 60, 1300, .85 * e, .2); pillar(g, c, fx, fy + FEET + 10, 330, 780, 1 * e); rise(g, c, fx, fy, 300, 560, 1.2 * e, { n: 50, v: 1.1 }); for (const a of [.3, .46]) { const q = seg(t, a, a + .5); if (q > 0) ring(g, c, mix(fx, 640 + d * 330, outC(q)), fy + 120, 500 + 900 * q, 190 + 260 * q, .82, 1.1 * (1 - q), 22); } to.forEach(([x, y], i) => { shade(g, x, y, 340, 420, .5 * env(t - .4, .1, .4, .8)); rise(g, '170,130,240', x, y - 30, 170, 340, 1.1 * env(t - .42, .1, .4, .85), { n: 22, v: .8, sz: 1.4 }); }); boomP(p, c, fx, fy, t, .36, .5); }; }, { c1: '255,186,66', c2: '255,240,206' }],
+    /* 刮骨療毒：先一刀刮掉，再長回來 */
+    guagu: [1.4, .52, (o, c, c2) => {
+      const { mine, d } = o; SFX.slash(); o.at(.3, () => SFX.heal());
+      return (g, t, p) => { p.dark = .3 * env(t, .1, .8, 1.35); mine.forEach(([x, y], i) => { slit(g, c2, x - d * 150, y - 120, x + d * 130, y + 110, 80, t, .04 + i * .05, .1, .14, .3, 1.5); spark(g, '150,90,220', x, y, t - .14, { n: 40, v: 1.8, a: 1.5, life: .6, grav: 1.6, sz: 1.2 }); const e = env(t - .28, .15, .6, 1.05), k = outC(seg(t, .28, .6)); circle(g, c, x, y + FEET, 440 * k, 136 * k, 1.15 * e, t * 2); pillar(g, c, x, y + FEET + 8, 250, 540, .85 * e); rise(g, c, x, y, 210, 440, 1.2 * e, { n: 36, v: .7, k: 1, sz: 1.4 }); rise(g, c2, x, y, 180, 420, e, { n: 20, v: 1 }); }); }; }, { c1: '92,236,150', c2: '236,255,240' }],
+    /* 遺計：人倒下之前留下的最後一步棋 */
+    yiji: [1.6, .56, (o, c, c2) => {
+      const { d, fx, fy, mine } = o; SFX.chime(3); o.at(.2, () => SFX.ctl()); hitAt(o, .54, () => SFX.gong(), 6);
+      return (g, t, p) => { const e = env(t, .18, 1.05, 1.55); p.dark = .62 * e; p.sat = .8; circle(g, c, fx, fy - 40, 520 * outC(seg(t, 0, .4)), 520 * outC(seg(t, 0, .4)), .9 * e, -t); rise(g, c2, fx, fy, 320, 620, 1.3 * e, { n: 70, v: .5, sz: 1.4 }); foes(d).forEach(([x, y], i) => { beam(g, c, fx, fy - 60, x, y, 90, t, .26 + i * .06, .24, 1.3); hoop(g, c, x, y, 520, t, .5 + i * .06, .5, 1); }); mine.forEach(([x, y], i) => { beam(g, c2, fx, fy - 60, x, y, 70, t, .3 + i * .06, .24, 1); pillar(g, c2, x, y + FEET + 8, 180, 480, .6 * env(t - .5, .12, .45, .95)); }); }; }, { c1: '118,170,255', c2: '226,240,255' }],
+    /* 隱忍：忍了三回合，一次放出來 */
+    yinren: [1.35, .42, (o, c, c2) => {
+      const { d, fx, fy } = o; SFX.swell(.35); hitAt(o, .38, () => { SFX.boom(); SFX.ctl(); }, 18);
+      return (g, t, p) => { const e = env(t, .12, .8, 1.3), q = seg(t, 0, .36); p.dark = .66 * e; if (t < .4) { const z = 1100 * (1 - io(q)) + 120; ring(g, c, fx, fy, z, z, .82, 1.1 * q, 24); rays(g, c, fx, fy, 500, .7 * q, .3); } if (t > .38) { hoop(g, c, fx, fy, 1300, t, .38, .55, 1.25, 26); rays(g, c, fx, fy, 1300, 1.3 * Math.exp(-(t - .38) * 5), .18); for (let i = 0; i < 6; i++) cut(g, i % 2 ? c2 : c, fx, fy, 900, i * 1.05, t, .38 + i * .02, { m: i % 2 ? 1 : -1, n: .18, f: .4, a: 1, w: .8 }); } rise(g, c, fx, fy, 320, 560, 1.3 * env(t - .36, .08, .5, .9), { n: 60, v: 1.2, sz: 1.3 }); boomP(p, c, fx, fy, t, .38, .9); }; }, { c1: '158,84,255', c2: '236,214,255' }],
+    /* 死戰：血氣從腳底燒上來 */
+    sizhan: [1.2, .34, (o, c, c2) => {
+      const { fx, fy } = o; hitAt(o, .06, () => SFX.gong(), 8); hitAt(o, .32, () => SFX.boom(), 14);
+      return (g, t, p) => { const e = env(t, .1, .75, 1.15); p.dark = .56 * e; [[0, 480, 700, 0], [-110, 300, 460, 2], [112, 310, 470, 4]].forEach(([dx, w, h, s]) => flame(g, c, fx + dx, fy + FEET + 18, w, h * outC(seg(t, 0, .3)), 1.2 * e, s)); pillar(g, c, fx, fy + FEET + 10, 260, 720, .9 * e); hoop(g, c2, fx, fy, 1000, t, .32, .45, 1.1); rise(g, c2, fx, fy, 280, 520, 1.2 * e, { n: 50, v: 1.5 }); boomP(p, c, fx, fy, t, .32, .7); }; }, { c1: '255,40,36', c2: '255,196,160' }]
+  };
+  Object.assign(Vx.SIG, S); for (const k in T) Vx.SIG['t_' + k] = T[k];
 })();
