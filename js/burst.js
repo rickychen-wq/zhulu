@@ -153,7 +153,8 @@
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
     const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;
   }
-  ZL.Burst = play; ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]);
+  ZL.Burst = play; ZL.Burst.SH = { VBOX, FNEB, FHERO, FECHO, deep, rgb };      // 戰鬥的大招特寫（cutin.js）也用同一套
+  ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]);
   /** 熱身：八種背景各畫一次 */
   ZL.Burst.warm = kit => { const c = document.createElement('canvas'); c.width = 8; c.height = 12; const mk = (k, lv) => scene({ id: 'guanyu', th: { c1: '80,220,150', c2: '255,255,255', k }, lv, img: c, K: plan(lv, false), kit }), all = ['ember', 'rune', 'petal', 'smoke', 'wave', 'fire', 'bolt', 'snow']; return (async () => { const a = mk('ember', 5), K = a.K; if (!await GL.warm(a, [.3, K.s1 + .1, K.burn + .2])) return false; for (const k of all) if (!await GL.warm(mk(k, 5), [K.hit + .1])) return false; return true; })(); };
   /** 拍片用：不播聲音、不寫字，只給場景 */
