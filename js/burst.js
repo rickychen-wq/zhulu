@@ -141,8 +141,8 @@
   function build(id, T, lv, src, o) {
     const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = o.aw ? AWEND(id) : big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
     el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv + (o.aw ? ' awk' : ''); el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
-    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${sayOf(id, o.aw) ? `<div class="say">「${sayOf(id, o.aw)}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
-    const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); }; if (o.rite) el.classList.add('rt'); $('#stage').appendChild(el); return el;
+    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${o.aw ? '覺' : SEAL[G.f]}</div>${sayOf(id, o.aw) ? `<div class="say">「${sayOf(id, o.aw)}」</div>` : ''}<div class="inf"></div>${o.rite ? riteHTML(o.rite) : ''}</div></div><div class="nx">點擊繼續</div>${lv > 4 && (!o.aw || ZL.awake(id)) ? ZL.Share.btn('bs') : ''}`;
+    const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(Object.assign(ZL.Share.pull([id]), o.aw ? { note: `「${sayOf(id, 1)}」` } : null)); }; if (o.rite) el.classList.add('rt'); $('#stage').appendChild(el); return el;
   }
   /** 跟著手指、滑鼠、手機傾斜晃動；沒人碰就自己輕輕晃 */
   function sway() {
@@ -166,8 +166,10 @@
     const dd = [...el.querySelectorAll('.rite dl>div')], e = el; dd.forEach((d, i) => { An(d, [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 80 }); const v = d.querySelector('dd'), a = +v.dataset.a, b = +v.dataset.b, t0 = performance.now() + 240 + i * 80, f = () => { if (!e.isConnected) return; const k = fast ? 1 : cl((performance.now() - t0) / 520, 0, 1); v.textContent = Math.round(mix(a, b, outC(k))); if (k < 1) requestAnimationFrame(f); }; f(); }); await wait(760); snd('chime', 4);
   }
 
+  const themeOf = (id, aw) => ZL.TH[id] || (aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[R.GEN[id].s]);
+
   async function play(id, o) {
-    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || (o.aw ? 5 : G.s), T = ZL.TH[id] || (o.aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[G.s]), src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);
+    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || (o.aw ? 5 : G.s), T = themeOf(id, o.aw), src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);
     build(id, T, lv, src, o); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id]; if (o.white) el.classList.add('wh0');
     if (o.rite && o.rite.next) GL.load(ZL.splash(id, 1));      // 覺醒的圖先載
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
@@ -190,7 +192,7 @@
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
     const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;
   }
-  ZL.Burst = play; ZL.Burst.SH = { VBOX, FNEB, FHERO, FECHO, deep, rgb };      // 戰鬥的大招特寫（cutin.js）也用同一套
+  ZL.Burst = play; ZL.Burst.theme = themeOf; ZL.Burst.SH = { VBOX, FNEB, FHERO, FECHO, deep, rgb };      // 戰鬥的大招特寫（cutin.js）也用同一套
   ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]) || ZL.awake(id);
   /** 熱身：八種背景各畫一次 */
   ZL.Burst.warm = kit => { const c = document.createElement('canvas'); c.width = 8; c.height = 12; const mk = (k, lv) => scene({ id: 'guanyu', th: { c1: '80,220,150', c2: '255,255,255', k }, lv, img: c, K: plan(lv, false), kit }), all = ['ember', 'rune', 'petal', 'smoke', 'wave', 'fire', 'bolt', 'snow']; return (async () => { const a = mk('ember', 5), K = a.K; if (!await GL.warm(a, [.3, K.s1 + .1, K.burn + .2])) return false; for (const k of all) if (!await GL.warm(mk(k, 5), [K.hit + .1])) return false; return true; })(); };
