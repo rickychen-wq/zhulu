@@ -61,7 +61,7 @@
   /* ---------- 場景 ---------- */
   const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; };
   function scene(o) {
-    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = img.naturalWidth / img.naturalHeight, big = !!FACE[id];
+    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height), big = !!FACE[id];
     const end = big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
     /** 人放在哪：把圖上的 (ax, ay) 對到場景 (x, y)，圖高 H → [中心 x, 中心 y, H] */
     const at = (x, y, H, ax, ay) => [x + (.5 - ax) * H * ar, y + (.5 - ay) * H, H];
@@ -76,7 +76,7 @@
       const T = { uTint: c1, uDeep: dp, uAsp: g.asp, uTime: t + seed, uN: kit.N }, [px, py, H] = pose(t), shk = (hit * 7 + pull * 2.2) * Math.sin(t * 61), hx = px + S.px * 20 * idle + shk, hy = py + S.py * 12 * idle + shk * .6, bc = N2(on ? mix(640, 420, outC(seg(t, K.left, K.left + .62))) : 640, 330), C = [bc[0] * .5 + .5, bc[1] * .5 + .5], bp = [bc[0] - S.px * .02 * idle, bc[1] + S.py * .02 * idle];
       const full = (p, u) => { g.use(p, Object.assign({}, T, u)); g.draw(Q); }, box = (x, y, h) => { const n = N2(x, y), k = ZL.V.sk; return [n[0], n[1], h * ar * k / ZL.V.VW, h * k / ZL.V.VH]; }, spr = (p, tx, sz, rot, a, sq, pos) => { g.use(p, Object.assign({}, T, { uT: tx, uPos: pos || bp, uR: [Math.cos(rot), Math.sin(rot)], uSz: sz, uSq: sq || 1, uA: a })); g.draw(Q); };
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend(0);
-      const beat = lv > 4 ? Math.exp(-((t - K.s3) % .52) * 7) * (t > K.s3 && t < K.burn ? 1 : 0) : 0, E = on ? mix(1.5 + 1.2 * hit, lv > 4 ? .92 : .74, idle) : shot ? 1 : mix(1.45, 1.15, pull) + .45 * beat + burn * .9;
+      const beat = lv > 4 ? Math.exp(-((t - K.s3) % .52) * 7) * (t > K.s3 && t < K.burn ? 1 : 0) : 0, E = on ? mix(1.5 + 1.2 * hit, lv > 4 ? .92 : .74, idle) : shot ? 1 : lv < 5 ? (lv > 3 ? 1.05 : .8) + burn * .45 : mix(1.45, 1.15, pull) + .45 * beat + burn * .9;
       full(pg('neb', VQ, FNEB), { uN: GL.texs.noise0, uC: C, uE: E * 1.18, uDark: seg(t, K.left, K.left + .6), uRun: shot ? (t < K.s2 ? .55 : -.55) * dirv : 0, uIn: on ? 0 : 1 + pull * 2.4 }); g.blend('add');
       // 右邊那張很淡的大臉
       if (t > K.left && !low) { const a = io(seg(t, K.left + .15, K.left + 1)) * (lv > 4 ? .46 : .32), h = 1880, x = 1010 - S.px * 26, y = 380 - S.py * 14, b = box(x + (.5 - F[0]) * h * ar, y + (.5 - F[1]) * h, h); g.use(pg('gho', VBOX, FGHO), Object.assign({}, T, { uT: hero, uBox: b, uA: a })); g.draw(Q); }
@@ -92,10 +92,10 @@
       // 前景：煙、水、粒子
       const vp = M.mul(M.persp(.66, g.asp, .1, 40), M.look([S.px * .12, S.py * -.08, 2.92], [0, 0, 0], [0, 1, 0])), fld = (n, u) => { g.use(pg('fld', VFLD, FFLD), Object.assign({}, T, { uVP: vp, uPx: g.H / 60, uDir: 1, uSpd: 1, uSz: 1, uWind: 0, uShape: 0, uT: kit.glyph }, u)); g.draw(g.dots(Math.round(n * (low ? .4 : 1)))); }, pa = on ? 1 : shot ? .7 : .9;
       if (kk === 'wave' && on && lv > 4) full(pg('wave', VQ, FWAVE), { uA: .8 * mix(2, 1, idle) }); full(pg('fog', VQ, FFOG), { uA: (on ? .55 : .3) * (lv > 3 ? 1 : .7), uH: 3.4 });
-      if (pull > .02) { g.use(kit.P.dot, { uVP: vp, uC: [0, 0, 0], uUpV: [0, 1, 0], uTime: t + seed, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uGly: 0, uT0: 0, uSpd: 1, uRad: 1, uK: 2, uA: pull }); g.draw(g.dots(Math.round(300 * (low ? .4 : 1)))); }
+      if (pull > .02) { g.use(kit.P.dot, { uVP: vp, uC: [0, 0, 0], uUpV: [0, 1, 0], uTime: t + seed, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uAsp: g.asp, uGly: 2, uT0: 0, uSpd: 1, uRad: 1, uK: 2, uA: pull }); g.draw(g.dots(Math.round(300 * (low ? .4 : 1)))); }
       if (kk === 'petal' && lv > 4) fld(90, { uShape: 1, uDir: -1, uSz: 3.1, uWind: 1.1, uA: pa, uSpd: .9 }); else if (kk === 'snow' && lv > 4) fld(170, { uShape: 2, uDir: -1, uSz: 1.35, uWind: .8, uA: pa * .8 }); else if (kk === 'rune' && lv > 4 && on) fld(34, { uShape: 3, uSz: 3.4, uA: .75, uSpd: .7 });
       fld(lv > 4 ? 300 : 170, { uSz: 1.9, uA: pa * (1 + hit), uSpd: 1.2 + 4 * burn * (on ? 0 : 1) });
-      if (on && since < 2.4) { g.use(kit.P.dot, { uVP: vp, uC: [bc[0] * g.asp, bc[1], 0], uUpV: [0, 1, 0], uTime: since, uT0: 0, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uGly: 0, uSpd: lv > 4 ? 1.5 : 1.05, uRad: 1, uK: 1, uA: 1.3 }); g.draw(g.dots(Math.round((lv > 4 ? 560 : 240) * (low ? .4 : 1)))); }
+      if (on && since < 2.4) { g.use(kit.P.dot, { uVP: vp, uC: [bc[0] * g.asp, bc[1], 0], uUpV: [0, 1, 0], uTime: since, uT0: 0, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uAsp: g.asp, uGly: 2, uSpd: lv > 4 ? 1.5 : 1.05, uRad: 1, uK: 1, uA: 1.3 }); g.draw(g.dots(Math.round((lv > 4 ? 560 : 240) * (low ? .4 : 1)))); }
       // 開頭那道光、電影黑邊
       const bar = lv > 4 ? .15 * (seg(t, K.d - .3, K.d) - io(seg(t, K.burn + .3, K.hit))) : 0, dw = K.d ? outC(seg(t, .5, K.d + .12)) : 1; if (bar > .001 || dw < 1) full(pg('door', VQ, FDOOR), { uW: dw < 1 ? .0006 + dw * dw * g.asp * .6 : 9, uL: K.d ? outC(seg(t, .02, .42)) * 1.3 : 2, uBar: bar, uG: dw < 1 ? 1.1 + .4 * Math.sin(t * 47) : 0 });
       gl.depthMask(true); const wh = o.white ? Math.exp(-t * 5.2) : 0, cw = cut < 9 && t < K.hit ? Math.exp(-cut * 15) : 0;
@@ -151,6 +151,8 @@
     const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;
   }
   ZL.Burst = play; ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]);
+  /** 熱身：八種背景各畫一次 */
+  ZL.Burst.warm = kit => { const c = document.createElement('canvas'); c.width = 8; c.height = 12; const mk = (k, lv) => scene({ id: 'guanyu', th: { c1: '80,220,150', c2: '255,255,255', k }, lv, img: c, K: plan(lv, false), kit }), all = ['ember', 'rune', 'petal', 'smoke', 'wave', 'fire', 'bolt', 'snow']; return (async () => { const a = mk('ember', 5), K = a.K; if (!await GL.warm(a, [.3, K.s1 + .1, K.burn + .2])) return false; for (const k of all) if (!await GL.warm(mk(k, 5), [K.hit + .1])) return false; return true; })(); };
   /** 拍片用：不播聲音、不寫字，只給場景 */
   ZL.Burst.scene = async (id, o) => { const G = R.GEN[id], lv = o.lv || G.s, kit = await ZL.Summon.kit(), img = await GL.load(FACE[id] ? ZL.splash(id) : `assets/gen/${ZL.GI[id].img}.webp`); return scene({ id, th: ZL.TH[id] || RAR[G.s], lv, img, K: plan(lv, o.white), kit, white: o.white }); };
 })();

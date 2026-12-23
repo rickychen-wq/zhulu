@@ -2,7 +2,7 @@
  * const s = ZL.Summon(放畫布的元素, 最高幾星, { fast })；await s.done（光最亮、該出卡片的那一刻）；s.hurry() 直接跳到底；s.end() 收掉。沒有 WebGL 回傳 null。 */
 (function () {
   const { SFX, FX, GL } = ZL, M = GL.M, PI = Math.PI, cl = (v, a, b) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), io = t => t * t * (3 - 2 * t), outC = t => 1 - Math.pow(1 - t, 3), mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
-  const COL = { 3: [.20, .56, 1.0], 4: [.68, .26, 1.0], 5: [1.0, .64, .18] }, DEEP = { 3: [.02, .16, .85], 4: [.34, .02, .9], 5: [1.0, .22, .02] }, W = 1, BH = 1.5, TH = .2, LEAF = 11;
+  const COL = { 3: [.20, .56, 1.0], 4: [.68, .26, 1.0], 5: [1.0, .72, .24] }, DEEP = { 3: [.02, .16, .85], 4: [.34, .02, .9], 5: [.86, .34, .02] }, W = 1, BH = 1.5, TH = .2, LEAF = 11;
   /** 每一段什麼時候：land 書停住、open 翻開、b3/b4/b5 三次爆光、out 出卡片 */
   const plan = top => ({ land: .6, open: 1.0, b3: 1.55, b4: top > 3 ? 2.85 : 0, b5: top > 4 ? 4.35 : 0, out: top === 3 ? 2.45 : top === 4 ? 3.8 : 5.7 });
 
@@ -37,16 +37,18 @@
       float v=n*up*exp(-r*1.5)*smoothstep(.0,.1,r)+exp(-r*11.)*.5;gl_FragColor=vec4(hue(v*uA),0.);}`;
   const FPIL = `varying vec2 uv;uniform sampler2D uT,uN;uniform float uA,uTime,uTex,uRise;${HUE}
     void main(){float n=texture2D(uN,vec2(uv.x*1.3,uv.y*.55-uTime*.55)).r,m=texture2D(uN,vec2(uv.x*3.1+.3,uv.y*.9-uTime*1.1)).g;vec2 q=uv+vec2((n-.5)*.11*(.25+uv.y),0.);float x=(q.x-.5)*2.,sp=.10+.5*uv.y,core=exp(-x*x*(150.-90.*uv.y)),wide=exp(-x*x/(sp*sp*1.4));float v=core*(.75+.5*m)+wide*.34*smoothstep(.3,.95,n*.8+m*.5);for(int i=0;i<4;i++){float k=float(i)*1.5708+uv.y*7.5-uTime*4.2,xk=sin(k)*sp*.92,z=.35+.65*smoothstep(-1.,1.,cos(k));v+=z*(.0065+.004*uv.y)/(abs(x-xk)+.012)*exp(-abs(x-xk)*7.);}
-      if(uTex>.5)v=v*.55+texture2D(uT,q).r*(.55+1.0*m);v*=smoothstep(uRise,uRise-.22,uv.y+(n-.5)*.16)*smoothstep(1.,.7,uv.y)*smoothstep(0.,.035,uv.y);gl_FragColor=vec4(hue(v*uA*1.25),0.);}`;
+      if(uTex>.5)v=v*.55+texture2D(uT,q).r*(.55+1.0*m);v*=smoothstep(uRise,uRise-.22,uv.y+(n-.5)*.16)*smoothstep(1.,.7,uv.y)*smoothstep(0.,.16,uv.y);gl_FragColor=vec4(hue(v*uA*1.25),0.);}`;
+  /** 書縫裡漏出來的一線光 */
+  const FSEAM = `varying vec2 uv;uniform float uA,uTime;${HUE}void main(){float x=(uv.x-.5)*2.,y=uv.y*2.-1.,k=1.-y*y;float v=(exp(-x*x*900.)*1.6+exp(-abs(x)*13.)*.34)*k*(.8+.2*sin(uTime*37.+uv.y*9.));gl_FragColor=vec4(hue(v*uA),0.);}`;
   const FDRG = `varying vec2 uv;uniform sampler2D uT,uN;uniform float uA,uTime,uP;uniform vec3 uTint;
     void main(){float n=texture2D(uN,uv*vec2(1.2,1.6)-vec2(0.,uTime*.3)).r,m=texture2D(uN,uv*3.-vec2(0.,uTime*.7)).g;vec2 q=uv+vec2(sin(uv.y*7.-uTime*3.2)*.012,(n-.5)*.018);vec3 c=texture2D(uT,q).rgb;float e=uP*1.35-uv.y+(n-.5)*.3,on=smoothstep(0.,.1,e);c*=on*(.75+.7*m);c+=uTint*exp(-abs(e)*26.)*dot(c+.06,vec3(.5))*2.2*step(.001,uP);gl_FragColor=vec4(c*uA,0.);}`;
-  const VDOT = `attribute vec4 a0;uniform mat4 uVP;uniform vec3 uC,uUpV;uniform float uTime,uK,uPx,uA,uT0,uSpd,uRad,uGly;varying float vA,vG;varying vec2 vR;
-    void main(){vec4 r=a0;vec3 p;float a,s;
+  const VDOT = `attribute vec4 a0;uniform mat4 uVP;uniform vec3 uC,uUpV;uniform float uTime,uK,uPx,uA,uT0,uSpd,uRad,uGly,uAsp;varying float vA,vG;varying vec2 vR;
+    void main(){vec4 r=a0;vec4 c0=uVP*vec4(uC,1.);vec3 p;float a,s;
       if(uK<.5){float l=fract(r.x+uTime*(.10+.17*r.y)*uSpd),w=r.z*6.2832+l*(4.+5.*r.w)+uTime*.5,R=(.05+.95*pow(l,.75))*(.25+r.w)*uRad;p=uC+vec3(cos(w)*R,0.,sin(w)*R*.55)+uUpV*l*(2.1+1.4*r.y);a=smoothstep(0.,.07,l)*pow(1.-l,1.3);s=(2.+7.*r.y*r.y)*(1.2-.5*l);}
       else if(uK<1.5){float t=max(0.,uTime-uT0),v=(1.2+4.6*r.x*r.x)*uSpd;float th=r.y*6.2832,ph=acos(1.-1.55*r.z);vec3 d=vec3(sin(ph)*cos(th),cos(ph),sin(ph)*sin(th)*.8);p=uC+d*v*(1.-exp(-2.6*t))*.52-vec3(0.,.42*t*t,0.);a=step(.0001,t)*exp(-(1.1+1.7*r.w)*t);s=(2.5+8.*r.w*r.w);}
       else{float t=fract(r.x+uTime*1.5),R=(1.-t)*(1.1+2.*r.y);float th=r.z*6.2832+t*2.;p=uC+vec3(cos(th)*R*1.5,sin(th)*R*.8+.1,(r.w-.5)*1.2);a=smoothstep(0.,.3,t)*(1.-smoothstep(.86,1.,t));s=2.+4.*r.w;}
-      vec4 q=uVP*vec4(p,1.);gl_Position=q;vA=a*uA;vG=floor(r.w*31.99);vR=vec2(cos(r.z*6.+uTime*.7),sin(r.z*6.+uTime*.7));gl_PointSize=min(180.,(uGly>.5?s*2.2+9.:s)*uPx/q.w);}`;
-  const FDOT = `varying float vA,vG;varying vec2 vR;uniform vec3 uTint;uniform float uGly;uniform sampler2D uT;void main(){vec2 d=gl_PointCoord-.5;float v;if(uGly>.5){vec2 c=vec2(mod(vG,8.),floor(vG/8.));v=texture2D(uT,(c+gl_PointCoord)/vec2(8.,4.)).a;}else{float r=length(d)*2.;v=max(0.,1.-r);v=v*v*v*1.6+smoothstep(.34,.0,r);}gl_FragColor=vec4(mix(uTint,vec3(1.),uGly>.5?.3:.6*smoothstep(.45,.1,length(d)))*v*vA,0.);}`;
+      vec4 q=uVP*vec4(p,1.);gl_Position=q;vA=a*uA;vG=floor(r.w*31.99);vec2 dd=q.xy/q.w-c0.xy/c0.w;dd.x*=uAsp;vR=dd/(length(dd)+1e-4);gl_PointSize=min(190.,(uGly>1.5?s*4.2:uGly>.5?s*2.2+9.:s)*uPx/q.w);}`;
+  const FDOT = `varying float vA,vG;varying vec2 vR;uniform vec3 uTint;uniform float uGly;uniform sampler2D uT;void main(){vec2 d=gl_PointCoord-.5;float v;if(uGly>1.5){vec2 p=vec2(d.x,-d.y);float al=dot(p,vR),ac=p.x*vR.y-p.y*vR.x;v=exp(-ac*ac*2600.)*smoothstep(.5,.05,abs(al))*1.5+exp(-dot(d,d)*260.);}else if(uGly>.5){vec2 c=vec2(mod(vG,8.),floor(vG/8.));v=texture2D(uT,(c+gl_PointCoord)/vec2(8.,4.)).a;}else{float r=length(d)*2.;v=max(0.,1.-r);v=v*v*v*1.6+smoothstep(.34,.0,r);}gl_FragColor=vec4(mix(uTint,vec3(1.),uGly>1.5?.45:uGly>.5?.3:.6*smoothstep(.45,.1,length(d)))*v*vA,0.);}`;
   const VRING = `attribute vec2 a0;uniform mat4 uVP;uniform vec3 uC;uniform vec2 uR;uniform float uSz;varying vec2 uv;void main(){uv=a0*.5+.5;vec2 q=mat2(uR.x,uR.y,-uR.y,uR.x)*a0*uSz;gl_Position=uVP*vec4(uC+vec3(q.x,0.,q.y),1.);}`;
   const FRING = `varying vec2 uv;uniform sampler2D uT;uniform float uA,uTime,uW;${HUE}void main(){vec2 d=uv-.5;float r=length(d)*2.,a=atan(d.y,d.x),v=texture2D(uT,uv).r;float sw=pow(.5+.5*cos(a-uTime*1.7),8.);v*=.5+.6*sw;v+=exp(-pow((r-uW)*16.,2.))*1.4*step(.01,uW);v*=smoothstep(1.,.93,r);gl_FragColor=vec4(hue(v*uA),0.);}`;
 
@@ -69,7 +71,7 @@
 
   /* ---------- 場景 ---------- */
   function scene(top, T, on) {
-    const K = plan(top), P = { leaf: GL.prog('leaf', VLEAF, FLEAF), box: GL.prog('box', VBOX, FBOX), bg: GL.prog('sbg', GL.VQ, FBG), ray: GL.prog('ray', GL.VQ, FRAY), add: GL.prog('badd', VBILL, FADD), pil: GL.prog('pil', VBILL, FPIL), drg: GL.prog('drg', VBILL, FDRG), dot: GL.prog('dot', VDOT, FDOT), ring: GL.prog('ringp', VRING, FRING) };
+    const K = plan(top), P = { leaf: GL.prog('leaf', VLEAF, FLEAF), box: GL.prog('box', VBOX, FBOX), bg: GL.prog('sbg', GL.VQ, FBG), ray: GL.prog('ray', GL.VQ, FRAY), add: GL.prog('badd', VBILL, FADD), pil: GL.prog('pil', VBILL, FPIL), seam: GL.prog('seam', VBILL, FSEAM), drg: GL.prog('drg', VBILL, FDRG), dot: GL.prog('dot', VDOT, FDOT), ring: GL.prog('ringp', VRING, FRING) };
     const S = { K, top, flip: 0, back: 0, rot: 0, seed: Math.random() * 9 }, B = [[K.b3, 3, 1], [K.b4, 4, 1.35], [K.b5, 5, 1.9]].filter(x => x[0]);
     /** 光的顏色、強度、該不該收進去（下一次爆光之前先吸進書裡） */
     const light = t => {
@@ -92,7 +94,7 @@
       g.blend('add'); const fy = by - .62, ra = (.10 * seg(t, .5, 1) + .62 * cl(E, 0, 1.6)) * (1 - .3 * calm), wv = L.tb > 0 ? seg(since, 0, .7) : 0, R1 = 1.9 + .5 * io(seg(t, K.b3 - .1, K.b3 + .5)) + .25 * hit;
       for (const [k, a, z] of [[1, 1, 1], [-.55, .42, 1.62]]) g.use(P.ring, { uVP: VP, uT: T.ring, uC: [0, fy, 0], uR: [Math.cos(S.rot * k), Math.sin(S.rot * k)], uSz: R1 * z, uTint: tint, uDeep, uA: ra * a, uTime: t, uW: wv > 0 && wv < 1 ? wv : 0 }), g.draw(Q);
       // 書
-      g.blend(0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); const lg = { uM: BM, uVP: VP, uTint: tint, uE: E * (.35 + .65 * o), uAmb: (.95 - .35 * calm) * day * (1 - .55 * L.s), uL: [.35, .72, .6], uTime: t }, th = PI * .992 * o, f = .5 * io(seg(t, K.open + .1, K.open + 1.3)), hinge = mix(TH + .035, .0, o);
+      g.blend(0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); const lg = { uM: BM, uVP: VP, uTint: tint, uE: Math.min(1.5, E) * (.35 + .65 * o), uAmb: (.95 - .35 * calm) * day * (1 - .55 * L.s), uL: [.35, .72, .6], uTime: t }, th = PI * .992 * o, f = .5 * io(seg(t, K.open + .1, K.open + 1.3)), hinge = mix(TH + .035, .0, o);
       const box = (m, tx) => { g.use(P.box, Object.assign(lg, { uO: m, uT: tx })); g.draw(g.cube()); }, mir = -1;
       box(M.all(M.t(mir * W * .515, 0, -.012), M.s(W * 1.05, BH * 1.045, -.034)), T.cover);      // 封底（花紋朝下）
       box(M.all(M.t(0, 0, hinge), M.ry(mir * -th), M.t(mir * W * .515, 0, .012), M.s(W * 1.05, BH * 1.045, .034)), T.cover);      // 封面
@@ -104,14 +106,15 @@
       // 光
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend('add'); const bill = (p, pos, w, h, r, u) => { g.use(p, Object.assign({ uOff: [0, 0], uDeep, uVP: VP, uC: pos, uSz: [w * 2, h * 2], uR: [Math.cos(r), Math.sin(r), g.asp, .5] }, u)); g.draw(Q); };
       g.use(P.ray, { uN: T.N, uS: S2, uTint: tint, uDeep, uA: cl(E, 0, 2) * (.62 + .5 * hit) * (.25 + .75 * o), uTime: t + S.seed, uAsp: g.asp, uUp: .75 }); g.draw(Q);
-      const pr = L.tb > 0 ? outC(seg(since, 0, .34)) * 1.25 : 0, pil = pr * (1 - L.s) * (1 - .72 * calm); if (pil > .01) { bill(P.pil, cen, .46 + .14 * L.pw, .86, 0, { uOff: [0, .84], uT: T.pillar || T.N, uTex: T.pillar ? 1 : 0, uN: T.N, uTint: tint, uA: pil * (.55 + .20 * L.pw), uTime: t, uRise: pr * 1.25 }); }
+      const pr = L.tb > 0 ? outC(seg(since, 0, .34)) * 1.25 : 0, pil = pr * (1 - L.s) * (1 - .72 * calm); if (pil > .01) { const lo = M.pt(VP, M.pt(BM, [0, -BH * .40, .10]))[1], hh = (1.25 - lo) / 2; bill(P.pil, cen, .46 + .14 * L.pw, hh, 0, { uOff: [0, lo + hh - sp[1]], uT: T.pillar || T.N, uTex: T.pillar ? 1 : 0, uN: T.N, uTint: tint, uA: pil * (.55 + .20 * L.pw), uTime: t, uRise: pr * 1.25 }); }
+      { const a = M.pt(VP, M.pt(BM, [0, -BH * .5, .08])), b = M.pt(VP, M.pt(BM, [0, BH * .5, .08])), k = o * Math.max(L.s, t < K.b3 ? seg(t, K.open + .1, K.b3) : 0); if (k > .01) bill(P.seam, cen, .30, (b[1] - a[1]) * .5, 0, { uOff: [0, (a[1] + b[1]) / 2 - sp[1]], uA: k * 1.5, uTime: t }); }
       if (L.tb > 0 && since < .75) { const k = outC(seg(since, 0, .75)); bill(P.add, cen, .25 + .95 * k * L.pw ** .6, .25 + .95 * k * L.pw ** .6, S.seed + since * .5, { uT: T.burst, uTint: tint, uA: 1.35 * (1 - k) * L.pw }); }
       if (T.bolt && (L.s > .1 || (L.tb === K.b4 && since < .8))) { const w = Math.floor(t * 15), h = Math.abs(Math.sin(w * 12.9)) > .45 ? 1 : 0; if (h) bill(P.add, cen, .42 + .12 * Math.sin(w), .42 + .12 * Math.sin(w), w * 1.7, { uT: T.bolt, uTint: mix3(tint, [1, 1, 1], .3), uA: 1.1 * (L.s > .1 ? L.s : 1 - since / .8) }); }
       const dg = S.sign === 'phoenix' && T.phoenix ? T.phoenix : T.dragon; if (K.b5 && dg && t > K.b5) { const u = t - K.b5, a = seg(u, 0, .25) * (1 - .82 * calm) * (1 - seg(late, .2, 1.1)); if (a > .01) bill(P.drg, [cen[0], cen[1] + .02, cen[2]], .5 + .05 * u, .86 + .06 * u, 0, { uT: dg, uN: T.N, uA: a * 1.5, uTime: t, uP: outC(seg(u, .05, 1.0)), uTint: COL[5] }); }
-      const px = g.H / 330, dots = (n, u) => { g.use(P.dot, Object.assign({ uVP: VP, uC: cen, uUpV: [0, 1, 0], uTime: t + S.seed, uPx: px * 4.2, uTint: tint, uT: T.glyph, uGly: 0, uT0: 0, uSpd: 1, uRad: 1, uK: 0, uA: 1 }, u)); g.draw(g.dots(n)); };
-      const low = ZL.SET.fx === 'low' ? .4 : 1; dots(Math.round(420 * low), { uA: cl(E, .06, 1.5) * .95 * (1 - L.s), uRad: 1.35 + .5 * calm, uSpd: 1 + .5 * hit }); if (L.s > .02) dots(Math.round(260 * low), { uK: 2, uA: L.s * .9, uTint: mix3(tint, [1, 1, 1], .25) });
+      const px = g.H / 330, dots = (n, u) => { g.use(P.dot, Object.assign({ uVP: VP, uC: cen, uUpV: [0, 1, 0], uTime: t + S.seed, uPx: px * 4.2, uTint: tint, uAsp: g.asp, uT: T.glyph, uGly: 0, uT0: 0, uSpd: 1, uRad: 1, uK: 0, uA: 1 }, u)); g.draw(g.dots(n)); };
+      const low = ZL.SET.fx === 'low' ? .4 : 1; dots(Math.round(420 * low), { uA: cl(E, .06, 1.5) * .95 * (1 - L.s), uRad: 1.35 + .5 * calm, uSpd: 1 + .5 * hit }); if (L.s > .02) dots(Math.round(300 * low), { uK: 2, uGly: 2, uA: L.s * .9, uTint: mix3(tint, [1, 1, 1], .25) });
       if (o > .4) dots(54, { uA: cl(E, 0, 1.3) * 1.5 * (1 - L.s) * (1 - .55 * calm), uGly: 1, uRad: 1.1, uSpd: .8 });
-      for (const [b, k, p] of B) if (t >= b && t < b + 2.4) dots(Math.round((k === 5 ? 620 : 360) * low), { uK: 1, uTime: t, uT0: b, uA: 1.2, uSpd: .75 + .38 * p, uTint: COL[k] });
+      for (const [b, k, p] of B) if (t >= b && t < b + 2.4) dots(Math.round((k === 5 ? 620 : 360) * low), { uK: 1, uGly: 2, uTime: t, uT0: b, uA: 1.1, uSpd: .75 + .38 * p, uTint: COL[k] });
       gl.depthMask(true); const wh = t < K.out ? Math.pow(seg(t, K.out - .34, K.out), 2.2) : Math.exp(-late * 4.2);
       return { c: S2, bloom: .72 + .35 * hit, th: .5, zoom: .16 * hit + .20 * wh * (t < K.out ? 1 : 0), ab: 0, vig: .95 + .5 * L.s, flash: cl(.95 * hit, 0, 2), white: cl((L.tb > 0 ? .55 * L.pw * Math.exp(-since * 26) : 0) + wh, 0, 1), fc: mix3(tint, [1, 1, 1], .15), sat: 1.12, dim: 1 - .34 * calm };
     };
@@ -126,17 +129,18 @@
     o = o || {}; if (!GL.ok()) return null; let fin, S = null, i = 0, dead = false, skip = false, timer = 0; const done = new Promise(r => { fin = r; }), api = { done, ready: null, get scene() { return S; } };
     api.hurry = () => { if (skip) return; skip = true; if (S && GL.on(S) && GL.t < S.K.out) GL.seek(S.K.out); if (fin) { fin(); fin = null; } };
     /** 畫布被登場借走了，回來繼續 */
-    api.back = () => { if (S && !dead) GL.mount(host, S, S.K.out + 4); };
+    api.back = () => { if (S && !dead && GL.mount(host, S, S.K.out + 4)) host.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); };
     api.end = () => { dead = true; clearInterval(timer); api.hurry(); if (S) GL.stop(S); };
     api.ready = (made || (made = art())).then(async im => {
       if (document.fonts) await document.fonts.load('60px Brush', CH32).catch(() => {}); if (dead) return false; let T; try { T = textures(im); S = scene(top, T); } catch (e) { console.warn('summon', e.message); api.hurry(); return false; }
-      S.sign = o.sign; if (!GL.mount(host, S)) { api.hurry(); return false; } if (o.film) return true;
+      S.sign = o.sign; if (!GL.mount(host, S, o.at || 0)) { api.hurry(); return false; } while (i < S.cues.length && S.cues[i][0] < (o.at || 0)) i++; if (o.film) return true;
       timer = setInterval(() => { const t = GL.t; if (skip) { clearInterval(timer); return; } while (i < S.cues.length && S.cues[i][0] <= t) S.cues[i++][1](); if (t >= S.K.out && fin) { fin(); fin = null; clearInterval(timer); } }, 16); return true;
     });
     return api;
   };
-  /** 先把圖和字讀好，按下去就不用等 */
-  ZL.Summon.warm = () => { if (!made && GL.ok()) made = art(); };
+  /** 打開招募頁就先把圖和字讀好、著色器編好，按下去不用等、中間也不會頓 */
+  let warmed = false;
+  ZL.Summon.warm = async () => { if (warmed || !GL.ok()) return; warmed = true; const T = await ZL.Summon.kit(), k = plan(5); if (!await GL.warm(scene(5, T), [.4, 1.3, k.b3 + .05, k.b4 - .1, k.b5 + .1]) || !await ZL.Burst.warm(T)) warmed = false; };
   /** 登場（burst.js）也用同一套貼圖和粒子 */
   ZL.Summon.kit = async () => { if (!GL.ok()) return null; if (!made) made = art(); const im = await made; if (document.fonts) await document.fonts.load('60px Brush', CH32).catch(() => {}); return Object.assign(textures(im), { P: { dot: GL.prog('dot', VDOT, FDOT) } }); };
   ZL.Summon.COL = COL; ZL.Summon.plan = plan; ZL.Summon.HUE = HUE;

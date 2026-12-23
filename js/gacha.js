@@ -31,16 +31,16 @@
 
   /* ---------- 演出 ---------- */
   const NAME = { 3: '127,182,232', 4: '190,120,255', 5: '255,206,96' }, rnd = (a, b) => a + Math.random() * (b - a);
-  let book = null;
+  let book = null, pulled = 0;
   /** 天書：翻開之後光從藍一路升上去，停在這次最高的那一階。沒有 WebGL 就用簡單的色光代替 */
   async function omen(top) {
-    const gc = $('#gacha'), host = gc.querySelector('.glh'); book = ZL.Summon(host, top);
+    const gc = $('#gacha'), host = gc.querySelector('.glh'); book = ZL.Summon(host, top, { at: pulled++ ? 0.5 : 0 });
     if (book && await book.ready) { if (fast) book.hurry(); wakes.push(book.hurry); await book.done; wakes = wakes.filter(f => f !== book.hurry); return; }
     book = null; host.classList.add('sim'); for (const k of [3, 4, 5]) { if (k > top) break; host.style.setProperty('--bc', RC[k]); A(host, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 360 }); if (!fast) { SFX.burst(k); FX.shake = k * 4; spark(640, 400, 40 + k * 20, RC[k], [4, 16]); } await wait(700); }
   }
   /** 書在畫面上的哪裡（卡片從這裡飛出來） */
   const from = () => { const V = ZL.V, p = (book && book.scene && book.scene.at) || [0.5, 0.42]; return [(p[0] * V.VW - V.sx) / V.sk, ((1 - p[1]) * V.VH - V.sy) / V.sk]; };
-  const face = g => `<div class="fl s${g.star}" data-g="${g.id}"><i class="ry"></i><div class="in"><div class="bk2"><i></i></div><div class="ft">${ZL.cardHTML(g.id, { lv: ZL.view.gens[g.id] ? window.ZLR.genLv(ZL.view.gens[g.id].exp) : 1, tag: '' })}<i class="sw"></i></div></div><i class="rx"></i><span class="nw${g.dup ? ' d' : ''}">${g.dup ? '將魂+1' : '新'}</span></div>`;
+  const face = g => `<div class="fl s${g.star}" data-g="${g.id}"><i class="ry"></i><div class="in"><div class="bk2"><i></i></div><div class="ft">${ZL.cardHTML(g.id, { lv: ZL.view.gens[g.id] ? window.ZLR.genLv(ZL.view.gens[g.id].exp) : 1, tag: '' }).replace('loading="lazy"', '')}<i class="sw"></i></div></div><i class="rx"></i><span class="nw${g.dup ? ' d' : ''}">${g.dup ? '將魂+1' : '新'}</span></div>`;
   /** 一張卡從書裡旋轉著飛出來，落到自己的位子 */
   function fly(c, x, y, i, k) {
     const [bx, by] = from(), dx = (bx - x) / (k || 1), dy = (by - y) / (k || 1), dl = i * 70, r = rnd(-50, 50), inn = c.querySelector('.in');
@@ -49,8 +49,8 @@
   }
   /** 翻面。三星一道藍光掃過、四星紫色光環、五星整張炸開 */
   function flip(c, g, x, y, big) {
-    const inn = c.querySelector('.in'), s = g.star, k = big || 1; c.classList.add('open'); c.classList.remove('hot', 'shk');
-    A(inn, [{ transform: 'rotateY(0) scale(1)' }, { transform: `rotateY(96deg) scale(${s > 3 ? 1.2 : 1.1})`, offset: 0.45 }, { transform: 'rotateY(180deg) scale(1)' }], { duration: s > 3 ? 460 : 340, easing: 'cubic-bezier(.4,0,.2,1)' });
+    const inn = c.querySelector('.in'), s = g.star, k = big || 1, tm = { duration: s > 3 ? 460 : 340, easing: 'cubic-bezier(.4,0,.2,1)' }, half = (e, a, b) => A(e, [{ opacity: a }, { opacity: a, offset: 0.45 }, { opacity: b, offset: 0.451 }, { opacity: b }], tm); c.classList.add('open'); c.classList.remove('hot', 'shk');
+    A(inn, [{ transform: 'rotateY(0) scale(1)' }, { transform: `rotateY(96deg) scale(${s > 3 ? 1.2 : 1.1})`, offset: 0.45 }, { transform: 'rotateY(180deg) scale(1)' }], tm); half(c.querySelector('.ft'), 0, 1); half(c.querySelector('.bk2'), 1, 0);
     A(c.querySelector('.sw'), [{ backgroundPosition: '130% 0', opacity: 1 }, { backgroundPosition: '-60% 0', opacity: 1 }], { duration: 620, delay: s > 3 ? 230 : 150, fill: 'both' });
     A(c.querySelector('.rx'), [{ opacity: 0, transform: 'scale(.55)' }, { opacity: s > 3 ? 1 : 0.55, transform: 'scale(.95)', offset: 0.25 }, { opacity: 0, transform: `scale(${s > 4 ? 2.3 : s > 3 ? 1.7 : 1.22})` }], { duration: s > 3 ? 700 : 420, delay: 130, easing: 'ease-out', fill: 'both' });
     A(c.querySelector('.nw'), [{ opacity: 0, transform: 'scale(2.6) rotate(12deg)' }, { opacity: 1, transform: 'scale(1) rotate(-8deg)' }], { duration: 240, delay: s > 3 ? 520 : 380, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'both' });
@@ -70,6 +70,7 @@
     catch (e) { busy = false; ZL.toast(e.message || '招募失敗'); return; }
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
     ZL.apply(); ui(); ZL.renderRes(); skipBtn.style.display = 'block'; const amb0 = FX.ambient; FX.ambient = 0;
+    res.forEach(g => { if (g.star === 5 || n === 1) ZL.GL.load(ZL.CUTY[g.id] != null ? ZL.splash(g.id) : `assets/gen/${g.img}.webp`); new Image().src = `assets/card/${g.img}.webp`; });      // 演天書的時候就先把圖讀好
     const top = Math.max(...res.map(g => g.star)), gc = $('#gacha'), host = gc.querySelector('.glh'); gc.style.display = 'block'; gc.querySelector('.tapnext').style.display = 'none'; setTimeout(() => { if (busy) document.body.classList.add('pulling'); }, 340);
     A(gc, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
     const got = BQ.filter(q => !had.includes(q) && full(q)); await omen(top); if (n === 1) await one(res[0], !got.length); else await grid(res); for (const q of got) await bondUp(q);

@@ -64,7 +64,7 @@
     const t2 = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); set(gl.LINEAR); texs.noise0 = { t: t2, w: N, h: N }; return (texs.noise = { t, w: N, h: N });
   }
   /* 圖檔：讀過就留著；丟掉畫面之後過一會兒才清 */
-  const imgs = {}, load = src => imgs[src] || (imgs[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { delete imgs[src]; r(null); }; i.src = src; }));
+  const imgs = {}, load = src => imgs[src] || (imgs[src] = new Promise(r => { const i = new Image(); i.onload = () => (i.decode ? i.decode() : Promise.resolve()).then(() => r(i), () => r(i)); i.onerror = () => { delete imgs[src]; r(null); }; i.src = src; }));
 
   /* ---------- 離屏畫布與後製 ---------- */
   function target(w, h, depth) {
@@ -89,7 +89,7 @@
     const fin = prog('final', VQ, `varying vec2 uv;uniform sampler2D s,b1,b2;uniform vec2 c0,px;uniform float bloom,flash,white,zoom,ab,vig,sat,T,dim;uniform vec3 fc;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+T)*43758.5453);}
       void main(){vec2 d=uv-c0;vec3 c;if(zoom>.002){c=vec3(0.);float j=h(uv)*.12;for(int i=0;i<8;i++){float k=1.-zoom*(float(i)/8.+j);c+=texture2D(s,c0+d*k).rgb;}c/=8.;}else if(ab>.0005){c=vec3(texture2D(s,uv-d*ab).r,texture2D(s,uv).g,texture2D(s,uv+d*ab).b);}else c=texture2D(s,uv).rgb;
-        c+=texture2D(b1,uv).rgb*bloom+texture2D(b2,uv).rgb*bloom*1.15;c*=dim;c=c*(1.+flash*.9)+fc*flash*.55*exp(-dot(d,d)*3.);float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);
+        c+=texture2D(b1,uv).rgb*bloom+texture2D(b2,uv).rgb*bloom*1.15;c*=dim;{vec2 e=d*vec2(px.y/px.x,1.);float q=dot(e,e);c=c*(1.+flash*.5)+fc*flash*.35*exp(-q*2.2);c=mix(c,vec3(1.15)*mix(fc,vec3(1.),.75),clamp(flash*1.1*exp(-q*9.),0.,1.));}float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);
         {vec3 x=max(c-.70,0.);c=min(c,vec3(.70))+.30*(1.-exp(-x/.42));}c*=1.-vig*dot(d,d)*1.5;c*=1.+white*3.;c=mix(c,mix(vec3(1.),fc,.10),smoothstep(.30,.92,white));c+=(h(uv+.37)-.5)*.012;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
     pass(fin, null, F.a, { b1: F.b, b2: F.d, c0: o.c || [.5, .5], px: [1 / W, 1 / H], bloom: o.bloom == null ? .8 : o.bloom, flash: o.flash || 0, white: o.white || 0, zoom: o.zoom || 0, ab: o.ab || 0, vig: o.vig == null ? .8 : o.vig, sat: o.sat == null ? 1 : o.sat, dim: o.dim == null ? 1 : o.dim, fc: o.fc || [1, 1, 1], T: (last % 61) * .13 });
   }
@@ -104,6 +104,9 @@
   /** 換上一個場景。el＝要放畫布的地方 */
   function mount(el, s, at) { if (!init()) return false; clearTimeout(idle); if (cv.parentNode !== el) el.insertBefore(cv, el.firstChild); scene = s; t0 = now() - (at || 0); last = now(); frames = 0; slow = .016; cv.style.display = ''; try { size(); render(at || 0, 0); } catch (e) { console.warn('gl', e.message); scene = null; return false; } if (!raf) raf = requestAnimationFrame(loop); return true; }
   /** 收起來。30 秒沒人用就把貼圖丟掉，省記憶體 */
-  function stop(s) { if (s && scene !== s) return; scene = null; if (cv) { cv.style.display = 'none'; if (cv.parentNode) cv.remove(); } clearTimeout(idle); idle = setTimeout(() => { if (scene || !gl) return; for (const k in texs) { gl.deleteTexture(texs[k].t); delete texs[k]; } if (F) { [F.a, F.b, F.c, F.d, F.e].forEach(drop); F = null; } for (const k in imgs) delete imgs[k]; }, 30e3); }
-  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, render, blend, VQ, clock: null, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, set q(x) { q = x; } };
+  function stop(s) { if (s && scene !== s) return; scene = null; if (cv) { cv.style.display = 'none'; if (cv.parentNode) cv.remove(); } clearTimeout(idle); idle = setTimeout(tidy, 30e3); }
+  function tidy() { if (scene || !gl) return; for (const k in texs) { gl.deleteTexture(texs[k].t); delete texs[k]; } if (F) { [F.a, F.b, F.c, F.d, F.e].forEach(drop); F = null; } for (const k in imgs) delete imgs[k]; }
+  /** 熱身：趁沒人看的時候先把每個時間點畫一次，著色器都編好，正式演的時候才不會頓一下 */
+  async function warm(s, times) { for (const t of times) { await new Promise(r => setTimeout(r, 70)); if (scene || !init()) return false; scene = s; try { size(); render(t, .016); } catch (e) { console.warn('warm', e.message); scene = null; return false; } scene = null; } clearTimeout(idle); idle = setTimeout(tidy, 90e3); return true; }
+  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, warm, render, blend, VQ, clock: null, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, set q(x) { q = x; } };
 })();
