@@ -22,7 +22,7 @@
   const BG = { 平原: 'plain', 農田: 'farm', 森林: 'forest', 丘陵: 'hill', 山地: 'mount', 河岸: 'river', 城池: 'city' }, bgOf = t => BG[t] && ZL.art('bt', BG[t]) ? 'bt/' + BG[t] : 'bg-battle';
   function build() {
     root = document.createElement('div'); root.id = 'bt';
-    root.innerHTML = `<div class="bg"></div><div class="wxl"></div><div class="vig"></div><div class="scene"><div class="field"></div><div class="plates"></div>
+    root.innerHTML = `<div class="bg"></div><div class="wxl"></div><div class="vig"></div><div class="scene"><div class="field"></div><div class="aw"></div><div class="plates"></div>
       <div class="hud"><div class="side l"><div class="nm"><b></b><span></span></div><div class="hb"><i></i></div><div class="mb"><i></i></div><div class="num"><em></em><u></u></div></div>
         <div class="rd"><b></b><span></span></div>
         <div class="side r"><div class="nm"><span></span><b></b></div><div class="hb"><i></i></div><div class="mb"><i></i></div><div class="num"><u></u><em></em></div></div></div>
@@ -252,7 +252,7 @@
     await effs(att, e.t, el, e.s); await wait(hits.length ? 90 : 120);
   }
   function weather() {
-    const w = root.querySelector('.wxl'); w.className = 'wxl ' + B.wx + (B.night ? ' night' : ''); FX.ambient = SET.fx === 'low' ? 0 : B.wx === 'east' ? 0.5 : B.wx === 'sun' ? 0.14 : 0;
+    const w = root.querySelector('.wxl'); w.className = 'wxl ' + B.wx + (B.night ? ' night' : ''); root.classList.toggle('w-snow', B.wx === 'snow'); if (ZL.Air && !(opt && opt.demo)) { const a = root.querySelector('.aw'), V = ZL.V; Object.assign(a.style, { left: -(V.sx + 24) / V.sk + 'px', top: -(V.sy + 24) / V.sk + 'px', width: (V.VW + 48) / V.sk + 'px', height: (V.VH + 48) / V.sk + 'px' }); ZL.Air.battle(a, B.wx, B.night); }      // 四邊多 24，畫面震動時才不會露出邊 FX.ambient = SET.fx === 'low' ? 0 : B.wx === 'east' ? 0.5 : B.wx === 'sun' ? 0.14 : 0;
     root.querySelector('.rd span').innerHTML = `${B.terr}<i>${ZL.SVG[B.wx]}</i>${R.WX[B.wx].n}${B.night ? `<i>${ZL.SVG.moon}</i>夜` : ''}`;
   }
 
@@ -302,7 +302,7 @@
   function endGo(end, r) {
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
   }
-  function close() { run++; if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
+  function close() { run++; if (ZL.Air) ZL.Air.battle(null); if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
   const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
   ZL.Battle = { play, close };

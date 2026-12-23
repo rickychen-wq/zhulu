@@ -30,6 +30,20 @@ float d2=smoothstep(.50,.80,b*.7+a*.35);ov(mix(vec3(.93,.95,.97),vec3(.42,.48,.6
 for(int i=0;i<4;i++){float k=float(i),r=h2(vec2(k,floor(uT*.16+k*.37))),ph=fract(uT*.16+k*.37);float y=uR.y*(.10+.84*r)+sin(p.x*.011+k*2.+uT*.9)*13.+sin(p.x*.027+k)*4.,l=abs(p.y-y),h=uR.x*(1.25-1.9*ph);float b=smoothstep(h,h+40.,p.x)*smoothstep(h+uR.x*.55,h+60.,p.x);ad(vec3(1.,.95,.84)*b*(exp(-l*l*1.1)*.34+exp(-l*.30)*.06));}
 for(int i=0;i<4;i++){float k=float(i),s=74.+k*26.;vec2 a=q/s;a.x+=uT*(1.35+.28*k);a.y-=uT*(.16+.05*k)+k*3.3;vec2 id=floor(a);a.y+=sin(uT*1.6+id.x*2.1+k)*.13;id=floor(a);vec2 f=fract(a)-.5;float r=h2(id+k*11.);if(r>.50){vec2 c=(vec2(h2(id+5.1),h2(id+8.3))-.5)*.5;f=(f-c)*s;float t=uT*(1.6+3.*r)+r*40.,cs=cos(t),sn=sin(t);f=vec2(f.x*cs-f.y*sn,f.x*sn+f.y*cs);float z=(2.5+k*.75)*(.75+.5*r),fl=.30+.70*abs(sin(t*.8+r*9.));f.y/=fl;float d=length(vec2(f.x*.62,f.y))+.28*max(0.,f.x)*step(0.,f.x);vec3 cl=r>.80?vec3(.98,.76,.34):r>.72?vec3(.82,.42,.22):mix(vec3(1.,.74,.80),vec3(1.,.90,.93),fl);ov(cl*(.72+.28*fl)*(1.-.35*uN),smoothstep(z,z*.72,d)*.95);}}fly(q);`]
   };
+  /* 戰場是橫著看的：雨打在地面（越近水花越大）、霧貼著地、花瓣和火星往西捲。uB＝地平線高度 */
+  const BT = {
+    bt_rain: [30, 1.25, `float Y=p.y/uR.y,yy=Y-uB,n=fb(vec2(p.x*.0011-uT*.05,p.y*.0007));ov(vec3(.13,.18,.27)*(1.-.4*uN),.05+.13*smoothstep(.45,.8,n)*(1.-smoothstep(uB,1.,Y)*.6));
+if(yy>.03){float v=.17/yy;for(int i=0;i<2;i++){float k=float(i),q=v*9.5+k*2.7,row=floor(q),vr=max(.1,(row+.5-k*2.7)/9.5);vec2 c=vec2((p.x-.5*uR.x)*vr*.034+row*.37+k*4.3,q),id=vec2(floor(c.x),row);float r=h2(id+k*9.),ph=uT*(1.7+r*.8)+r*9.,z=floor(ph);ph=fract(ph);vec2 f=vec2(fract(c.x),fract(q))-.5-(vec2(h2(id+z*1.7+k),h2(id+z*2.3+4.+k))-.5)*vec2(.4,.3);float L=length(f),w=.045+.016*v,fd=smoothstep(3.4,1.1,v);ad(vec3(.66,.77,.92)*smoothstep(w,0.,abs(L-ph*.34))*(1.-ph)*(1.-ph)*.80*step(.26,r)*fd);float hh=length(vec2(f.x*5.,f.y*.62-ph*.55));ad(vec3(.85,.93,1.)*smoothstep(.16,.02,hh)*step(ph,.24)*.55*step(.26,r)*fd);}}
+for(int i=0;i<4;i++){float k=float(i),z=1.+k*.85;float x=(p.x+p.y*(.20+.025*k))/(8.5*z),c=floor(x),r=h2(vec2(c,k*31.+3.));float y=p.y/(150.*z)-uT*(3.3+1.1*r)*(1.+.10*k)+r*37.,m=floor(y),r2=h2(vec2(c,m+k*7.)),f=fract(y),X=abs(fract(x)-.5-(r2-.5)*.6)*8.5*z;ad(vec3(.72,.82,.96)*smoothstep(1.+.42*k,.15,X)*smoothstep(0.,.36,f)*smoothstep(.42,.38,f)*step(.62+.085*k,r2)*(.30+.10*k));}
+ad(vec3(.55,.66,1.)*uF*(.35+.65*n)*(1.-.6*Y));`],
+    bt_snow: [30, 1.25, `float Y=p.y/uR.y,g=smoothstep(uB-.02,1.,Y),n=nz(vec2(p.x*.0040,p.y*.013))*.55+nz(vec2(p.x*.021,p.y*.06))*.45;ov(vec3(.90,.95,1.)*(1.-.42*uN),g*smoothstep(.42,.66,n)*.30+.05);
+for(int i=0;i<6;i++){float k=float(i),s=34.+k*24.;vec2 a=p*(.8+.04*k)/s*1.2;a.y-=uT*(.70+.11*k);a.x+=uT*(.34+.05*k)+k*7.7;vec2 id=floor(a);a.x+=sin(uT*.9+id.y*1.7+k)*.22;id=floor(a);vec2 f=fract(a)-.5;float r=h2(id+k*13.);vec2 c=(vec2(h2(id+3.1),h2(id+7.7))-.5)*.62;float d=length(f-c)*s*.83,z=(1.0+k*.78)*(.55+.75*r);ov(vec3(1.),smoothstep(z,z*(.30-.02*k),d)*step(.34,r)*(.92-.10*k)*(1.-.22*uN));}`],
+    bt_fog: [15, .5, `float Y=p.y/uR.y,a=fb(vec2(p.x*.00085+uT*.011,p.y*.0026+uT*.002)),b=fb(vec2(p.x*.0016-uT*.018,p.y*.0046)+.4),pr=smoothstep(uB-.34,uB+.06,Y)*(1.-.45*smoothstep(uB+.16,1.02,Y));float d=smoothstep(.36,.74,a*.62+b*.44);vec3 c=mix(vec3(.80,.84,.88),vec3(.30,.36,.50),uN);ov(c,pr*(.12+.50*d));ov(mix(vec3(.95,.97,.98),vec3(.45,.52,.66),uN),pr*smoothstep(.52,.80,b*.75+a*.32)*.30);`],
+    bt_east: [30, 1.4, `float Y=p.y/uR.y;for(int i=0;i<5;i++){float k=float(i),sp=.21+.03*k,r=h2(vec2(k,floor(uT*sp+k*.37))),ph=fract(uT*sp+k*.37);float y=uR.y*(.14+.78*r)+sin(p.x*.009+k*2.+uT)*16.+sin(p.x*.023+k)*5.,l=abs(p.y-y),h=uR.x*(1.3-2.0*ph);float b=smoothstep(h,h+40.,p.x)*smoothstep(h+uR.x*.60,h+60.,p.x);ad(vec3(1.,.93,.80)*b*(exp(-l*l*.9)*.30+exp(-l*.24)*.05));}
+for(int i=0;i<3;i++){float k=float(i),s=46.+k*30.;vec2 a=p/s;a.x+=uT*(3.2+.6*k);a.y+=uT*(.30+.1*k)+k*5.1;vec2 id=floor(a);a.y+=sin(uT*2.2+id.x*2.+k)*.16;id=floor(a);vec2 f=(fract(a)-.5)*s;float r=h2(id+k*19.);if(r>.62){f-=(vec2(h2(id+2.),h2(id+6.))-.5)*s*.6;float d=length(f*vec2(.42,1.)),b=.55+.45*sin(uT*(9.+r*8.)+r*60.);ad(mix(vec3(1.,.36,.08),vec3(1.,.78,.34),b)*(exp(-d*d*(.9-.2*k))*1.2+exp(-d*.42)*.16)*b);}}
+for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);a.y-=uT*(.20+.06*k)+k*3.3;vec2 id=floor(a);a.y+=sin(uT*1.8+id.x*2.1+k)*.13;id=floor(a);vec2 f=fract(a)-.5;float r=h2(id+k*11.);if(r>.46){vec2 c=(vec2(h2(id+5.1),h2(id+8.3))-.5)*.5;f=(f-c)*s;float t=uT*(2.+3.4*r)+r*40.,cs=cos(t),sn=sin(t);f=vec2(f.x*cs-f.y*sn,f.x*sn+f.y*cs);float z=(3.+k*1.25)*(.75+.5*r),fl=.30+.70*abs(sin(t*.8+r*9.));f.y/=fl;float d=length(vec2(f.x*.62,f.y))+.28*max(0.,f.x);vec3 cl=r>.80?vec3(.98,.74,.32):r>.70?vec3(.80,.38,.18):mix(vec3(1.,.72,.79),vec3(1.,.90,.93),fl);ov(cl*(.72+.28*fl)*(1.-.35*uN),smoothstep(z,z*(.74-.10*k),d)*(.95-.08*k));}}`]
+  };
+  Object.assign(SH, BT); let bt = null;
   let gl = null, bad = calm, PR = {}, buf = null, tex = null, W = 0, H = 0, S = 0, host = null, raf = 0, tmr = 0, id = '', K = 0, last = 0, at = 0, cam = [0, 0, 1], fl = 0, nf = 0, cover = false; const t0 = performance.now() - 40e3;
   /** 無縫雜訊：從 c0 格開始，每一層細一倍；拉滿到 0～1 */
   function field(N, seed, c0, oct, dec) {
@@ -59,15 +73,15 @@ for(int i=0;i<4;i++){float k=float(i),s=74.+k*26.;vec2 a=q/s;a.x+=uT*(1.35+.28*k
     tile(); g.save(); g.scale(2, 2); g.fillStyle = g.createPattern(snowC, 'repeat'); g.fillRect(x / 2, y / 2, w / 2, h / 2); g.restore();
   }
   const page = () => ZL.page === 'map' ? 'pg-map' : ZL.page === 'city' ? 'cview' : '';
-  const live = () => !bad && SET.fx !== 'low' && !document.hidden && !cover && !!page() && !!ZL.view && !/battling|pulling/.test(document.body.className);
+  const live = () => !bad && SET.fx !== 'low' && !document.hidden && (bt ? bt.el.isConnected && !!SH['bt_' + bt.id] : !cover && !!page() && !!ZL.view && !/battling|pulling/.test(document.body.className));
   function draw(now) {
-    if (!init()) return false; const wx = R.wxAt(ZL.now()), dt = Math.min(.1, (now - last) / 1000), el = document.getElementById(page()), city = ZL.page === 'city'; last = now;
-    if (host !== el) { host = el; el.insertBefore(cv, ZL.page === 'map' ? document.getElementById('mapcv').nextSibling : el.children[1] || null); K = 0; }
+    if (!init()) return false; const wx = bt ? { id: 'bt_' + bt.id, night: bt.night } : R.wxAt(ZL.now()), dt = Math.min(.1, (now - last) / 1000), el = bt ? bt.el : document.getElementById(page()), city = !bt && ZL.page === 'city'; last = now;
+    if (host !== el) { host = el; el.insertBefore(cv, bt ? null : ZL.page === 'map' ? document.getElementById('mapcv').nextSibling : el.children[1] || null); K = 0; id = ''; }
     if (id !== wx.id) { if (id && K > 0) K = Math.max(0, K - dt / .7); if (!id || K <= 0) { id = wx.id; K = 0; W = 0; } } else K = Math.min(1, K + dt / 1.1);
-    const [, sc] = SH[id], q = prog(id); if (!q) return false; const s = sc * (wx.night && sc < 1 ? 1.6 : 1); if (W !== V.VW || H !== V.VH || S !== s) { W = V.VW; H = V.VH; S = s; cv.width = Math.round(W * s); cv.height = Math.round(H * s); gl.viewport(0, 0, cv.width, cv.height); }
+    const [, sc] = SH[id], q = prog(id); if (!q) return false; const s = sc * (wx.night && sc < 1 && !bt ? 1.6 : 1) * (bt ? Math.max(.6, Math.min(1, (ZL.GL && ZL.GL.q || 1) * 1.15)) : 1); if (W !== V.VW || H !== V.VH || S !== s) { W = V.VW; H = V.VH; S = s; cv.width = Math.round(W * s); cv.height = Math.round(H * s); gl.viewport(0, 0, cv.width, cv.height); }
     // 雨天偶爾遠處閃一下（兩下短的）
-    if (id === 'rain') { if (now > nf) { nf = now + 9e3 + Math.random() * 16e3; fl = now; } } const f = (now - fl) / 1000, F = f < .7 ? (Math.exp(-f * 16) + (f > .16 ? Math.exp(-(f - .16) * 9) * .8 : 0)) * .55 : 0;
-    gl.useProgram(q.p); const u = q.u; gl.uniform2f(u.uR, W, H); gl.uniform2f(u.uC, city ? 300 : cam[0], city ? 200 : cam[1]); gl.uniform1f(u.uZ, city ? 1 : cam[2]); gl.uniform1f(u.uT, (now - t0) / 1000 % 3600); gl.uniform1f(u.uN, wx.night ? 1 : 0); gl.uniform1f(u.uK, K); gl.uniform1f(u.uS, s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uB, id === 'snow' ? 0 : city ? .78 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+    if (id === 'rain' || id === 'bt_rain') { if (now > nf) { nf = now + 9e3 + Math.random() * 16e3; fl = now; } } const f = (now - fl) / 1000, F = f < .7 ? (Math.exp(-f * 16) + (f > .16 ? Math.exp(-(f - .16) * 9) * .8 : 0)) * .55 : 0;
+    gl.useProgram(q.p); const u = q.u; gl.uniform2f(u.uR, W, H); gl.uniform2f(u.uC, city ? 300 : cam[0], city ? 200 : cam[1]); gl.uniform1f(u.uZ, city ? 1 : cam[2]); gl.uniform1f(u.uT, (now - t0) / 1000 % 3600); gl.uniform1f(u.uN, wx.night ? 1 : 0); gl.uniform1f(u.uK, K); gl.uniform1f(u.uS, s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uB, bt ? .46 : id === 'snow' ? 0 : city ? .78 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
   function loop(now) { raf = 0; if (!live()) { at = 0; return; } if (!draw(now)) return; at = now; next(); }
   const next = () => { clearTimeout(tmr); tmr = setTimeout(() => { tmr = 0; if (!raf) raf = requestAnimationFrame(loop); }, Math.max(0, 1000 / (SH[id] || SH.rain)[0] - 9)); };
@@ -77,7 +91,9 @@ for(int i=0;i<4;i++){float k=float(i),s=74.+k*26.;vec2 a=q/s;a.x+=uT*(1.35+.28*k
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   ZL.Air = {
     /** 地圖每畫一次就告訴這裡鏡頭在哪；拖的時候跟著同一格重畫，雲和霧才會黏在地上 */
-    cam(x, y, z) { if (x === cam[0] && y === cam[1] && z === cam[2]) return; cam = [x, y, z]; if (ZL.page === 'map' && at && host && host.id === 'pg-map' && live()) draw(performance.now()); },
+    cam(x, y, z) { if (x === cam[0] && y === cam[1] && z === cam[2]) return; cam = [x, y, z]; if (!bt && ZL.page === 'map' && at && host && host.id === 'pg-map' && live()) draw(performance.now()); },
+    /** 開打時換成戰場版的天氣；el 是蓋在武將上、血條下的那一層，null＝打完了 */
+    battle(el, wx, night) { if (!el) { if (bt) { bt = null; cv.remove(); host = null; id = ''; at = 0; } return; } const o = bt; bt = { el, id: wx, night: !!night }; if (o && o.id !== wx) K = Math.min(K, 1); if (!SH['bt_' + wx]) { cv.remove(); host = null; id = ''; } kick(); },
     kick, draw, snow, SH, snowURL: () => snowU || (snowU = tile().toDataURL()), get el() { return cv; }, get on() { return !!at; }, get cover() { return cover; }, force(k) { K = 1; id = k; W = 0; }
   };
 })();
