@@ -10,11 +10,14 @@
   function halt(s) { if (!cur) return; const c = cur; cur = null; try { fade(c, 0, s); c.s.stop(ctx().currentTime + s + .05); } catch (e) {} }
   async function sync() {
     if (!ok()) { halt(.3); return; } const n = want; if (cur && cur.n === n) return; const b = await load(n); if (!b || !ok() || want !== n || (cur && cur.n === n)) return;
-    halt(n === 'war' ? .5 : 1.2); const c = ctx(), s = c.createBufferSource(), g = c.createGain(), at = .25; s.buffer = b; s.loop = true; s.loopStart = at; s.loopEnd = at + T[n].len; g.gain.value = 0; s.connect(g); g.connect(c.destination); s.start(0, at); cur = { n, s, g }; fade(cur, T[n].vol * duck, n === 'war' ? .5 : 2);
+    halt(n === 'war' ? .5 : 1.2); const c = ctx(), s = c.createBufferSource(), g = c.createGain(), at = .25; s.buffer = b; s.loop = true; s.loopStart = at; s.loopEnd = at + T[n].len; g.gain.value = 0; s.connect(g); g.connect(out()); s.start(0, at); cur = { n, s, g }; fade(cur, T[n].vol * duck, n === 'war' ? .5 : 2);
     if (n === 'map') setTimeout(() => load('war'), 6000);      // 先把戰鬥曲也抓好
   }
+  let dk = null; const out = () => { const c = ctx(); if (!dk || dk.context !== c) { dk = c.createGain(); dk.connect(c.destination); } return dk; };
+  /** 重擊的那一刻音樂瞬間退後，過一下再回來，打擊聲才會跳出來 */
+  function hit(ms, k) { if (!cur) return; const g = out().gain, t = ctx().currentTime, e = t + .05 + ms / 1000; if (g.value < k - .05) return; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(k, t + .05); g.setValueAtTime(k, e); g.linearRampToValueAtTime(1, e + .6); }
   /** 重要演出的時候小聲一點 */
   function dim(k) { duck = k; if (cur) fade(cur, T[cur.n].vol * duck, .35); }
   const poke = () => { if (SFX.unlock) SFX.unlock(); setTimeout(sync, 60); }; addEventListener('pointerdown', poke, true); addEventListener('touchend', poke, true); document.addEventListener('visibilitychange', () => setTimeout(sync, document.hidden ? 0 : 250));
-  ZL.Music = { set(n) { if (want === n) return; want = n; sync(); }, sync, dim, get now() { return cur && cur.n; } };
+  ZL.Music = { set(n) { if (want === n) return; want = n; sync(); }, sync, dim, hit, get now() { return cur && cur.n; } };
 })();

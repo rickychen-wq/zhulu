@@ -100,6 +100,7 @@
   async function cutIn(x, id) {
     const c = root.querySelector('.cut'), G = R.GEN[x.u.id], T = R.TAC[id], col = x.u.boss ? '255,86,58' : x.u.sig ? '255,170,80' : (G ? colOf(x.u.id) : {}).c1 || RC[G ? G.s : 3], im = c.querySelector('img');
     c.className = 'cut on ' + (x.side ? 'r' : 'l'); c.style.setProperty('--rc', col); const big = ZL.CUTY[x.u.id]; im.src = x.u.boss && ZL.Boss ? ZL.Boss.pic(rep.bz) : big != null ? ZL.splash(x.u.id) : imgOf(x.u); im.style.objectPosition = x.u.boss ? '50% 24%' : `50% ${big != null ? big : Math.max(0, ((ZL.FOCUS || {})[x.u.id] || [0.5, 0.2])[1] * 100 - 6)}%`;
+    if (ZL.Music) ZL.Music.hit(1100, .35);
     if (ZL.Cut) {      // 有 WebGL 就用新的特寫
       const cls = c.className, spl = big != null && !x.u.boss, bpic = x.u.boss && ZL.Boss, fig = bpic && /-f\.webp|\/gen\/|\/ch\//.test(im.src); c.className = 'cut'; const ok = await ZL.Cut.play(root, { key: bpic ? 'bz_' + rep.bz : spl ? x.u.id : 'g_' + (x.u.id || x.u.name), src: im.getAttribute('src'), face: bpic ? [.37, .22] : spl ? (ZL.FACE[x.u.id] || [.5, .2]) : ((ZL.FOCUS || {})[x.u.id] || [.5, .2]), pic: bpic && !fig, half: !spl && !bpic, c1: col, side: x.side, name: T.n, by: x.u.name + (x.u.sig ? ' · 人器合一' : ''), br: !!ZL.br(T.n), sp, gold: !!x.u.sig });
       if (ok) return; c.className = cls;

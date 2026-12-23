@@ -92,36 +92,53 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { parts.length = 0; } else if (amb) { on = false; wake(); } });
 
   /* ---------- 音效（即時合成） ---------- */
-  let ac = null, nb = null; const SFX = ZL.SFX = { muted: !SET.sound };
+  let ac = null, nb = null, bus = null, dry = null; const SFX = ZL.SFX = { muted: !SET.sound };
+  /** 總線：很多聲音同時響也不會爆音（壓縮器），打擊聲帶一點空曠戰場的殘響；點按鈕的小聲音走 dry，不加殘響 */
+  function build() {
+    const c = ac.createDynamicsCompressor(); c.threshold.value = -13; c.knee.value = 12; c.ratio.value = 5; c.attack.value = 0.002; c.release.value = 0.14; const m = ac.createGain(); m.gain.value = MASTER; c.connect(m).connect(ac.destination); dry = c; bus = ac.createGain(); bus.connect(c);
+    const n = Math.round(ac.sampleRate * 1.15), ir = ac.createBuffer(2, n, ac.sampleRate); for (const k of [0, 1]) { const d = ir.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const p = i / n; y += (Math.random() * 2 - 1 - y) * (0.75 - 0.6 * p); d[i] = y * Math.pow(1 - p, 3.4) * Math.min(1, i / (ac.sampleRate * 0.014)); } }      // 越後面越悶，像在山谷裡
+    const h = ac.createBiquadFilter(), v = ac.createConvolver(), w = ac.createGain(); h.type = 'highpass'; h.frequency.value = 150; v.buffer = ir; w.gain.value = 0.34; bus.connect(h).connect(v).connect(w).connect(c);
+  }
+  const MASTER = 0.86, vary = () => 0.955 + Math.random() * 0.09;
   function audio() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { ac = null; } }
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; build(); setTimeout(bake, 700); } catch (e) { ac = null; } }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
     return ac && !SFX.muted;
   }
   const env = (g, t, a, p, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
-  const noise = (t, d, ty, f0, f1, p, qv) => { const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = ty; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); if (qv) f.Q.value = qv; const g = ac.createGain(); env(g, t, 0.01, p, d); n.connect(f).connect(g).connect(ac.destination); n.start(t, Math.random()); n.stop(t + d + 0.1); };
-  const tone = (t, ty, f0, f1, d, p) => { const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ac.createGain(); env(g, t, 0.005, p, d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.1); };
-  const S = (n, f) => { SFX[n] = (...a) => { if (audio()) f(ac.currentTime, ...a); }; };
-  SFX.unlock = audio; SFX.ctx = () => ac;
+  let to = null, pk = 1;      // 現在這個音要走哪條線、音高倍率
+  const noise = (t, d, ty, f0, f1, p, qv, a = 0.01) => { f0 *= pk; f1 *= pk; const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = ty; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); if (qv) f.Q.value = qv; const g = ac.createGain(); env(g, t, a, p, d); n.connect(f).connect(g).connect(to); n.start(t, Math.random()); n.stop(t + d + 0.1); };
+  const tone = (t, ty, f0, f1, d, p) => { f0 *= pk; f1 *= pk; const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ac.createGain(); env(g, t, 0.005, p, d); o.connect(g).connect(to); o.start(t); o.stop(t + d + 0.1); };
+  /** 一個泛音：a 秒慢慢起來、d 秒慢慢消失（金屬、鑼、鐘靠很多個不成整數倍的泛音疊出來） */
+  const part = (t, f, a, d, p) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * pk; env(g, t, a, p, d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + 0.05); }, R0 = Math.random;
+  const DRY = /^(tap|tick|page|chime|heal|bad)$/, TUNE = /^(chime|heal|gong|burst|bad|tap)$/;      // 有音高的不要亂飄
+  /** 常用的打擊聲先在背景算好存成錄音（每種 2～3 個版本輪流放），播放時只剩一個節點，手機不用現場合成。[長度秒, 版本數] */
+  const BAKE = { slash: [0.75, 3], clang: [0.95, 3], boom: [1.35, 2], drum: [0.8, 2], thunder: [1.9, 2], fire: [1.15, 2], water: [1.3, 2], arrow: [0.45, 3], ctl: [1.1, 1], glass: [1, 2], gong: [3.3, 1] }, RCP = {}, CAN = {}, DUCK = { burst: [800, .3], boom: [240, .55], thunder: [420, .5], gong: [500, .5] };
+  const S = (n, f) => { RCP[n] = f; SFX[n] = (...a) => { if (!audio()) return; if (DUCK[n] && ZL.Music) ZL.Music.hit(...DUCK[n]); const c = CAN[n]; if (c && c.length) { const s = ac.createBufferSource(); s.buffer = c[R0() * c.length | 0]; s.playbackRate.value = TUNE.test(n) ? 1 : vary(); s.connect(bus); s.start(); return; } to = DRY.test(n) ? dry : bus; pk = TUNE.test(n) ? 1 : vary(); f(ac.currentTime, ...a); pk = 1; }; };
+  async function bake() {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, live = ac; if (!OC) return;
+    for (const n of Object.keys(BAKE)) for (let v = 0; v < BAKE[n][1]; v++) { try { const o = new OC(1, Math.ceil(live.sampleRate * BAKE[n][0]), live.sampleRate), sv = [ac, to, pk]; ac = o; to = o.destination; pk = 1; try { RCP[n](0); } finally { [ac, to, pk] = sv; } const b = await o.startRendering(); (CAN[n] = CAN[n] || []).push(b); await new Promise(r => setTimeout(r, 30)); } catch (e) { return; } }
+  }
+  SFX.unlock = audio; SFX.ctx = () => ac; SFX.can = CAN;
   S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
   S('tick', t => tone(t, 'triangle', 2300, 1500, 0.03, 0.045));
-  S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));
-  S('boom', t => { tone(t, 'sine', 140, 38, 0.7, 0.85); noise(t, 0.5, 'lowpass', 900, 120, 0.55); });
-  S('slash', t => { noise(t, 0.16, 'bandpass', 5200, 1400, 0.5); tone(t, 'triangle', 2400, 900, 0.12, 0.08); });
-  S('glass', t => { noise(t, 0.5, 'highpass', 3000, 6500, 0.7); for (let i = 0; i < 9; i++) tone(t + 0.02 + i * 0.035, 'sine', 2100 + (i * 977) % 2900, 1900 + (i * 977) % 2900, 0.25, 0.07); });
-  S('anvil', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.1); tone(t, 'triangle', f * 1.62, f * 1.5, 0.22, 0.12); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });
-  S('drum', t => { tone(t, 'sine', 95, 45, 0.35, 0.75); noise(t, 0.12, 'lowpass', 600, 200, 0.3); });
-  S('chime', (t, n = 3) => [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => tone(t + i * 0.09, 'sine', f, f, 0.9, 0.12)));
-  S('clang', t => { noise(t, 0.16, 'bandpass', 4200, 2400, 0.32); tone(t, 'triangle', 1900, 1300, 0.22, 0.08); tone(t, 'square', 640, 420, 0.08, 0.03); });
-  S('gong', t => { [196, 294, 392, 523].forEach((f, i) => tone(t, 'sine', f, f * 0.99, 2.6 - i * 0.4, 0.22 / (i + 1))); tone(t, 'sine', 98, 96, 2.4, 0.35); });
-  S('fire', t => { noise(t, 0.7, 'bandpass', 500, 1400, 0.4, 0.7); noise(t + 0.05, 0.5, 'highpass', 2600, 5200, 0.1); });
-  S('thunder', t => { noise(t, 0.06, 'highpass', 5000, 3000, 0.6); noise(t + 0.04, 0.9, 'lowpass', 1400, 90, 0.7); tone(t + 0.02, 'sawtooth', 220, 40, 0.3, 0.14); });
-  S('water', t => { noise(t, 0.9, 'lowpass', 300, 1600, 0.5); noise(t + 0.15, 0.6, 'bandpass', 900, 500, 0.2); });
-  S('arrow', t => { noise(t, 0.16, 'bandpass', 2200, 5200, 0.22, 2); });
-  S('heal', t => [660, 880, 1100].forEach((f, i) => tone(t + i * 0.07, 'sine', f, f * 1.02, 0.6, 0.08)));
-  S('ctl', t => { tone(t, 'sawtooth', 420, 90, 0.35, 0.09); tone(t, 'sine', 210, 70, 0.4, 0.2); });
+  S('whoosh', (t, d = 0.45) => { noise(t, d * 0.7, 'bandpass', 320, 2900, 0.3, 0.9); noise(t + d * 0.45, d * 0.75, 'bandpass', 2600, 520, 0.22, 0.8); });
+  S('boom', t => { noise(t, 0.03, 'highpass', 3600, 2400, 0.4); tone(t, 'sine', 152, 34, 0.85, 0.82); tone(t, 'triangle', 96, 40, 0.28, 0.3); noise(t, 0.2, 'lowpass', 3400, 320, 0.5); noise(t + 0.02, 0.95, 'lowpass', 760, 70, 0.46); });
+  S('slash', t => { noise(t, 0.09, 'bandpass', 1700, 7200, 0.42, 1); noise(t + 0.045, 0.2, 'bandpass', 6400, 1100, 0.6, 0.8); tone(t + 0.03, 'sine', 230, 86, 0.12, 0.13); [3130, 4270, 5890, 7480].forEach((f, i) => part(t + 0.05, f * (0.98 + R0() * 0.04), 0.004, 0.42 - i * 0.08, 0.026 - i * 0.005)); });
+  S('glass', t => { noise(t, 0.4, 'highpass', 3200, 6800, 0.55); for (let i = 0; i < 16; i++) part(t + R0() * R0() * 0.4, 1900 + R0() * 5200, 0.002, 0.1 + R0() * 0.28, 0.05 + R0() * 0.04); });
+  S('anvil', (t, i) => { const f = 1750 + (i || 0) * 210; tone(t, 'square', f, f * 0.86, 0.09, 0.08); [1, 1.62, 2.41, 3.3].forEach((r, n) => part(t, f * r, 0.002, 0.5 - n * 0.1, 0.09 - n * 0.018)); tone(t, 'sine', 260, 110, 0.08, 0.22); noise(t, 0.05, 'highpass', 4200, 3800, 0.28); });
+  S('drum', t => { tone(t, 'sine', 120, 50, 0.48, 0.66); tone(t, 'sine', 192, 94, 0.24, 0.2); tone(t, 'triangle', 310, 140, 0.08, 0.14); noise(t, 0.045, 'bandpass', 1900, 700, 0.32, 0.8); noise(t, 0.24, 'lowpass', 440, 120, 0.26); });
+  S('chime', (t, n = 3) => [523, 659, 784, 1046, 1318].slice(0, n).forEach((f, i) => { tone(t + i * 0.09, 'sine', f, f, 0.9, 0.11); part(t + i * 0.09, f * 2.01, 0.003, 0.45, 0.025); }));
+  S('clang', t => { const f = 1120 + R0() * 160; noise(t, 0.035, 'highpass', 6200, 4200, 0.36); tone(t, 'sine', 320, 120, 0.07, 0.2); [1, 1.47, 2.09, 2.76, 3.51, 4.62].forEach((r, i) => { part(t, f * r, 0.002, 0.56 - i * 0.08, 0.07 - i * 0.01); if (i < 3) part(t, f * r * 1.007, 0.002, 0.5 - i * 0.08, 0.04 - i * 0.008); }); });
+  S('gong', t => { tone(t, 'sine', 99, 95, 2.2, 0.26); noise(t, 0.1, 'lowpass', 900, 260, 0.26); [1, 1.48, 1.96, 2.42, 2.96, 3.55, 4.3, 5.2].forEach((r, i) => { part(t, 131 * r, 0.006 + i * 0.024, 2.7 - i * 0.24, 0.17 / (1 + i * 0.62)); part(t, 131 * r * 1.004, 0.006 + i * 0.03, 2.3 - i * 0.2, 0.09 / (1 + i * 0.62)); }); });
+  S('fire', t => { noise(t, 0.2, 'lowpass', 380, 2400, 0.3); noise(t + 0.06, 0.85, 'bandpass', 950, 260, 0.44, 0.6); for (let i = 0; i < 14; i++) noise(t + 0.08 + R0() * 0.7, 0.012 + R0() * 0.022, 'bandpass', 2400 + R0() * 3800, 2000, 0.08 + R0() * 0.26, 2.5); });
+  S('thunder', t => { for (let i = 0; i < 6; i++) noise(t + i * 0.03 * (0.6 + R0() * 0.8), 0.025 + R0() * 0.045, 'highpass', 5800 - R0() * 2600, 2400, 0.6 * (1 - i * 0.13)); noise(t + 0.03, 1.1, 'lowpass', 1700, 70, 0.62); tone(t + 0.02, 'sawtooth', 190, 34, 0.42, 0.13); for (let i = 0; i < 4; i++) noise(t + 0.24 + i * 0.26 + R0() * 0.08, 0.42, 'lowpass', 280, 80, 0.42 * (1 - i * 0.2), 0, 0.12); });
+  S('water', t => { noise(t, 0.95, 'lowpass', 280, 1900, 0.46); noise(t + 0.2, 0.7, 'bandpass', 1100, 420, 0.2); noise(t + 0.25, 0.7, 'highpass', 3200, 5200, 0.05); for (let i = 0; i < 9; i++) { const f = 360 + R0() * 520; tone(t + 0.08 + R0() * 0.65, 'sine', f, f * 2.1, 0.05 + R0() * 0.06, 0.05); } });
+  S('arrow', t => { noise(t, 0.2, 'bandpass', 5400, 1900, 0.36, 3); tone(t, 'sine', 2700, 1500, 0.16, 0.015); tone(t + 0.17, 'sine', 220, 90, 0.09, 0.11); noise(t + 0.17, 0.035, 'bandpass', 1500, 800, 0.14, 1); });
+  S('heal', t => { [660, 880, 1100, 1320].forEach((f, i) => { tone(t + i * 0.07, 'sine', f, f * 1.01, 0.6, 0.07); part(t + i * 0.07, f * 2, 0.01, 0.4, 0.018); }); noise(t + 0.05, 0.5, 'highpass', 6000, 9000, 0.02); });
+  S('ctl', t => { tone(t, 'sawtooth', 420, 90, 0.35, 0.08); tone(t, 'sine', 210, 70, 0.4, 0.18); part(t, 311, 0.03, 0.8, 0.05); part(t, 330, 0.05, 0.8, 0.05); part(t, 466, 0.08, 0.6, 0.025); });
   /** 蓄力：越來越高越大聲，最後一刻斷掉 */
-  const swell = (n, t, d, p, node) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p, t + d * 0.94); g.gain.linearRampToValueAtTime(0.0001, t + d); n.connect(node || g); if (node) node.connect(g); g.connect(ac.destination); n.start(t); n.stop(t + d + 0.05); };
+  const swell = (n, t, d, p, node) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p, t + d * 0.94); g.gain.linearRampToValueAtTime(0.0001, t + d); n.connect(node || g); if (node) node.connect(g); g.connect(to); n.start(t); n.stop(t + d + 0.05); };
   S('swell', (t, d = 0.6) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(420, t + d); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(240, t); lp.frequency.exponentialRampToValueAtTime(3600, t + d); swell(o, t, d, 0.16, lp); const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(6500, t + d); swell(n, t, d, 0.3, f); });
   S('burst', (t, k = 3) => { tone(t, 'sine', 170 - k * 10, 30, 0.6 + k * 0.16, 0.95); noise(t, 0.35 + k * 0.14, 'lowpass', 2400, 90, 0.6); noise(t, 0.7, 'highpass', 5200, 9000, 0.1 + k * 0.02); const n = k > 4 ? [523, 659, 784, 1046, 1318, 1568] : k > 3 ? [466, 587, 698, 932, 1175] : [523, 784, 1046]; n.forEach((f, i) => { tone(t + 0.05 + i * 0.055, 'sine', f, f, 1.1 + k * 0.22, 0.1); tone(t + 0.05 + i * 0.055, 'triangle', f * 2, f * 2, 0.5, 0.025); }); if (k > 4) [131, 196, 262, 330].forEach(f => { tone(t, 'sawtooth', f, f * 1.003, 1.9, 0.028); tone(t, 'sawtooth', f * 1.006, f * 1.002, 1.9, 0.028); }); });
   S('page', (t, n = 5) => { for (let i = 0; i < n; i++) noise(t + i * 0.055 + Math.random() * 0.02, 0.07, 'bandpass', 2600 + Math.random() * 1800, 1200, 0.16, 0.8); });
