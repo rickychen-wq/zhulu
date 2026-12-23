@@ -242,11 +242,11 @@
   /* ---------- 對外 ---------- */
   const usable = () => SET.fx !== 'low' && GL.ok(), src = id => id === '@ring' ? 'assets/gx/ring.webp' : `assets/vx/${id}.webp`;
   async function load(id) { if (IM[id]) return IM[id]; const im = await GL.load(src(id)); if (im) IM[id] = im; else OK[id] = false; return im; }
-  const own = id => (SIG[id] || [])[3], has = id => { const m = own(id); return !!SIG[id] && usable() && (m ? (m.fl || []).every(k => IM['f_' + k]) : !!ZL.VXP[id]); };      // 五星要等圖版；四星、三星（vx2.js）全部即時算，最多用到動畫圖集
+  const own = id => (SIG[id] || [])[3], has = id => { const m = own(id); return !!SIG[id] && usable() && (m ? (m.fl || []).every(k => IM['f_' + k]) && (!m.pl || !!IM[m.pl]) : !!ZL.VXP[id]); };      // 五星要等圖版；四星、三星（vx2.js）全部即時算，最多用到動畫圖集
   const late = (s, f) => { const i = setTimeout(() => { tms.delete(i); f(); }, s * 1000); tms.add(i); };
   /** 五星招牌。不能演就回傳 null */
   function sig(id, o) {
-    const F = SIG[id], m = own(id); if (!has(id) || !m && !IM[id]) { if (m) (m.fl || []).forEach(k => load('f_' + k)); else if (has(id)) load(id); return null; } const T = m || ZL.TH[id], sp = Math.min(3, o.sp || 1), d = o.side ? -1 : 1, to = o.to && o.to.length ? o.to : [[o.side ? 350 : 930, 340]], mine = o.mine && o.mine.length ? o.mine : [o.from || [o.side ? 930 : 350, 340]], [tx, ty] = avg(to), [mx, my] = avg(mine); host = o.host;
+    const F = SIG[id], m = own(id); if (!has(id) || !m && !IM[id]) { if (m) { (m.fl || []).forEach(k => load('f_' + k)); if (m.pl) load(m.pl); } else if (has(id)) load(id); return null; } const T = m || ZL.TH[id], sp = Math.min(3, o.sp || 1), d = o.side ? -1 : 1, to = o.to && o.to.length ? o.to : [[o.side ? 350 : 930, 340]], mine = o.mine && o.mine.length ? o.mine : [o.from || [o.side ? 930 : 350, 340]], [tx, ty] = avg(to), [mx, my] = avg(mine); host = o.host;
     const fn = F[2]({ d, tx, ty, mx, my, to, mine, fx: (o.from || mine[0])[0], fy: (o.from || mine[0])[1], at: (s, f) => late(s / sp, f) }, T.c1, T.c2); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
   }
   /** 一片的大場面。演得了就回傳 Promise（打中的那一刻完成） */

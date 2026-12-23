@@ -81,7 +81,7 @@
     const [cx, cy] = mid(x), d = document.createElement('div'); d.className = 'btag ' + (cls || ''); d.innerHTML = text; Object.assign(d.style, { left: cx + 'px', top: cy - 142 + (dy || 0) + 'px' }); sc.appendChild(d);
     A(d, [{ opacity: 0, transform: 'translate(-50%,0) scale(1.6)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1)', offset: 0.16 }, { opacity: 1, offset: 0.8 }, { opacity: 0, transform: 'translate(-50%,-22px)' }], { duration: 1050 }); setTimeout(() => d.remove(), 1200 / sp);
   }
-  function hitFx(x, big) { A(x.el.querySelector('.fig'), [{ filter: 'brightness(2.2) saturate(.5)', transform: 'translateX(0)' }, { filter: 'brightness(1.4)', transform: `translateX(${x.side ? 16 : -16}px)`, offset: 0.3 }, { filter: 'none', transform: 'none' }], { duration: big ? 420 : 300, fill: 'none' }); shake(big ? 13 : 5); }
+  function hitFx(x, big) { const z = `scale(${x.el.style.getPropertyValue('--sc') || 1})`; A(x.el.querySelector('.fig'), [{ filter: 'brightness(2.2) saturate(.5)', transform: z }, { filter: 'brightness(1.4)', transform: `translateX(${x.side ? 16 : -16}px) ${z}`, offset: 0.3 }, { filter: 'none', transform: z }], { duration: big ? 420 : 300, fill: 'none' }); shake(big ? 13 : 5); }
   function sprite(name, x, y, w, h, o) {
     o = o || {}; const im = document.createElement('img'); im.className = 'bfx' + (o.norm ? ' norm' : ''); im.src = `assets/fx-${name}.webp`;
     Object.assign(im.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px', filter: o.f || '' }); im.style.setProperty('--r', (o.rot || 0) + 'deg'); im.style.setProperty('--fx', o.flip ? -1 : 1); sc.appendChild(im); const d = o.dur || 650;
@@ -116,8 +116,8 @@
   /** 新的特效層（vx.js）。演得了就回傳 true，不然用原本的貼圖 */
   const hv = (k, x, y, o) => !!ZL.Vx && ZL.Vx.hit(k, x, y, Object.assign({ host: sc, sp: Math.min(2.2, sp / SPD[0]) }, o));
   /** 這場會用到哪些動畫圖集：照戰鬥紀錄找 */
-  function vxNeed(bt, ids) {
-    const s = new Set(ids.flatMap(id => (ZL.Vx.own(id) || {}).fl || [])); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; const w = T && ZL.Vx.own('t_' + e.s); if (w) { (w.fl || []).forEach(k => s.add(k)); continue; } if (T && h && !ownFx((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
+  function vxNeed(bt, ids) {      // 頭目會借用五星的圖版（pl），順便加進 ids 一起載
+    const s = new Set(ids.flatMap(id => (ZL.Vx.own(id) || {}).fl || [])); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; const w = T && ZL.Vx.own('t_' + e.s); if (w) { (w.fl || []).forEach(k => s.add(k)); if (w.pl && !ids.includes(w.pl)) ids.push(w.pl); continue; } if (T && h && !ownFx((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
   }
   const elOf = id => { const f = (R.TAC[id] || { fx: [] }).fx.find(f => f.k === 'dmg' || f.k === 'det'); return f ? f.el || (f.i ? 'int' : 'phy') : null; };
   /** 一次命中的視覺 */
@@ -253,7 +253,7 @@
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       const demo = opt.demo; root.classList.toggle('demo', !!demo); root.querySelector('.ctl').style.display = ''; U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); openN = 0; acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt, r.a.concat(r.d).map(u => u.id))).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
+      const vi = r.a.concat(r.d).map(u => u.id), vn = ZL.Vx ? vxNeed(bt, vi) : null, vr = ZL.Vx ? ZL.Vx.warm(vi, vn).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling'); if (ZL.Music && !demo) ZL.Music.set('war');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return; if (vr) { await Promise.race([vr, new Promise(f => setTimeout(f, 1500))]); if (my !== run) return; }      // 第一次打的時候等特效圖載好，最多多等一下下
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
