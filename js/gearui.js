@@ -25,7 +25,7 @@
     return `<div class="gsl">${slots}</div>${busy ? '<p class="warn">出征中，回城後才能換裝</p>' : ''}
       <div class="gsum"><span>${stTxt(E.st) || '還沒有穿兵器'}</span>${Object.keys(E.m).length ? `<small>${R.gmText(E.m)}</small>` : ''}</div>
       ${sets.map(k => `<div class="blk sl"><h5>${R.SETS[k].n}<small>${E.sets[k]}/4</small></h5><p>${R.setText(k, 2)}${E.sets[k] >= 4 ? '；' + R.setText(k, 4) : ''}</p></div>`).join('')}
-      ${own ? (E.sig ? `<div class="sig on"><button class="see" data-demo="y_${id}">看效果</button><b>人器合一</b><span>${own.n} ${'★'.repeat(E.sig.s || 1)}</span><p>${R.tacText('y_' + id, (E.sig.s || 1) * 2)}</p></div>` : `<div class="sig" data-forge="s_${id}" role="button"><button class="see" data-demo="y_${id}">看效果</button><b>專屬神器</b><span>${own.n}${have ? '（還沒裝上）' : ` ${ZL.bpI}${Math.min(30, v.bp || 0)}/30`}</span><p>${R.tacText('y_' + id, 2)}</p></div>`) : ''}
+      ${own ? (E.sig ? `<div class="sig on"><button class="see" data-demo="y_${id}">看效果</button><b>人器合一</b><span>${own.n} ${'★'.repeat(E.sig.s || 1)}</span><p>${R.tacText('y_' + id, (E.sig.s || 1) * 2)}</p></div>` : `<div class="sig" data-forge="s_${id}" role="button"><button class="see" data-demo="y_${id}">看效果</button><b>專屬神器</b><span>${own.n}${have ? '（未裝）' : ` ${ZL.bpI}${Math.min(30, v.bp || 0)}/30`}</span><p>${R.tacText('y_' + id, 2)}</p></div>`) : ''}
       <div class="ptb"><span class="dim">${R.gearN(v)} / ${R.GEAR_MAX} 件</span><button class="btn gold sm" data-a="best" style="margin-left:auto" ${busy ? 'disabled' : ''}>一鍵換裝</button></div>`;
   }
   /** 武將頁的點擊（由 generals.js 轉過來）。回傳 true＝處理掉了 */

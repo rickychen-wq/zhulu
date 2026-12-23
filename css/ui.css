@@ -662,3 +662,5 @@ dl.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px}
 .blk h5 .shows{margin:-3px 0 -1px auto}
 #bt .bgear{position:absolute;z-index:46;width:200px;height:200px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 0 10px rgba(255,206,96,.95)) drop-shadow(0 0 26px rgba(255,170,50,.6))}#bt .bname.gr{margin-top:62px;font-size:42px;color:#ffedbd;-webkit-text-stroke:0;text-shadow:0 0 3px #1c0e02,0 0 7px #1c0e02,0 0 14px #1c0e02,0 3px 0 #1c0e02}
 .sig .see{float:right;margin:0 0 2px 8px;height:28px;padding:0 11px 0 9px;border-radius:14px;border:1px solid rgba(243,201,107,.6);background:rgba(243,201,107,.2);color:#ffe7b0;font:700 12.5px var(--sans);display:flex;align-items:center;gap:5px}.sig .see::before{content:"";border-left:7px solid #ffd98a;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+.sal.no{flex-wrap:nowrap;justify-content:space-between;white-space:nowrap}
+#purse .pu4{gap:2px}#purse .pu4 button{padding:0;font-size:13px;letter-spacing:-.02em;white-space:nowrap}#purse .pu4 img{width:18px;height:18px;margin-right:2px}
