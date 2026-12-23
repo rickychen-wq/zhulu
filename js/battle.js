@@ -314,5 +314,5 @@
   function close() { run++; if (ZL.Air) ZL.Air.battle(null); if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); if (ZL.Music) ZL.Music.set('map'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
   const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
-  ZL.Battle = { play, close };
+  ZL.Battle = { play, close, mvp: mvpOf };
 })();
