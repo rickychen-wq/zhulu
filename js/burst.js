@@ -173,7 +173,8 @@
     const dd = [...el.querySelectorAll('.rite dl>div')], e = el; dd.forEach((d, i) => { An(d, [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 80 }); const v = d.querySelector('dd'), a = +v.dataset.a, b = +v.dataset.b, t0 = performance.now() + 240 + i * 80, f = () => { if (!e.isConnected) return; const k = fast ? 1 : cl((performance.now() - t0) / 520, 0, 1); v.textContent = Math.round(mix(a, b, outC(k))); if (k < 1) requestAnimationFrame(f); }; f(); }); await wait(760); snd('chime', 4);
   }
 
-  const themeOf = (id, aw) => ZL.TH[id] || (aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[R.GEN[id].s]);
+  const AWTH = { liubei: { k: 'ember', c1: '140,214,80', c2: '244,255,196' } };      // 覺醒後換了主色的
+  const themeOf = (id, aw) => (aw && AWTH[id]) || ZL.TH[id] || (aw && SAY4[id] ? { k: SAY4[id][1], c1: SAY4[id][2], c2: SAY4[id][2].split(',').map(x => Math.round(+x + (255 - x) * .62)).join() } : RAR[R.GEN[id].s]);
 
   async function play(id, o) {
     o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || (o.aw ? 5 : G.s), T = themeOf(id, o.aw), src = FACE[id] ? ZL.splash(id, o.aw) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = o.rite ? RITE : plan(lv, o.white);

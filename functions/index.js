@@ -35,7 +35,7 @@ const gated = (meta, uid) => { gateNow = (meta && meta.gate) || null; return !!(
 async function setGate(patch) {
   const m = data(await META.get()) || {}, g = Object.assign({ on: false, msg: GATE_MSG, allow: [] }, m.gate, patch, { at: Date.now() });
   await META.update({ gate: g });
-  await PUB.set({ gate: { on: !!g.on, msg: g.msg, at: g.at } });
+  await PUB.set({ gate: { on: !!g.on, msg: g.msg, at: g.at, film: !!g.film } });
   gateNow = g; metaVal = null;
   return g;
 }
@@ -446,7 +446,7 @@ const ADMIN_OPS = {
   },
   async clearAnn() { await META.update({ ann: null }); return {}; },
   /** 開放或關閉遊戲入口 */
-  async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
+  async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.film != null) g.film = !!a.film; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
   /** 維護中也能進來的帳號 */
   async gateAllow(a) {
     const m = data(await META.get()) || {}, al = new Set((m.gate && m.gate.allow) || []);

@@ -237,7 +237,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const top = ps.slice().sort((a, b) => b.score - a.score).slice(0, 5);
     const g = D.meta.gate || { on: false, allow: [] }, al = D.players.filter(p => (g.allow || []).includes(p.uid)).map(p => esc(p.alias));
     return `
-      <div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p></div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>
+      <div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p>${g.on ? `<button class="btn" id="filmTog" style="margin-top:9px">等待頁的「看開場動畫」按鈕：${g.film ? '已放上去' : '沒有放'}</button>` : ''}</div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>
       <div class="kpis">
         <div class="card kpi"><small>玩家總數</small><b>${ps.length}</b><em>人</em></div>
         <div class="card kpi"><small>24 小時內上線</small><b>${active}</b><em>人</em></div>
@@ -399,6 +399,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       if (!confirm(on ? '關閉入口？除了通行名單，其他人都會看到維護畫面。' : '開放給所有人？同學馬上就能登入和註冊。')) return;
       busy(() => call('gate', { on }), on ? '入口已關閉' : '入口已開放');
     }
+    if (t.id === 'filmTog') { const film = !((D.meta.gate || {}).film); busy(() => call('gate', { film }), film ? '等待頁已放上開場動畫' : '等待頁的按鈕拿掉了'); return; }
     if (t.id === 'aiTog') {
       const on = !((D.meta.ai || { on: true }).on);
       if (!confirm(on ? '請 AI 諸侯進場？每國會自動補滿到 7 位主公。' : '撤走全部 AI 諸侯？他們的土地會變成無主之地。')) return;

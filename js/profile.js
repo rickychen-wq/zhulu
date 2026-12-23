@@ -20,7 +20,7 @@
         `;
       return;
     }
-    const cost = (v.renamed || 0) ? R.RENAME_COST : 0, aw = ZL.awake(av.id), T = ZL.Burst.theme(av.id), ti = R.titleOf(N.meta, N.uid), nm = R.fameOf(v);
+    const cost = (v.renamed || 0) ? R.RENAME_COST : 0, aw = ZL.awake(av.id), T = ZL.Burst.theme(av.id, aw), ti = R.titleOf(N.meta, N.uid), nm = R.fameOf(v);
     const rec = () => `<div class="pst9">${st.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
       <div class="pbt"><button class="btn ghost${ZL.Fame.need() ? ' dot' : ''}" data-a="fame">名號 ${Object.keys(v.fa || {}).length}/${R.FAME_IDS.length}</button><button class="btn ghost" data-a="rank">群英榜</button><button class="btn ghost" data-a="news">更新內容</button>${ZL.Share.btn('in', 'data-a="card"')}</div>`;
     const set = () => `<div class="scy"><div class="set">
@@ -34,7 +34,7 @@
           <div><span>上課和半夜不吵<small class="pst">下課合併成一則</small></span>${toggle('quiet', v.quiet !== false, '開', '關')}</div>
         </div>
         <form class="rn" autocomplete="off"><input id="rnIn" maxlength="8" placeholder="新的化名"><button class="btn ghost" type="submit" ${busy ? 'disabled' : ''}>改名${cost ? `<small><i class="coin"></i>${cost}</small>` : '<small>首次免費</small>'}</button></form>
-        <div class="row"><button class="btn ghost" data-a="guide">新手導覽</button><button class="btn ghost" data-a="battle">開場戰鬥</button>${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}<button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button></div>
+        <div class="row"><button class="btn ghost" data-a="guide">新手導覽</button><button class="btn ghost" data-a="film">開場動畫</button>${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}<button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button></div>
         <p class="crd">${N.isLive() ? `帳號 ${ZL.esc(N.account || '')}・` : ''}部分圖示改自 game-icons.net（CC BY 3.0）・部分戰鬥特效改自 00GameDevs（MIT）・配樂樂器取樣 FluidR3（MIT）</p></div>`;
     box.innerHTML = `<button class="x" aria-label="關閉">×</button>
       <div class="phero" style="--t:${T.c1};--u:${T.c2}"><i class="gl"></i>${ZL.bust({ id: av.id, aw: aw ? 1 : 0 }, 158, 118, 640)}<div class="inf">${nm ? `<em class="${ZL.br(R.FAME[nm].n)}">${R.FAME[nm].n}</em>` : ''}<h2>${ZL.esc(v.alias)}</h2><div class="tag"><img class="emb" src="assets/ui/emb-${v.fac}.webp" alt=""><span style="color:${f.color}">${f.full}</span>${ZL.tit(ti)}${N.isLive() ? '' : '<span>示範模式</span>'}</div></div><button class="btn ghost sm chg" data-m="avatar">換頭像</button></div>
@@ -65,7 +65,7 @@
     SFX.tap();
     if (a.dataset.a === 'out') N.signOut();
     else if (a.dataset.a === 'reset') { if (confirm('示範資料會全部清掉，重新開始？')) N.resetDemo(); }
-    else if (a.dataset.a === 'battle') location.href = 'index.html#battle';
+    else if (a.dataset.a === 'film') { close(); ZL.film(); }
     else if (a.dataset.a === 'guide') { close(); ZL.Guide.start(); }
     else if (a.dataset.a === 'news') { close(); ZL.News.open(); }
     else if (a.dataset.a === 'fame') { close(); ZL.Fame.open(); }
@@ -81,4 +81,6 @@
     busy = false; ZL.apply(); render();
   });
   ZL.Profile = { open, close };
+  /** 在遊戲裡看開場動畫：音樂先退後，播完再回來 */
+  ZL.film = () => { const M = ZL.Music; M.dim(0); if (!window.ZFilm || !ZFilm.play({ muted: !ZL.SET.sound, then: ok => { M.dim(1); if (!ok) ZL.toast('影片放不出來，晚點再試'); } })) M.dim(1); };
 })();
