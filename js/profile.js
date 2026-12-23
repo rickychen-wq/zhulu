@@ -35,6 +35,7 @@
         <h4>設定</h4>
         <div class="set">
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
+          <div><span>音樂</span>${toggle('music', S.music, '開', '關')}</div>
           <div><span>戰鬥播放速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [2.8, '×2'], [5, '×3']].map(([k, n]) => `<button class="${Math.abs(S.bspeed - k) < 0.7 ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div><span>打完自動播放戰鬥</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
@@ -49,7 +50,7 @@
           ${N.isLive() ? '' : '<button class="btn ghost" data-a="reset">重新開始示範</button>'}
           <button class="btn ghost lgo" data-a="out">${N.isLive() ? '登出' : '離開示範'}</button>
         </div>
-        <p class="crd">戰法與狀態圖示改自 game-icons.net（CC BY 3.0）</p>
+        <p class="crd">部分圖示改自 game-icons.net（CC BY 3.0）・部分戰鬥特效改自 00GameDevs（MIT）・配樂樂器取樣 FluidR3（MIT）</p>
       </div>`;
   }
   function open() { mode = 'main'; render(); $('#prof').classList.add('on'); }
@@ -69,7 +70,7 @@
       if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
       if (k === 'quiet') { SFX.tap(); N.call('setQuiet', { on }).then(() => { ZL.apply(); render(); }).catch(er => ZL.toast(er.message)); return; }
       if (k === 'font') { S.font = tg.dataset.v; ZL.saveSet(); ZL.fit(); SFX.tap(); render(); return; }
-      if (k === 'sound') S.sound = on; else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
+      if (k === 'sound') S.sound = on; else if (k === 'music') { S.music = on; ZL.Music.sync(); } else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;
     }
     const a = e.target.closest('[data-a]'); if (!a) return;

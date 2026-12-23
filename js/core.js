@@ -102,7 +102,7 @@
   const noise = (t, d, ty, f0, f1, p, qv) => { const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = ty; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); if (qv) f.Q.value = qv; const g = ac.createGain(); env(g, t, 0.01, p, d); n.connect(f).connect(g).connect(ac.destination); n.start(t, Math.random()); n.stop(t + d + 0.1); };
   const tone = (t, ty, f0, f1, d, p) => { const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ac.createGain(); env(g, t, 0.005, p, d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.1); };
   const S = (n, f) => { SFX[n] = (...a) => { if (audio()) f(ac.currentTime, ...a); }; };
-  SFX.unlock = audio;
+  SFX.unlock = audio; SFX.ctx = () => ac;
   S('tap', t => tone(t, 'sine', 900, 600, 0.08, 0.08));
   S('tick', t => tone(t, 'triangle', 2300, 1500, 0.03, 0.045));
   S('whoosh', (t, d = 0.45) => noise(t, d, 'bandpass', 300, 3200, 0.45));

@@ -71,10 +71,10 @@
     const res = out.res.map(x => Object.assign({}, G.find(g => g.id === x.id), { dup: x.dup }));
     ZL.apply(); ui(); ZL.renderRes(); skipBtn.style.display = 'block'; const amb0 = FX.ambient; FX.ambient = 0; FX.clear();
     res.forEach(g => { if (g.star === 5 || n === 1) ZL.GL.load(ZL.CUTY[g.id] != null ? ZL.splash(g.id) : `assets/gen/${g.img}.webp`); new Image().src = `assets/card/${g.img}.webp`; });      // 演天書的時候就先把圖讀好
-    const top = Math.max(...res.map(g => g.star)), gc = $('#gacha'), host = gc.querySelector('.glh'); gc.style.display = 'block'; gc.querySelector('.tapnext').style.display = 'none'; setTimeout(() => { if (busy) document.body.classList.add('pulling'); }, 340);
+    const top = Math.max(...res.map(g => g.star)), gc = $('#gacha'), host = gc.querySelector('.glh'); gc.style.display = 'block'; gc.querySelector('.tapnext').style.display = 'none'; setTimeout(() => { if (busy) document.body.classList.add('pulling'); if (ZL.Music) ZL.Music.dim(.3); }, 340);
     A(gc, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
     const got = BQ.filter(q => !had.includes(q) && full(q)); const five = res.find(g => g.star === 5); await omen(top, five && five.fac === 'wu' ? 'phoenix' : 'dragon'); if (n === 1) await one(res[0], !got.length); else await grid(res); for (const q of got) await bondUp(q);
-    ZL.apply(); ZL.renderRes(); document.body.classList.remove('pulling');
+    ZL.apply(); ZL.renderRes(); document.body.classList.remove('pulling'); if (ZL.Music) ZL.Music.dim(1);
     skipBtn.style.display = 'none'; A(gc, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); await new Promise(r => setTimeout(r, 300)); if (book) book.end(); book = null; host.classList.remove('sim');
     gc.style.display = 'none'; gc.getAnimations({ subtree: true }).forEach(a => a.cancel()); gc.style.opacity = gc.style.visibility = ''; gc.classList.remove('g10', 'g1'); gc.querySelector('.grid10').style.display = 'none'; gc.querySelector('.grid10').innerHTML = ''; FX.ambient = amb0;
     busy = false; ui();

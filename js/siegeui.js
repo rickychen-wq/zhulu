@@ -50,7 +50,7 @@
       const line = !bad ? (us ? `24 小時互不侵犯，一起對付${F(e.c).full}` : m.fac === e.c ? '他們聯手對付我們了！撐過 24 小時' : `一起對付${F(e.c).full}`) : m.fac === e.g ? `我們上下同仇敵愾，打他們士氣 +${P.bad}` : m.fac === e.f ? `8 小時內我們打人士氣 -${P.bad}` : '他們拆夥了，機會來了';
       el.innerHTML = `<i class="pry"></i><div class="ems"><img class="l" src="assets/ui/emb-${e.f}.webp" alt=""><img class="r" src="assets/ui/emb-${e.g}.webp" alt=""><i class="crk"></i></div><h2 class="br">${bad ? '背盟' : '結盟'}</h2><b>${bad ? `${A.full}${e.a ? ' ' + ZL.esc(e.a) : ''} 撕毀和${B.full}的盟約` : `${A.full} × ${B.full}`}</b><p>${line}</p>`;
       $('#stage').appendChild(el); SFX.gong(); let end = 0; const off = () => { if (end) return; end = 1; el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 320); };
-      setTimeout(() => { if (end) return; SFX.boom(); FX.shake = bad ? 20 : 15; if (bad) FX.spark(cx, cy - 40, 150, '255,80,50', [5, 20]); else { FX.spark(cx, cy - 40, 80, A.rgb, [5, 18]); FX.spark(cx, cy - 40, 80, B.rgb, [5, 18]); FX.spark(cx, cy - 40, 50, '255,226,150', [3, 12]); } }, bad ? 620 : 430);
+      setTimeout(() => { if (end) return; SFX.boom(); FX.shake = bad ? 20 : 15; if (bad) ZL.pop(cx, cy - 40, 150, '255,80,50', { k: 1.35 }); else { ZL.pop(cx, cy - 40, 80, '255,205,105', { k: 1.25 }); FX.spark(cx, cy - 40, 80, A.rgb, [5, 18]); FX.spark(cx, cy - 40, 80, B.rgb, [5, 18]); FX.spark(cx, cy - 40, 50, '255,226,150', [3, 12]); } }, bad ? 620 : 430);
       setTimeout(() => { el.onclick = () => { SFX.tap(); off(); }; }, 900); setTimeout(off, 4600);
     });
   }
