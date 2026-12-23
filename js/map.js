@@ -217,7 +217,7 @@
   /** 放大縮小停下來之後，用新的大小重畫一次疊層，字才會清楚 */
   function settle() { clearTimeout(setT); setT = setTimeout(() => { if (L && Math.abs(cam.z / L.z - 1) > 0.01) redo(); }, 130); }
   function zoomAt(p, f) { const before = toWorld(...p); cam.z *= f; clampCam(); const after = toWorld(...p); cam.x += before[0] - after[0]; cam.y += before[1] - after[1]; clampCam(); settle(); kick(); }
-  $('#legend').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { SFX.tap(); popClose(); ZL.Rank.open(b.dataset.rank === 'pact' ? 'pact' : undefined); } });
+  $('#legend').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { SFX.tap(); popClose(); ZL.Rank.open(['pact', 'pol'].includes(b.dataset.rank) ? b.dataset.rank : undefined); } });
   $('#zIn').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1.3); }; $('#zOut').onclick = () => { SFX.tap(); zoomAt([W / 2, H / 2], 1 / 1.3); }; $('#zHome').onclick = () => { SFX.tap(); lookAt(...me().home, 1.15); };
 
   /* ---------- 左上角：天氣、天下形勢 ---------- */
@@ -530,7 +530,7 @@
   let homed = false, sig = '';
   ZL.Map = {
     defend: (c, r) => { lookAt(c, r); defend(byKey[key(c, r)]); }, attack: (c, r, i) => { lookAt(c, r); const t = byKey[key(c, r)]; select(t); if (!why(t)) { if (i != null) dlgSq = i; openDlg(t); } },
-    show(on) { if (on) sight(); active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync(); redo(); },
+    show(on) { if (on) sight(); active = on; if (!on) { select(null); closeDlg(); popClose(); clearTimeout(tmr); return; } if (!homed && me()) { homed = true; lookAt(...me().home, 1.15); } hud(); marchList(); ZL.Quest.refresh(true); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync(); if (ZL.Fest) ZL.Fest.sync(); redo(); },
     refresh() {
       hud(); marchList(); ZL.Quest.refresh(); ZL.Plot.render(); ZL.Meet.sync(); ZL.Boss.sync();
       const v = me(), s = JSON.stringify([v.pl && v.pl.n, v.poi, v.land.length, v.squads.map(q => q.st + q.tr.join() + q.fm + q.g.join()), v.gens, Math.floor(v.res.糧 / 200), v.bld.strat, v.bld.spy, R.wxAt(ZL.now()).from, ZL.Siege.mine().map(x => x.id + x.n), Object.values(N.live.ct || {}).map(x => x.hp)]);
