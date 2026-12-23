@@ -18,7 +18,7 @@
   function scene(o) {
     const { im, side, sp } = o, ar = im.width / im.height, dir = side ? -1 : 1, c1 = SH.rgb(o.c1), dp = SH.deep(c1), P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog(n, v, f)), VQ = GL.VQ, F = o.face, seed = Math.random() * 20, V = ZL.V, N = GL.noise(), hero = GL.tex('c_' + o.key, im);
     const yL = (o.y0 + o.sl) / V.VH, yR = (o.y0 - o.sl) / V.VH, h = o.hh / V.VH, L = [1 - (yL - h), 1 - (yR - h), 1 - (yL + h), 1 - (yR + h)], N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / V.VW * 2 - 1, 1 - b / V.VH * 2]; };
-    return { draw(g, t0) {
+    return { res: .8, draw(g, t0) {      // 跟戰鬥特效（vx.js）同一個解析度，切換的時候不用重配畫布
       const gl = g.gl, Q = g.quad(), t = t0 * sp, T = { uTint: c1, uDeep: dp, uAsp: g.asp, uTime: t + seed, uN: N }, hit = Math.exp(-t * 7), X = side ? 1280 - 372 : 372, slide = outE(seg(t, 0, .42)), x = X - dir * (560 * (1 - slide)) + dir * 34 * t, y = 318, H = o.pic ? 900 : o.half ? 860 : 1240, C = N2(X, 340), px = g.H / 393;
       const box = (x, y, h) => { const n = N2(x + (.5 - F[0]) * h * ar, y + (.5 - F[1]) * h), k = V.sk; return [n[0], n[1], h * ar * k / V.VW, h * k / V.VH]; };
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend(0); g.use(pg('e_neb', VQ, SH.FNEB), Object.assign({}, T, { uN: GL.texs.noise0, uC: [C[0] * .5 + .5, C[1] * .5 + .5], uE: 1.05 + 1.5 * hit, uDark: 0, uRun: -.62 * dir, uIn: 0 })); g.draw(Q);

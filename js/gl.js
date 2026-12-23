@@ -1,5 +1,5 @@
 /* 抽卡、登場用的 WebGL 小引擎：一張畫布大家輪流用（ZL.GL.mount），場景先畫到離屏、取亮的地方做光暈，再合成到螢幕。
- * 場景＝{ draw(g, t, dt), post(t) → { bloom, flash, zoom, ab, vig, sat } }；t 是秒。拍測試影片時可以用 ZL.GL.clock 自己給時間。沒有 WebGL 就是 ZL.GL.ok() === false。 */
+ * 場景＝{ draw(g, t, dt) → { bloom, flash, zoom, ab, vig, sat… }, res 解析度倍率 }；回傳 over:1 就是透明疊在畫面上（發光的地方加亮、dark 壓暗底下）；t 是秒。拍測試影片時可以用 ZL.GL.clock 自己給時間。沒有 WebGL 就是 ZL.GL.ok() === false。 */
 (function () {
   const TAU = Math.PI * 2, V = ZL.V;
   let gl = null, two = false, cv = null, tried = false, half = null, W = 0, H = 0, scene = null, t0 = 0, last = 0, raf = 0, q = 1, slow = 0, frames = 0, idle = 0;
@@ -18,7 +18,7 @@
 
   /* ---------- 開關 ---------- */
   function init() {
-    if (tried) return !!gl; tried = true; cv = document.createElement('canvas'); cv.className = 'glcv'; const o = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!GL.keep };
+    if (tried) return !!gl; tried = true; cv = document.createElement('canvas'); cv.className = 'glcv'; const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!GL.keep };
     try { gl = cv.getContext('webgl2', o); two = !!gl; if (!gl) gl = cv.getContext('webgl', o); } catch (e) {} if (!gl) return false;
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; scene = null; for (const x of [progs, texs, meshes]) for (const k in x) delete x[k]; F = null; tried = false; });
     if (two) { if (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')) half = gl.HALF_FLOAT; return true; }
@@ -73,7 +73,7 @@
   }
   const drop = r => { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); if (r.d) gl.deleteRenderbuffer(r.d); };
   function size() {
-    const k = Math.min(ZL.SET && ZL.SET.fx === 'low' ? 1.1 : 2.2, devicePixelRatio || 1) * q, w = Math.max(320, Math.round(V.VW * V.s * k)), h = Math.max(200, Math.round(V.VH * V.s * k)); if (F && w === W && h === H) return; W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
+    const k = Math.min(ZL.SET && ZL.SET.fx === 'low' ? 1.1 : 2.2, devicePixelRatio || 1) * q * (scene && scene.res || 1), w = Math.max(320, Math.round(V.VW * V.s * k)), h = Math.max(200, Math.round(V.VH * V.s * k)); if (F && w === W && h === H) return; W = w; H = h; cv.width = W; cv.height = H; if (F) [F.a, F.b, F.c, F.d, F.e].forEach(drop);
     const w4 = W >> 2, h4 = H >> 2, w8 = W >> 4, h8 = H >> 4; F = { a: target(W, H, true), b: target(w4, h4), c: target(w4, h4), d: target(w8, h8), e: target(w8, h8) };
   }
   const VQ = 'attribute vec2 a0;varying vec2 uv;void main(){uv=a0*.5+.5;gl_Position=vec4(a0,0.,1.);}';
@@ -81,23 +81,23 @@
   const blend = m => { if (!m) { gl.disable(gl.BLEND); return; } gl.enable(gl.BLEND); m === 'add' ? gl.blendFunc(gl.ONE, gl.ONE) : gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
   function post(o) {
     gl.disable(gl.DEPTH_TEST); blend(0); const Q = quad();
-    const br = prog('bright', VQ, 'varying vec2 uv;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=(texture2D(s,uv+px*vec2(-1.,-1.)).rgb+texture2D(s,uv+px*vec2(1.,-1.)).rgb+texture2D(s,uv+px*vec2(-1.,1.)).rgb+texture2D(s,uv+px).rgb)*.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(th,th+.55,l),1.);}');
+    const br = prog('bright', VQ, 'varying vec2 uv;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=(texture2D(s,uv+px*vec2(-1.,-1.)).rgb+texture2D(s,uv+px*vec2(1.,-1.)).rgb+texture2D(s,uv+px*vec2(-1.,1.)).rgb+texture2D(s,uv+px).rgb)*.25;c=clamp(c,0.,30.);float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(th,th+.55,l),1.);}');
     const bl = prog('blur', VQ, 'varying vec2 uv;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture2D(s,uv).rgb*.227;c+=(texture2D(s,uv+px*1.385).rgb+texture2D(s,uv-px*1.385).rgb)*.316;c+=(texture2D(s,uv+px*3.231).rgb+texture2D(s,uv-px*3.231).rgb)*.0702;gl_FragColor=vec4(c,1.);}');
     const pass = (P, to, from, u) => { bind(to); use(P, Object.assign({ s: from }, u)); draw(Q); };
     pass(br, F.b, F.a, { px: [1 / W, 1 / H], th: o.th == null ? .5 : o.th }); for (let i = 0; i < 2; i++) { pass(bl, F.c, F.b, { px: [(1 + i) / F.b.w, 0] }); pass(bl, F.b, F.c, { px: [0, (1 + i) / F.b.h] }); }
     pass(bl, F.d, F.b, { px: [.5 / F.d.w, 0] }); for (let i = 0; i < 2; i++) { pass(bl, F.e, F.d, { px: [(1.3 + i) / F.d.w, 0] }); pass(bl, F.d, F.e, { px: [0, (1.3 + i) / F.d.h] }); }
     const fin = prog('final', VQ, `varying vec2 uv;uniform sampler2D s,b1,b2;uniform vec2 c0,px;uniform float bloom,flash,white,zoom,ab,vig,sat,T,dim;uniform vec3 fc;
-      uniform float aa;const vec3 LU=vec3(.299,.587,.114);vec3 tx(vec2 p){return texture2D(s,p).rgb;}float lu(vec3 c){return dot(min(c,1.),LU);}
+      uniform float aa,over,cov,dark;const vec3 LU=vec3(.299,.587,.114);vec3 tx(vec2 p){return texture2D(s,p).rgb;}float lu(vec3 c){return dot(min(c,1.),LU);}
       vec3 fx(vec2 p){vec3 m=tx(p);float a=lu(tx(p-px)),b=lu(tx(p+vec2(px.x,-px.y))),c=lu(tx(p+vec2(-px.x,px.y))),d=lu(tx(p+px)),e=lu(m),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<.05)return m;vec2 v=vec2((c+d)-(a+b),(a+c)-(b+d));v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03,.008)),-8.,8.)*px;vec3 A=.5*(tx(p-v*.1667)+tx(p+v*.1667)),B=A*.5+.25*(tx(p-v*.5)+tx(p+v*.5));float l=lu(B);return l<lo||l>hi?A:B;}
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+T)*43758.5453);}
       void main(){vec2 d=uv-c0;vec3 c;if(zoom>.002){c=vec3(0.);float j=h(uv)*.12;for(int i=0;i<8;i++){float k=1.-zoom*(float(i)/8.+j);c+=texture2D(s,c0+d*k).rgb;}c/=8.;}else if(ab>.0005){c=vec3(texture2D(s,uv-d*ab).r,texture2D(s,uv).g,texture2D(s,uv+d*ab).b);}else c=aa>.5?fx(uv):texture2D(s,uv).rgb;
         c+=texture2D(b1,uv).rgb*bloom+texture2D(b2,uv).rgb*bloom*1.15;c*=dim;{vec2 e=d*vec2(px.y/px.x,1.);float q=dot(e,e);c=c*(1.+flash*.5)+fc*flash*.35*exp(-q*2.2);c=mix(c,vec3(1.15)*mix(fc,vec3(1.),.75),clamp(flash*1.1*exp(-q*9.),0.,1.));}float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);
-        {vec3 x=max(c-.70,0.);c=min(c,vec3(.70))+.30*(1.-exp(-x/.42));}c*=1.-vig*dot(d,d)*1.5*(1.-.75*smoothstep(.55,1.,dot(c,LU)));c*=1.+white*3.;c=mix(c,mix(vec3(1.),fc,.10),smoothstep(.30,.92,white));c+=(h(uv+.37)-.5)*.012;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
-    pass(fin, null, F.a, { b1: F.b, b2: F.d, c0: o.c || [.5, .5], px: [1 / W, 1 / H], bloom: o.bloom == null ? .8 : o.bloom, aa: o.aa || 0, flash: o.flash || 0, white: o.white || 0, zoom: o.zoom || 0, ab: o.ab || 0, vig: o.vig == null ? .8 : o.vig, sat: o.sat == null ? 1 : o.sat, dim: o.dim == null ? 1 : o.dim, fc: o.fc || [1, 1, 1], T: (last % 61) * .13 });
+        {vec3 x=max(c-.70,0.);c=min(c,vec3(.70))+.30*(1.-exp(-x/.42));}c*=1.-vig*dot(d,d)*1.5*(1.-.75*smoothstep(.55,1.,dot(c,LU)));c*=1.+white*3.;c=mix(c,mix(vec3(1.),fc,.10),smoothstep(.30,.92,white));if(over>.5){c=clamp(c,0.,1.);gl_FragColor=vec4(c,clamp(max(c.r,max(c.g,c.b))*cov+dark+min(texture2D(s,uv).a,.8),0.,1.));}else{c+=(h(uv+.37)-.5)*.012;gl_FragColor=vec4(clamp(c,0.,1.),1.);}}`);
+    pass(fin, null, F.a, { b1: F.b, b2: F.d, c0: o.c || [.5, .5], px: [1 / W, 1 / H], bloom: o.bloom == null ? .8 : o.bloom, aa: o.aa || 0, over: o.over || 0, cov: o.cov == null ? .6 : o.cov, dark: o.dark || 0, flash: o.flash || 0, white: o.white || 0, zoom: o.zoom || 0, ab: o.ab || 0, vig: o.vig == null ? .8 : o.vig, sat: o.sat == null ? 1 : o.sat, dim: o.dim == null ? 1 : o.dim, fc: o.fc || [1, 1, 1], T: (last % 61) * .13 });
   }
 
   /* ---------- 每一格 ---------- */
-  function render(t, dt) { if (!gl || !scene) return; size(); bind(F.a); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); cur = null; const o = scene.draw(GL, t, dt) || {}; gl.depthMask(true); post(o); }
+  function render(t, dt) { if (!gl || !scene) return; size(); bind(F.a); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, scene.over ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); cur = null; const o = scene.draw(GL, t, dt) || {}; gl.depthMask(true); post(o); }
   const now = () => (GL.clock == null ? performance.now() / 1000 : GL.clock);
   function loop() {
     if (!scene) { raf = 0; return; } raf = requestAnimationFrame(loop); const n = now(), dt = Math.min(.05, Math.max(0, n - last)); if (GL.clock == null) { frames++; slow = slow * .92 + (n - last) * .08; if (frames > 24 && slow > .027 && q > .55) { q *= .8; frames = 0; slow = .016; } }      // 手機跑不動就降一點解析度
@@ -110,5 +110,5 @@
   function tidy() { if (scene || !gl) return; for (const k in texs) { gl.deleteTexture(texs[k].t); delete texs[k]; } if (F) { [F.a, F.b, F.c, F.d, F.e].forEach(drop); F = null; } for (const k in imgs) delete imgs[k]; }
   /** 熱身：趁沒人看的時候先把每個時間點畫一次，著色器都編好，正式演的時候才不會頓一下 */
   async function warm(s, times) { for (const t of times) { await new Promise(r => setTimeout(r, 70)); if (scene || !init()) return false; scene = s; try { size(); render(t, .016); } catch (e) { console.warn('warm', e.message); scene = null; return false; } scene = null; } clearTimeout(idle); idle = setTimeout(tidy, 90e3); return true; }
-  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, warm, render, free(n) { if (texs[n] && gl) gl.deleteTexture(texs[n].t); delete texs[n]; }, blend, VQ, clock: null, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, set q(x) { q = x; } };
+  const GL = ZL.GL = { ok: () => init(), M, TAU, prog, use, draw, quad, grid, cube, dots, tex, paint, noise, load, mount, stop, warm, render, free(n) { if (texs[n] && gl) gl.deleteTexture(texs[n].t); delete texs[n]; }, blend, VQ, clock: null, texs, get gl() { return gl; }, get W() { return W; }, get H() { return H; }, get asp() { return W / H; }, get t() { return now() - t0; }, seek(t) { t0 = now() - t; }, on: s => !!scene && scene === s, get idle() { return !scene; }, set q(x) { q = x; } };
 })();

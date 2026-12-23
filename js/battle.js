@@ -27,7 +27,7 @@
       <div class="cut"><div class="band"></div><img alt=""><div class="sk"><small></small><b></b></div></div></div>
       <div class="ctl"><button data-a="speed"></button><button data-a="skip">跳過</button></div><div class="end"></div>`;
     $('#stage').appendChild(root); sc = root.querySelector('.scene');
-    root.querySelector('.ctl').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.a === 'speed') { sp = SPD[(SPD.indexOf(sp) + 1) % 3]; SET.bspeed = sp; ZL.saveSet(); spd(); } else { run++; finish(); } };
+    root.querySelector('.ctl').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); if (b.dataset.a === 'speed') { sp = SPD[(SPD.indexOf(sp) + 1) % 3]; SET.bspeed = sp; ZL.saveSet(); spd(); } else { run++; if (ZL.Vx) ZL.Vx.clear(); finish(); } };
   }
   const spd = () => { root.querySelector('[data-a=speed]').textContent = '速度 ×' + (SPD.indexOf(sp) + 1); };
   const imgOf = u => R.GEN[u.id] ? `assets/gen/${(ZL.GI[u.id] || { img: u.id }).img}.webp` : ZL.unitImg(u);
@@ -115,6 +115,8 @@
   /** 一次命中的視覺 */
   function impact(att, x, el, big) {
     const [cx, cy] = mid(x); if (big === 'sig') { spark(cx, cy, 30, ZL.TH[att.u.id].c2, [4, 15]); SFX.clang(); return; }      // 專屬特效已經演過了，這裡只補火花
+    const vx = ZL.Vx && ZL.Vx.hit(el || 'phy', cx, cy, { host: sc, side: att.side, big, c: EC[el] || SLRGB[slOf(att.u)], sp: sp / SPD[0] });
+    if (vx) { SFX[{ fire: 'fire', thunder: 'thunder', water: 'water', int: 'ctl', arrow: 'arrow' }[el] || 'clang'](); return; }
     if (el === 'fire') { sprite('fire', cx, cy + 10, big ? 330 : 240, big ? 330 : 240, { dur: 760 }); SFX.fire(); }
     else if (el === 'thunder') { sprite('thunder', cx, cy - 40, 270, 380, { dur: 620, s0: 0.9 }); SFX.thunder(); flash('200,220,255'); }
     else if (el === 'water') { sprite('ring', cx, cy + 60, 380, 300, { dur: 800, s0: 0.3, s1: 1.5, f: 'hue-rotate(165deg) saturate(2)' }); SFX.water(); }
@@ -224,7 +226,7 @@
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling');
+      if (ZL.Vx) ZL.Vx.warm(r.a.concat(r.d).map(u => u.id)); document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
       SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
@@ -251,8 +253,8 @@
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
     if (good) { SFX.gong(); spark(640, 260, 120, '255,214,140', [5, 18], [0.6, 1.4]); shake(12); } else SFX.bad();
   }
-  function close() { run++; if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
+  function close() { run++; if (ZL.Vx) ZL.Vx.clear(); if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
-  const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
+  const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
   ZL.Battle = { play, close };
 })();

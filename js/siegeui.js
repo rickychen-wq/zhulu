@@ -57,7 +57,7 @@
   function scene(r) {
     if (r.k) return treaty(r);
     return new Promise(done => {
-      const f = F(r.f), my = me(), won = my && r.f === my.fac, el = document.createElement('div'); el.id = 'fall'; el.style.cssText = `--f:${f.rgb};--fc:${f.color}`;
+      const f = F(r.f), my = me(), won = my && r.f === my.fac, el = document.createElement('div'); el.id = 'fall'; if (ZL.Vx) ZL.Vx.warm(['zhouyu']); el.style.cssText = `--f:${f.rgb};--fc:${f.color}`;
       el.innerHTML = `<div class="bk"></div><div class="pic" style="background-image:url(assets/ui/fall-${r.clv === 3 ? 2 : 1}.webp)"></div><div class="scene"><div class="fxh"></div><div class="cy"><img src="assets/ui/city-${r.clv}.webp" alt=""><canvas width="620" height="620"></canvas></div>
         <div class="win"><img class="emb" src="assets/ui/emb-${r.f}.webp" alt=""><h2 class="br">${won ? '攻破' + r.name : r.name + '易主'}</h2><p>${f.full} <b>${ZL.esc(r.a)}</b> 打出最後一擊${r.old ? `，從${R.FAC_NAME[r.old.f]} ${ZL.esc(r.old.a)} 手中奪下` : ''}</p>
           <div class="bars">${r.top.map(x => `<div class="${x.u === N.uid ? 'me' : ''}"><span>${ZL.esc(x.a)}</span><i><u style="width:${x.pc}%;background:${F(x.f).color}"></u></i><b>${x.pc}%</b></div>`).join('')}</div>

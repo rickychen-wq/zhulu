@@ -59,7 +59,8 @@
   };
   /** 播一套。host＝要放進哪個元素（1280×720 的場景） */
   function play(id, o) {
-    const F = FXS[id]; if (!F || SET.fx === 'low') return Promise.resolve(); const sp = o.sp || 1, cv = document.createElement('canvas'), ox = Math.ceil(ZL.V.sx / ZL.V.sk), oy = Math.ceil(ZL.V.sy / ZL.V.sk); cv.width = (W + ox * 2) * Q; cv.height = (H + oy * 2) * Q; cv.className = 'sigcv'; Object.assign(cv.style, { left: -ox + 'px', top: -oy + 'px', width: W + ox * 2 + 'px', height: H + oy * 2 + 'px' }); o.host.appendChild(cv);      // 螢幕比 16:9 寬或高的部分也要畫到
+    const F = FXS[id]; if (!F || SET.fx === 'low') return Promise.resolve(); if (ZL.Vx) { const p = ZL.Vx.sig(id, o); if (p) return p; }     // 有圖版的走新的特效引擎
+    const sp = o.sp || 1, cv = document.createElement('canvas'), ox = Math.ceil(ZL.V.sx / ZL.V.sk), oy = Math.ceil(ZL.V.sy / ZL.V.sk); cv.width = (W + ox * 2) * Q; cv.height = (H + oy * 2) * Q; cv.className = 'sigcv'; Object.assign(cv.style, { left: -ox + 'px', top: -oy + 'px', width: W + ox * 2 + 'px', height: H + oy * 2 + 'px' }); o.host.appendChild(cv);      // 螢幕比 16:9 寬或高的部分也要畫到
     const g = cv.getContext('2d'), T = TH[id]; let dk = null; o = Object.assign({ dir: o.side ? -1 : 1, mine: [] }, o); if (!o.to || !o.to.length) o.to = [[o.side ? 350 : 930, 340]];
     const draw = F[1](o, T), dur = F[0] / Math.min(2.6, sp), t0 = performance.now(), dark = c => { if (!dk) { dk = document.createElement('div'); dk.className = 'sigdk'; o.host.prepend(dk); } dk.style.background = c; };      // 變暗的那層放在武將後面
     return new Promise(res => { let half = false; (function run(now) { const t = cl((now - t0) / dur, 0, 1); g.setTransform(Q, 0, 0, Q, ox * Q, oy * Q); g.clearRect(-ox, -oy, W + ox * 2, H + oy * 2); g.globalCompositeOperation = 'lighter'; if (cv.isConnected && t < 1) { draw(g, t, dark); if (!half && t > .5) { half = true; res(); } requestAnimationFrame(run); } else { cv.remove(); if (dk) dk.remove(); res(); } })(t0); });      // 演到一半就讓傷害數字跳出來，不用等全部播完
