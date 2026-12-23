@@ -261,7 +261,7 @@
     return new Promise(async res => {
       const bt = r && R.unpackBattle(r); if (!bt || !bt.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); res(); return; }
       if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd();
-      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bgear,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
+      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.classList.remove('over'); root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bgear,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
@@ -289,10 +289,19 @@
     if (B.why === 'morale') { const s = B.mor[0] <= 0 ? 0 : 1; U[s].forEach(x => { if (x.hp > 0) { x.el.classList.add('flee'); } }); }
     if (opt.silent) { setTimeout(close, 650 / Math.min(2, sp)); return; }
     const t = ZL.Report.title(r), end = root.querySelector('.end'), x = Object.assign({}, r, B, { a: r.a, d: r.d }), side = def ? 1 : 0;
-    end.className = 'end on ' + (good ? 'win' : 'lose');
-    end.innerHTML = `<b>${t}</b><span>${ZL.Report.sub(r)}</span>${r.loot && !def ? `<div class="rw" style="justify-content:center">${ZL.rw(r.loot)}</div>` : ''}<p class="why">${ZL.verdict(x, side)}</p><div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn ghost" data-e="rep">詳細戰報</button><button class="btn gold" data-e="close">返回</button></div>`;
-    endGo(end, r);
-    if (good) { SFX.gong(); spark(640, 260, 120, '255,214,140', [5, 18], [0.6, 1.4]); shake(12); } else SFX.bad();
+    end.className = 'end on ' + (good ? 'win' : 'lose'); root.classList.add('over'); const mvp = mvpOf(def ? r.d : r.a, B.stat && B.stat[side], good), T0 = run;
+    end.innerHTML = `${mvp}<div class="ec"><b class="${ZL.br(t).trim()}">${t}</b><span class="sb">${ZL.Report.sub(r)}</span>${r.loot && !def && good ? `<div class="rw">${ZL.rw(r.loot)}</div>` : ''}<p class="why">${ZL.verdict(x, side)}</p><div class="row"><button class="btn ghost" data-e="again">再看一次</button><button class="btn ghost" data-e="rep">詳細戰報</button><button class="btn gold" data-e="close">返回</button></div></div>`;
+    endGo(end, r); if (ZL.Vx) ZL.Vx.clear();
+    // 人先殺進來，字砸下來，獎勵一個一個跳
+    const tt = end.querySelector('.ec>b'), mi = end.querySelector('.mvi'), mt = end.querySelector('.mvt'), rw = [...end.querySelectorAll('.rw em')], live = () => run === T0 && end.isConnected && end.classList.contains('on'), num1 = end.querySelector('[data-n]'); if (mi) A(mi, [{ opacity: 0, transform: `translateX(${good ? -90 : -24}px) scale(${good ? 1.12 : 1.03})` }, { opacity: 1, transform: 'none' }], { duration: good ? 460 : 900 }); if (mt) A(mt, [{ opacity: 0, transform: 'translateX(-34px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 330 });
+    A(tt, [{ opacity: 0, transform: `scale(${good ? 2.7 : 1.25})` }, { opacity: 1, transform: 'scale(1)' }], { duration: good ? 260 : 700, delay: good ? 230 : 120, easing: good ? 'cubic-bezier(.5,0,.9,.4)' : 'ease-out' }); A(end.querySelector('.sb'), [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 520 }); A(end.querySelector('.why'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 620 }); rw.forEach((e, k) => A(e, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.25)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 330, delay: 640 + k * 110 }));
+    if (num1) { const v = +num1.dataset.n, a = performance.now() + 380, f = () => { if (!live()) return; const p = Math.max(0, Math.min(1, (performance.now() - a) / 700)); num1.textContent = fmt(v * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; num1.textContent = '0'; requestAnimationFrame(f); }
+    if (good) { SFX.whoosh(.35); setTimeout(() => { if (!live()) return; const [px, py] = ZL.stagePos(tt); SFX.gong(); SFX.drum(); SFX.boom(); shake(14); ZL.pop(px, py, 70, '255,205,105', { k: .8 }); }, 480); rw.forEach((e, k) => setTimeout(() => live() && SFX.tick(), 700 + k * 110)); } else SFX.bad();
+  }
+  /** 本場最佳：打最多（治療也算）的那位，半身大圖和最痛的一招 */
+  function mvpOf(us, st, good) {
+    if (!st || !st.length) return ''; const i = st.map((s, k) => [s.d + s.h * .8, k]).sort((a, b) => b[0] - a[0])[0][1], u = us[i], s = st[i], G = R.GEN[u.id]; if (!u) return ''; const bm = Object.entries(s.by || {}).filter(([k]) => k !== 'atk' && k[0] !== '+' && R.TAC[k]).sort((a, b) => b[1] - a[1])[0], heal = s.h > s.d;
+    return `<div class="mvp" style="--c:${G ? colOf(u.id).c1 || SLRGB[slOf(u)] : '200,180,140'}"><div class="mvi${G ? '' : ' nog'}"><img src="${G ? ZL.splash(u.id) : imgOf(u)}" alt="" style="object-position:50% ${(ZL.CUTY[u.id] || 0) * .7}%"></div><div class="mvt"><small>${good ? '本場最佳' : '奮戰到底'}</small><b>${u.name}</b><span><u data-n="${heal ? s.h : s.d}">${fmt(heal ? s.h : s.d)}</u> ${heal ? '治療' : '傷害'}</span>${bm ? `<em>${ZL.tacI(bm[0])}${R.TAC[bm[0]].n}　${ZL.short(bm[1])}</em>` : ''}</div></div>`;
   }
   /** 看大招播完：下面一條，寫這招是什麼 */
   function demoEnd() {
