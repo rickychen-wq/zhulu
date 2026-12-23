@@ -119,6 +119,11 @@
   S('arrow', t => { noise(t, 0.16, 'bandpass', 2200, 5200, 0.22, 2); });
   S('heal', t => [660, 880, 1100].forEach((f, i) => tone(t + i * 0.07, 'sine', f, f * 1.02, 0.6, 0.08)));
   S('ctl', t => { tone(t, 'sawtooth', 420, 90, 0.35, 0.09); tone(t, 'sine', 210, 70, 0.4, 0.2); });
+  /** 蓄力：越來越高越大聲，最後一刻斷掉 */
+  const swell = (n, t, d, p, node) => { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p, t + d * 0.94); g.gain.linearRampToValueAtTime(0.0001, t + d); n.connect(node || g); if (node) node.connect(g); g.connect(ac.destination); n.start(t); n.stop(t + d + 0.05); };
+  S('swell', (t, d = 0.6) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(420, t + d); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(240, t); lp.frequency.exponentialRampToValueAtTime(3600, t + d); swell(o, t, d, 0.16, lp); const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(6500, t + d); swell(n, t, d, 0.3, f); });
+  S('burst', (t, k = 3) => { tone(t, 'sine', 170 - k * 10, 30, 0.6 + k * 0.16, 0.95); noise(t, 0.35 + k * 0.14, 'lowpass', 2400, 90, 0.6); noise(t, 0.7, 'highpass', 5200, 9000, 0.1 + k * 0.02); const n = k > 4 ? [523, 659, 784, 1046, 1318, 1568] : k > 3 ? [466, 587, 698, 932, 1175] : [523, 784, 1046]; n.forEach((f, i) => { tone(t + 0.05 + i * 0.055, 'sine', f, f, 1.1 + k * 0.22, 0.1); tone(t + 0.05 + i * 0.055, 'triangle', f * 2, f * 2, 0.5, 0.025); }); if (k > 4) [131, 196, 262, 330].forEach(f => { tone(t, 'sawtooth', f, f * 1.003, 1.9, 0.028); tone(t, 'sawtooth', f * 1.006, f * 1.002, 1.9, 0.028); }); });
+  S('page', (t, n = 5) => { for (let i = 0; i < n; i++) noise(t + i * 0.055 + Math.random() * 0.02, 0.07, 'bandpass', 2600 + Math.random() * 1800, 1200, 0.16, 0.8); });
   S('bad', t => { tone(t, 'triangle', 330, 180, 0.35, 0.14); tone(t + 0.12, 'triangle', 247, 130, 0.5, 0.14); });
   addEventListener('pointerdown', audio, { once: true });
 

@@ -1,123 +1,156 @@
-/* 次元突破：五星武將登場。卡背旋轉飛進來 → 翻面，人藏在陰影裡 → 從裡面撞三下，整個螢幕裂開 → 慢動作碎掉 → 武將衝出來 → 毛筆名字、星星、印章。
- * 玻璃是 glass.js 的 WebGL 碎片。全部即時運算，不用影片。點一下可以直接跳到最後。ZL.Burst(id, { note }) → Promise（點擊之後才結束） */
+/* 登場：武將從光裡走出來。臉、兵器各一個特寫（只有一道光掃過）→ 逆光的剪影，能量往身上收 → 火從腳底燒到頭，人現身 → 衝擊波 → 滑到左邊，毛筆名字、星星、印章落下。
+ * ZL.Burst(id, { note, lv, white }) → Promise（點擊之後才結束）。lv＝3、4、5，決定演多長；white＝從一片白光接進來（天書、翻卡之後）。
+ * 畫面都在 gl.js 的畫布上即時算，沒有 WebGL 就直接顯示大圖。點一下可以跳到最後。 */
 (function () {
-  const { $, FX, SFX, SET } = ZL, R = window.ZLR, TAU = Math.PI * 2;
-  const rnd = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), out = t => 1 - Math.pow(1 - t, 3);
+  const { $, FX, SFX, SET } = ZL, R = window.ZLR, GL = ZL.GL, M = GL.M;
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), io = t => t * t * (3 - 2 * t), outC = t => 1 - Math.pow(1 - t, 3), mix = (a, b, t) => a + (b - a) * t;
   const SAY = {
     guanyu: '酒且斟下，某去便來。', zhugeliang: '此計已成，將軍靜候佳音。', liubei: '勿以惡小而為之，勿以善小而不為。', caocao: '寧教我負天下人，休教天下人負我。', simayi: '忍一時，得天下。', sunquan: '江東基業，由我來守！',
     zhouyu: '萬事俱備，只欠東風。', lubu: '誰能擋我方天畫戟！', sunce: '江東小霸王在此！', machao: '西涼錦馬超，誰來一戰？', guojia: '兵貴神速。', sunshangxiang: '誰說女子不能上戰場？'
   };
-  /* 動作大圖要對準的點（0～1）和在場景裡的高度 */
+  /* 動作大圖最後要對準的點（0～1）和在場景裡的高度 */
   ZL.SPLASH = { lubu: [0.5, 0.47, 850], caocao: [0.5, 0.4, 880], guojia: [0.5, 0.4, 880], sunshangxiang: [0.52, 0.42, 880], machao: [0.5, 0.42, 880] };
+  /* 特寫要拍哪裡：臉的位置、第二個重點（兵器、手、火鳥…） */
+  const FACE = ZL.FACE = {
+    caocao: [.565, .11, .3, .4], caoren: [.57, .24, .78, .43], dianwei: [.47, .26, .85, .53], diaochan: [.565, .12, .2, .35], dongzhuo: [.57, .13, .35, .48], ganning: [.45, .175, .87, .26], guanyu: [.52, .205, .7, .5], guojia: [.45, .12, .22, .36], huangyueying: [.51, .13, .78, .42], huangzhong: [.4, .285, .78, .25],
+    huatuo: [.6, .175, .33, .35], jiangwei: [.55, .19, .565, .43], liubei: [.51, .25, .78, .48], lubu: [.59, .235, .5, .47], lumeng: [.565, .13, .26, .42], luxun: [.5, .115, .2, .28], machao: [.61, .22, .78, .65], simayi: [.54, .16, .7, .29], sunce: [.455, .205, .83, .16], sunquan: [.52, .22, .74, .13],
+    sunshangxiang: [.555, .2, .8, .23], taishici: [.49, .24, .85, .25], weiyan: [.42, .27, .78, .565], xiahoudun: [.48, .275, .78, .55], xuchu: [.49, .145, .61, .75], yuanshao: [.54, .15, .28, .275], zhouyu: [.54, .22, .83, .14], zhugeliang: [.54, .19, .65, .28]
+  };
   ZL.splash = id => `assets/splash/${id}.webp`;
-  const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, imgs = {};
-  const load = src => imgs[src] || (imgs[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
-  const CX = 640, CY = 350, CW = 330, CH = 486;
-  let el = null, busy = false, fast = false, wakes = [];
+  const SEAL = { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }, RAR = { 3: { c1: '70,150,255', c2: '205,230,255', k: 'ember' }, 4: { c1: '175,90,255', c2: '236,214,255', k: 'ember' }, 5: { c1: '255,170,50', c2: '255,236,180', k: 'ember' } };
+  const rgb = s => s.split(',').map(x => x / 255), deep = c => { const m = Math.max(...c), n = Math.min(...c); return c.map(x => Math.pow((x - n * .82) / (m - n * .82 || 1), 1.5) * .92 * m + .012); };
+  /** 每一段什麼時候：s2/s3 換鏡頭，burn 開始燒，hit 現身，left 滑到左邊，txt 開始寫字，in 開頭那道光 */
+  const plan = (lv, white) => { const p = lv > 4 ? { s2: .78, s3: 1.5, burn: 2.55, hit: 3.3 } : lv > 3 ? { s2: 0, s3: 0, burn: .72, hit: 1.25 } : { s2: 0, s3: 0, burn: .1, hit: .5 }, d = white ? 0 : .75; const o = { d, s1: d }; for (const k in p) o[k] = p[k] + d; o.left = o.hit + (lv > 4 ? .22 : .1); o.txt = o.hit + (lv > 4 ? .42 : .22); return o; };
+
+  /* ---------- 著色器 ---------- */
+  const HUE = ZL.Summon.HUE, VBOX = 'attribute vec2 a0;uniform vec4 uBox;varying vec2 uv;void main(){uv=a0*.5+.5;gl_Position=vec4(uBox.xy+a0*uBox.zw,0.,1.);}', VSPR = 'attribute vec2 a0;uniform vec2 uPos,uR;uniform float uSz,uSq,uAsp;varying vec2 uv;void main(){uv=a0*.5+.5;vec2 q=mat2(uR.x,uR.y,-uR.y,uR.x)*a0*uSz;gl_Position=vec4(uPos+vec2(q.x/uAsp,q.y*uSq),0.,1.);}';
+  /** 背後的能量：兩層雲霧繞著人轉、往外噴的光絲、背光 */
+  const FNEB = `varying vec2 uv;uniform sampler2D uN;uniform vec2 uC;uniform float uAsp,uTime,uE,uDark,uRun,uIn;${HUE}
+    void main(){vec2 d=(uv-uC)*vec2(uAsp,1.);float r=length(d)+1e-3,a=atan(d.y,d.x)*.159155,L=log(r+.14);vec2 p=vec2(a*2.+L*.5+uTime*.018,L*.55+(uIn-1.)*uTime*.10);
+      float n=texture2D(uN,p).r,m=texture2D(uN,p*2.+vec2(n*.4,(uIn-1.)*uTime*.07)).g,k=texture2D(uN,vec2(a*9.,L*.24+(uIn-1.)*uTime*.3)).b,c=n*.6+m*.58;
+      float v=pow(smoothstep(.36,.98,c),1.5)*exp(-r*1.05)*1.05+exp(-r*r*4.2)*.42+pow(smoothstep(.52,.92,k),2.)*exp(-r*1.3)*.5*smoothstep(.05,.45,r);
+      float s=texture2D(uN,vec2(uv.x*.22-uTime*1.7*uRun,uv.y*7.)).r*texture2D(uN,vec2(uv.x*.5-uTime*3.1*uRun,uv.y*17.)).g;v=mix(v,pow(smoothstep(.16,.62,s),1.4)*.85+.04,abs(uRun));
+      v*=uE*(1.-uDark*smoothstep(.40,.86,uv.x)*.72);gl_FragColor=vec4(hue(v)+uDeep*.045*uE,1.);}`;
+  const FRAY = `varying vec2 uv;uniform sampler2D uN;uniform vec2 uC;uniform float uAsp,uTime,uA;${HUE}void main(){vec2 d=(uv-uC)*vec2(uAsp,1.);float r=length(d),a=atan(d.y,d.x)*.159155;float n=texture2D(uN,vec2(a*6.+uTime*.013,.13+uTime*.016)).r*texture2D(uN,vec2(a*11.-uTime*.021,.61-uTime*.01)).g*2.2;gl_FragColor=vec4(hue(pow(smoothstep(.34,1.3,n),1.3)*exp(-r*1.35)*smoothstep(0.,.25,r)*uA),0.);}`;
+  const FADD = `varying vec2 uv;uniform sampler2D uT;uniform float uA;${HUE}void main(){gl_FragColor=vec4(hue(texture2D(uT,uv).r*uA),0.);}`;
+  const FRNG = `varying vec2 uv;uniform sampler2D uT;uniform float uA,uTime;${HUE}void main(){vec2 d=uv-.5;float r=length(d)*2.,a=atan(d.y,d.x),v=texture2D(uT,uv).r;v*=.5+.75*pow(.5+.5*cos(a-uTime*1.4),6.);gl_FragColor=vec4(hue(v*uA*smoothstep(1.,.95,r)),0.);}`;
+  /** 人：剪影＋輪廓光；一道光掃過才看得到顏色；從腳燒到頭 */
+  const FHERO = `varying vec2 uv;uniform sampler2D uT,uN;uniform vec2 uPx;uniform float uSil,uBurn,uTime,uRim,uA,uSheen,uBand,uK,uFade;${HUE}
+    float al(vec2 p){return texture2D(uT,p).a;}
+    void main(){vec4 c=texture2D(uT,uv);float a=c.a;if(a<.004)discard;float s=0.,w=0.;for(int i=0;i<8;i++){float k=float(i)*.7854;vec2 q=vec2(cos(k),sin(k))*uPx;s+=al(uv+q);w+=al(uv+q*3.2);}s*=.125;w*=.125;
+      float l=dot(c.rgb,vec3(.3,.59,.11)),n=texture2D(uN,uv*vec2(1.7,2.5)).r,m=texture2D(uN,uv*vec2(4.,6.)+uTime*.04).g,rim=a*clamp((a-s)*1.7+(a-w)*.55,0.,1.);
+      vec3 sil=uDeep*.025*a+hue(rim*uRim)+hue(l*l*.32*uRim);float b=exp(-pow((uv.x*.85+uv.y*.5-uBand)*4.2,2.));sil=mix(sil,c.rgb*(.9+.5*b),b*uK);
+      float e=uBurn*1.42-.12-uv.y+(n-.5)*.34+(m-.5)*.10,on=smoothstep(0.,.03,e),g=step(.001,uBurn)*step(uBurn,.999);
+      vec3 col=mix(sil,c.rgb,max(on*g,step(.999,uBurn)));col+=a*hue(g*(exp(-abs(e)*26.)*1.9+exp(-abs(e)*7.)*.38));
+      col+=step(.999,uBurn)*(hue(rim*uRim*.55)+(l+.12)*a*.55*exp(-pow((uv.x+uv.y*.35-uSheen)*9.,2.)));float f=mix(1.,smoothstep(0.,.07,uv.y),uFade)*smoothstep(.012,.075,min(uv.x,1.-uv.x)+(m-.5)*.075);col*=f;a*=f;gl_FragColor=vec4(col*uA,a*uA);}`;
+  const FECHO = `varying vec2 uv;uniform sampler2D uT;uniform float uA;${HUE}void main(){vec4 c=texture2D(uT,uv);gl_FragColor=vec4(hue((c.a*.3+dot(c.rgb,vec3(.33))*.8)*uA),0.);}`;
+  /** 右邊背景裡那張放得很大、很淡的臉 */
+  const FGHO = `varying vec2 uv;uniform sampler2D uT,uN;uniform float uA,uTime;${HUE}void main(){vec4 c=texture2D(uT,uv);float l=dot(c.rgb,vec3(.3,.59,.11)),n=texture2D(uN,uv*1.3+uTime*.015).r;gl_FragColor=vec4(hue(pow(l,1.25)*1.1*uA*(.5+n))*.9,0.);}`;
+  const FFIRE = `varying vec2 uv;uniform sampler2D uN;uniform float uAsp,uTime,uA,uH;${HUE}void main(){float x=uv.x*uAsp;float n=texture2D(uN,vec2(x*.62,uv.y*.42-uTime*.30)).r,m=texture2D(uN,vec2(x*1.5+n*.35,uv.y*.95-uTime*.62)).g,k=texture2D(uN,vec2(x*3.4-n*.4,uv.y*2.-uTime*1.15)).b;float f=smoothstep(.10,.62,n*.5+m*.42+k*.22-uv.y*uH-.12);gl_FragColor=vec4(hue(f*f*uA),0.);}`;
+  const FWAVE = `varying vec2 uv;uniform sampler2D uN;uniform float uAsp,uTime,uA;${HUE}void main(){float x=uv.x*uAsp,v=0.;for(int i=0;i<6;i++){float k=float(i),y=.03+.052*k+.030*sin(x*(2.2+.35*k)+uTime*(.9+.22*k)+k*1.7)+.05*(texture2D(uN,vec2(x*.35+k*.17+uTime*.05,k*.2)).r-.5);float d=uv.y-y;v+=.0042/(abs(d)+.004)*(.5+.5*texture2D(uN,vec2(x*1.2-uTime*.2,k*.3)).g)+smoothstep(.0,-.06,d)*.035;}gl_FragColor=vec4(hue(v*uA),0.);}`;
+  const FBOLT = `varying vec2 uv;uniform sampler2D uN;uniform float uAsp,uTime,uA;${HUE}void main(){float v=0.;for(int i=0;i<3;i++){float k=float(i),q=floor(uTime*(7.+k*2.3)+k*.4),h=fract(sin(q*12.98+k*78.2)*43758.5),on=step(.70,h);float x=(fract(h*17.3)*1.2-.1)+(texture2D(uN,vec2(uv.y*.5+h*3.,h)).r-.5)*.34+(texture2D(uN,vec2(uv.y*2.6+h,h*2.)).g-.5)*.07;float d=abs(uv.x-x)*uAsp;v+=on*(.0035/(d+.002)+.03/(d+.12)*.35)*(.55+.45*uv.y);}gl_FragColor=vec4(hue(v*uA),0.);}`;
+  const FFOG = `varying vec2 uv;uniform sampler2D uN;uniform float uAsp,uTime,uA,uH;${HUE}void main(){float x=uv.x*uAsp,n=texture2D(uN,vec2(x*.42-uTime*.035,uv.y*.6-uTime*.02)).r,m=texture2D(uN,vec2(x*.9+uTime*.05,uv.y*1.3)).g;float f=smoothstep(.40,1.05,n*.62+m*.55)*exp(-uv.y*uH);gl_FragColor=vec4(hue(f*uA),f*uA*.35);}`;
+  const VFLD = 'attribute vec4 a0;uniform mat4 uVP;uniform float uTime,uPx,uA,uDir,uSpd,uSz,uWind;varying float vA,vR,vF,vH;void main(){vec4 r=a0;float l=fract(r.y+uTime*(.05+.11*r.w)*uSpd);vec3 p=vec3((r.x-.5)*5.6+sin(uTime*(.4+r.w*.8)+r.z*40.)*.2+uWind*(l-.5),(uDir>0.?l:1.-l)*3.3-1.65,(r.z-.5)*3.3);vec4 q=uVP*vec4(p,1.);gl_Position=q;gl_PointSize=min(170.,(.5+2.6*r.w*r.w*r.w)*uSz*uPx/q.w);vA=uA*smoothstep(0.,.12,l)*smoothstep(1.,.72,l)*(.6+.4*sin(uTime*(2.+5.*r.x)+r.w*50.));vR=r.x*6.28+uTime*(.6+2.*r.w);vF=.3+.7*abs(cos(uTime*(.7+r.z)+r.x*9.));vH=r.z;}';
+  const FFLD = `varying float vA,vR,vF,vH;uniform float uShape;uniform sampler2D uT;${HUE}void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(uShape<.5){float v=max(0.,1.-r);v=v*v*v*1.1+smoothstep(.26,.0,r)*1.3;gl_FragColor=vec4(hue(v*vA),0.);}
+    else if(uShape<1.5){float c=cos(vR),s=sin(vR);p=mat2(c,s,-s,c)*p;p.y/=vF;float w=.62*sqrt(max(0.,1.-p.x*p.x))*(1.-.38*p.x),e=smoothstep(w,w-.14,abs(p.y))*step(abs(p.x),1.);vec3 k=mix(uTint,vec3(1.,.93,.96),.35+.4*p.x)*(.55+.45*(1.-abs(p.y)))*(.6+.5*vF);gl_FragColor=vec4(k*e*vA,e*vA);}
+    else if(uShape<2.5){float v=smoothstep(1.,.1,r);gl_FragColor=vec4(mix(uTint,vec3(1.),.7)*v*v*vA*.8,0.);}
+    else{float i=floor(vH*31.99);vec2 c=vec2(mod(i,8.),floor(i/8.));float v=texture2D(uT,(c+gl_PointCoord)/vec2(8.,4.)).a;gl_FragColor=vec4(hue(v*vA*.8),0.);}}`;
+  /** 開頭：一道光從中間劈開黑幕；上下的電影黑邊 */
+  const FDOOR = `varying vec2 uv;uniform float uAsp,uW,uL,uBar,uG;${HUE}void main(){float x=abs(uv.x-.5)*uAsp,y=abs(uv.y-.5)*2.,h=smoothstep(uL,uL-.25,y),m=smoothstep(uW-.004,uW+.004,x),b=step(1.-uBar,y);float g=(.004/(abs(x-uW)+.0025)+exp(-abs(x-uW)*9.)*.35)*h*uG;gl_FragColor=vec4(hue(g)*(1.-b),max(m,b));}`;
+
+  /* ---------- 場景 ---------- */
+  const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; };
+  function scene(o) {
+    const { id, th, lv, img, K, kit } = o, c1 = rgb(th.c1), dp = deep(c1), low = SET.fx === 'low', F = FACE[id] || [...(ZL.FOCUS[id] || [.5, .2]), .5, .5], ar = img.naturalWidth / img.naturalHeight, big = !!FACE[id];
+    const end = big ? ZL.SPLASH[id] || [.5, .42, 900] : null, P = {}, pg = (n, v, f) => P[n] || (P[n] = GL.prog('e_' + n, v, f)), hero = GL.tex('hero', img, { again: true }), VQ = GL.VQ, S = { K, px: 0, py: 0 }, seed = Math.random() * 20, dirv = Math.random() < .5 ? 1 : -1, kk = th.k;
+    /** 人放在哪：把圖上的 (ax, ay) 對到場景 (x, y)，圖高 H → [中心 x, 中心 y, H] */
+    const at = (x, y, H, ax, ay) => [x + (.5 - ax) * H * ar, y + (.5 - ay) * H, H];
+    const pose = t => {
+      if (t < K.s2) { const u = seg(t, K.s1, K.s2); return at(640 + (90 - 180 * u) * dirv, 372, 2250 + 160 * u, F[0], F[1]); }
+      if (t < K.s3) { const u = seg(t, K.s2, K.s3); return at(640 - (120 - 240 * u) * dirv, 350, 1950 - 120 * u, F[2], F[3]); }
+      const u = seg(t, K.s3, K.hit), A = at(640, 238 - 14 * u, lv > 4 ? 1010 + 90 * io(u) : 1000 + 40 * u, F[0], F[1] + .02), B = end ? at(410, 360, end[2], end[0], end[1]) : at(430, 208, 830, F[0], F[1]), k = outC(seg(t, K.left, K.left + .62)), z = 1 + (t > K.hit ? .11 * Math.exp(-(t - K.hit) * 7) : 0); return A.map((x, i) => mix(x, B[i], k) * (i === 2 ? z : 1));
+    };
+    S.pose = pose;
+    S.draw = (g, t) => {
+      const gl = g.gl, Q = g.quad(), since = t - K.hit, on = since >= 0, hit = on ? Math.exp(-since * 6) : 0, idle = seg(since, .3, 1.4), burn = seg(t, K.burn, K.hit), shot = t < K.s3 ? 1 : 0, cut = Math.min(...[K.s1, K.s2, K.s3].map(x => t >= x && lv > 4 ? t - x : 9)), pull = lv > 4 ? io(seg(t, K.s3 + .25, K.burn + .1)) * (1 - burn) : 0;
+      const T = { uTint: c1, uDeep: dp, uAsp: g.asp, uTime: t + seed, uN: kit.N }, [px, py, H] = pose(t), shk = (hit * 7 + pull * 2.2) * Math.sin(t * 61), hx = px + S.px * 20 * idle + shk, hy = py + S.py * 12 * idle + shk * .6, bc = N2(on ? mix(640, 420, outC(seg(t, K.left, K.left + .62))) : 640, 330), C = [bc[0] * .5 + .5, bc[1] * .5 + .5], bp = [bc[0] - S.px * .02 * idle, bc[1] + S.py * .02 * idle];
+      const full = (p, u) => { g.use(p, Object.assign({}, T, u)); g.draw(Q); }, box = (x, y, h) => { const n = N2(x, y), k = ZL.V.sk; return [n[0], n[1], h * ar * k / ZL.V.VW, h * k / ZL.V.VH]; }, spr = (p, tx, sz, rot, a, sq, pos) => { g.use(p, Object.assign({}, T, { uT: tx, uPos: pos || bp, uR: [Math.cos(rot), Math.sin(rot)], uSz: sz, uSq: sq || 1, uA: a })); g.draw(Q); };
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); g.blend(0);
+      const beat = lv > 4 ? Math.exp(-((t - K.s3) % .52) * 7) * (t > K.s3 && t < K.burn ? 1 : 0) : 0, E = on ? mix(1.5 + 1.2 * hit, lv > 4 ? .92 : .74, idle) : shot ? 1 : mix(1.45, 1.15, pull) + .45 * beat + burn * .9;
+      full(pg('neb', VQ, FNEB), { uN: GL.texs.noise0, uC: C, uE: E * 1.18, uDark: seg(t, K.left, K.left + .6), uRun: shot ? (t < K.s2 ? .55 : -.55) * dirv : 0, uIn: on ? 0 : 1 + pull * 2.4 }); g.blend('add');
+      // 右邊那張很淡的大臉
+      if (t > K.left && !low) { const a = io(seg(t, K.left + .15, K.left + 1)) * (lv > 4 ? .46 : .32), h = 1880, x = 1010 - S.px * 26, y = 380 - S.py * 14, b = box(x + (.5 - F[0]) * h * ar, y + (.5 - F[1]) * h, h); g.use(pg('gho', VBOX, FGHO), Object.assign({}, T, { uT: hero, uBox: b, uA: a })); g.draw(Q); }
+      full(pg('ray', VQ, FRAY), { uN: GL.texs.noise0, uC: C, uA: (on ? mix(1.6, .62, idle) : shot ? 0 : 1.15 + .5 * beat + burn * .7) * (lv > 3 ? 1 : .6) });
+      // 背後的法陣
+      const rk = on ? 1 : lv > 4 && !shot ? .35 * io(seg(t, K.s3, K.s3 + .5)) : 0; if (rk && kit.ring) { const z = on ? mix(.5, 1, outC(seg(since, 0, .5))) : 1.25 - .3 * pull; spr(pg('ring', VSPR, FRNG), kit.ring, .93 * z, t * .16, rk * (.42 + .9 * hit) * (lv > 3 ? 1 : .6)); if (!low) spr(P.ring, kit.ring, 1.32 * z, -t * .1, rk * (.16 + .5 * hit) * (lv > 3 ? 1 : .5)); }
+      if (on && lv > 4) { if (kk === 'fire' || kk === 'ember') full(pg('fire', VQ, FFIRE), { uA: (kk === 'fire' ? 1.25 : .75) * mix(1.6, 1, idle), uH: kk === 'fire' ? .95 : 1.35 }); if (kk === 'bolt') full(pg('bolt', VQ, FBOLT), { uA: .9 }); if (kk === 'smoke') full(pg('fog', VQ, FFOG), { uA: 1.15, uH: 1.5 }); }
+      if (on && since < .9 && kit.burst) { const k = outC(seg(since, 0, .9)); spr(pg('add', VSPR, FADD), kit.burst, .4 + 2.1 * k, seed, 1.7 * (1 - k)); }
+      if (on && since < .8) for (let i = 0; i < 3; i++) { const k = seg(since, i * .06, .7 + i * .08), e = 1 - k; if (k > 0 && k < 1) { g.use(pg('echo', VBOX, FECHO), Object.assign({}, T, { uT: hero, uBox: box(hx, hy, H * (1 + .55 * outC(k) + i * .06)), uA: .55 * e * e })); g.draw(Q); } }
+      // 人
+      g.blend('over'); const shn = on ? (since < 1.4 ? seg(since, .5, 1.25) : ((t * .16) % 1) * 2.4 - .5) * 1.7 - .2 : -2, u1 = t < K.s2 ? seg(t, K.s1, K.s2) : seg(t, K.s2, K.s3), ha = lv > 4 ? 1 : seg(t, K.d, K.d + .12);
+      g.use(pg('hero', VBOX, FHERO), Object.assign({}, T, { uT: hero, uBox: box(hx, hy, H), uPx: [3.4 / 920, 3.4 / 1380].map(x => x * (shot ? .55 : 1)), uSil: 1, uBurn: on ? 1 : burn, uRim: on ? mix(1.6, .5, idle) : shot ? 1 : 1.35 + 1.1 * beat + .7 * burn, uA: ha, uSheen: shn, uBand: shot ? -.25 + 1.75 * u1 : -9, uK: shot ? .95 : 0, uFade: on ? idle : 0 })); g.draw(Q);
+      // 前景：煙、水、粒子
+      const vp = M.mul(M.persp(.66, g.asp, .1, 40), M.look([S.px * .12, S.py * -.08, 2.92], [0, 0, 0], [0, 1, 0])), fld = (n, u) => { g.use(pg('fld', VFLD, FFLD), Object.assign({}, T, { uVP: vp, uPx: g.H / 60, uDir: 1, uSpd: 1, uSz: 1, uWind: 0, uShape: 0, uT: kit.glyph }, u)); g.draw(g.dots(Math.round(n * (low ? .4 : 1)))); }, pa = on ? 1 : shot ? .7 : .9;
+      if (kk === 'wave' && on && lv > 4) full(pg('wave', VQ, FWAVE), { uA: .8 * mix(2, 1, idle) }); full(pg('fog', VQ, FFOG), { uA: (on ? .55 : .3) * (lv > 3 ? 1 : .7), uH: 3.4 });
+      if (pull > .02) { g.use(kit.P.dot, { uVP: vp, uC: [0, 0, 0], uUpV: [0, 1, 0], uTime: t + seed, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uGly: 0, uT0: 0, uSpd: 1, uRad: 1, uK: 2, uA: pull }); g.draw(g.dots(Math.round(300 * (low ? .4 : 1)))); }
+      if (kk === 'petal' && lv > 4) fld(90, { uShape: 1, uDir: -1, uSz: 3.1, uWind: 1.1, uA: pa, uSpd: .9 }); else if (kk === 'snow' && lv > 4) fld(170, { uShape: 2, uDir: -1, uSz: 1.35, uWind: .8, uA: pa * .8 }); else if (kk === 'rune' && lv > 4 && on) fld(34, { uShape: 3, uSz: 3.4, uA: .75, uSpd: .7 });
+      fld(lv > 4 ? 300 : 170, { uSz: 1.9, uA: pa * (1 + hit), uSpd: 1.2 + 4 * burn * (on ? 0 : 1) });
+      if (on && since < 2.4) { g.use(kit.P.dot, { uVP: vp, uC: [bc[0] * g.asp, bc[1], 0], uUpV: [0, 1, 0], uTime: since, uT0: 0, uPx: g.H / 78, uTint: c1, uDeep: dp, uT: kit.glyph, uGly: 0, uSpd: lv > 4 ? 1.5 : 1.05, uRad: 1, uK: 1, uA: 1.3 }); g.draw(g.dots(Math.round((lv > 4 ? 560 : 240) * (low ? .4 : 1)))); }
+      // 開頭那道光、電影黑邊
+      const bar = lv > 4 ? .15 * (seg(t, K.d - .3, K.d) - io(seg(t, K.burn + .3, K.hit))) : 0, dw = K.d ? outC(seg(t, .5, K.d + .12)) : 1; if (bar > .001 || dw < 1) full(pg('door', VQ, FDOOR), { uW: dw < 1 ? .0006 + dw * dw * g.asp * .6 : 9, uL: K.d ? outC(seg(t, .02, .42)) * 1.3 : 2, uBar: bar, uG: dw < 1 ? 1.1 + .4 * Math.sin(t * 47) : 0 });
+      gl.depthMask(true); const wh = o.white ? Math.exp(-t * 5.2) : 0, cw = cut < 9 && t < K.hit ? Math.exp(-cut * 15) : 0;
+      return { c: C, bloom: .62 + .4 * hit, th: .55, zoom: .22 * hit * (since < .5 ? 1 : 0) + .30 * cw + .05 * pull * burn, ab: 0, vig: .62, flash: cl(1.05 * hit * (lv > 4 ? 1 : .6) + .8 * cw, 0, 2), white: cl(wh + (on ? .7 * Math.exp(-since * 20) * (lv > 4 ? 1 : .6) : 0) + .32 * Math.exp(-cut * 30) * (cut < 9 ? 1 : 0), 0, 1), fc: c1, sat: 1.05, dim: 1 };
+    };
+    return S;
+  }
+
+  /* ---------- 流程 ---------- */
+  let el = null, busy = false, fast = false, wakes = [], scn = null;
   const wait = ms => fast ? Promise.resolve() : new Promise(r => { let t = 0; const f = () => { clearTimeout(t); wakes = wakes.filter(x => x !== f); r(); }; t = setTimeout(f, ms); wakes.push(f); });
+  /** 等到場景的第幾秒 */
+  const until = async s => { while (!fast && scn && GL.on(scn) && GL.t < s) await wait(Math.max(8, Math.min(200, (s - GL.t) * 1000))); };
   const An = (e, kf, o) => { const a = e.animate(kf, Object.assign({ duration: 400, fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)' }, o)); if (fast) a.finish(); return a; };
-  const snd = (n, ...a) => { if (!fast) SFX[n](...a); }, spark = (x, y, ...a) => { if (!fast) FX.spark(...ZL.sc(x, y), ...a); }, quake = n => { if (!fast) FX.shake = Math.max(FX.shake, n); }, suck = n => { if (!fast) FX.gather(...ZL.sc(CX, CY), n, ZL.TH[el._id].c2, 260 * ZL.V.sk); };
-  function hurry() { if (fast || !el) return; fast = true; wakes.slice().forEach(f => f()); el.getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} }); }
+  const snd = (n, ...a) => { if (!fast) SFX[n](...a); }, spark = (x, y, ...a) => { if (!fast) FX.spark(...ZL.sc(x, y), ...a); }, quake = n => { if (!fast) FX.shake = Math.max(FX.shake, n); };
+  function hurry() { if (fast || !el) return; fast = true; wakes.slice().forEach(f => f()); if (scn && GL.on(scn)) GL.seek(scn.K.hit + 1.6); el.getAnimations({ subtree: true }).forEach(a => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} }); }
 
-  const cvs = (w, h, q) => { const c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q); const g = c.getContext('2d'); g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0); return [c, g]; };
-  /** 登場前的背景：主題色的星雲和光束。B＝整個螢幕在場景座標裡的範圍（不拉伸） */
-  function paintBg(T, B, q) {
-    const [c, g] = cvs(B.w, B.h, q); g.translate(-B.x0, -B.y0); g.fillStyle = '#050409'; g.fillRect(B.x0, B.y0, B.w, B.h);
-    let r = g.createRadialGradient(CX, CY, 0, CX, CY, 780); r.addColorStop(0, `rgba(${T.c1},.6)`); r.addColorStop(0.3, `rgba(${T.c1},.22)`); r.addColorStop(1, `rgba(${T.c1},0)`); g.fillStyle = r; g.fillRect(B.x0, B.y0, B.w, B.h);
-    g.save(); g.translate(CX, CY); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 30; i++) { const a = rnd(0, TAU), w = rnd(0.015, 0.085), l = rnd(480, 980); r = g.createRadialGradient(0, 0, 80, 0, 0, l); r.addColorStop(0, `rgba(${T.c2},${rnd(0.04, 0.15).toFixed(3)})`); r.addColorStop(1, `rgba(${T.c1},0)`); g.fillStyle = r; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - w) * l, Math.sin(a - w) * l); g.lineTo(Math.cos(a + w) * l, Math.sin(a + w) * l); g.fill(); } g.restore();
-    for (let i = 0; i < 110; i++) { const x = rnd(B.x0, B.x0 + B.w), y = rnd(B.y0, B.y0 + B.h), d = rnd(0.6, 2.3); g.fillStyle = `rgba(${T.c2},${rnd(0.12, 0.7).toFixed(2)})`; g.beginPath(); g.arc(x, y, d, 0, TAU); g.fill(); }
-    r = g.createRadialGradient(CX, CY, 330, CX, CY, 900); r.addColorStop(0, 'rgba(3,2,6,0)'); r.addColorStop(1, 'rgba(3,2,6,.86)'); g.fillStyle = r; g.fillRect(B.x0, B.y0, B.w, B.h); return c;
-  }
-  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  /** 金框：上下角和兩側的雕花照原比例，中間的龍鱗紋一段一段接上去 */
-  function goldFrame(g, f) {
-    if (!f) return; const k = CW / f.width, top = 170, m0 = 230, m1 = 340, b0 = 400, fix = (top + m1 - m0 + f.height - b0) * k, gap = (CH - fix) / 2, n = Math.max(1, Math.round(gap / (60 * k))); let y = 0;
-    const put = (s0, s1, h) => { g.drawImage(f, 0, s0, f.width, s1 - s0, 0, y, CW, h + 0.6); y += h; };
-    put(0, top, top * k); for (let i = 0; i < n; i++) put(170, 230, gap / n); put(m0, m1, (m1 - m0) * k); for (let i = 0; i < n; i++) put(340, 400, gap / n); put(b0, f.height, (f.height - b0) * k);
-  }
-  /** 卡片正面。lit＝false：人藏在陰影裡，只有輪廓光和最亮的地方看得到；true：掃光用的全亮版 */
-  function face(hero, frame, T, q, lit) {
-    const [c, g] = cvs(CW, CH, q), x0 = 19, y0 = 36, w0 = CW - 38, h0 = CH - 56, k = Math.max(w0 / hero.width, h0 / hero.height) * 1.02, w = hero.width * k, h = hero.height * k, x = CW / 2 - w / 2, y = y0 + (h0 - h) * 0.2;
-    const lay = f => { const [a, b] = cvs(CW, CH, q); b.drawImage(hero, x, y, w, h); f(b); return a; }, tint = (b, col) => { b.globalCompositeOperation = 'source-atop'; b.fillStyle = col; b.fillRect(0, 0, CW, CH); };
-    g.save(); rr(g, x0, y0, w0, h0, 22); g.clip();
-    let r = g.createLinearGradient(0, y0, 0, CH); r.addColorStop(0, '#120c18'); r.addColorStop(1, '#040307'); g.fillStyle = r; g.fillRect(0, 0, CW, CH);
-    r = g.createRadialGradient(CW / 2, CH * 0.36, 0, CW / 2, CH * 0.36, CW * 0.98); r.addColorStop(0, `rgba(${T.c2},.92)`); r.addColorStop(0.3, `rgba(${T.c1},.72)`); r.addColorStop(1, `rgba(${T.c1},.05)`); g.fillStyle = r; g.fillRect(0, 0, CW, CH);
-    if (lit) g.drawImage(lay(() => {}), 0, 0, CW, CH);
-    else {
-      const rim = lay(b => tint(b, `rgb(${T.c2})`)); g.save(); g.shadowColor = `rgba(${T.c1},1)`; g.shadowBlur = 22 * q; g.drawImage(rim, -1.6, -2.2, CW, CH); g.restore(); g.drawImage(rim, 1.6, -0.8, CW, CH);
-      g.drawImage(lay(b => { b.globalCompositeOperation = 'multiply'; b.drawImage(hero, x, y, w, h); b.drawImage(hero, x, y, w, h); tint(b, 'rgba(5,3,10,.5)'); }), 0, 0, CW, CH);
-      r = g.createLinearGradient(0, CH * 0.5, 0, CH); r.addColorStop(0, 'rgba(4,3,8,0)'); r.addColorStop(1, 'rgba(4,3,8,.9)'); g.fillStyle = r; g.fillRect(0, 0, CW, CH);
-    }
-    g.restore(); goldFrame(g, frame); return c;
-  }
-
-  function build(id) {
-    const G = R.GEN[id], T = ZL.TH[id], img = ZL.splash(id), [sx, sy, h] = ZL.SPLASH[id] || [0.5, 0.42, 900], w = h * 2 / 3, F = ZL.FACTIONS[G.f];
-    el = document.createElement('div'); el.id = 'burst'; el._id = id; el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
-    el.innerHTML = `<div class="scene"><div class="after"><canvas class="amb"></canvas>${SET.fx === 'low' ? '' : '<div class="rays2"></div>'}<div class="fc br">${SEAL[G.f]}</div><div class="rg"></div><div class="rg r2"></div>
-        <div class="para"><div class="frm"><i></i></div><img class="gh" src="${img}" alt=""><img class="gh" src="${img}" alt=""><img class="hero" src="${img}" alt="${G.n}"></div><div class="fxh"></div>
-        <div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div><div class="say">「${SAY[id] || G.n + '在此！'}」</div><div class="inf"></div></div></div>
-      <div class="pre"><canvas class="bgc"></canvas><i class="halo"></i><div class="cdw"><div class="cd"><img class="cb" src="assets/ui/cardback.webp" alt=""><div class="cf"></div></div></div></div><canvas class="gl"></canvas></div><div class="wh"></div><div class="nx">點擊繼續</div>${ZL.Share.btn('bs')}`; el.querySelector('.shb').onclick = e => { e.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); };
-    el.querySelectorAll('.para img').forEach(i => Object.assign(i.style, { width: w + 'px', height: h + 'px', left: 410 - sx * w + 'px', top: 360 - sy * h + 'px', transformOrigin: `${sx * 100}% ${sy * 100}%` }));
-    $('#stage').appendChild(el); return el;
+  function build(id, T, lv, src) {
+    const G = R.GEN[id], F = ZL.FACTIONS[G.f], big = !!FACE[id], ar = big ? 2 / 3 : 2 / 3, e = big ? ZL.SPLASH[id] || [.5, .42, 900] : [...(ZL.FOCUS[id] || [.5, .2]), 830], X = big ? 410 : 430, Y = big ? 360 : 208;
+    el = document.createElement('div'); el.id = 'burst'; el.className = 'lv' + lv; el.style.cssText = `--a:${T.c1};--b:${T.c2};--f:${F.rgb}`;
+    el.innerHTML = `<div class="scene"><img class="hero" src="${src}" alt="${G.n}" style="height:${e[2]}px;width:${e[2] * ar}px;left:${X - e[0] * e[2] * ar}px;top:${Y - e[1] * e[2]}px"><div class="tx"><div class="st">${'<i>★</i>'.repeat(G.s)}</div><div class="nv br${G.n.length > 2 ? ' n3' : ''}${ZL.br(G.n) ? '' : ' nb'}">${[...G.n].map(c => `<b>${c}</b>`).join('')}</div><div class="tv br${ZL.GI[id].title.length > 3 ? ' n4' : ''}">${ZL.GI[id].title}</div><div class="sp br">${SEAL[G.f]}</div>${SAY[id] ? `<div class="say">「${SAY[id]}」</div>` : ''}<div class="inf"></div></div></div><div class="nx">點擊繼續</div>${lv > 4 ? ZL.Share.btn('bs') : ''}`;
+    const sb = el.querySelector('.shb'); if (sb) sb.onclick = ev => { ev.stopPropagation(); ZL.Share.open(ZL.Share.pull([id])); }; $('#stage').appendChild(el); return el;
   }
   /** 跟著手指、滑鼠、手機傾斜晃動；沒人碰就自己輕輕晃 */
   function sway() {
-    const pa = el.querySelector('.para'), fr = el.querySelector('.frm'), tx = el.querySelector('.tx'), fc = el.querySelector('.fc'); let x = 0, y = 0, gx = 0, gy = 0, last = -9e9, b0 = null, on = true;
+    const tx = el.querySelector('.tx'); let x = 0, y = 0, gx = 0, gy = 0, last = -9e9, b0 = null, on = true;
     const mv = e => { const r = el.getBoundingClientRect(); gx = cl(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1); gy = cl(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1); last = performance.now(); };
     const tilt = e => { if (e.beta == null) return; const an = ((screen.orientation && screen.orientation.angle) || window.orientation || 0), [a, b] = an === 90 ? [e.beta, -e.gamma] : an === 270 || an === -90 ? [-e.beta, e.gamma] : [e.gamma, e.beta]; if (!b0) b0 = [a, b]; gx = cl((a - b0[0]) / 18, -1, 1); gy = cl((b - b0[1]) / 18, -1, 1); last = performance.now(); };
     el.addEventListener('pointermove', mv); addEventListener('deviceorientation', tilt);
-    (function run(now) { if (!on) return; requestAnimationFrame(run); if (now - last > 1800) { gx = Math.sin(now / 1500) * 0.55; gy = Math.cos(now / 2100) * 0.4; } x += (gx - x) * 0.07; y += (gy - y) * 0.07; pa.style.setProperty('--x', x.toFixed(3)); pa.style.setProperty('--y', y.toFixed(3)); fr.style.setProperty('--h', (50 + x * 60).toFixed(1) + '%'); tx.style.transform = `translate(${(x * 9).toFixed(1)}px,${(y * 5).toFixed(1)}px)`; fc.style.translate = `${(-x * 22).toFixed(1)}px ${(-y * 12).toFixed(1)}px`; })(performance.now());
+    (function run(now) { if (!on) return; requestAnimationFrame(run); if (now - last > 1800) { gx = Math.sin(now / 1500) * 0.55; gy = Math.cos(now / 2100) * 0.4; } x += (gx - x) * 0.07; y += (gy - y) * 0.07; if (scn) { scn.px = x; scn.py = y; } tx.style.transform = `translate(${(x * 9).toFixed(1)}px,${(y * 5).toFixed(1)}px)`; })(performance.now());
     return () => { on = false; removeEventListener('deviceorientation', tilt); };
   }
 
   async function play(id, o) {
-    o = o || {}; const G = R.GEN[id], T = ZL.TH[id]; if (!G || !T || busy) return; busy = true; fast = false; wakes = [];
-    const [hero, frame] = await Promise.all([load(ZL.splash(id)).then(x => x || load(`assets/gen/${ZL.GI[id].img}.webp`)), load('assets/frame.webp'), load('assets/ui/cardback.webp'), document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]); if (!hero) { busy = false; return; }
-    if (ZL.Sig) ZL.Sig.warm(); build(id); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id], low = SET.fx === 'low';
+    o = o || {}; const G = R.GEN[id]; if (!G || busy) return; busy = true; fast = false; wakes = []; scn = null; const lv = o.lv || G.s, T = ZL.TH[id] || RAR[G.s], src = FACE[id] ? ZL.splash(id) : `assets/gen/${ZL.GI[id].img}.webp`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = plan(lv, o.white);
+    build(id, T, lv, src); const $e = s => el.querySelector(s), inf = $e('.inf'), t0 = R.TAC['g_' + id]; if (o.white) el.classList.add('wh0');
     inf.innerHTML = `${ZL.tacI('g_' + id, {})}<div><b>${t0.n}</b><span>${o.note || '招牌戰法'}</span></div>`;
-    const ox = ZL.V.sx / ZL.V.sk, oy = ZL.V.sy / ZL.V.sk, B = { x0: -ox, y0: -oy, w: 1280 + ox * 2, h: 720 + oy * 2 }, q = Math.min(low ? 0.8 : 1.4, ZL.V.sk * ZL.V.s * (devicePixelRatio || 1));      // 畫布跟螢幕一樣寬，不再拉伸
-    const bgc = paintBg(T, B, Math.min(1, q)), dark = face(hero, frame, T, q), lit = face(hero, frame, T, q, true), after = $e('.after'), pre = $e('.pre'), cd = $e('.cd'), cf = $e('.cf'), cv = $e('.gl'), halo = $e('.halo');
-    { const c = $e('.bgc'); c.width = bgc.width; c.height = bgc.height; c.getContext('2d').drawImage(bgc, 0, 0); } cf.append(dark, lit); lit.className = 'lit'; after.style.visibility = 'hidden'; cv.style.visibility = 'hidden'; cv.width = Math.round(B.w * q); cv.height = Math.round(B.h * q);
-    let GL = null, on = true, stop = null; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) GL = ZL.Glass(cv, Object.assign({ cx: CX, cy: CY - 14, c1: T.c1, c2: T.c2, q, low }, B));
-    const S = { c0: 0, c1: 0, t: 0, rise: 0, brk: 0, u: 0, last: 0 };      // 裂到哪、什麼時候打的、什麼時候碎的
-    const loop = now => {
-      if (!on || !cv.isConnected) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (now - (S.last || now)) / 1000); S.last = now;
-      if (!S.brk) { const t = (now - S.t) / 1000; GL.draw(0, S.c0 + (S.c1 - S.c0) * out(seg(t, 0, 0.16)), 0.3 + 1.05 * Math.exp(-t * 7) + (S.rise ? 1.15 * seg(now, S.rise, S.rise + 420) * (0.86 + 0.14 * Math.sin(now / 17)) : 0)); return; }
-      const t = now - S.brk; S.u += dt * (t < 80 ? 1.5 : t < 430 ? 0.2 : 0.2 + 1.25 * seg(t, 430, 640)); if (S.u > 1.2) { on = false; cv.style.display = 'none'; GL.free(); return; } GL.draw(S.u, 1.3, 1);      // 炸開的瞬間慢動作，再加速飛出去
-    };
-    el.addEventListener('click', hurry); if (matchMedia('(prefers-reduced-motion: reduce)').matches) hurry();
-    // 卡背旋轉著飛進來
-    An(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 }); snd('whoosh', 0.9);
-    An(cd, [{ transform: 'translateY(560px) rotateY(-630deg) rotateZ(-14deg) scale(.6)' }, { transform: 'translateY(-16px) rotateY(8deg) rotateZ(1deg) scale(1.03)', offset: 0.84 }, { transform: 'none' }], { duration: 1050, easing: 'cubic-bezier(.17,.75,.25,1)' }); An(halo, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.75, transform: 'scale(1)' }], { duration: 1050 });
-    await wait(620); suck(20); await wait(430); snd('gong'); quake(5); suck(26); An(halo, [{ opacity: 0.75, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.14)' }], { duration: 300 }); await wait(280);
-    // 翻面：人藏在陰影裡，一道光掃過去
-    snd('whoosh', 0.3); An(cd, [{ transform: 'rotateY(0) scale(1)' }, { transform: 'rotateY(96deg) scale(1.17)', offset: 0.5 }, { transform: 'rotateY(180deg) scale(1.06)' }], { duration: 440, easing: 'cubic-bezier(.45,0,.2,1)' }); await wait(400); snd('chime', 2); spark(CX, CY, 34, T.c2, [3, 11]);
-    An(lit, [{ webkitMaskPosition: '112% 0', maskPosition: '112% 0' }, { webkitMaskPosition: '-12% 0', maskPosition: '-12% 0' }], { duration: 760, easing: 'cubic-bezier(.4,.1,.5,1)' }); await wait(700);
-    // 從裡面撞三下
-    if (GL && !fast) {
-      const [c, g] = cvs(B.w, B.h, q); g.drawImage(bgc, 0, 0, B.w, B.h); g.translate(ox, oy); const r = g.createRadialGradient(CX, CY, 0, CX, CY, 420); r.addColorStop(0, `rgba(${T.c1},.62)`); r.addColorStop(1, `rgba(${T.c1},0)`); g.fillStyle = r; g.fillRect(CX - 420, CY - 420, 840, 840); g.drawImage(dark, CX - CW * 0.53, CY - CH * 0.53, CW * 1.06, CH * 1.06);
-      GL.image(c); GL.draw(0, 0, 0); cv.style.visibility = ''; pre.style.visibility = 'hidden'; S.t = performance.now() - 1e4; requestAnimationFrame(loop);
-      for (const [c1, w, n, z] of [[0.17, 430, 8, 1.012], [0.44, 370, 14, 1.022], [0.92, 150, 22, 1.04]]) { if (fast) break; S.c0 = S.c1; S.c1 = c1; S.t = performance.now(); snd('drum'); snd('slash'); quake(n); spark(CX, CY - 14, 12 + n, T.c2, [3, 13]); An($e('.wh'), [{ opacity: 0.12 + n / 90 }, { opacity: 0 }], { duration: 170 }); An(cv, [{ transform: 'none' }, { transform: `translate(${rnd(-6, 6)}px,${rnd(-5, 5)}px) scale(${z})`, offset: 0.18 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); await wait(w); }
-      if (!fast) { S.rise = performance.now(); S.c0 = S.c1; S.c1 = 1.3; S.t = S.rise; snd('whoosh', 0.45); suck(30); An(cv, [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }], { duration: 400, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(400); }
+    const [img, kit] = await Promise.all([GL.load(src).then(i => i || GL.load(`assets/gen/${ZL.GI[id].img}.webp`)), GL.ok() ? ZL.Summon.kit().catch(() => null) : null, document.fonts ? document.fonts.load('60px Brush', G.n).catch(() => {}) : 0]);
+    let gl = false; if (img && kit) { try { scn = scene({ id, th: T, lv, img, K, kit, white: o.white }); gl = GL.mount(el, scn); } catch (e) { console.warn('burst', e.message); } } if (!gl) { scn = null; el.classList.add('nogl'); } el.classList.remove('wh0');
+    const unsway = sway(); el.addEventListener('click', hurry); if (calm || !gl) hurry();
+    if (!fast) {
+      if (K.d) { snd('whoosh', .5); await until(.48); snd('boom'); quake(6); }
+      if (lv > 4) { await until(K.s1); snd('drum'); snd('whoosh', .6); await until(K.s2); snd('drum'); snd('slash'); await until(K.s3); snd('gong'); snd('drum'); await until(K.s3 + .52); snd('drum'); quake(4); await until(K.s3 + .7); snd('swell', .95); }
+      await until(K.burn); snd('fire'); await until(K.hit); snd('burst', lv); quake(lv > 4 ? 30 : lv > 3 ? 18 : 9); if (navigator.vibrate) navigator.vibrate(lv > 4 ? [70, 40, 130] : 35); await until(K.txt);
     }
-    // 碎掉
-    pre.style.visibility = 'hidden'; S.brk = performance.now(); if (fast || !GL) { on = false; cv.style.display = 'none'; if (GL) GL.free(); } else An(cv, [{ transform: 'none' }, { transform: 'none' }], { duration: 1 });
-    after.style.visibility = ''; if (!low && ZL.Sig) stop = ZL.Sig.ambient($e('.amb'), id); const unsway = sway();
-    snd('glass'); snd('boom'); quake(30); spark(CX, CY, 120, T.c2, [6, 24], [0.5, 1.3]); An($e('.wh'), [{ opacity: 0.95 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
-    An($e('.frm'), [{ opacity: 0, transform: 'perspective(1200px) rotateY(70deg) scale(.5)' }, { opacity: 1, transform: 'perspective(1200px) rotateY(0) scale(1)' }], { duration: 620, delay: 340 });
-    An($e('.hero'), [{ opacity: 0, transform: 'translate(230px,30px) scale(.46)' }, { opacity: 1, transform: 'translate(214px,26px) scale(.6)', offset: 0.36 }, { opacity: 1, transform: 'translate(0,-10px) scale(1.17)', offset: 0.72 }, { opacity: 1, transform: 'none' }], { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)' });
-    el.querySelectorAll('.gh').forEach((x, i) => An(x, [{ opacity: 0, transform: 'translate(210px,26px) scale(.6)' }, { opacity: 0.6, transform: 'scale(1.2)', offset: 0.45 }, { opacity: 0, transform: `scale(${1.55 + i * 0.35})` }], { duration: 760 + i * 180, delay: 400 + i * 70, easing: 'ease-out' }));
-    await wait(420); snd('whoosh', 0.25); quake(16); if (!fast && ZL.Sig) ZL.Sig.play(id, { host: $e('.fxh'), side: 0, from: [300, 380], to: [[430, 340]], mine: [[430, 340]], sp: 0.85 });
-    An($e('.fc'), [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none' }], { duration: 900 }); await wait(640);
-    for (const [i, b] of [...el.querySelectorAll('.nv b')].entries()) { An(b, [{ clipPath: 'polygon(0% 0%,0% 0%,0% 0%)', transform: 'scale(1.5)', filter: 'brightness(2.6)' }, { clipPath: 'polygon(0% 0%,260% 0%,0% 260%)', transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 330, easing: 'cubic-bezier(.35,.1,.2,1)' }); snd('whoosh', 0.28); spark(960, (G.n.length > 2 ? 195 : 225) + i * (G.n.length > 2 ? 152 : 206), 26, T.c2, [3, 14]); await wait(210); }
-    An($e('.tv'), [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); await wait(160);
-    for (const [i, s] of [...el.querySelectorAll('.st i')].entries()) { An(s, [{ opacity: 0, transform: 'scale(4) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.5,0,.8,.6)' }); await wait(130); snd('anvil', i); quake(5); spark(848 + i * 58, 68, 12, '255,226,140', [3, 10]); }
-    An($e('.sp'), [{ opacity: 0, transform: 'scale(3.2) rotate(14deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-7deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(210); snd('boom'); quake(14);
-    An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(460);
-    el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block'; $e('.shb').style.display = 'flex';
+    for (const [i, b] of [...el.querySelectorAll('.nv b')].entries()) { An(b, [{ clipPath: 'polygon(0% 0%,0% 0%,0% 0%)', transform: 'scale(1.5)', filter: 'brightness(2.6)' }, { clipPath: 'polygon(0% 0%,260% 0%,0% 260%)', transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 330, easing: 'cubic-bezier(.35,.1,.2,1)' }); snd('whoosh', 0.28); spark(960, (G.n.length > 2 ? 195 : 225) + i * (G.n.length > 2 ? 152 : 206), 26, T.c2, [3, 14]); await wait(lv > 4 ? 210 : 110); }
+    An($e('.tv'), [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'none' }], { duration: 360 }); await wait(lv > 4 ? 160 : 60);
+    for (const [i, s] of [...el.querySelectorAll('.st i')].entries()) { An(s, [{ opacity: 0, transform: 'scale(4) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.5,0,.8,.6)' }); await wait(lv > 4 ? 130 : 90); snd('anvil', i); quake(5); spark(848 + i * 58, 68, 12, '255,226,140', [3, 10]); }
+    An($e('.sp'), [{ opacity: 0, transform: 'scale(3.2) rotate(14deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-7deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)' }); await wait(210); snd(lv > 4 ? 'boom' : 'drum'); quake(lv > 4 ? 14 : 6);
+    if (SAY[id]) An($e('.say'), [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); An(inf, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 }); await wait(lv > 4 ? 460 : 260);
+    el.removeEventListener('click', hurry); if (fast) SFX.gong(); $e('.nx').style.display = 'block'; if ($e('.shb')) $e('.shb').style.display = 'flex';
     await new Promise(r => setTimeout(() => el.addEventListener('click', () => { SFX.tap(); r(); }, { once: true }), 380));
-    on = false; const e = el; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.catch(() => {}); if (stop) stop(); unsway(); e.remove(); el = null; busy = false;
+    const e = el, s = scn; await e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.catch(() => {}); unsway(); if (s) GL.stop(s); scn = null; e.remove(); el = null; busy = false;
   }
   ZL.Burst = play; ZL.Burst.has = id => !!(ZL.TH && ZL.TH[id] && SAY[id]);
+  /** 拍片用：不播聲音、不寫字，只給場景 */
+  ZL.Burst.scene = async (id, o) => { const G = R.GEN[id], lv = o.lv || G.s, kit = await ZL.Summon.kit(), img = await GL.load(FACE[id] ? ZL.splash(id) : `assets/gen/${ZL.GI[id].img}.webp`); return scene({ id, th: ZL.TH[id] || RAR[G.s], lv, img, K: plan(lv, o.white), kit, white: o.white }); };
 })();
