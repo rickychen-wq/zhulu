@@ -42,6 +42,21 @@
   const VSTK = 'attribute vec4 a0;uniform vec4 uB;uniform float uAsp,uTime,uPx,uA,uSpd,uDir,uSz;varying float vA;void main(){vec4 r=a0;float l=fract(r.x+uTime*uSpd*(.5+r.y));float x=(l*2.4-1.2)*uDir;gl_Position=vec4(uB.x+x*uB.z/uAsp,uB.y+(r.z*2.-1.)*uB.w,0.,1.);vA=uA*(.2+.8*r.w)*smoothstep(1.,.55,abs(r.z*2.-1.));gl_PointSize=min(240.,(40.+150.*r.w*r.w)*uSz*uPx);}';
   const FSTK = `varying float vA;${HUE}void main(){vec2 p=gl_PointCoord*2.-1.;float v=exp(-p.y*p.y*2200.)*pow(max(0.,1.-abs(p.x)),1.5)*1.3+exp(-p.y*p.y*160.)*.10*max(0.,1.-abs(p.x));gl_FragColor=vec4(hue(v*vA),0.);}`;
 
+  /** 動畫圖集：一格一格播，前後兩格疊著過渡。uMono＝1 時只取明暗、換成自己的顏色 */
+  const FFLP = `varying vec2 uv;uniform sampler2D uT,uN;uniform vec2 uG;uniform float uF,uA,uGain,uMono,uBurn,uTime,uSm;${HUE}
+    vec3 fr(float i,vec2 p){float r=floor((i+.5)/uG.x),c=i-r*uG.x;return texture2D(uT,vec2((c+p.x)/uG.x,1.-(r+1.-p.y)/uG.y)).rgb;}
+    void main(){vec2 p=clamp(uv,.004,.996);float L=uG.x*uG.y-1.,i=min(floor(uF),L),f=clamp((fract(uF)-uSm)/(1.-uSm),0.,1.)*step(uF,L);vec3 c=mix(fr(i,p),fr(min(i+1.,L),p),f);float l=max(c.r,max(c.g,c.b)),m=1.,g=0.;
+      if(uBurn>.001){float k=texture2D(uN,uv*1.7+.2).r*.7+texture2D(uN,uv*5.-uTime*.1).g*.3,d=k-(uBurn*1.2-.12);m=smoothstep(0.,.14,d);g=exp(-abs(d-.06)*18.)*.8;}
+      c=uMono>.01?hue((l*1.35+l*l*.5)*uMono)*1.1:c+c*l*l*.35;gl_FragColor=vec4(c*(uGain+g*1.5)*m*uA,0.);}`;
+  /** 火苗 */
+  const FFLM = `varying vec2 uv;uniform sampler2D uN;uniform float uTime,uA,uS;${HUE}void main(){float x0=uv.x*2.-1.,x=x0,y=uv.y,n=texture2D(uN,vec2(uv.x*.42+uS,y*.40-uTime*.72)).r*.62+texture2D(uN,vec2(uv.x*1.05-uS,y*.92-uTime*1.4)).g*.38,k=texture2D(uN,vec2(uv.x*2.3+uS*2.,y*1.7-uTime*2.1)).b;x+=(n-.5)*.95*y;float w=mix(.70,.07,pow(y,.7))*(.42+1.15*n),d=1.-abs(x)/max(w,.001),v=smoothstep(0.,1.05,d)*smoothstep(1.02,.22,y+(.62-n)*1.1)*smoothstep(-.02,.20,y-.20*x0*x0)*(.62+.6*k)*uA;v=min(v,1.15);vec3 c=uTint*(v*.85+v*v*.35)+vec3(1.,.62,.16)*pow(v,2.6)*.62+vec3(1.,.93,.74)*pow(v,6.5)*.34;gl_FragColor=vec4(c*smoothstep(1.,.93,abs(x0)),0.);}`;
+  /** 龜甲護罩：六角格球面，光從被打的方向盪開 */
+  const FSHL = `varying vec2 uv;uniform float uA,uK,uSd;${HUE}void main(){vec2 p=uv*2.-1.;float r=length(p);if(r>1.){gl_FragColor=vec4(0.);return;}float z=sqrt(1.-r*r);vec2 q=vec2(atan(p.x,z),asin(clamp(p.y,-1.,1.)))*3.4,s=vec2(1.,1.7320508);vec4 hc=floor(vec4(q,q-vec2(.5,1.))/s.xyxy)+.5,h=vec4(q-hc.xy*s,q-(hc.zw+.5)*s);vec2 g=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw;g=abs(g);float e=max(dot(g,s*.5),g.x),L=smoothstep(.40,.49,e),d=length(vec3(p,z)-vec3(uSd*.78,.2,.6)),w=exp(-abs(d-uK*2.3)*5.5),f=pow(1.-z,2.1);float v=f*1.15+L*(.16+1.25*w)+w*.16+smoothstep(.90,.985,r)*.5;gl_FragColor=vec4(hue(v*uA*smoothstep(1.,.975,r)),0.);}`;
+  /** 地上的法陣（雕花圓環圖，自己轉） */
+  const FCIR = `varying vec2 uv;uniform sampler2D uT;uniform float uA,uSpin;${HUE}void main(){vec2 p=uv-.5;float c=cos(uSpin),s=sin(uSpin);p=mat2(c,s,-s,c)*p;float r=length(p)*2.,v=texture2D(uT,p+.5).r;gl_FragColor=vec4(hue(v*uA*1.3*smoothstep(1.,.95,r)),0.);}`;
+  /** 飛過去的箭光：頭利尾長 */
+  const FSHT = `varying vec2 uv;uniform float uK,uA;${HUE}void main(){float y=abs(uv.y-.5)*2.,t=clamp((uK-uv.x)/.42,0.,1.),on=step(uv.x,uK)*(1.-t),w=mix(.10,.45,smoothstep(0.,.10,uK-uv.x))*(1.-t*.7);float v=on*(exp(-y*y/(w*w*.12+.0008))*1.6+exp(-y*y/(w*w+.002))*.45)+exp(-pow((uv.x-uK)*26.,2.)-y*y*18.)*1.3;gl_FragColor=vec4(hue(v*uA),0.);}`;
+
   /* ---------- 場景 ---------- */
   const N2 = (x, y) => { const [a, b] = ZL.sc(x, y); return [a / ZL.V.VW * 2 - 1, 1 - b / ZL.V.VH * 2]; }, U = p => p * ZL.V.sk / ZL.V.VH, IM = {}, OK = {}; let host = null, box = null, L = [], tms = new Set(), now = 0, seed = 0;
   const S = { res: .8, over: 1, draw(g, t) {
@@ -72,6 +87,13 @@
   const spark = (g, c, x, y, s, o) => { if (s < 0 || s > (o.life || .8)) return; g.use(pg('spk', VSPK, FSPK), Object.assign(hu(c), { uC: N2(x, y), uAsp: g.asp, uS: s, uPx: g.H / 393, uA: o.a || 1.4, uDir: o.dir == null ? 0 : o.dir, uCone: o.cone || TAU, uSpd: o.v || 2.4, uGrav: o.grav == null ? .5 : o.grav, uSz: o.sz || 1, uLife: o.life || .8 })); g.draw(g.dots(o.n || 90)); };
   const rise = (g, c, x, y, w, h, a, o) => { if (a < .004) return; o = o || {}; const [p, q] = N2(x, y); g.use(pg('ris', VRIS, FRIS), Object.assign(hu(c), { uB: [p, q, U(w), U(h)], uAsp: g.asp, uTime: now, uPx: g.H / 393, uA: a, uSz: o.sz || 1, uSpd: o.v || .5, uDx: o.dx || 0, uShape: o.k || 0 })); g.draw(g.dots(o.n || 50)); };
   const streak = (g, c, x, y, w, h, a, d, o) => { if (a < .004) return; o = o || {}; const [p, q] = N2(x, y); g.use(pg('stk', VSTK, FSTK), Object.assign(hu(c), { uB: [p, q, U(w), U(h)], uAsp: g.asp, uTime: now, uPx: g.H / 393, uA: a, uSpd: o.v || 1.4, uDir: d, uSz: o.sz || 1 })); g.draw(g.dots(o.n || 40)); };
+  /** 動畫圖集：[欄, 列, 寬÷高]。k＝0～1 播到哪裡；(x, y) 是中心、h 是高 */
+  const FL = { lances: [4, 6, 1.5], thunder: [5, 4, 1], arrow: [5, 4, 1.2], chain: [5, 4, 1], storm: [4, 6, 1.4], sword: [5, 5, 1.2], rend: [4, 3, 1], pillar: [5, 4, .8334] };
+  function flip(g, id, x, y, h, k, o) { o = o || {}; const F = FL[id], n = F[0] * F[1]; quad(g, 'flp', FFLP, x, y, h * F[2] * (o.w || 1), h, Object.assign(hu(o.c || '255,255,255'), { uT: GL.tex('v_f_' + id, IM['f_' + id], { nomip: 1 }), uG: [F[0], F[1]], uF: cl(k, 0, 1) * (n - 1), uSm: o.sm || 0, uA: o.a == null ? 1 : o.a, uGain: o.gain || 1, uMono: o.c ? o.mono || 1 : 0, uBurn: o.burn || 0, uFx: o.fx || 1, uRot: o.rot || 0 })); }
+  const flame = (g, c, x, y, w, h, a, s) => { if (a > .004) quad(g, 'flm', FFLM, x, y - h / 2, w, h, Object.assign(hu(c), { uA: a, uS: s || 0 })); };
+  const dome = (g, c, x, y, s, k, a, d) => { if (a > .004) quad(g, 'shl', FSHL, x, y, s, s, Object.assign(hu(c), { uK: k, uA: a, uSd: d })); };
+  const circle = (g, c, x, y, w, h, a, spin) => { if (a > .004 && IM['@ring']) quad(g, 'cir', FCIR, x, y, w, h, Object.assign(hu(c), { uT: GL.tex('v_ring', IM['@ring']), uA: a, uSpin: spin })); };
+  const shoot = (g, c, x0, y0, x1, y1, w, k, a) => { const l = Math.hypot(x1 - x0, y1 - y0); if (a > .004) quad(g, 'sht', FSHT, (x0 + x1) / 2, (y0 + y1) / 2, l, w, Object.assign(hu(c), { uRot: -Math.atan2(y1 - y0, x1 - x0), uK: k, uA: a })); };
   /** 打中：閃光、放射拉伸、地上和正面各一圈、火星 */
   function impact(g, p, c, c2, x, y, t, at, o) {
     const s = t - at; if (s < 0) return; o = o || {}; const k = o.k || 1, q = seg(s, 0, .55), n = N2(x, y); p.c = [n[0] * .5 + .5, n[1] * .5 + .5]; p.fc = rgb(c); p.flash = Math.max(p.flash, .5 * k * Math.exp(-s * 9)); p.white = Math.max(p.white, .12 * k * Math.exp(-s * 22)); p.zoom = Math.max(p.zoom, .15 * k * Math.exp(-s * 8));
@@ -161,12 +183,57 @@
 
   /* ---------- 一般戰法：[全長, (x, y, o) → 每一格]，o＝{ c 顏色, d 方向, big } ---------- */
   const lite = (g, c, c2, x, y, t, k) => { rays(g, c, x, y, 560 * k, 1.05 * Math.exp(-t * 11), .1); ring(g, c, x, y + 150, 620 * k, 180 * k, .1 + .8 * outC(seg(t, 0, .4)), 1.1 * Math.pow(1 - seg(t, 0, .4), 2), 20); spark(g, c2, x, y, t, { n: 46, v: 2 * k, life: .6, a: 1.5, sz: .95 }); };
+  const FIRE = '255,118,34', GOLD = '255,205,105', VIO = '176,96,255', FEET = 168, cen = (p, x, y, c) => { const n = N2(x, y); p.c = [n[0] * .5 + .5, n[1] * .5 + .5]; p.fc = rgb(c); };
   const HIT = {
-    phy: [.62, (x, y, o) => { const r = o.d * rnd(-.5, .5) - o.d * .5, c2 = '255,244,224', B = o.big ? 1 : 0; return (g, t, p) => { arc(g, o.c, x, y, B ? 820 : 540, r, seg(t, 0, .15), 1.55 * (1 - seg(t, .13, .46)), o.d, .72); if (B) { arc(g, o.c, x, y, 860, r + o.d * 1.7, seg(t, .07, .22), 1.55 * (1 - seg(t, .22, .56)), -o.d, .7); p.flash = Math.max(p.flash, .22 * Math.exp(-t * 10)); p.fc = rgb(o.c); const n = N2(x, y); p.c = [n[0] * .5 + .5, n[1] * .5 + .5]; } if (t > .05) lite(g, o.c, c2, x, y, t - .05, B ? 1.15 : .72); }; }]
+    /* 刀光 */
+    phy: [.62, (x, y, o) => { const r = o.d * rnd(-.5, .5) - o.d * .5, c2 = '255,244,224', B = o.big ? 1 : 0; return (g, t, p) => { arc(g, o.c, x, y, B ? 820 : 540, r, seg(t, 0, .15), 1.55 * (1 - seg(t, .13, .46)), o.d, .72); if (B) { arc(g, o.c, x, y, 860, r + o.d * 1.7, seg(t, .07, .22), 1.55 * (1 - seg(t, .22, .56)), -o.d, .7); p.flash = Math.max(p.flash, .22 * Math.exp(-t * 10)); cen(p, x, y, o.c); } if (t > .05) lite(g, o.c, c2, x, y, t - .05, B ? 1.15 : .72); }; }],
+    /* 天雷 */
+    thunder: [1, (x, y, o) => { const f = y + FEET, h = Math.max(840, (f + ZL.V.sy / ZL.V.sk) / .66), k0 = rnd(0, .3), c = '120,175,255'; return (g, t, p) => { const a = env(t, .02, .5, .95); if (IM.f_thunder) flip(g, 'thunder', x, f - .2 * h, h, k0 + t * .68, { w: o.big ? .86 : .74, a: a / (.72 + .3 * L.filter(e => e.kd === 'thunder').length), fx: o.d, sm: .35 }); else for (let i = 0; i < 3; i++) bolt(g, c, x + (i - 1) * 60, y - 420, x, f, 260, 1.5 * a, i * 3.1 + k0); lite(g, c, '225,238,255', x, y + 40, t, .8); p.flash = Math.max(p.flash, .2 * Math.exp(-t * 9)); cen(p, x, y, c); }; }],
+    /* 箭射中 */
+    arrow: [.5, (x, y, o) => (g, t) => { lite(g, '255,214,130', '255,248,225', x, y, t, .7); arc(g, '255,214,130', x, y, 330, o.d * 1.2, seg(t, 0, .12), 1.1 * (1 - seg(t, .1, .34)), o.d, .8); }],
+    /* 術法：法陣轉開，光柱衝上來 */
+    int: [.95, (x, y, o) => { const c = VIO, B = o.big ? 1.25 : 1, f = y + FEET; return (g, t, p) => { const e = env(t, .08, .5, .92), k = outC(seg(t, 0, .3)); circle(g, c, x, f, 430 * B * k, 138 * B * k, 1.25 * e, t * 3 * o.d); circle(g, '225,190,255', x, f, 250 * B * k, 80 * B * k, .8 * e, -t * 4 * o.d); pillar(g, c, x, f + 10, 250 * B, 560, 1.15 * env(t - .1, .08, .35, .75)); rise(g, '220,180,255', x, y, 200, 420, e, { n: 26, v: 1.1 }); if (t > .12) lite(g, c, '236,214,255', x, y, t - .12, .95 * B); }; }],
+    /* 火：地上捲起火舌 */
+    fire: [1.05, (x, y, o) => { const B = o.big ? 1.3 : 1, f = y + FEET + 20, S = [[0, 380, 600, 0], [-92, 250, 430, .05], [98, 270, 450, .09], [-30, 290, 380, .16]].map(l => l.concat(rnd(0, 6))); return (g, t, p) => { for (const [dx, w, h, d, s] of S) { const e = env(t - d, .10, .42, .95), q = outC(seg(t - d, 0, .22)); if (t > d) flame(g, FIRE, x + dx * B, f, w * B, h * B * q, 1.5 * e, s); } lite(g, FIRE, '255,214,120', x, y + 50, t, B); rise(g, '255,190,90', x, y, 260 * B, 460, 1.2 * env(t, .1, .5, 1), { n: 36, v: 1.2 }); p.flash = Math.max(p.flash, .16 * Math.exp(-t * 8)); cen(p, x, y, FIRE); }; }],
+    /* 灼燒：每回合燒一下 */
+    burn: [.85, (x, y) => { const f = y + FEET + 12, s = rnd(0, 6); return (g, t) => { const e = env(t, .12, .4, .82); flame(g, FIRE, x, f, 300, 400 * outC(seg(t, 0, .25)), 1.25 * e, s); flame(g, FIRE, x - 70, f, 150, 200, 1.1 * e, s + 2); flame(g, FIRE, x + 74, f, 160, 220, 1.1 * e, s + 4); rise(g, '255,190,90', x, y + 30, 180, 340, e, { n: 20, v: 1.2 }); }; }],
+    /* 引爆 */
+    boom: [1, (x, y, o) => { const F = HIT.fire[1](x, y, { big: 1, d: o.d }); return (g, t, p) => { F(g, t, p); impact(g, p, FIRE, '255,226,150', x, y, t, 0, { k: .8 }); }; }],
+    /* 水 */
+    water: [1, (x, y) => { const c = '70,160,255', f = y + FEET; return (g, t) => { const e = env(t, .06, .45, .95); pillar(g, c, x, f + 14, 340, 520 * outC(seg(t, 0, .22)), 1.4 * e); for (const d of [0, .12, .26]) ring(g, '150,215,255', x, f, 720, 210, .08 + .85 * outC(seg(t - d, 0, .5)), t > d ? 1.3 * Math.pow(1 - seg(t - d, 0, .5), 2) : 0, 16); spark(g, '190,230,255', x, f - 20, t, { n: 70, dir: Math.PI / 2, cone: 1.7, v: 3.3, grav: 2.2, life: .95, sz: 1.2 }); }; }],
+    /* 治療 */
+    heal: [1.15, (x, y) => { const c = '110,240,160', f = y + FEET; return (g, t) => { const e = env(t, .14, .6, 1.1); circle(g, c, x, f, 360 * outC(seg(t, 0, .35)), 116 * outC(seg(t, 0, .35)), 1.1 * e, t * 1.6); pillar(g, c, x, f + 8, 230, 500, .75 * e); pillar(g, '255,232,160', x, f + 8, 120, 430, .5 * e); rise(g, '190,255,200', x, y - 10, 170, 400, 1.1 * e, { n: 26, v: .8, k: 1, sz: 1.2 }); rise(g, '255,240,190', x, y - 10, 170, 400, e, { n: 22, v: 1 }); }; }],
+    /* 護盾：龜甲金光罩 */
+    shield: [1, (x, y, o) => (g, t) => { const e = env(t, .1, .5, .96), k = outC(seg(t, 0, .7)); dome(g, GOLD, x, y + 14, 400 + 26 * Math.exp(-t * 9), k, 1.15 * e, -o.d); ring(g, GOLD, x, y + FEET, 460, 140, .3 + .55 * k, .8 * e, 18); }],
+    /* 控制：金鎖鏈從天上釘下來 */
+    chain: [1.25, (x, y, o) => { const h = 560, f = y + FEET + 8; return (g, t) => { flip(g, 'chain', x, f - .37 * h, h, t / .95, { fx: o.d, gain: 1.05, burn: seg(t, .85, 1.22), sm: .3 }); if (t > .24) { ring(g, GOLD, x, f, 560, 165, .08 + .85 * outC(seg(t, .24, .75)), 1.2 * Math.pow(1 - seg(t, .24, .75), 2), 18); spark(g, '255,226,150', x, f - 10, t - .24, { n: 40, dir: Math.PI / 2, cone: 2.4, v: 2, grav: 1.4, life: .7 }); } }; }, 'f_chain'],
+    /* 會心：空間被劈開 */
+    rend: [.62, (x, y, o) => { const r = rnd(-.5, .5); return (g, t, p) => { flip(g, 'rend', x, y, 640, t / .56, { rot: r, fx: o.d, gain: 1.35 }); rays(g, '255,220,150', x, y, 760, 1.2 * Math.exp(-t * 9), .1); p.flash = Math.max(p.flash, .2 * Math.exp(-t * 11)); p.zoom = Math.max(p.zoom, .05 * Math.exp(-t * 9)); cen(p, x, y, '255,226,170'); }; }, 'f_rend'],
+    /* 出招前腳下的光、增益、減益 */
+    aura: [.62, (x, y, o) => (g, t) => { const e = env(t, .1, .3, .6), f = y + FEET; circle(g, o.c, x, f, 470 - 130 * outC(seg(t, 0, .4)), 150 - 42 * outC(seg(t, 0, .4)), e, t * 3.4 * o.d); rise(g, o.c, x, y, 190, 380, e, { n: 26, v: 1.6 }); }],
+    buff: [1.05, (x, y, o) => (g, t) => { const e = env(t, .12, .5, 1), f = y + FEET, c = o.c || GOLD, k = outC(seg(t, 0, .35)); circle(g, c, x, f, 420 * k, 134 * k, 1.1 * e, t * 2); pillar(g, c, x, f + 8, 250, 520, .7 * e); ring(g, c, x, f, 700, 200, .1 + .8 * outC(seg(t, .05, .6)), 1.1 * Math.pow(1 - seg(t, .05, .6), 2), 18); rise(g, c, x, y, 190, 420, e, { n: 30, v: 1.2 }); }],
+    /* 陣亡：魂魄散掉 */
+    die: [1.4, (x, y) => (g, t) => { const e = env(t, .1, .5, 1.35); pillar(g, '170,185,210', x, y + FEET, 260, 560, .6 * e); ring(g, '190,200,220', x, y + FEET, 720, 210, .1 + .8 * outC(seg(t, 0, .6)), 1.1 * Math.pow(1 - seg(t, 0, .6), 2), 18); rise(g, '215,222,240', x, y - 30, 190, 460, 1.2 * e, { n: 60, v: .7, sz: 1.2 }); }]
   };
+  /* 一次打一片的大場面：[全長, 打中, 準備 → 每一格]。o＝{ d, c, x, y 目標中心, to, n } */
+  const CAST = {
+    /* 五雷轟頂 */
+    lances: [2, .5, o => { const h = 840, f = o.y + FEET + 24, x = mix(640, o.x, .86); SFX.swell(.4); hitAt(o, .34, () => { SFX.thunder(); SFX.boom(); }, 24); o.at(.75, () => SFX.thunder()); return (g, t, p) => { p.dark = .55 * env(t, .15, 1.4, 1.95); flip(g, 'lances', x, f - .3 * h, h, t / 1.85, { fx: o.d, gain: 1.05, sm: .25 }); if (t > .34) { p.flash = Math.max(p.flash, .4 * aft(t, .34, 7)); cen(p, x, o.y, GOLD); ring(g, GOLD, x, f, 1500, 430, .1 + .82 * outC(seg(t, .34, .95)), 1.3 * Math.pow(1 - seg(t, .34, .95), 2), 26); } rise(g, '255,214,130', x, o.y, 900, 640, env(t - .3, .1, 1, 1.5), { n: 60, v: 1 }); }; }],
+    /* 萬箭齊發 */
+    arrow: [1.75, .5, o => { const h = 600 + 90 * (o.n - 1), f = o.y + FEET + 10; for (let i = 0; i < 6; i++) o.at(.05 + i * .13, () => SFX.arrow()); hitAt(o, .45, () => SFX.clang(), 10); return (g, t, p) => { p.dark = .3 * env(t, .15, 1.1, 1.7); flip(g, 'arrow', o.x, f - .13 * h, h, Math.min(.94, t / 1.2), { fx: o.d, gain: 1.15, burn: seg(t, 1.12, 1.7), sm: .3 }); spark(g, '190,220,255', o.x, f - 20, (t - .3) % .42, { n: 40, dir: Math.PI / 2, cone: 2.4, v: 2.4, grav: 1.8, life: .4, a: t > .3 && t < 1.2 ? 1.2 : 0 }); }; }],
+    /* 千刃亂斬 */
+    storm: [1.2, .34, o => { const h = 600 + 95 * (o.n - 1); for (let i = 0; i < 6; i++) o.at(.02 + i * .1, () => SFX.slash()); hitAt(o, .3, () => SFX.clang(), 16); return (g, t, p) => { p.dark = .4 * env(t, .1, .8, 1.25); flip(g, 'storm', o.x, o.y + 6, h, t / 1.1, { c: o.c, fx: o.d, gain: 1.2, a: 1 - seg(t, .95, 1.15), sm: .55 }); if (t > .3) { const q = seg(t, .3, .85); ring(g, o.c, o.x, o.y + FEET, 1100, 320, .1 + .82 * outC(q), 1.2 * (1 - q) * (1 - q), 26); spark(g, '255,244,224', o.x, o.y, t - .3, { n: 90, v: 2.6, a: 1.5, life: .85 }); p.flash = Math.max(p.flash, .2 * aft(t, .3, 9)); cen(p, o.x, o.y, o.c); } }; }],
+    /* 劍雨插地 */
+    sword: [2.05, .62, o => { const h = 600 + 70 * (o.n - 1), f = o.y + FEET + 10; for (let i = 0; i < 6; i++) o.at(.08 + i * .13, () => (i % 2 ? SFX.arrow() : SFX.slash())); hitAt(o, .58, () => { SFX.clang(); SFX.boom(); }, 16); o.at(1.35, () => SFX.chime(3)); return (g, t, p) => { p.dark = .38 * env(t, .12, 1.3, 1.95); flip(g, 'sword', o.x, f - .17 * h, h, t / 2, { fx: o.d, gain: 1.15, sm: .3 }); if (t > .58) { ring(g, '150,220,255', o.x, f, 1100, 320, .1 + .82 * outC(seg(t, .58, 1.15)), 1.2 * Math.pow(1 - seg(t, .58, 1.15), 2), 24); p.flash = Math.max(p.flash, .24 * aft(t, .58, 8)); cen(p, o.x, o.y, '150,220,255'); } }; }],
+    /* 術法光柱 */
+    pillar: [1.45, .36, o => { const h = 640; SFX.ctl(); hitAt(o, .16, () => SFX.boom(), 14); return (g, t, p) => { p.dark = .5 * env(t, .1, .95, 1.4); o.to.forEach(([x, y], i) => { const f = y + FEET + 10, q = t - i * .07; if (q > 0) flip(g, 'pillar', x, f - .35 * h, h, q / 1.25, { c: '168,88,255', mono: o.n > 1 ? .42 : .6, fx: i % 2 ? -1 : 1, gain: 1.05, a: 1 - seg(q, .95, 1.3), sm: .3 }); ring(g, VIO, x, f, 700, 205, .1 + .8 * outC(seg(q, .1, .6)), q > .1 ? 1.2 * Math.pow(1 - seg(q, .1, .6), 2) : 0, 18); }); p.flash = Math.max(p.flash, .22 * aft(t, .12, 8)); cen(p, o.x, o.y, VIO); }; }]
+  };
+  const SWORD = new Set(['g_zhaoyun', 'longdan', 'y_zhaoyun', 'g_jiangwei', 'y_jiangwei', 'g_lumeng', 'g_zhanghe', 'xushi', 'g_huangzhong', 'chencang', 'jieying', 'g_lingtong', 'g_guanxing', 'g_guanping']), LANCE = new Set(['g_zhangjiao', 'bz_zj1', 'bz_zj3']);
+  /** 這個戰法該用哪一套大場面；沒有就回傳 null（一個一個打） */
+  const pick = (id, el, big, n) => el === 'thunder' ? (LANCE.has(id) || n > 2 ? 'lances' : null) : el === 'arrow' ? (n > 1 || big ? 'arrow' : null) : el === 'phy' ? (big || n > 1 ? (SWORD.has(id) ? 'sword' : 'storm') : null) : el === 'int' ? (big ? 'pillar' : null) : null;
 
   /* ---------- 對外 ---------- */
-  const usable = () => SET.fx !== 'low' && GL.ok(), src = id => `assets/vx/${id}.webp`;
+  const usable = () => SET.fx !== 'low' && GL.ok(), src = id => id === '@ring' ? 'assets/gx/ring.webp' : `assets/vx/${id}.webp`;
   async function load(id) { if (IM[id]) return IM[id]; const im = await GL.load(src(id)); if (im) IM[id] = im; else OK[id] = false; return im; }
   const has = id => !!SIG[id] && !!ZL.VXP[id] && usable();
   const late = (s, f) => { const i = setTimeout(() => { tms.delete(i); f(); }, s * 1000); tms.add(i); };
@@ -175,16 +242,27 @@
     if (!has(id) || !IM[id]) { if (has(id)) load(id); return null; } const F = SIG[id], T = ZL.TH[id], sp = Math.min(3, o.sp || 1), d = o.side ? -1 : 1, to = o.to && o.to.length ? o.to : [[o.side ? 350 : 930, 340]], mine = o.mine && o.mine.length ? o.mine : [o.from || [o.side ? 930 : 350, 340]], [tx, ty] = avg(to), [mx, my] = avg(mine); host = o.host;
     const fn = F[2]({ d, tx, ty, mx, my, to, mine, fx: (o.from || mine[0])[0], fy: (o.from || mine[0])[1], at: (s, f) => late(s / sp, f) }, T.c1, T.c2); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
   }
+  /** 一片的大場面。演得了就回傳 Promise（打中的那一刻完成） */
+  function cast(id, o) {
+    const n = o.to.length, k = n ? pick(id, o.el, o.big, n) : null, F = k && CAST[k]; if (!F || !usable()) return null; if (!IM['f_' + k]) { load('f_' + k); return null; } const [x, y] = avg(o.to), sp = Math.min(3, o.sp || 1); host = o.host;
+    const fn = F[2]({ d: o.side ? -1 : 1, c: o.c, x, y, to: o.to, n, at: (s, f) => late(s / sp, f) }); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
+  }
+  /** 射過去的箭：從 a 到 b */
+  function shot(a, b, o) { if (!usable()) return false; host = o.host; const w = .24; return add({ dur: w + .1, sp: Math.min(2.4, o.sp || 1), draw: (g, t) => { shoot(g, o.c || '255,220,150', a[0], a[1], b[0], b[1], 90, 1.35 * Math.pow(seg(t, 0, w + .06), 1.25), 1.6 * (1 - seg(t, w, w + .1))); } }); }
   /** 一次命中的特效。演得了就回傳 true */
-  function hit(kind, x, y, o) { const F = HIT[kind]; if (!F || !usable() || !o.host) return false; if (F[2] && !IM[F[2]]) return false; host = o.host; o.d = o.side ? -1 : 1; return add({ dur: F[0], sp: Math.min(2.4, o.sp || 1), draw: F[1](x, y, o) }); }
+  function hit(kind, x, y, o) { if (L.length > 16) return true; const F = HIT[kind]; if (!F || !usable() || !o.host) return false; if (F[2] && !IM[F[2]]) return false; host = o.host; o.d = o.side ? -1 : 1; return add({ dur: F[0], sp: Math.min(2.4, o.sp || 1), kd: kind, draw: F[1](x, y, o) }); }
   function clear() { L = []; tms.forEach(clearTimeout); tms.clear(); GL.stop(S); if (box) box.remove(); }
+  /** 打完把動畫圖集丟掉，省記憶體 */
+  function drop() { for (const k in IM) if (k.startsWith('f_')) { GL.free('v_' + k); delete IM[k]; } }
   let warmed = false;
   /** 開打前把這場會用到的圖版讀好、著色器先編好 */
-  async function warm(ids) {
-    if (!usable()) return; for (const id of ids) if (SIG[id] && ZL.VXP[id]) { const im = await load(id); if (im && GL.idle) { GL.tex('v_' + id, im); await new Promise(r => setTimeout(r, 40)); } } if (warmed || !GL.idle) return; warmed = true; const id = Object.keys(IM)[0], c = '120,200,255';
-    const T = { res: S.res, over: 1, draw(g) { now = 1; g.gl.disable(g.gl.DEPTH_TEST); g.blend('add'); if (id) plate(g, id, 640, 360, 300, {}); ring(g, c, 640, 360, 300, 300, .5, 1); arc(g, c, 640, 360, 300, 0, .6, 1); rays(g, c, 640, 360, 300, 1); pillar(g, c, 640, 360, 100, 300, 1); shade(g, 640, 360, 300, 300, .2); bolt(g, c, 500, 300, 700, 400, 100, 1); spark(g, c, 640, 360, .2, {}); rise(g, c, 640, 360, 300, 300, 1); streak(g, c, 640, 360, 300, 300, 1, 1); return { over: 1 }; } }; if (!await GL.warm(T, [.1])) warmed = false;
+  async function warm(ids, fl) {
+    if (!usable()) return; const one = async (k, n) => { const im = await load(k); if (im && GL.idle && !GL.texs['v_' + n]) { GL.tex('v_' + n, im, n.startsWith('f_') ? { nomip: 1 } : {}); await new Promise(r => setTimeout(r, 24)); } };
+    const sg = [...new Set(ids)].filter(id => SIG[id] && ZL.VXP[id]), fs = (fl || []).map(k => 'f_' + k); sg.concat(['@ring'], fs).forEach(load);      // 先一起下載，再一張一張交給顯示卡
+    for (const id of sg) await one(id, id); await one('@ring', 'ring'); for (const k of fs) await one(k, k); if (warmed || !GL.idle) return; warmed = true; const id = Object.keys(IM).find(k => SIG[k]), fk = Object.keys(IM).find(k => k.startsWith('f_')), c = '120,200,255';
+    const T = { res: S.res, over: 1, draw(g) { now = 1; g.gl.disable(g.gl.DEPTH_TEST); g.blend('add'); if (id) plate(g, id, 640, 360, 300, {}); ring(g, c, 640, 360, 300, 300, .5, 1); arc(g, c, 640, 360, 300, 0, .6, 1); rays(g, c, 640, 360, 300, 1); pillar(g, c, 640, 360, 100, 300, 1); shade(g, 640, 360, 300, 300, .2); bolt(g, c, 500, 300, 700, 400, 100, 1); spark(g, c, 640, 360, .2, {}); rise(g, c, 640, 360, 300, 300, 1); streak(g, c, 640, 360, 300, 300, 1, 1); if (fk) flip(g, fk.slice(2), 640, 360, 300, .5, {}); flame(g, c, 640, 500, 200, 200, 1, 0); dome(g, c, 640, 360, 200, .5, 1, 1); circle(g, c, 640, 360, 200, 90, 1, 0); shoot(g, c, 300, 300, 800, 400, 90, .5, 1); return { over: 1 }; } }; if (!await GL.warm(T, [.1])) warmed = false;
   }
   /** 哪些武將已經有圖版 */
   ZL.VXP = { guanyu: 1, caocao: 1, simayi: 1, sunquan: 1, lubu: 1, sunce: 1, liubei: 1, zhouyu: 1 };
-  ZL.Vx = { has, sig, hit, warm, clear, load, SIG, scene: S, get n() { return L.length; } };
+  ZL.Vx = { has, sig, hit, cast, shot, pick, warm, clear, drop, load, SIG, HIT, CAST, scene: S, get n() { return L.length; } };
 })();

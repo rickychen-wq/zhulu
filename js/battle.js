@@ -66,7 +66,7 @@
   function setHp(x, hp) {
     x.hp = Math.max(0, Math.min(x.max, hp)); x.pl.querySelector('.hb i').style.width = x.hp / x.max * 100 + '%'; x.pl.querySelector('.hb u').style.width = Math.min(100, x.sh / x.max * 100) + '%'; x.pl.querySelector('small').textContent = fmt(x.hp);
   }
-  const die = x => { if (x.el.classList.contains('dead')) return; x.hp = 0; setHp(x, 0); x.st = {}; stUI(x); x.el.classList.add('dead'); x.pl.classList.add('dead'); SFX.boom(); shake(16); const [cx, cy] = mid(x); spark(cx, cy + 40, 50, '200,200,210', [2, 9], [0.6, 1.3]); };
+  const die = x => { if (x.el.classList.contains('dead')) return; x.hp = 0; setHp(x, 0); x.st = {}; stUI(x); x.el.classList.add('dead'); x.pl.classList.add('dead'); SFX.boom(); shake(16); const [cx, cy] = mid(x); hv('die', cx, cy, {}); spark(cx, cy + 40, 50, '200,200,210', [2, 9], [0.6, 1.3]); };
   /** 狀態小圖示 */
   function stUI(x) { x.pl.querySelector('.sts').innerHTML = Object.keys(x.st).slice(0, 6).map(k => ZL.stI(k)).join(''); }
   function expire() { for (const us of U) for (const x of us) { let c = false; for (const k in x.st) if (round > x.st[k]) { delete x.st[k]; c = true; } if (c) stUI(x); } }
@@ -89,7 +89,7 @@
   }
   const lunge = (x, d) => A(x.el, [{ transform: 'translateX(0)' }, { transform: `translateX(${(x.side ? -1 : 1) * (d || 80)}px)`, offset: 0.4 }, { transform: 'translateX(0)' }], { duration: 380, fill: 'none' });
   function arrow(a, b, delay) {
-    const [ax, ay] = mid(a), [bx, by] = mid(b), ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, im = document.createElement('img'); im.className = 'bfx'; im.src = 'assets/fx-arrows.webp'; Object.assign(im.style, { left: ax - 110 + 'px', top: ay - 110 + 'px', width: '220px', height: '220px' }); sc.appendChild(im);
+    if (ZL.Vx && ZL.Vx.shot(mid(a), mid(b), { host: sc, sp: Math.min(2.2, sp / SPD[0]) })) return; const [ax, ay] = mid(a), [bx, by] = mid(b), ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, im = document.createElement('img'); im.className = 'bfx'; im.src = 'assets/fx-arrows.webp'; Object.assign(im.style, { left: ax - 110 + 'px', top: ay - 110 + 'px', width: '220px', height: '220px' }); sc.appendChild(im);
     A(im, [{ opacity: 0, transform: `translate(0,0) rotate(${ang - 35}deg) scale(.8)` }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, transform: `translate(${bx - ax}px,${by - ay}px) rotate(${ang - 35}deg) scale(1)` }], { duration: 400, delay: delay || 0, easing: 'ease-in' }); setTimeout(() => im.remove(), (480 + (delay || 0)) / sp);
   }
   /* 五星的特寫用動作大圖，數字是臉要露出來的高度（%） */
@@ -111,11 +111,17 @@
   /** 小招名：在武將頭上砸出來 */
   function title(x, id, cls) { const [cx, cy] = mid(x), d = document.createElement('div'); d.className = `bname ${cls || ''} t-${(R.TAC[id] || {}).t || 'act'}${/big/.test(cls) ? ZL.br((R.TAC[id] || { n: '' }).n) : ''}`; d.textContent = (R.TAC[id] || { n: '' }).n; Object.assign(d.style, { left: Math.max(150, Math.min(1130, cx)) + 'px', top: cy - 96 + 'px' }); sc.appendChild(d); A(d, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.03)', offset: 0.78 }, { opacity: 0, transform: 'translate(-50%,-90%) scale(1.05)' }], { duration: 880 }); setTimeout(() => d.remove(), 1000 / sp); }
 
+  /** 新的特效層（vx.js）。演得了就回傳 true，不然用原本的貼圖 */
+  const hv = (k, x, y, o) => !!ZL.Vx && ZL.Vx.hit(k, x, y, Object.assign({ host: sc, sp: Math.min(2.2, sp / SPD[0]) }, o));
+  /** 這場會用到哪些動畫圖集：照戰鬥紀錄找 */
+  function vxNeed(bt) {
+    const s = new Set(); for (const e of bt.log) { const T = e.s && R.TAC[e.s], l = e.t || []; for (const t of l) { if (t[2] === 'd' && t[4] === 1) s.add('rend'); if (t[2] === 's' && (R.ST[t[3]] || {}).ctl) s.add('chain'); } const h = new Set(l.filter(t => t[2] === 'd' || t[2] === 'v').map(t => t[0] + '-' + t[1])).size; if (T && h && !ZL.Sig.has((/^g_(.+)/.exec(e.s) || [])[1])) { const el = elOf(e.s), k = ZL.Vx.pick(e.s, el, T.q === 'S' || T.innate, h); if (k) s.add(k); if (el === 'thunder') s.add('thunder'); } } return [...s];
+  }
   const elOf = id => { const f = (R.TAC[id] || { fx: [] }).fx.find(f => f.k === 'dmg' || f.k === 'det'); return f ? f.el || (f.i ? 'int' : 'phy') : null; };
   /** 一次命中的視覺 */
   function impact(att, x, el, big) {
-    const [cx, cy] = mid(x); if (big === 'sig') { spark(cx, cy, 30, ZL.TH[att.u.id].c2, [4, 15]); SFX.clang(); return; }      // 專屬特效已經演過了，這裡只補火花
-    const vx = ZL.Vx && ZL.Vx.hit(el || 'phy', cx, cy, { host: sc, side: att.side, big, c: EC[el] || SLRGB[slOf(att.u)], sp: sp / SPD[0] });
+    const [cx, cy] = mid(x); if (big === 'sig') { spark(cx, cy, 30, (ZL.TH[att.u.id] || {}).c2 || EC[el] || SLRGB[slOf(att.u)], [4, 15]); SFX.clang(); return; }      // 專屬特效、大場面已經演過了，這裡只補火花
+    const vx = hv(el || 'phy', cx, cy, { side: att.side, big, c: EC[el] || SLRGB[slOf(att.u)] });
     if (vx) { SFX[{ fire: 'fire', thunder: 'thunder', water: 'water', int: 'ctl', arrow: 'arrow' }[el] || 'clang'](); return; }
     if (el === 'fire') { sprite('fire', cx, cy + 10, big ? 330 : 240, big ? 330 : 240, { dur: 760 }); SFX.fire(); }
     else if (el === 'thunder') { sprite('thunder', cx, cy - 40, 270, 380, { dur: 620, s0: 0.9 }); SFX.thunder(); flash('200,220,255'); }
@@ -133,15 +139,15 @@
     if (k === 'm') { mor[s] = Math.max(0, Math.min(120, mor[s] + t[3])); hud(); const lead = U[s].find(x => x.hp > 0) || U[s][0]; if (Math.abs(t[3]) >= 3) tag(lead, `士氣 ${t[3] > 0 ? '+' : ''}${t[3]}`, t[3] > 0 ? 'good' : 'bad', -34); return 60; }
     if (k === 'w') { B.wx = t[3]; weather(); SFX.gong(); return 420; }
     const x = U[s][i]; if (!x) return 0;
-    if (k === 'd') { const cls = t[4] === 1 ? 'crit' : { fire: 'fire', thunder: 'int', int: 'int', water: 'int' }[el] || ''; hitFx(x, big || t[4]); setHp(x, x.hp - t[3]); num(x, (t[4] === 1 ? '會心 ' : '') + fmt(t[3]), cls); hud(); return 0; }
-    if (k === 'h') { setHp(x, x.hp + t[3]); num(x, '+' + fmt(t[3]), 'heal'); hud(); if (id !== 'atk') { const [cx, cy] = mid(x); sprite('heal', cx, cy, 250, 290, { dur: 850, s0: 0.9 }); SFX.heal(); } return 60; }
-    if (k === 'g') { x.sh = Math.max(0, x.sh + t[3]); setHp(x, x.hp); if (t[3] > 0) { const [cx, cy] = mid(x); sprite('ring', cx, cy + 30, 280, 330, { dur: 600, s0: 0.7, s1: 1.05 }); tag(x, `護盾 ${fmt(t[3])}`, 'good'); } return 40; }
+    if (k === 'd') { if (t[4] === 1) hv('rend', ...mid(x), { side: 1 - x.side }); const cls = t[4] === 1 ? 'crit' : { fire: 'fire', thunder: 'int', int: 'int', water: 'int' }[el] || ''; hitFx(x, big || t[4]); setHp(x, x.hp - t[3]); num(x, (t[4] === 1 ? '會心 ' : '') + fmt(t[3]), cls); hud(); return 0; }
+    if (k === 'h') { setHp(x, x.hp + t[3]); num(x, '+' + fmt(t[3]), 'heal'); hud(); if (id !== 'atk') { const [cx, cy] = mid(x); if (!hv('heal', cx, cy, {})) sprite('heal', cx, cy, 250, 290, { dur: 850, s0: 0.9 }); SFX.heal(); } return 60; }
+    if (k === 'g') { x.sh = Math.max(0, x.sh + t[3]); setHp(x, x.hp); if (t[3] > 0) { const [cx, cy] = mid(x); if (!hv('shield', cx, cy, { side: x.side })) sprite('ring', cx, cy + 30, 280, 330, { dur: 600, s0: 0.7, s1: 1.05 }); tag(x, `護盾 ${fmt(t[3])}`, 'good'); } return 40; }
     if (k === 'x') { die(x); hud(); return 380; }
     if (k === 'v') { tag(x, t[3] ? '霧中打空' : '閃避', 'good'); SFX.whoosh(0.2); return 60; }
-    if (k === 's') { const S = R.ST[t[3]], a = acted[s + '-' + i] === round; x.st[t[3]] = round + t[4] - (a || round === 0 ? 0 : 1) - (round === 0 ? 0 : 0); stUI(x); if (S.bad) { tag(x, S.n, S.ctl ? 'ctl' : 'bad'); if (S.ctl) { SFX.ctl(); const [cx, cy] = mid(x); sprite('ink', cx, cy - 60, 200, 200, { dur: 640 }); } else if (S.el === 'fire') { const [cx, cy] = mid(x); sprite('fire', cx, cy + 50, 190, 190, { dur: 640 }); SFX.fire(); } return S.ctl ? 200 : 80; } return 20; }
+    if (k === 's') { const S = R.ST[t[3]], a = acted[s + '-' + i] === round; x.st[t[3]] = round + t[4] - (a || round === 0 ? 0 : 1) - (round === 0 ? 0 : 0); stUI(x); if (S.bad) { tag(x, S.n, S.ctl ? 'ctl' : 'bad'); if (S.ctl) { SFX.ctl(); const [cx, cy] = mid(x); if (!hv('chain', cx, cy, { side: 1 - x.side })) sprite('ink', cx, cy - 60, 200, 200, { dur: 640 }); } else if (S.el === 'fire') { const [cx, cy] = mid(x); if (!hv('burn', cx, cy, {})) sprite('fire', cx, cy + 50, 190, 190, { dur: 640 }); SFX.fire(); } return S.ctl ? 200 : 80; } return 20; }
     if (k === 'i') { tag(x, `免疫${R.ST[t[3]] ? R.ST[t[3]].n : ''}`, 'good'); return 40; }
     if (k === 'r') { delete x.st[t[3]]; stUI(x); tag(x, `${R.ST[t[3]] ? (R.ST[t[3]].bad ? '清除 ' : '打掉 ') + R.ST[t[3]].n : '驅散'}`, ''); return 40; }
-    if (k === 'b') { delete x.st.burn; stUI(x); const [cx, cy] = mid(x); sprite('fire', cx, cy, 420, 420, { dur: 800, s0: 0.4, s1: 1.5 }); tag(x, '引爆', 'bad', -30); SFX.boom(); shake(14); return 90; }
+    if (k === 'b') { delete x.st.burn; stUI(x); const [cx, cy] = mid(x); if (!hv('boom', cx, cy, { side: 1 - x.side })) sprite('fire', cx, cy, 420, 420, { dur: 800, s0: 0.4, s1: 1.5 }); tag(x, '引爆', 'bad', -30); SFX.boom(); shake(14); return 90; }
     if (k === 'p' && round > 0 && t[5] < 9) { const up = t[4] > 0, good = t[3] === 'grd' ? !up : up; if (Math.abs(t[4]) >= 5) tag(x, `${R.MODS[t[3]].replace('造成的傷害', '傷害').replace('受到的傷害', '承傷')} ${up ? '+' : ''}${t[4]}${t[3] === 'spd' ? '' : '%'}`, good ? 'good' : 'bad'); return 30; }
     return 0;
   }
@@ -176,6 +182,11 @@
     }
     if (my !== run) { el.remove(); return; } A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); await wait(220); el.remove(); for (const t of e.t) eff(null, t); await wait(420);
   }
+  /** 大場面的特效（vx.js 的 cast）：千刃、劍雨、箭雨、五雷、光柱。演了就回傳 true */
+  async function big1(att, e, el, big, hits) {
+    if (!ZL.Vx || !hits.length) return false; const seen = new Set(), to = hits.filter(t => !seen.has(t[0] + '-' + t[1]) && seen.add(t[0] + '-' + t[1]) && U[t[0]][t[1]]).map(t => mid(U[t[0]][t[1]])), p = ZL.Vx.cast(e.s, { el, big, host: sc, side: att.side, to, c: EC[el] || SLRGB[slOf(att.u)], sp: sp / SPD[0] * 1.1 }); if (!p) return false;
+    if (el === 'phy') lunge(att, 110); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(220); return true;
+  }
   async function ev(e) {
     if (e.k === 'duel') { await duel(e); return; }
     const att = U[e.a[0]] && U[e.a[0]][e.a[1]], T = e.s && R.TAC[e.s];
@@ -185,20 +196,21 @@
       const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), foes = at(1 - att.side), mine = at(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); for (const t of e.t) eff(att, t, null, e.s); await wait(260); return;
     }
-    if (e.k === 'open') { if (!e.t.length) return; if (T.t === 'cmd' || T.q === 'S') { title(att, e.s); SFX.chime(2); } for (const t of e.t) eff(att, t, null, e.s); await wait(T.t === 'cmd' ? 430 : 130); return; }
+    if (e.k === 'open') { if (!e.t.length) return; if (T.t === 'cmd' || T.q === 'S') { title(att, e.s); SFX.chime(2); hv('buff', ...mid(att), { side: att.side, c: T.t === 'cmd' ? '255,205,105' : SLRGB[slOf(att.u)] }); } for (const t of e.t) eff(att, t, null, e.s); await wait(T.t === 'cmd' ? 430 : 130); return; }
     if (e.k === 'stun') { mark(); tag(att, '暈眩中', 'ctl'); A(att.el, [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 420, fill: 'none' }); await wait(420); return; }
     if (e.k === 'disarm') { mark(); tag(att, '被繳械', 'ctl'); await wait(320); return; }
     if (e.k === 'prep') { mark(); title(att, e.s, 'prep'); const [cx, cy] = mid(att); FX.gather(...P(cx, cy), 44, SLRGB[slOf(att.u)], 120); SFX.whoosh(0.7); await wait(520); return; }
-    if (e.k === 'dot') { mark(); const [cx, cy] = mid(att); if (e.s === 'burn') { sprite('fire', cx, cy + 40, 230, 230, { dur: 620 }); SFX.fire(); } else tag(att, R.ST[e.s].n, 'bad'); for (const t of e.t) eff(att, t, e.s === 'burn' ? 'fire' : 'dot', e.s); await wait(360); return; }
+    if (e.k === 'dot') { mark(); const [cx, cy] = mid(att); if (e.s === 'burn') { if (!hv('burn', cx, cy, {})) sprite('fire', cx, cy + 40, 230, 230, { dur: 620 }); SFX.fire(); } else tag(att, R.ST[e.s].n, 'bad'); for (const t of e.t) eff(att, t, e.s === 'burn' ? 'fire' : 'dot', e.s); await wait(360); return; }
     const el = e.k === 'atk' ? (att.u.tp === 'arc' ? 'arrow' : 'phy') : elOf(e.s), hits = e.t.filter(t => t[2] === 'd' || t[2] === 'v');
     if (e.k === 'atk') { mark(); if (el === 'arrow') { hits.slice(0, 1).forEach(t => arrow(att, U[t[0]][t[1]])); SFX.arrow(); await wait(330); } else { lunge(att); await wait(150); } await effs(att, e.t, el, 'atk'); await wait(110); return; }
     if (e.k === 'cast') {
       mark(); const inn = T.innate, key = e.a.join() + e.s, big = T.q === 'S' || inn;
-      if (((inn && R.GEN[att.u.id]) || T.boss) && !seenCut.has(key)) { seenCut.add(key); await cutIn(att, e.s); } else { title(att, e.s, big ? 'big' : ''); const [cx, cy] = mid(att); FX.gather(...P(cx, cy), 22, EC[el] || SLRGB[slOf(att.u)], 90); SFX.whoosh(0.35); await wait(330); }
+      if (((inn && R.GEN[att.u.id]) || T.boss) && !seenCut.has(key)) { seenCut.add(key); await cutIn(att, e.s); } else { title(att, e.s, big ? 'big' : ''); const [cx, cy] = mid(att); hv('aura', cx, cy, { side: att.side, c: EC[el] || SLRGB[slOf(att.u)] }); FX.gather(...P(cx, cy), 22, EC[el] || SLRGB[slOf(att.u)], 90); SFX.whoosh(0.35); await wait(330); }
       if (inn && SET.fx !== 'low' && ZL.Sig.has(att.u.id)) {
         const seen = {}, foes = hits.filter(t => !seen[t[0] + '-' + t[1]] && (seen[t[0] + '-' + t[1]] = 1)).map(t => mid(U[t[0]][t[1]])), n = seenCut.has('n' + key); seenCut.add('n' + key); if (el === 'phy') lunge(att, 110);
         await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: U[att.side].filter(x => x.hp > 0).map(mid), sp: sp / SPD[0] * (n ? 1.35 : 1) }); await effs(att, e.t, el, e.s, 'sig'); await wait(200); return;
       }
+      if (await big1(att, e, el, big, hits)) return;
       if (el === 'phy') { lunge(att, 130); await wait(130); } else if (el === 'arrow') { hits.slice(0, 3).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); SFX.arrow(); await wait(330); }
       await effs(att, e.t, el, e.s, big); await wait(200); return;
     }
@@ -208,7 +220,8 @@
       seenCut.add('p' + e.a.join() + e.s); const pts = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = pts(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: pts(1 - att.side), mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); await effs(att, e.t, el, e.s, 'sig'); await wait(160); return;
     }
-    title(att, e.s, e.s[0] === 'y' ? 'sm gold' : 'sm'); if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
+    title(att, e.s, e.s[0] === 'y' ? 'sm gold' : 'sm'); if ((T.innate || T.q === 'S') && hits.length && !seenCut.has('c' + e.a.join() + e.s)) { seenCut.add('c' + e.a.join() + e.s); if (await big1(att, e, el, true, hits)) return; }
+    if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
     await effs(att, e.t, el, e.s); await wait(hits.length ? 90 : 120);
   }
   function weather() {
@@ -226,9 +239,9 @@
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);
       U = [place(0, r.a), place(1, r.d)]; mor = (bt.mor0 || [100, 100]).slice(); seenCut = new Set(); acted = {}; round = 0; hud(); weather(); root.querySelector('.bg').style.backgroundImage = `url(assets/${bgOf(B.terr)}.webp),url(assets/bg-battle.webp)`;
-      if (ZL.Vx) ZL.Vx.warm(r.a.concat(r.d).map(u => u.id)); document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling');
+      const vr = ZL.Vx ? ZL.Vx.warm(r.a.concat(r.d).map(u => u.id), vxNeed(bt)).catch(() => {}) : null; document.querySelectorAll('.rban').forEach(x => x.remove()); root.classList.add('on'); document.body.classList.add('battling');
       U.forEach((us, s) => us.forEach((x, k) => A(x.el, [{ opacity: 0, transform: `translateX(${s ? 180 : -180}px)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: k * 90, fill: 'none' })));
-      SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return;
+      SFX.boom(); shake(8); const rd = root.querySelector('.rd b'); rd.textContent = '布陣'; await wait(720); if (my !== run) return; if (vr) { await Promise.race([vr, new Promise(f => setTimeout(f, 1500))]); if (my !== run) return; }      // 第一次打的時候等特效圖載好，最多多等一下下
       const vs = R.formVs(bt.form[0], bt.form[1]); if (vs) { tag(U[vs > 0 ? 0 : 1][0], '陣形剋制', 'good', -30); await wait(360); if (my !== run) return; }
       if (r.gar && r.gar.amb) {
         const am = document.createElement('div'); am.className = 'bamb'; am.innerHTML = `<div class="bg"></div><b>伏兵四起</b><span>${def ? '敵軍踏進了你的埋伏' : ZL.esc(r.gar.a) + ' 在這裡設了埋伏！'}</span>`; root.appendChild(am); SFX.gong(); setTimeout(() => SFX.boom(), 160 / sp); shake(18); spark(640, 360, 90, '190,140,255', [4, 14], [0.5, 1.3]);
@@ -253,7 +266,7 @@
     end.onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.tap(); const k = b.dataset.e; if (k === 'again') { const cb = doneCb; doneCb = null; play(rep, opt).then(cb); } else { close(); if (k === 'rep' && r._id) ZL.openReports(r._id); } };
     if (good) { SFX.gong(); spark(640, 260, 120, '255,214,140', [5, 18], [0.6, 1.4]); shake(12); } else SFX.bad();
   }
-  function close() { run++; if (ZL.Vx) ZL.Vx.clear(); if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
+  function close() { run++; if (ZL.Vx) { ZL.Vx.clear(); ZL.Vx.drop(); } if (ZL.Cut) ZL.Cut.clear(); if (root) { root.querySelectorAll('.cutx').forEach(x => x.remove()); root.classList.remove('on'); root.querySelector('.field').innerHTML = ''; } document.body.classList.remove('battling'); FX.ambient = ZL.page === 'rec' ? 0.2 : 0; const cb = doneCb; doneCb = null; rep = null; if (cb) cb(); }
   /** 先把這場會用到的圖載好，開打才不會卡 */
   const cache = new Set(); ZL.preBattle = (ids, terr) => { ZL.Sig.warm(); ids.concat(['fx-fire', 'fx-thunder', 'fx-ink', 'fx-ring', 'fx-heal', 'fx-arrows', 'fx-cut', bgOf(terr)]).forEach(n => { if (ZL.CUTY[n] != null && !cache.has(ZL.splash(n))) { cache.add(ZL.splash(n)); new Image().src = ZL.splash(n); } const s = R.GEN[n] ? `assets/gen/${ZL.GI[n].img}.webp` : `assets/${n}.webp`; if (!cache.has(s)) { cache.add(s); const i = new Image(); i.src = s; } }); if (ZL.Vx) ZL.Vx.warm(ids); if (ZL.Cut) ZL.Cut.warm([...new Set(ids)].filter(n => ZL.CUTY[n] != null).map(n => [n, ZL.splash(n)])); };
   ZL.Battle = { play, close };

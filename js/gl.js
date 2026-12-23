@@ -49,10 +49,10 @@
   const dots = n => mesh('dots' + n, () => { const d = []; for (let i = 0; i < n * 4; i++) d.push(Math.random()); return { a: [[d, 4]], points: 1 }; });
 
   /* ---------- 貼圖 ---------- */
-  const pow2 = n => (n & (n - 1)) === 0;
+  const pow2 = n => (n & (n - 1)) === 0;      // nomip：不做縮圖（動畫圖集用，省記憶體）
   function tex(name, src, o) {
     o = o || {}; if (texs[name] && !o.again) return texs[name]; if (typeof src === 'function') src = src(); const t = (texs[name] && texs[name].t) || gl.createTexture(), w = src.width || src.naturalWidth, h = src.height || src.naturalHeight; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !o.noflip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-    const mip = two || (pow2(w) && pow2(h)), wr = o.wrap && mip ? gl.REPEAT : gl.CLAMP_TO_EDGE; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
+    const mip = !o.nomip && (two || (pow2(w) && pow2(h))), wr = o.wrap && mip ? gl.REPEAT : gl.CLAMP_TO_EDGE; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
     return (texs[name] = { t, w, h });
   }
   const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
