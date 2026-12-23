@@ -90,19 +90,23 @@ for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);
     if (!M) return; if (M.go) { let mv = false; const k = 1 - Math.exp(-dt * 2.6); for (let i = 0; i < M.cur.length; i++) { const d = M.to[i] - M.cur[i]; if (d > .8 || d < -.8) { M.cur[i] += d * k; mv = true; } else M.cur[i] = M.to[i]; } M.up = true; if (!mv) M.go = false; } if (!M.up && mtex) return; const f = !mtex; if (f) mtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mtex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, M.w, M.h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, Uint8Array.from(M.cur)); if (f) for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); M.up = false;
   }
   const page = () => ZL.page === 'map' ? 'pg-map' : ZL.page === 'city' ? 'cview' : '';
+  /* 省電：一陣子沒碰手機就畫慢一點、再久就停住；畫不動的手機自動降解析度（記三天） */
+  let touch = performance.now(), Q = 1, sN = 0, sT = 0; try { const x = JSON.parse(localStorage.getItem('zl-airq') || 'null'); if (x && x.t > Date.now() - 3 * 864e5) Q = x.q; } catch (e) {}
+  const rest = () => bt ? 0 : performance.now() - touch, REST = [25e3, 90e3]; for (const n of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(n, () => { const w = rest() > REST[0]; touch = performance.now(); if (w) kick(); }, { capture: true, passive: true });
+  function pace(ms) { if (ms > 400 || rest() > REST[0]) { sN = sT = 0; return; } sN++; sT += ms; if (sN < 50) return; const a = sT / sN, want = 1000 / (SH[id] || SH.rain)[0]; sN = sT = 0; if (a > want * 1.75 && Q > .5) { Q = Math.max(.45, Q * .74); W = 0; try { localStorage.setItem('zl-airq', JSON.stringify({ q: Q, t: Date.now() })); } catch (e) {} } }
   const can = () => !bad && SET.fx !== 'low' && !!ZL.view && !/battling|pulling/.test(document.body.className);
-  const live = () => !bad && SET.fx !== 'low' && !document.hidden && (bt ? bt.el.isConnected && !!SH['bt_' + bt.id] : !cover && !!page() && !!ZL.view && !/battling|pulling/.test(document.body.className));
+  const live = () => !bad && SET.fx !== 'low' && !document.hidden && rest() < REST[1] && (bt ? bt.el.isConnected && !!SH['bt_' + bt.id] : !cover && !!page() && !!ZL.view && !/battling|pulling/.test(document.body.className));
   function draw(now) {
     if (!init()) return false; const wx = bt ? { id: 'bt_' + bt.id, night: bt.night } : R.wxAt(ZL.now()), dt = Math.min(.1, (now - last) / 1000), el = bt ? bt.el : document.getElementById(page()), city = !bt && ZL.page === 'city'; last = now;
     if (host !== el) { host = el; el.insertBefore(cv, bt ? null : ZL.page === 'map' ? document.getElementById('mapcv').nextSibling : el.children[1] || null); K = 0; id = ''; }
     if (id !== wx.id) { if (id && K > 0) K = Math.max(0, K - dt / .7); if (!id || K <= 0) { id = wx.id; K = 0; W = 0; } } else K = Math.min(1, K + dt / 1.1);
-    const [, sc] = SH[id], q = prog(id); if (!q) return false; const s = sc * (wx.night && sc < 1 && !bt ? 1.6 : 1) * (bt ? Math.max(.6, Math.min(1, (ZL.GL && ZL.GL.q || 1) * 1.15)) : 1); if (W !== V.VW || H !== V.VH || S !== s) { W = V.VW; H = V.VH; S = s; cv.width = Math.round(W * s); cv.height = Math.round(H * s); gl.viewport(0, 0, cv.width, cv.height); }
+    const [, sc] = SH[id], q = prog(id); if (!q) return false; const s = Q * sc * (wx.night && sc < 1 && !bt ? 1.6 : 1) * (bt ? Math.max(.6, Math.min(1, (ZL.GL && ZL.GL.q || 1) * 1.15)) : 1); if (W !== V.VW || H !== V.VH || S !== s) { W = V.VW; H = V.VH; S = s; cv.width = Math.round(W * s); cv.height = Math.round(H * s); gl.viewport(0, 0, cv.width, cv.height); }
     // 雨天偶爾遠處閃一下（兩下短的）
-    if (id === 'rain' || id === 'bt_rain') { if (now > nf) { nf = now + 9e3 + Math.random() * 16e3; fl = now; } } const f = (now - fl) / 1000, F = f < .7 ? (Math.exp(-f * 16) + (f > .16 ? Math.exp(-(f - .16) * 9) * .8 : 0)) * .55 : 0;
+    if (id === 'rain' || id === 'bt_rain') { if (now > nf) { nf = now + 9e3 + Math.random() * 16e3; fl = now; if (ZL.Amb) ZL.Amb.bolt(); } } const f = (now - fl) / 1000, F = f < .7 ? (Math.exp(-f * 16) + (f > .16 ? Math.exp(-(f - .16) * 9) * .8 : 0)) * .55 : 0;
     const war = !bt && !city && !!M; if (war) upMask(dt); gl.useProgram(q.p); const u = q.u; gl.uniform1i(u.uX, 0); if (u.uM) { gl.uniform1i(u.uM, 1); gl.uniform1f(u.uW, war ? 1 : 0); if (war) gl.uniform2f(u.uG, M.sx, M.sy); } gl.uniform2f(u.uR, W, H); gl.uniform2f(u.uC, city ? 300 : cam[0], city ? 200 : cam[1]); gl.uniform1f(u.uZ, city ? 1 : cam[2]); gl.uniform1f(u.uT, (now - t0) / 1000 % 3600); gl.uniform1f(u.uN, wx.night ? 1 : 0); gl.uniform1f(u.uK, K); gl.uniform1f(u.uS, s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uB, bt ? .46 : id === 'snow' ? 0 : city ? .78 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
-  function loop(now) { raf = 0; if (!live()) { at = 0; return; } if (!draw(now)) return; at = now; next(); }
-  const next = () => { clearTimeout(tmr); tmr = setTimeout(() => { tmr = 0; if (!raf) raf = requestAnimationFrame(loop); }, Math.max(0, 1000 / (SH[id] || SH.rain)[0] - 9)); };
+  function loop(now) { raf = 0; if (!live()) { at = 0; return; } if (at) pace(now - at); if (!draw(now)) return; at = now; next(); }
+  const next = () => { clearTimeout(tmr); tmr = setTimeout(() => { tmr = 0; if (!raf) raf = requestAnimationFrame(loop); }, Math.max(0, 1000 / (SH[id] || SH.rain)[0] * (rest() > REST[0] ? 2 : 1) - 9)); };
   function kick() { if (!raf && !tmr && live()) { last = performance.now(); raf = requestAnimationFrame(loop); } }
   /** 有視窗蓋在正中央就停（看不到還一直畫會耗電） */
   setInterval(() => { if (SET.fx === 'low' && cv.parentNode) { cv.remove(); host = null; } if (!page() || document.hidden || !ZL.view) return; const e = document.elementFromPoint(innerWidth * .5, innerHeight * .55), h = document.getElementById(ZL.page === 'map' ? 'pg-map' : 'pg-city'); cover = !!e && !h.contains(e); kick(); }, 400);
@@ -113,6 +117,6 @@ for(int i=0;i<4;i++){float k=float(i),s=96.+k*42.;vec2 a=p/s;a.x+=uT*(1.9+.4*k);
     mask, get fog() { return !!M && can(); },
     /** 開打時換成戰場版的天氣；el 是蓋在武將上、血條下的那一層，null＝打完了 */
     battle(el, wx, night) { if (!el) { if (bt) { bt = null; cv.remove(); host = null; id = ''; at = 0; } return; } const o = bt; bt = { el, id: wx, night: !!night }; if (o && o.id !== wx) K = Math.min(K, 1); if (!SH['bt_' + wx]) { cv.remove(); host = null; id = ''; } kick(); },
-    kick, draw, snow, SH, snowURL: () => snowU || (snowU = tile().toDataURL()), get el() { return cv; }, get on() { return !!at; }, get cover() { return cover; }, force(k) { K = 1; id = k; W = 0; }
+    kick, draw, snow, SH, snowURL: () => snowU || (snowU = tile().toDataURL()), get el() { return cv; }, get on() { return !!at; }, get cover() { return cover; }, get bt() { return bt; }, get rest() { return rest(); }, get q() { return Q; }, REST, force(k) { K = 1; id = k; W = 0; }
   };
 })();
