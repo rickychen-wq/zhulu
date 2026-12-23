@@ -247,7 +247,7 @@
   /** 五星招牌。不能演就回傳 null */
   function sig(id, o) {
     const F = SIG[id], m = own(id); if (!has(id) || !m && !IM[id]) { if (m) { (m.fl || []).forEach(k => load('f_' + k)); if (m.pl) load(m.pl); } else if (has(id)) load(id); return null; } const T = m || ZL.TH[id], sp = Math.min(3, o.sp || 1), d = o.side ? -1 : 1, to = o.to && o.to.length ? o.to : [[o.side ? 350 : 930, 340]], mine = o.mine && o.mine.length ? o.mine : [o.from || [o.side ? 930 : 350, 340]], [tx, ty] = avg(to), [mx, my] = avg(mine); host = o.host;
-    const fn = F[2]({ d, tx, ty, mx, my, to, mine, fx: (o.from || mine[0])[0], fy: (o.from || mine[0])[1], at: (s, f) => late(s / sp, f) }, T.c1, T.c2); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
+    const fn = F[2]({ d, tx, ty, mx, my, to, mine, hit: !!(o.to && o.to.length), fx: (o.from || mine[0])[0], fy: (o.from || mine[0])[1], at: (s, f) => late(s / sp, f) }, T.c1, T.c2); if (!add({ dur: F[0], sp, draw: fn })) { clear(); return null; } return new Promise(r => setTimeout(r, F[1] * 1000 / sp));
   }
   /** 一片的大場面。演得了就回傳 Promise（打中的那一刻完成） */
   function cast(id, o) {

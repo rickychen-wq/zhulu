@@ -191,9 +191,14 @@
     if (el === 'phy') lunge(att, 110); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(220); return true;
   }
   /** 學來的戰法也有自己的一套（vx2.js 裡 t_ 開頭的）。演得了就回傳 Promise */
-  function tacSig(att, e, k) {
-    const id = 't_' + e.s; if (!ZL.Vx || SET.fx === 'low' || !ZL.Vx.own(id) || !ZL.Vx.has(id)) return null; const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = at(att.side);
+  function tacSig(att, e, k, id) {
+    id = id || 't_' + e.s; if (!ZL.Vx || SET.fx === 'low' || !ZL.Vx.own(id) || !ZL.Vx.has(id)) return null; const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = at(att.side);
     return ZL.Vx.sig(id, { host: sc, side: att.side, from: mid(att), to: at(1 - att.side), mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * k });
+  }
+  /** 人器合一：神器本體浮現在武將頭上，轉一圈亮出來 */
+  function gearPop(x) {
+    if (!x.u.sig) return; const [cx, cy] = mid(x), d = document.createElement('img'); d.className = 'bgear'; d.alt = ''; d.src = `assets/gear/s_${x.u.id}.webp`; Object.assign(d.style, { left: cx + 'px', top: cy - 148 + 'px' }); sc.appendChild(d);
+    A(d, [{ opacity: 0, transform: 'translate(-50%,-14%) scale(.2) rotate(-80deg)' }, { opacity: 1, transform: 'translate(-50%,-52%) scale(1.2) rotate(8deg)', offset: .2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', offset: .32 }, { opacity: 1, transform: 'translate(-50%,-55%) scale(1.02) rotate(0deg)', offset: .74 }, { opacity: 0, transform: 'translate(-50%,-78%) scale(1.4) rotate(0deg)' }], { duration: 1350 }); setTimeout(() => d.remove(), 1500 / sp);
   }
   /** 開場要不要演專屬特效：五星和指揮戰法一定演；四星、三星的被動，整場都沒有別的機會演才演，而且一場最多兩位（開場才不會太久） */
   let openN = 0;
@@ -208,6 +213,7 @@
       const at = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), foes = at(1 - att.side), mine = at(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: foes, mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); for (const t of e.t) eff(att, t, null, e.s); await wait(260); return;
     }
+    if (e.k === 'open' && /^y_/.test(e.s) && e.t.length && !seenCut.has('c' + e.a.join() + e.s) && !B.log.some(x => x.s === e.s && x.k !== 'open')) { seenCut.add('c' + e.a.join() + e.s); gearPop(att); title(att, e.s, 'sm gold gr'); SFX.chime(3); tacSig(att, { s: e.s, t: [] }, 1.2, 'gear'); await wait(330); for (const t of e.t) eff(att, t, null, e.s); await wait(120); return; }
     if (e.k === 'open') { if (!e.t.length) return; let own = null; if (T.t === 'cmd' || T.q === 'S') { title(att, e.s); own = (T.t === 'cmd' || /^q_/.test(e.s) && !B.log.some(x => x.s === e.s && x.k !== 'open')) && tacSig(att, e, 1.25); if (own) await own; else { SFX.chime(2); hv('buff', ...mid(att), { side: att.side, c: T.t === 'cmd' ? '255,205,105' : SLRGB[slOf(att.u)] }); } } for (const t of e.t) eff(att, t, null, e.s); await wait(own ? 240 : T.t === 'cmd' ? 430 : 130); return; }
     if (e.k === 'stun') { mark(); tag(att, '暈眩中', 'ctl'); A(att.el, [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 420, fill: 'none' }); await wait(420); return; }
     if (e.k === 'disarm') { mark(); tag(att, '被繳械', 'ctl'); await wait(320); return; }
@@ -233,6 +239,9 @@
       seenCut.add('p' + e.a.join() + e.s); const pts = s => [...new Set(e.t.filter(t => t[0] === s && U[s][t[1]]).map(t => t[1]))].map(i => mid(U[s][i])), mine = pts(att.side); title(att, e.s, 'big');
       await ZL.Sig.play(att.u.id, { host: sc, side: att.side, from: mid(att), to: pts(1 - att.side), mine: mine.length ? mine : [mid(att)], sp: sp / SPD[0] * 1.15 }); await effs(att, e.t, el, e.s, 'sig'); await wait(160); return;
     }
+    if (/^y_/.test(e.s) && !seenCut.has('c' + e.a.join() + e.s)) {      // 神器第一次發動：現身，再把光打出去
+      seenCut.add('c' + e.a.join() + e.s); gearPop(att); title(att, e.s, 'sm gold gr'); const p = tacSig(att, e, 1.15, 'gear'); if (p) await p; else await wait(300); await effs(att, e.t, el, e.s, p && hits.length ? 'sig' : 0); await wait(160); return;
+    }
     if (!T.innate && !seenCut.has('c' + e.a.join() + e.s)) { const p = tacSig(att, e, 1.15); if (p) { seenCut.add('c' + e.a.join() + e.s); title(att, e.s, T.q === 'S' ? '' : 'sm'); if (el === 'phy' && hits.length) lunge(att, 90); await p; await effs(att, e.t, el, e.s, 'sig'); await wait(140); return; } }
     title(att, e.s, e.s[0] === 'y' ? 'sm gold' : 'sm'); if ((T.innate || T.q === 'S') && hits.length && !seenCut.has('c' + e.a.join() + e.s)) { seenCut.add('c' + e.a.join() + e.s); if (await big1(att, e, el, true, hits)) return; }
     if (hits.length) { if (el === 'phy') lunge(att, 70); else if (el === 'arrow') { hits.slice(0, 2).forEach((t, i) => arrow(att, U[t[0]][t[1]], i * 60)); await wait(260); } await wait(130); }
@@ -248,7 +257,7 @@
     return new Promise(async res => {
       const bt = r && R.unpackBattle(r); if (!bt || !bt.log.length) { ZL.toast('這場沒有戰鬥紀錄可以播放'); res(); return; }
       if (!root) build(); opt = o || {}; doneCb = res; rep = r; B = Object.assign({}, bt); const my = ++run; sp = SPD.includes(SET.bspeed) ? SET.bspeed : SPD[SET.bspeed > 2 ? 1 : 0]; spd();
-      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
+      root.querySelector('.field').innerHTML = ''; root.querySelector('.plates').innerHTML = ''; root.querySelector('.end').className = 'end'; root.querySelector('.end').innerHTML = ''; root.querySelectorAll('.bdmg,.bfx,.btag,.bname,.bgear,.bamb,.bduel').forEach(x => x.remove()); root.querySelector('.cut').className = 'cut';
       const def = r.kind === 'defend' || r.kind === 'raided', me = ZL.view ? ZL.view.alias : '', L = root.querySelector('.side.l .nm'), Rr = root.querySelector('.side.r .nm'), fm = f => f ? `${ZL.formI(f)}${R.FORMS[f].n}` : '無陣形';
       L.querySelector('b').textContent = def ? r.by.a : me || '我軍'; L.querySelector('span').innerHTML = fm(bt.form[0]);
       Rr.querySelector('b').textContent = def ? me : r.gar ? r.gar.a : r.kind === 'trial' ? r.name : r.guard || (r.foe ? r.foe.a : '守軍'); Rr.querySelector('span').innerHTML = fm(bt.form[1]);

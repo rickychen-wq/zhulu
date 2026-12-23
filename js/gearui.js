@@ -12,7 +12,7 @@
   function fxHTML(b, s, gid) {
     const B = G[b], sk = B.own ? 0.5 + 0.06 * (s || 1) : 1, m = {}, out = []; for (const k in B.m || {}) m[k] = Math.round(B.m[k] * sk * 1000) / 1000;
     if (Object.keys(m).length) out.push(`<p class="ef">${R.gmText(m)}</p>`); if (B.x) out.push(`<p class="ef">${R.tacText(B.x, 10)}</p>`);
-    if (B.own) out.push(`<div class="sig${gid === B.own ? ' on' : ''}"><b>人器合一</b><span>只有${R.GEN[B.own].n}裝上才會發動</span><p>${R.tacText('y_' + B.own, (s || 1) * 2)}</p></div>`);
+    if (B.own) out.push(`<div class="sig${gid === B.own ? ' on' : ''}"><button class="see" data-demo="y_${B.own}">看效果</button><b>人器合一</b><span>只有${R.GEN[B.own].n}裝上才會發動</span><p>${R.tacText('y_' + B.own, (s || 1) * 2)}</p></div>`);
     if (B.set) { const S = R.SETS[B.set], n = gid ? R.gearOf(V(), gid).sets[B.set] || 0 : 0; out.push(`<div class="gset"><b>${S.n}套裝${gid ? ` ${n}/4` : ''}</b><p class="${n >= 2 ? 'on' : ''}"><em>2 件</em>${R.setText(B.set, 2)}</p><p class="${n >= 4 ? 'on' : ''}"><em>4 件</em>${R.setText(B.set, 4)}</p><p class="dim">${S.at === '夜晚' ? '19:00～07:00 打 Lv5 以上的地會掉' : S.at === '城池' ? '攻下城池一定會掉' : `打 Lv5 以上的${S.at}會掉`}</p></div>`); }
     return out.join('');
   }
@@ -25,7 +25,7 @@
     return `<div class="gsl">${slots}</div>${busy ? '<p class="warn">出征中，回城後才能換裝</p>' : ''}
       <div class="gsum"><span>${stTxt(E.st) || '還沒有穿兵器'}</span>${Object.keys(E.m).length ? `<small>${R.gmText(E.m)}</small>` : ''}</div>
       ${sets.map(k => `<div class="blk sl"><h5>${R.SETS[k].n}<small>${E.sets[k]}/4</small></h5><p>${R.setText(k, 2)}${E.sets[k] >= 4 ? '；' + R.setText(k, 4) : ''}</p></div>`).join('')}
-      ${own ? (E.sig ? `<div class="sig on"><b>人器合一</b><span>${own.n} ${'★'.repeat(E.sig.s || 1)}</span><p>${R.tacText('y_' + id, (E.sig.s || 1) * 2)}</p></div>` : `<div class="sig" data-forge="s_${id}" role="button"><b>專屬神器</b><span>${own.n}${have ? '（還沒裝上）' : `　圖紙 ${Math.min(30, v.bp || 0)}/30`}</span><p>${R.tacText('y_' + id, 2)}</p></div>`) : ''}
+      ${own ? (E.sig ? `<div class="sig on"><button class="see" data-demo="y_${id}">看效果</button><b>人器合一</b><span>${own.n} ${'★'.repeat(E.sig.s || 1)}</span><p>${R.tacText('y_' + id, (E.sig.s || 1) * 2)}</p></div>` : `<div class="sig" data-forge="s_${id}" role="button"><button class="see" data-demo="y_${id}">看效果</button><b>專屬神器</b><span>${own.n}${have ? '（還沒裝上）' : ` ${ZL.bpI}${Math.min(30, v.bp || 0)}/30`}</span><p>${R.tacText('y_' + id, 2)}</p></div>`) : ''}
       <div class="ptb"><span class="dim">${R.gearN(v)} / ${R.GEAR_MAX} 件</span><button class="btn gold sm" data-a="best" style="margin-left:auto" ${busy ? 'disabled' : ''}>一鍵換裝</button></div>`;
   }
   /** 武將頁的點擊（由 generals.js 轉過來）。回傳 true＝處理掉了 */

@@ -386,5 +386,11 @@
     bz_dz2: as(S.ganning, '255,58,40', '255,205,155'), bz_dz3: as(S.luxun, '255,96,30', '255,214,130'), bz_lb2: as(V5.lubu, '255,45,55', '255,180,150', { pl: 'lubu' }), bz_lb3: as(S.taishici, '255,66,52', '255,226,196'), bz_zj1: as(S.zhangjiao, '176,120,255', '255,232,150', { fl: ['lances'] }),
     bz_wt3: as(S.xuchu, '232,178,72', '255,244,204'), bz_sm2: as(T.fanjian, '170,80,255', '238,214,255'), bz_sm3: as(V5.simayi, '150,90,235', '215,185,255', { pl: 'simayi' }), bz_cc2: as(S.yuanshao, '110,150,255', '232,240,255'), bz_zl1: as(T.fencheng, '255,84,40', '255,214,130')
   });
-  Object.assign(Vx.SIG, S); for (const k in T) Vx.SIG['t_' + k] = T[k];
+  /** 人器合一：神器在頭上放光，要打人的話從神器射出去 */
+  const GEAR = [1.35, .42, (o, c, c2) => {
+    const { d, fx, fy, to } = o, y = fy - 150, hit = o.hit; SFX.gong(); o.at(.06, () => SFX.chime(4)); if (hit) { o.at(.24, () => SFX.whoosh(1)); hitAt(o, .4, () => { SFX.slash(); SFX.burst(3); }, 14); }
+    return (g, t, p) => { const e = env(t, .1, .85, 1.3), k = outC(seg(t, 0, .3)); p.dark = .46 * e; shade(g, fx, y, 520, 520, .45 * e); rays(g, c, fx, y, 900, 1.05 * e, .2); circle(g, c, fx, y, 330 * k, 330 * k, .95 * e, t * 1.8); circle(g, c2, fx, y, 420 * k, 420 * k, .4 * e, -t); hoop(g, c2, fx, y, 820, t, .05, .5, 1.1); rise(g, c, fx, fy - 20, 250, 460, 1.2 * e, { n: 44, v: 1.1 }); pillar(g, c, fx, fy + FEET + 8, 150, 520, .5 * e);
+      if (hit) to.forEach(([x, b], i) => { const a = .22 + i * .05, q = past(fx, y, x, b, 260); beam(g, c2, fx, y, q[0], q[1], 180, t, a, .17, 1.5, .2); slit(g, c, x - 250, b + 150, x + 250, b - 150, 130, t, a + .12, .08, .1, .36, 1.3); slit(g, c, x + 250, b + 150, x - 250, b - 150, 130, t, a + .16, .08, .08, .36, 1.3); fin(g, p, c, c2, x, b, t, a + .2, .7, 's', d); }); boomP(p, c, fx, y, t, .06, .35); };
+  }, { c1: '255,196,84', c2: '255,246,214' }];
+  Object.assign(Vx.SIG, S); for (const k in T) Vx.SIG['t_' + k] = T[k]; Vx.SIG.gear = GEAR;
 })();
