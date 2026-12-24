@@ -279,7 +279,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <div class="card kpi"><small>已佔領格數</small><b>${fmt(D.tiles)}</b><em>格</em></div>
         <div class="card kpi"><small>行軍中</small><b>${D.marches}</b><em>支部隊</em></div>
       </div>
-      <div class="card gatec ${ai.on ? '' : 'shut'}"><div><b>AI 諸侯${ai.on ? ` ${lords.length} 位` : '已關閉'}</b><p>${ai.on ? `${lords.sort((a, b) => b.land - a.land).slice(0, 5).map(p => `${esc(p.alias)} ${p.land} 格`).join('、') || '下一分鐘就會進場'}。強度跟著玩家平均進度走，人越多諸侯越少` : '地圖上只有真人'}</p></div><button class="btn ${ai.on ? 'ghost' : 'gold'}" id="aiTog">${ai.on ? '全部撤走' : '請諸侯進場'}</button></div>
+      <div class="card gatec ${ai.on ? '' : 'shut'}"><div><b>AI 諸侯${ai.on ? ` ${lords.length} 位` : '已關閉'}</b><p>${ai.on ? `${lords.sort((a, b) => b.land - a.land).slice(0, 5).map(p => `${esc(p.alias)} ${p.land} 格`).join('、') || '幾分鐘內會進場'}。強度跟著玩家平均進度走，人越多諸侯越少` : lords.length ? `還有 ${lords.length} 位正在離開，幾分鐘內會清完` : '地圖上只有真人，沒打開就不會再出現。拍賣會也不會有諸侯來搶'}</p></div><button class="btn ${ai.on ? 'ghost' : 'gold'}" id="aiTog">${ai.on ? '關掉諸侯' : '打開諸侯'}</button></div>
       <div class="facs">${['wei', 'shu', 'wu'].map(f => `<div class="card fac"><img src="assets/ui/emb-${f}.webp" alt=""><div><b style="color:${FAC[f][1]}">${FAC[f][0]}</b> <span>${c[f] || 0} 人 · 總分 ${fmt(nat[f])}</span><div class="bar"><i style="width:${(c[f] || 0) / tot * 100}%;background:${FAC[f][1]}"></i></div></div></div>`).join('')}</div>
       <div class="two">
         <div class="card season"><h3>目前賽季</h3><b class="nm">${esc(s.name || '—')}</b>
@@ -440,8 +440,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     if (t.id === 'filmTog') { const film = !((D.meta.gate || {}).film); busy(() => call('gate', { film }), film ? '等待頁已放上開場動畫' : '等待頁的按鈕拿掉了'); return; }
     if (t.id === 'aiTog') {
       const on = !((D.meta.ai || { on: true }).on);
-      if (!confirm(on ? '請 AI 諸侯進場？每國會自動補滿到 7 位主公。' : '撤走全部 AI 諸侯？他們的土地會變成無主之地。')) return;
-      busy(() => call('lords', { on }), on ? '諸侯進場了' : '諸侯都離開了');
+      if (!confirm(on ? '打開 AI 諸侯？每國會自動補滿到 7 位主公。' : '關掉 AI 諸侯？他們會全部離開，土地變成無主之地，之後不會再自己跑出來。')) return;
+      busy(() => call('lords', { on }), on ? '諸侯進場了' : '諸侯關掉了');
     }
     if (t.id === 'giveAllGo') {
       const a = readGive($('#giveAll')); a.uid = 'all';

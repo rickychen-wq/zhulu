@@ -36,7 +36,8 @@
 
   /* ================= 諸侯 ================= */
   /** 每件東西有兩位諸侯想要，心裡各有一個最高價。賽季越後面大家越有錢 */
-  R.auAI = (doc, i, seed, season) => {
+  R.auAI = (doc, i, seed, season, off) => {
+    if (off) return [];      // 後台把諸侯關掉了，只剩真人出價
     const rnd = R.rng((seed + i * 7919 + R.seedOf(doc.day)) % 2147483647), d = season && season.start ? Math.max(0, (doc.t0 - season.start) / DAY) : 0, w = 1 + Math.min(1.4, d * 0.05), l = R.LORDS.slice(), out = [];
     for (let k = 0; k < 2; k++) { const L = l.splice(Math.floor(rnd() * l.length), 1)[0]; out.push({ u: 'ai_' + L.id, a: L.n, f: L.f, max: nice(doc.l[i].v * w * (0.5 + rnd() * 0.6)) }); }
     return out;
@@ -76,7 +77,7 @@
     const old = L.b; p.coin -= v; back(ctx, old); put(L, { u: p.uid, a: p.alias, f: p.fac }, v, now); if (L.e - now < A.snipe) L.e = Math.min(L.z + A.ext, now + A.snipe);
     if (old && !R.isAI(old.u) && ctx.notes) ctx.notes.push({ k: 'outbid', uid: old.u, a: p.alias, n: L.n, v, i });
     // 諸侯跟價：還沒超過心裡的最高價，多半會加；超過了就認輸
-    const ai = R.auAI(d, i, ctx.dseed, ctx.season).filter(x => x.max > v * (1 + A.step)).sort((x, y) => y.max - x.max)[0], out = { v, i };
+    const ai = R.auAI(d, i, ctx.dseed, ctx.season, ctx.noai).filter(x => x.max > v * (1 + A.step)).sort((x, y) => y.max - x.max)[0], out = { v, i };
     if (ai && ctx.rnd() < 0.72) {
       const w = Math.min(ai.max, nice(v * (1.05 + ctx.rnd() * 0.17))); if (w >= R.auMin(L)) { const x = line(ai.u, 'up', ctx.rnd, L); p.coin += v; put(L, ai, w, now + 1, x); out.ai = { u: ai.u, a: ai.a, f: ai.f, v: w, x }; }
     } else if (!ai && old && R.isAI(old.u)) { const x = line(old.u, 'no', ctx.rnd, L); L.h[0].q = { u: old.u, a: old.a, x }; out.quit = { u: old.u, a: old.a, x }; }
@@ -87,7 +88,7 @@
     const doc = ctx.au, now = ctx.now, rnd = ctx.rnd; if (now < doc.t0) return;
     doc.l.forEach((L, i) => {
       const old = L.b, man = old && !R.isAI(old.u); if (L.x || now < L.s || now >= L.e || rnd() > (man ? 0.35 : 0.55)) return;
-      const c = R.auAI(doc, i, ctx.dseed, ctx.season).filter(x => !(old && old.u === x.u) && x.max >= R.auMin(L)); if (!c.length) return; const x = c[Math.floor(rnd() * c.length)];
+      const c = R.auAI(doc, i, ctx.dseed, ctx.season, ctx.noai).filter(x => !(old && old.u === x.u) && x.max >= R.auMin(L)); if (!c.length) return; const x = c[Math.floor(rnd() * c.length)];
       put(L, x, Math.min(x.max, nice(R.auMin(L) * (1 + rnd() * 0.12))), now, man || rnd() < 0.5 ? line(x.u, 'up', rnd, L) : ''); back(ctx, old); if (man && ctx.notes) ctx.notes.push({ k: 'outbid', uid: old.u, a: x.a, n: L.n, v: L.b.v, i });
     });
   };

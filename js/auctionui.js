@@ -39,7 +39,7 @@
   function feed() {
     const L = doc().l[cur], k = cnt(L) - at(cur), l = (L.h || []).slice(k), st = R.auLot(L, ZL.now()) === 'soon' ? 'wait' : 'live';
     ZL.setHTML(el.querySelector('.auf'), l.length ? l.map((e, i) => `${e.q ? `<div class="auq">${ZL.lordI(e.q.u)}<p><b>${esc(e.q.a)}</b>放棄了<em>「${esc(e.q.x)}」</em></p></div>` : ''}<div class="${i ? '' : 'nw'}${e.u === uid() ? ' me' : ''}">${face(e)}<p><b>${e.u === uid() ? '你' : esc(e.a)}</b>出 <u>${fmt(e.v)}</u>${e.x ? `<em>「${esc(e.x)}」</em>` : ''}</p></div>`).join('')
-      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>一個晚上只能標一件<br>諸侯也會來搶</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
+      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>一個晚上只能標一件${(ZL.Net.meta || {}).noai ? '' : '<br>諸侯也會來搶'}</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
   }
   /** 三個出價按鈕：剛好超過、多一點、多很多。按第一下變成確認，再按一下才真的出 */
   const nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; }, asks = L => { const m = R.auMin(L); return [m, nice(m * 1.18), nice(m * 1.45)]; };

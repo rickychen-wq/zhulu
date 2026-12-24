@@ -36,7 +36,7 @@
   let sure = 0;
   const pact = () => {
     const v = ZL.view, m = N.meta || {}, now = ZL.now(), n = R.natLand(N.map), al = R.pactNow(m, now), s = al ? [R.pactThird(al), al.a, al.b] : R.natOrder(N.map), mine = v && v.fac, k = m.ask && m.ask.e > now ? m.ask : null, r = title(N.uid), of = r && r <= R.PACT.who, full = f => F(f).full, bt = m.bt && m.bt.e > now ? m.bt : null;
-    const lead = f => { const u = ((m.of || {})[f] || [])[0], x = u && rows().find(q => q.u === u); return x ? `大將軍 ${esc(x.a)}` : '諸侯作主'; };
+    const lead = f => { const u = ((m.of || {})[f] || [])[0], x = u && rows().find(q => q.u === u); return x ? `大將軍 ${esc(x.a)}` : m.noai ? '還沒有大將軍' : '諸侯作主'; };
     const node = (f, c) => `<div class="pn ${c}${f === mine ? ' me' : ''}" style="--f:${F(f).rgb}"><img src="assets/ui/emb-${f}.webp" alt=""><b>${full(f)}</b><span>${n[f]} 格</span><small>${lead(f)}</small></div>`;
     const inn = al && (al.a === mine || al.b === mine), no = v ? R.pactNo(m, N.map, v, now) : '', to = s.slice(1).find(f => f !== mine);
     const act = k && k.to === mine ? `<div class="pk"><b>${full(k.f)}派使者來了</b><p>${esc(k.a)} 想和我們結盟 24 小時，一起對付${full(s[0])}。${ZL.fmtT((k.e - now) / 1000)} 內回覆</p>${of ? '<div class="row2"><button class="btn gold" data-p="yes">答應</button><button class="btn ghost" data-p="no">回絕</button></div>' : '<p class="dim">要等我們的大將軍或軍師決定</p>'}</div>`
