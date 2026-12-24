@@ -811,6 +811,19 @@
 
   /* ================= 賽季 ================= */
   R.SEASON_DAYS = 42;
+  /* Firestore 不收「陣列裡直接放陣列」（兵器的附加屬性、每日戰局的戰法、紅包名單、討伐前幾名都是這種）。
+   * 存進去之前把裡面那層包成 { _a: […] }，讀出來再拆開，遊戲裡看到的格式不變 */
+  const plain = v => { if (!v || typeof v !== 'object') return false; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
+  R.fsPack = v => {
+    if (Array.isArray(v)) { let ch = false; const o = v.map(x => { const y = Array.isArray(x) ? { _a: R.fsPack(x) } : R.fsPack(x); if (y !== x) ch = true; return y; }); return ch ? o : v; }
+    if (plain(v)) { let o = null; for (const k of Object.keys(v)) { const y = R.fsPack(v[k]); if (y !== v[k]) { o = o || Object.assign({}, v); o[k] = y; } } return o || v; }
+    return v;
+  };
+  R.fsUnpack = v => {
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; v[i] = plain(x) && Array.isArray(x._a) ? R.fsUnpack(x._a) : R.fsUnpack(x); } return v; }
+    if (plain(v)) for (const k of Object.keys(v)) v[k] = R.fsUnpack(v[k]);
+    return v;
+  };
   /** 一座城算幾塊地：縣城 10、郡城 15、洛陽 40。季末比全國總分，拿下洛陽很有幫助，但不會一座城就決定輸贏 */
   R.CITY_N = [0, 10, 15, 40];
   /** 一格值幾分：國家總分一塊地 10 分、城池照上面算。城是大家一起打下來的，算進個人功業只給一半 */

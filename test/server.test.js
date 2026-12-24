@@ -7,12 +7,12 @@ const fn = require('../functions/index.js'), R = require('../functions/rules.js'
 const born = R.bornPlayer; R.bornPlayer = R.newPlayer;      // 測試用有底子的角色，全部是零的新角色在最後面測
 const trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢每天不同，會讓數字變來變去，這裡先關掉
 /** 照手機的做法呼叫：帶著手上那份的版本號去，伺服器只回傳有變的欄位，補回去要跟資料庫裡的一模一樣 */
+const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(d); };      // 資料庫裡存的是轉換過的格式，看的時候還原
 let deltas = 0; const act = async (uid, op, a) => {
-  const b = uid && F.docs.get('players/' + uid), old = b ? JSON.parse(JSON.stringify(b)) : null, r = await fn.act({ auth: uid ? { uid } : null, data: { op, a, v: old ? old.rev || 0 : null } });
-  if (r && r.pd) { assert.equal(r.pv, old.rev || 0); r.p = Object.assign({}, old, r.pd); r.px.forEach(k => { delete r.p[k]; }); assert.deepEqual(r.p, F.docs.get('players/' + uid), op + ' 合併後要跟資料庫一樣'); deltas++; } return r;
+  const b = uid && D('players/' + uid), old = b ? JSON.parse(JSON.stringify(b)) : null, r = await fn.act({ auth: uid ? { uid } : null, data: { op, a, v: old ? old.rev || 0 : null } });
+  if (r && r.pd) { assert.equal(r.pv, old.rev || 0); r.p = Object.assign({}, old, r.pd); r.px.forEach(k => { delete r.p[k]; }); assert.deepEqual(r.p, D('players/' + uid), op + ' 合併後要跟資料庫一樣'); deltas++; } return r;
 };
 const admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
-const D = k => F.docs.get(k);
 /** 地圖在資料庫裡是壓縮格式：測試要改的時候先解開，改完自動存回去 */
 const M = () => R.unpackMap(D('world/map')) || { t: {} };
 const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMap(m)), deep = o => (o && typeof o === 'object' ? new Proxy(o, { get: (t, k) => deep(t[k]), set: (t, k, v) => { t[k] = v; save(); return true; }, deleteProperty: (t, k) => { delete t[k]; save(); return true; } }) : o); return deep(m.t); };

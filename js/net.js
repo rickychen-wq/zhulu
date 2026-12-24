@@ -1,7 +1,7 @@
 /* 網路層：正式模式連 Firebase（資料只讀，動作都交給 Cloud Functions）
  * 示範模式在這支手機上跑同一份規則（rules.js），不用連線也能玩。 */
 (function () {
-  const R = window.ZLR;
+  const R = window.ZLR, un = R.fsUnpack;      // 從資料庫直接讀到的東西都要先過 un
   const N = ZL.Net = { mode: 'demo', uid: null, p: null, map: { t: {} }, live: { m: {} }, meta: {}, reports: [], chat: { m: [] }, talk: { m: [] }, day: null, as: null, ready: false, busy: 0 };
   const subs = [];
   N.on = f => subs.push(f);
@@ -69,42 +69,42 @@
   N.watchDay = () => {
     if (N.mode !== 'live') { demoDay(); N.day = db.day; emit('day'); return; }
     if (dayOn) return; dayOn = true;
-    N.fb().firestore().doc('world/daily').onSnapshot(s => { const d = s.exists ? s.data() : null; if (d && (!N.day || N.day.day !== d.day || rev(d) >= rev(N.day))) { N.day = d; emit('day'); } }, e => { dayOn = false; console.warn(e); });
+    N.fb().firestore().doc('world/daily').onSnapshot(s => { const d = s.exists ? un(s.data()) : null; if (d && (!N.day || N.day.day !== d.day || rev(d) >= rev(N.day))) { N.day = d; emit('day'); } }, e => { dayOn = false; console.warn(e); });
   };
   /** 修羅場的排行：打開那一頁才開始聽 */
   let asOn = false;
   N.watchAs = () => {
     if (N.mode !== 'live') { N.as = db.as = R.asRoll(db.as, R.week(Date.now())); emit('as'); return; }
     if (asOn) return; asOn = true;
-    N.fb().firestore().doc('world/asura').onSnapshot(s => { const d = R.asRoll(s.exists ? s.data() : null, R.week(ZL.now())); if (!N.as || N.as.wk !== d.wk || rev(d) >= rev(N.as)) { N.as = d; emit('as'); } }, e => { asOn = false; console.warn(e); });
+    N.fb().firestore().doc('world/asura').onSnapshot(s => { const d = R.asRoll(s.exists ? un(s.data()) : null, R.week(ZL.now())); if (!N.as || N.as.wk !== d.wk || rev(d) >= rev(N.as)) { N.as = d; emit('as'); } }, e => { asOn = false; console.warn(e); });
   };
   /** 演武場：打開那一頁才開始聽 */
   let arOn = false;
   N.watchAr = () => {
     if (N.mode !== 'live') { demoAr(); emit('ar'); return; }
     if (arOn) return; arOn = true;
-    N.fb().firestore().doc('world/arena').onSnapshot(s => { const d = R.arRoll(s.exists ? s.data() : null, ZL.now()); if (!N.ar || rev(d) >= rev(N.ar)) { N.ar = d; emit('ar'); } }, e => { arOn = false; console.warn(e); });
+    N.fb().firestore().doc('world/arena').onSnapshot(s => { const d = R.arRoll(s.exists ? un(s.data()) : null, ZL.now()); if (!N.ar || rev(d) >= rev(N.ar)) { N.ar = d; emit('ar'); } }, e => { arOn = false; console.warn(e); });
   };
   /** 全服討伐：進遊戲就聽（地圖上看得到頭目剩多少血） */
   let bzOn = false;
   N.watchBz = () => {
     if (N.mode !== 'live') { demoBz(); emit('bz'); return; }
     if (bzOn) return; bzOn = true;
-    N.fb().firestore().doc('world/boss').onSnapshot(s => { const d = R.bzRoll(s.exists ? s.data() : null, ZL.now()); if (!N.bz || d.day !== N.bz.day || rev(d) >= rev(N.bz)) { N.bz = d; emit('bz'); } }, e => { bzOn = false; console.warn(e); });
+    N.fb().firestore().doc('world/boss').onSnapshot(s => { const d = R.bzRoll(s.exists ? un(s.data()) : null, ZL.now()); if (!N.bz || d.day !== N.bz.day || rev(d) >= rev(N.bz)) { N.bz = d; emit('bz'); } }, e => { bzOn = false; console.warn(e); });
   };
   /** 大主堡的進度和貢獻榜：打開那一頁才聽，關掉就停 */
   let kdOff = null;
   N.watchKeep = on => {
     if (N.mode !== 'live') { db.kd = db.kd || {}; N.kd = db.kd; if (on) emit('kd'); return; }
     if (!on) { if (kdOff) { kdOff(); kdOff = null; } return; } if (kdOff) return;
-    kdOff = N.fb().firestore().doc('world/keep').onSnapshot(s => { const d = s.exists ? s.data() : {}; if (rev(d) >= rev(N.kd)) { N.kd = d; emit('kd'); } }, e => { kdOff = null; console.warn(e); });
+    kdOff = N.fb().firestore().doc('world/keep').onSnapshot(s => { const d = s.exists ? un(s.data()) : {}; if (rev(d) >= rev(N.kd)) { N.kd = d; emit('kd'); } }, e => { kdOff = null; console.warn(e); });
   };
   /** 拍賣會：打開那一頁，或是正在拍的那半小時才聽 */
   let auOff = null;
   N.watchAu = () => {
     if (N.mode !== 'live') { demoAu(); emit('au'); return; }
     if (auOff) return;
-    auOff = N.fb().firestore().doc('world/auction').onSnapshot(s => { const d = R.auRoll(s.exists ? s.data() : null, ZL.now()); if (!N.au || d.day !== N.au.day || rev(d) >= rev(N.au)) { N.au = d; emit('au'); } }, e => { auOff = null; console.warn(e); });
+    auOff = N.fb().firestore().doc('world/auction').onSnapshot(s => { const d = R.auRoll(s.exists ? un(s.data()) : null, ZL.now()); if (!N.au || d.day !== N.au.day || rev(d) >= rev(N.au)) { N.au = d; emit('au'); } }, e => { auOff = null; console.warn(e); });
   };
   N.dropAu = () => { if (auOff) { auOff(); auOff = null; } };
   const demoAu = () => { db.au = R.auRoll(db.au, Date.now()); N.au = db.au; };
@@ -115,7 +115,7 @@
   /** 群英榜：打開才讀一次 */
   N.rank = async () => {
     if (N.mode !== 'live') { const all = Object.assign({ me: db.p }, db.others); db.meta.of = R.officersOf(all, Date.now()); save(); sync(); return R.rankDoc(all, Date.now(), true); }
-    const s = await N.fb().firestore().doc('world/rank').get(); if (!s.exists) throw new Error('no rank'); return s.data();
+    const s = await N.fb().firestore().doc('world/rank').get(); if (!s.exists) throw new Error('no rank'); return un(s.data());
   };
   async function post(op, a) {
     N.fb(); const t0 = Date.now();
@@ -161,15 +161,15 @@
     const done = k => { ready[k] = true; if (!N.ready && Object.values(ready).every(Boolean)) { N.ready = true; emit('ready'); } };
     let chatFac = null;
     db.doc('players/' + uid).onSnapshot(s => {
-      const d = s.exists ? s.data() : null;
+      const d = s.exists ? un(s.data()) : null;
       if (!d || rev(d) >= rev(base.p)) { base.p = d; rebuild(); } if (!d && N.ready) { location.replace('index.html#faction'); return; }      // 全部歸零了：回去重新取名選國
       done('p'); emit('p');
-      if (N.p && N.p.fac !== chatFac) { chatFac = N.p.fac; db.doc('chat/' + chatFac).onSnapshot(c => { N.chat = c.exists ? c.data() : { m: [] }; emit('chat'); }, e => console.warn(e)); }
+      if (N.p && N.p.fac !== chatFac) { chatFac = N.p.fac; db.doc('chat/' + chatFac).onSnapshot(c => { N.chat = c.exists ? un(c.data()) : { m: [] }; emit('chat'); }, e => console.warn(e)); }
     }, e => console.error(e));
-    db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(s.data())) || { t: {} }; rebuild(); done('map'); emit('map'); });
-    db.doc('world/live').onSnapshot(s => { const d = s.exists ? s.data() : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
+    db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(un(s.data()))) || { t: {} }; rebuild(); done('map'); emit('map'); });
+    db.doc('world/live').onSnapshot(s => { const d = s.exists ? un(s.data()) : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
     db.doc('world/meta').onSnapshot(s => {
-      N.meta = s.exists ? s.data() : {}; R.evSet(N.meta); R.npUse(N.meta);
+      N.meta = s.exists ? un(s.data()) : {}; R.evSet(N.meta); R.npUse(N.meta);
       const g = N.meta.gate; if (g && g.on && !(g.allow || []).includes(uid)) { location.replace('index.html'); return; }   // 維護中：回到公告畫面
       N.moving = (N.meta.mapv || 1) < R.MAPV; document.documentElement.classList.toggle('moving', N.moving);      // 伺服器正在換地圖：蓋一層說明
       // 伺服器已經是更新的地圖，這支手機還停在舊版：清掉快取重開一次
@@ -184,9 +184,9 @@
     if (N.mode !== 'live' || rpN >= n) return; if (rpOff) rpOff(); rpN = n; let first = true, away = 0; const had = new Set(N.reports.map(r => r._id)), t0 = (N.reports[0] || {}).t || 0;
     try { away = (JSON.parse(localStorage.getItem('zl-away-' + N.uid) || 'null') || {}).t || 0; } catch (e) {}
     rpOff = N.fb().firestore().collection('players/' + N.uid + '/reports').orderBy('t', 'desc').limit(n).onSnapshot(s => {
-      N.reports = s.docs.map(d => Object.assign({ _id: d.id }, d.data()));
+      N.reports = s.docs.map(d => Object.assign({ _id: d.id }, un(d.data())));
       // 第一次載入的是歷史戰報，不跳橫幅；之後只有「剛剛新增」的才算新戰報
-      const fresh = first ? N.reports.filter(r => t0 && r.t > t0 && !had.has(r._id)) : s.docChanges().filter(c => c.type === 'added').map(c => Object.assign({ _id: c.doc.id }, c.doc.data()));
+      const fresh = first ? N.reports.filter(r => t0 && r.t > t0 && !had.has(r._id)) : s.docChanges().filter(c => c.type === 'added').map(c => Object.assign({ _id: c.doc.id }, un(c.doc.data())));
       const more = first && n < 30 && N.reports.length >= n && N.reports[n - 1].t > away; first = false;
       emit('reports'); N.announce(fresh); if (more) reports(30);
     });
@@ -292,7 +292,7 @@
   let talkOff = null;
   N.talkOpen = on => {
     if (N.mode !== 'live') { if (on && db) { N.talk = demoTalk(); emit('talk'); } return; }
-    if (on && !talkOff) talkOff = N.fb().firestore().doc('world/talk').onSnapshot(s => { N.talk = s.exists ? s.data() : { m: [] }; emit('talk'); }, e => console.warn(e));
+    if (on && !talkOff) talkOff = N.fb().firestore().doc('world/talk').onSnapshot(s => { N.talk = s.exists ? un(s.data()) : { m: [] }; emit('talk'); }, e => console.warn(e));
     else if (!on && talkOff) { talkOff(); talkOff = null; }
   };
 

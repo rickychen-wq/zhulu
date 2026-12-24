@@ -4,7 +4,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions, logger } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, WriteBatch, DocumentSnapshot } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { getMessaging } = require('firebase-admin/messaging');
 const crypto = require('crypto');
@@ -12,6 +12,9 @@ const R = require('./rules.js'), LG = require('./legacy.js'), ED = require('./ed
 
 initializeApp();
 const db = getFirestore();
+/* 所有寫入最後都經過 WriteBatch，所有讀取都經過 DocumentSnapshot：在這兩個地方統一轉換「陣列裡的陣列」（Firestore 不收，見 rules.js 的 fsPack） */
+for (const k of ['create', 'set', 'update']) { const f = WriteBatch.prototype[k]; WriteBatch.prototype[k] = function (ref, d, ...r) { return f.call(this, ref, R.fsPack(d), ...r); }; }
+{ const f = DocumentSnapshot.prototype.data; DocumentSnapshot.prototype.data = function () { const d = f.call(this); return d === undefined ? d : R.fsUnpack(d); }; }
 // 花費保護：最多同時開 4 台（一台能同時處理 80 個請求，四十個人一起玩也綽綽有餘），被人亂刷也不會無限長大
 setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
