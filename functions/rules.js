@@ -247,7 +247,11 @@
   R.storeFor = (p, cost) => { const mx = Math.max(...RES.map(r => cost[r] || 0)); if (mx <= R.cap(p)) return 0; for (let l = 0; l <= 20; l++) if (R.CAPS[l] >= mx) return l; return 21; };
   R.troopCap = p => Math.round((2000 + p.bld.barracks * 1000) * (1 + R.po(p, 'tc')) / 10) * 10;
   R.squadSlots = p => clamp(p.bld.drill, 1, 5);
-  R.landMax = p => { const l = p.bld.palace; return Math.round(3 + l * 2.2 + l * l * .34); };      // 1 級 6 塊、5 級 23、10 級 59、14 級 100、20 級 183
+  /* 一個人最多佔幾塊地，看主城府等級。地圖有 2,441 塊能走的地，原本照 25 個人算；實際上只有 10～15 個人在玩，
+   * 一國四、五個人把上限佔滿也只從首都往外 8～10 步，三國碰不到一起（魏吳隔 26 步、蜀國離兩邊都 50 步），所以加倍。
+   * 人變多的話把 LAND_K 調回來就好（1＝25 人左右） */
+  R.LAND_K = 2;
+  R.landMax = p => { const l = p.bld.palace; return Math.round((3 + l * 2.2 + l * l * .34) * R.LAND_K); };      // 1 級 11 塊、5 級 45、8 級 85、10 級 118、14 級 201、20 級 366
   /** 佔了幾塊地（城池不算在上限裡） */
   R.landN = p => (p.land || []).filter(k => !R.tile(...R.unkey(k)).city).length;
   R.QUEUE = 2;

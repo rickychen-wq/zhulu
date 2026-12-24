@@ -1,6 +1,6 @@
 // 逐鹿 Service Worker：網頁和程式網路優先；圖片快取優先，而且跨版本保留，更新時不用整批重新下載。
 // 改版時把版本號 +1。每張圖在新版本第一次用到時，會在背景問一次伺服器有沒有換過（沒換過只花幾百 bytes）。
-const V = 'zhulu-v109', IMG = 'zhulu-img';
+const V = 'zhulu-v110', IMG = 'zhulu-img';
 // 推播：用 Firebase Cloud Messaging，通知內容由伺服器送來，這裡負責顯示與點擊後打開遊戲
 try {
   self.window = self;
@@ -31,7 +31,7 @@ async function adopt() {
   return img;
 }
 // 檔名沒變、內容換過的圖：升級時先丟掉快取的舊圖，下次用到才會直接拿新的（每一批只做一次）
-const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/], ['53', /brush\.woff2/], ['55', /brush\.woff2|\/assets\/(tac|st|form)\/|\/assets\/ui\/news-fame|\/assets\/boss\/lubu/], ['64', /\/assets\/vx\/f_chain/], ['88', /brush\.woff2/], ['89', /brush\.woff2/], ['90', /brush\.woff2/], ['93', /brush\.woff2/], ['94', /brush\.woff2/], ['95', /brush\.woff2/], ['87', /\/assets\/gear\/s_(lubu|zhaoyun|sunshangxiang)\./], ['101', /\/assets\/banner3\.webp/]];
+const FRESH = [['45', /\/assets\/(tac|st|form|item|city|ch|lord|plot)\/|\/assets\/ui\/(res-|fall-|seal|news-city)|\/assets\/gear\/s_huangyueying/], ['46', /\/assets\/bt\//], ['48', /brush\.woff2/], ['49', /brush\.woff2/], ['51', /brush\.woff2/], ['52', /brush\.woff2/], ['53', /brush\.woff2/], ['55', /brush\.woff2|\/assets\/(tac|st|form)\/|\/assets\/ui\/news-fame|\/assets\/boss\/lubu/], ['64', /\/assets\/vx\/f_chain/], ['88', /brush\.woff2/], ['89', /brush\.woff2/], ['90', /brush\.woff2/], ['93', /brush\.woff2/], ['94', /brush\.woff2/], ['95', /brush\.woff2/], ['87', /\/assets\/gear\/s_(lubu|zhaoyun|sunshangxiang)\./], ['101', /\/assets\/banner3\.webp/], ['110', /brush\.woff2/]];
 async function fresh(img) {
   for (const [id, re] of FRESH) {
     const k = new URL('./__fresh' + id, location).href; if (await img.match(k)) continue;

@@ -317,7 +317,10 @@ for (let i = 0; i < 40; i++) {
 /* ---------- 房子：每一級要的材料，同級的倉庫一定放得下；時間和花費只會越來越多 ---------- */
 {
   for (const id in R.BLD) for (let lv = 0; lv < 20; lv++) { const c = R.bldCost(id, lv), top = Math.max(0, ...Object.values(c)), own = Math.max(1, lv); assert.ok(top <= R.CAPS[Math.min(20, own)], `${id} ${lv}→${lv + 1} 要 ${top}，Lv${own} 倉庫只能放 ${R.CAPS[own]}`); if (id === 'store') assert.ok(top <= R.CAPS[lv], `倉庫自己 ${lv}→${lv + 1}`); if (lv) assert.ok(Object.values(R.bldCost(id, lv)).reduce((a, b) => a + b, 0) > Object.values(R.bldCost(id, lv - 1)).reduce((a, b) => a + b, 0)); }
-  const p = R.newPlayer('h', 'h', 'wei', [30, 5], Date.now()); p.bld.store = 1; assert.equal(R.storeFor(p, R.bldCost('palace', 1)), 0); assert.ok(R.storeFor(p, R.bldCost('palace', 12)) > 1); p.bld.palace = 14; assert.equal(R.landMax(p), 100, '主城府 14 級可以佔 100 格');
+  const p = R.newPlayer('h', 'h', 'wei', [30, 5], Date.now()); p.bld.store = 1; assert.equal(R.storeFor(p, R.bldCost('palace', 1)), 0); assert.ok(R.storeFor(p, R.bldCost('palace', 12)) > 1); p.bld.palace = 14; assert.equal(R.landMax(p), 201, '主城府 14 級可以佔 201 格');
+  { // 領地上限要讓人少的時候三國也碰得到：一國 4 個人、主城府 8 級，把首都附近佔滿之後，魏和吳中間剩不到 6 步；10 級就直接接壤
+    const C = R.CAPITALS, rad = (f, n) => { const d = []; for (let r = 0; r < R.ROWS; r++) for (let c = 0; c < R.COLS; c++) if (!R.wall(c, r)) d.push(R.way(C[f], [c, r])); d.sort((a, b) => a - b); return d[Math.min(n, d.length) - 1]; }, cap = l => 4 * R.landMax({ bld: { palace: l } }), gap = l => R.way(C.wei, C.wu) - rad('wei', cap(l)) - rad('wu', cap(l));
+    assert.ok(gap(8) < 6, '魏吳離太遠：' + gap(8)); assert.ok(gap(10) <= 0, '10 級還碰不到：' + gap(10)); }
 }
 /* ---------- 新角色全部是零；新手教學一步一步走得完 ---------- */
 {
