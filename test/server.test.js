@@ -110,10 +110,10 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     // 換 u2 打 u1 的地：u1 收到敵襲預警（上課時段會先收著）
     u1().push = ['tok']; const p2 = D('players/u2'), open = k => !R.tile(...R.unkey(k)).no, nb = R.nbrs(...u1().home).map(x => R.key(...x)).find(k => !map()[k] && open(k)) || near; if (!u1().land.includes(nb)) { u1().land.push(nb); map()[nb] = { o: 'u1', f: 'wei', a: 'ADMIN' }; }
     const n2 = R.nbrs(...R.unkey(nb)).map(x => R.key(...x)).find(k => k !== R.key(...u1().home) && !(map()[k] || {}).h && open(k)); if (map()[n2]) { const o = D('players/' + map()[n2].o); if (o) o.land = o.land.filter(x => x !== n2); } map()[n2] = { o: 'u2', f: 'shu', a: '玉米' }; p2.land.push(n2); delete map()[R.key(...u1().home)].np; p2.squads[0].tr = [9000, 9000, 9000]; p2.res.糧 = 1e8;
-    F.sent.length = 0; const mw = await act('u2', 'march', { i: 0, to: R.unkey(nb) }); assert.ok(F.sent.length === 1 || u1().pqn === 1, '有預警'); if (F.sent.length) assert.match(F.sent[0].webpush.notification.title, /敵襲/);
+    u1().seen = 0; F.sent.length = 0; const mw = await act('u2', 'march', { i: 0, to: R.unkey(nb) }); assert.ok(F.sent.length === 1 || u1().pqn === 1, '有預警'); if (F.sent.length) assert.match(F.sent[0].webpush.notification.title, /敵襲/);
     assert.ok(!(map()[R.key(...p2.home)] || {}).np, '主動攻擊就結束自己的新手保護'); D('world/live').m[mw.out.id].t1 = Date.now() - 1; await act('u1', 'sync'); assert.equal(D('world/live').m[mw.out.id].ph, 'back', '守方也能觸發結算');
     if (!u1().land.includes(nb)) assert.ok(u1().foes.u2.n >= 1, '記仇');
-    u1().pq = [{ t: 1, x: '失守 甲' }, { t: 2, x: '守住 乙' }]; u1().pqn = 2; u1().quiet = false; F.sent.length = 0; await fn.tick(); assert.ok(F.sent.some(x => /發生了 2 件事/.test(x.webpush.notification.title)) && u1().pqn === 0, '收著的通知合併成一則');
+    u1().pq = [{ t: 1, x: '失守 甲' }, { t: 2, x: '守住 乙' }]; u1().pqn = 2; u1().quiet = false; u1().seen = 0; F.sent.length = 0; await fn.tick(); assert.ok(F.sent.some(x => /發生了 2 件事/.test(x.webpush.notification.title)) && u1().pqn === 0, '收著的通知合併成一則');
   }
   /* ---------- 兵器 ---------- */
   { await admin({ op: 'give', uid: 'u1', bp: 60, xt: 200, mr: 500, coin: 20000 }); const g0 = u1(); g0.res.鐵 = 9e4; assert.ok(Object.keys(g0.gear).length >= 3, '有起手兵器');
@@ -127,7 +127,7 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
   { const now = Date.now(), C = R.CITIES.find(c => c.lv === 1), ck = R.key(C.c, C.r), nb = R.nbrs(C.c, C.r).filter(x => !R.tile(...x).city), put = (uid, f, a, x) => { const kk = R.key(...x), o = map()[kk]; if (o && !o.h) { const w = D('players/' + o.o); if (w) w.land = w.land.filter(y => y !== kk); } map()[kk] = { o: uid, f, a }; D('players/' + uid).land.push(kk); }, free = nb.filter(x => !(map()[R.key(...x)] || {}).h);
     { const o = map()[ck]; if (o) { const w = D('players/' + o.o); if (w) w.land = w.land.filter(y => y !== ck); delete map()[ck]; } }
     put('u1', 'wei', 'ADMIN', free[0]); put('u2', 'shu', '玉米', free[1]); for (const u of ['u1', 'u2']) { const q = D('players/' + u); q.res.糧 = 1e7; for (const g in q.gens) q.gens[g].exp = 9e5; q.squads.forEach((x, i) => { if (i < 2) { x.st = 'home'; x.m = null; if (!x.g[0]) x.g = Object.keys(q.gens).filter(g => !q.squads[0].g.includes(g)).slice(0, 3).concat([null, null, null]).slice(0, 3); x.tr = [40000, 40000, 40000]; } }); }
-    D('world/live').ra = {}; D('world/live').ct = {}; D('players/u1').push = ['tok']; F.sent.length = 0; const chat0 = (D('chat/wei') || { m: [] }).m.length;
+    D('world/live').ra = {}; D('world/live').ct = {}; D('players/u1').push = ['tok']; D('players/u1').seen = 0; F.sent.length = 0; const chat0 = (D('chat/wei') || { m: [] }).m.length;
     const rl = await act('u1', 'rally', { to: [C.c, C.r], i: 0, min: 5 }); assert.ok(rl.out.id && rl.live.ra[rl.out.id].n === 1); assert.ok(D('chat/wei').m.length === chat0 + 1 && D('chat/wei').m.at(-1).sys, '國家頻道有集結訊息');
     await assert.rejects(act('u2', 'march', { i: 0, ra: rl.out.id }), /自己國家/);
     ais().filter(q => q.fac === 'wei').forEach(q => { q.res.糧 = 1e6; q.squads.forEach((x, i) => { if (i < R.squadSlots(q) && x.g[0]) { x.st = 'home'; x.m = null; x.tr = x.g.map(g => g ? R.troopCap(q) : 0); } }); });
@@ -250,6 +250,10 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
     // 漏網的（剛好同時進場）下一輪會清掉；人數被改壞會自己改正
     F.docs.set('players/ai_test', { uid: 'ai_test', ai: { id: 'test' }, aiNext: 5, fac: 'wei', land: [], squads: [], alias: '漏網' }); D('world/meta').count = { wei: 0, shu: 0, wu: 0 }; await fn.tick(); await fn.tick(); assert.ok(!D('players/ai_test')); assert.equal(JSON.stringify(D('world/meta').count), cnt, '人數改正回來');
     const au = R.auRoll(null, Date.now()); assert.ok(R.auAI(au, 0, 1, null).length === 2 && R.auAI(au, 0, 1, null, true).length === 0); await adm2({ op: 'lords', on: true, want: 2 }); assert.ok(ais().length >= 6 && D('world/meta').noai === false, '要開還是開得起來'); await fn.tick(); assert.ok(ais().length >= 6); }
+  // 手機通知：開著遊戲的人不送，切走、關掉或超過 90 秒沒消息才送
+  { const p = u1(), hit = async () => { F.sent.length = 0; await admin({ op: 'give', uid: 'u1', coin: 1, text: '測試' }); return F.sent.length; }; p.push = ['tok']; p.pushOff = false; p.quiet = false; p.seen = 0; assert.equal(await hit(), 1, '沒在玩要送');
+    await act('u1', 'here'); assert.equal(await hit(), 0, '開著遊戲不送'); assert.equal(u1().out, 0); await act('u1', 'away'); assert.equal(await hit(), 1, '關掉遊戲馬上恢復'); await act('u1', 'here'); assert.equal(await hit(), 0, '切回來又不送');
+    u1().seen = Date.now() - 95e3; assert.equal(await hit(), 1, '沒說再見就斷線：90 秒後恢復'); u1().out = Date.now() - 200e3; u1().seen = Date.now(); assert.equal(await hit(), 0, '離開之後又有操作，算回來了'); const rv = u1().rev; await act('u1', 'here'); assert.equal(u1().rev, rv, '只改時間，不動版本'); await act('nobody', 'here'); }
   // 沒預料到的錯誤：後台看得到內容，公開的狀態只有地方和次數
   { const o = R.ops.setAvatar, n0 = (await admin({ op: 'errs' })).l.length; R.ops.setAvatar = () => { throw new TypeError('測試用的錯誤 abc'); }; F.logs.push(['mute']); await assert.rejects(act('u1', 'setAvatar', { id: 'x' }), /忙碌/); R.ops.setAvatar = o; const l = (await admin({ op: 'errs' })).l; assert.ok(l.length === n0 + 1 && l[0].w === 'setAvatar' && /abc/.test(l[0].m) && l[0].n === 1); assert.equal(D('pub/status').err.n.setAvatar, 1); assert.ok(!/abc/.test(JSON.stringify(D('pub/status')))); assert.ok(D('pub/status').gate, '不會蓋掉入口狀態'); }
   // 自動開服：時間沒到不開、可以改、可以取消、時間到只開一次

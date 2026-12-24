@@ -11,7 +11,7 @@ const watch=(q,cb)=>{let last='';const go=async()=>{try{const r=await post('/rea
 const snap=d=>({exists:d!=null,data:()=>d});
 const fs_={doc:p=>({get:async()=>snap((await post('/read',{doc:p})).d),onSnapshot:cb=>watch({doc:p},r=>cb(snap(r.d)))}),
  collection:p=>({orderBy(){return this},limit(){return this},onSnapshot(cb){let seen=null;return watch({col:p},r=>{const docs=r.l.map(x=>({id:x[0],data:()=>x[1]})),ch=docs.filter(d=>!seen||!seen.has(d.id)).map(doc=>({type:'added',doc}));seen=new Set(docs.map(d=>d.id));cb({docs,docChanges:()=>ch});});}})};
-const app={auth:()=>({currentUser:{uid:UID,email:'tester@zhulu.game'},onAuthStateChanged(f){setTimeout(()=>f({uid:UID,email:'tester@zhulu.game'}),30);return()=>{}},signOut:async()=>{}}),firestore:()=>fs_,
+const app={auth:()=>({currentUser:{uid:UID,email:'tester@zhulu.game',getIdToken:async()=>'tok-'+UID},onAuthStateChanged(f){setTimeout(()=>f({uid:UID,email:'tester@zhulu.game'}),30);return()=>{}},signOut:async()=>{}}),firestore:()=>fs_,
  functions:()=>({httpsCallable:n=>async d=>{window.__calls=(window.__calls||0)+1;const r=await post('/call',{n,d,uid:UID});if(r.err)throw Object.assign(new Error(r.err),{code:r.code});return{data:r.d};}}),messaging:()=>({getToken:async()=>'t'})};
 window.firebase={apps:[app],app:()=>app,initializeApp:()=>app};`;
 const body = q => new Promise(r => { let s = ''; q.on('data', c => s += c); q.on('end', () => r(JSON.parse(s || '{}'))); });

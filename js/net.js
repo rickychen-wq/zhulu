@@ -117,10 +117,27 @@
     if (N.mode !== 'live') { const all = Object.assign({ me: db.p }, db.others); db.meta.of = R.officersOf(all, Date.now()); save(); sync(); return R.rankDoc(all, Date.now(), true); }
     const s = await N.fb().firestore().doc('world/rank').get(); if (!s.exists) throw new Error('no rank'); return un(s.data());
   };
+  /* ---------- 在不在遊戲裡：伺服器送手機通知之前會先看，開著遊戲的人就不送 ----------
+   * 打開和切回來的時候說「我在」；沒有操作的時候大約每 60 秒再說一次；切走或關掉的那一刻說「我走了」 */
+  let said = 0, lastIn = Date.now(), gone = false, idt = '';
+  const IDLE = matchMedia('(pointer:fine)').matches ? 10 * 60e3 : Infinity;      // 電腦開著沒人用十分鐘就當作離開；手機螢幕會自己關
+  const tokenNow = () => N.fb().auth().currentUser.getIdToken().then(t => { idt = t; }).catch(() => {});
+  N.actUrl = () => `https://asia-east1-${ZL.FIREBASE.projectId}.cloudfunctions.net/act`;
+  function here() { gone = false; said = Date.now(); tokenNow(); return post('here').catch(() => {}); }
+  /** 頁面要關了，一般的連線會被手機切斷，用 keepalive 才送得出去 */
+  function away() { if (gone || !idt) return; gone = true; try { fetch(N.actUrl(), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idt }, body: '{"data":{"op":"away"}}' }).catch(() => {}); } catch (e) {} }
+  function presence() {
+    const back = () => { if (document.hidden) { away(); return; } const quick = gone && Date.now() - said < 15e3; lastIn = Date.now(); here(); if (quick) setTimeout(() => { if (!document.hidden) here(); }, 6e3); if (ZL.Push) ZL.Push.clear(); };
+    document.addEventListener('visibilitychange', back); addEventListener('pagehide', away); addEventListener('pageshow', e => { if (e.persisted) back(); });
+    for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(k, () => { lastIn = Date.now(); if (gone && !document.hidden) here(); }, { passive: true, capture: true });
+    let n = 0; setInterval(() => { if (document.hidden) return; if (++n % 40 === 0) tokenNow(); if (Date.now() - lastIn > IDLE) { away(); return; } if (!gone && Date.now() - said > 60e3) here(); }, 15e3);
+    return here();
+  }
   async function post(op, a) {
-    N.fb(); const t0 = Date.now();
+    N.fb(); const t0 = Date.now(); if (op !== 'ping' && op !== 'sync') said = t0;      // 任何操作都算「我在」
     try {
       const r = (await fns.httpsCallable('act', { timeout: 20000 })({ op, a: a || {}, v: base.p ? rev(base.p) : null })).data, t1 = Date.now();
+      if (document.hidden && op !== 'here' && op !== 'sync' && op !== 'ping') { gone = false; away(); }      // 切走之後才送到的操作，不能算成還在遊戲裡
       if (r.now && t1 - t0 < 4000) { const d = r.now - (t0 + t1) / 2; if (Math.abs(d - skew) > 1200) skew = Math.abs(d) > 1200 ? d : 0; }
       return r;
     } catch (e) { console.warn('act', op, e); const m = e && /[\u4e00-\u9fff]/.test(e.message || '') && !/internal|deadline|unavailable/i.test(e.code || '') ? e.message : '連線不穩，請再試一次'; throw new R.Err(m); }      // 只有伺服器自己寫的中文訊息才給玩家看
@@ -344,7 +361,7 @@
       off();
       if (!u) { location.replace('index.html'); return; }
       N.uid = u.uid; N.account = (u.email || '').split('@')[0];
-      liveListen(u.uid); post('ping').catch(() => {});   // 叫醒伺服器，順便校正時鐘
+      liveListen(u.uid); presence();   // 叫醒伺服器，順便校正時鐘
       const t = setTimeout(() => resolve('live'), 8000);
       N.on(w => { if (w === 'ready') { clearTimeout(t); if (!N.p) { location.replace('index.html#faction'); return; } reborn(); resolve('live'); } });
       setInterval(() => { const now = N.now(); if (Object.values(N.live.m || {}).some(m => (m.u === N.uid || m.v === N.uid) && m.ph === 'go' && m.t1 + 1500 <= now)) N.sync(); }, 3000);

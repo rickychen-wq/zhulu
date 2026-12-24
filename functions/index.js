@@ -85,10 +85,13 @@ async function flushHeld(now) {
   }
   if (out.length) await push(out);
 }
+/** 現在是不是開著遊戲：打開時每 60 秒左右會說一次「我在」（here），關掉或切走的那一刻會說「我走了」（away）。做任何操作也算在 */
+const inGame = (p, now) => now - (p.seen || 0) < 90e3 && !(p.out && p.out >= p.seen);
 /** list：[{ p: 玩家資料, title, body, tag }]，玩家沒開通知就略過 */
 async function push(list, force) {
   for (const n of list) {
     const p = n.p; if (!p || !p.push || !p.push.length || p.pushOff) continue;
+    if (inGame(p, Date.now())) continue;      // 正開著遊戲：畫面上本來就看得到，不再跳手機通知
     if (!force && gateNow && gateNow.on && !(gateNow.allow || []).includes(p.uid)) continue;   // 維護中不打擾其他玩家
     if (!force && quiet(p, Date.now())) { try { await hold(n, Date.now()); } catch (e) { logger.warn('hold', e.message); } continue; }
     try {
@@ -124,10 +127,10 @@ async function pushWarn(notes) {
   for (const n of (notes || []).filter(x => x.k === 'arena')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'arena', title: '【演武場】名次被搶了', body: `${n.a} 打贏你的防守隊，你掉到第 ${n.r} 名。去搶回來！` }); }
   // 外交：使者、回絕、背盟，只通知當官的人
   for (const n of (notes || []).filter(x => /^pact/.test(x.k))) { const m = data(await META.get()) || {}, to = n.k === 'pactno' ? [n.u] : ((m.of || {})[n.to] || []).slice(0, R.PACT.who); for (const u of to) if (u) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'pact', title: n.k === 'pactask' ? `【使者來訪】${R.FAC_NAME[n.f]}想結盟` : n.k === 'pactno' ? `【外交】${R.FAC_NAME[n.to]}回絕了` : `【背盟】${R.FAC_NAME[n.f]}翻臉了`, body: n.k === 'pactask' ? '一起對付最強的那一國，24 小時互不侵犯。到群英榜的「外交」回覆，6 小時內有效' : n.k === 'pactno' ? `${n.a} 沒有答應結盟` : `${n.a} 撕毀了盟約，現在可以互相攻打了。你們打他們士氣 +${R.PACT.bad}` }); } }
-  // 拍賣：不在線上的人才通知（畫面開著的自己看得到）
-  for (const n of (notes || []).filter(x => x.k === 'outbid' || x.k === 'aucwin')) { const p = data(await P(n.uid).get()); if (p && Date.now() - (p.seen || 0) > 90e3) out.push({ p, tag: 'auc', title: n.k === 'outbid' ? '【拍賣會】有人超過你了' : `【得標】${n.n}是你的了`, body: n.k === 'outbid' ? `${n.a} 出 ${n.v.toLocaleString('en-US')} 搶${n.n}。你的錢已經退回來了，要不要再加？` : `你用 ${n.v.toLocaleString('en-US')} 銅幣標下${n.n}，已經放進你的背包` }); }
-  // 打完仗傳來的貼圖：不在線上的人才通知
-  for (const n of (notes || []).filter(x => x.k === 'poke')) { const p = data(await P(n.uid).get()); if (p && Date.now() - (p.seen || 0) > 90e3) out.push({ p, tag: 'poke', title: `【${n.a}】傳了一張貼圖給你`, body: `「${n.n}」　點開看看，還可以回敬一張` }); }
+  // 拍賣
+  for (const n of (notes || []).filter(x => x.k === 'outbid' || x.k === 'aucwin')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'auc', title: n.k === 'outbid' ? '【拍賣會】有人超過你了' : `【得標】${n.n}是你的了`, body: n.k === 'outbid' ? `${n.a} 出 ${n.v.toLocaleString('en-US')} 搶${n.n}。你的錢已經退回來了，要不要再加？` : `你用 ${n.v.toLocaleString('en-US')} 銅幣標下${n.n}，已經放進你的背包` }); }
+  // 打完仗傳來的貼圖
+  for (const n of (notes || []).filter(x => x.k === 'poke')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'poke', title: `【${n.a}】傳了一張貼圖給你`, body: `「${n.n}」　點開看看，還可以回敬一張` }); }
   for (const n of (notes || []).filter(x => x.k === 'bosskill')) for (const u of n.us) if (u !== n.uid) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'boss', title: `【擊破】${n.n}倒下了`, body: `${n.a} 打出最後一擊！你也有份，點開領擊破獎` }); }
   for (const n of (notes || []).filter(x => x.k === 'decree')) (await db.collection('players').where('fac', '==', n.f).get()).forEach(d => { const p = d.data(); if (p && !p.ai && p.uid !== n.uid) out.push({ p, tag: 'decree', title: `【國家號令】攻打${n.name}`, body: `${n.a} 下令攻打${n.name}，8 小時內去打有戰功加成。點開看地圖` }); });
   for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: n.ra ? `${n.a} 正在集結大軍，要打你的 ${n.name}，${R.hm(n.t1)} 抵達。快派兵駐守！` : `${n.a} 的部隊往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
@@ -658,6 +661,7 @@ exports.act = onCall({ cors: true }, async req => {
   if (!req.auth) throw new HttpsError('unauthenticated', '請先登入');
   if (tooFast(req.auth.uid)) throw new HttpsError('resource-exhausted', '操作太快了，休息十秒再試');
   try {
+    if (op === 'here' || op === 'away') { const now = Date.now(); await P(req.auth.uid).update({ seen: now, out: op === 'away' ? now : 0 }).catch(() => {}); return { now }; }      // 只寫一筆，不讀
     if (op === 'sync') return await syncMine(req.auth.uid);
     const has = x => Object.prototype.hasOwnProperty.call(NEED, x);
     if (op === 'batch') { const list = ((a || {}).list || []).slice(0, 20); if (!list.length || !list.every(x => x && has(x.op) && !Object.keys(NEED[x.op]).length)) fail('沒有這個操作'); const r = await run(req.auth.uid, op, {}, list, v); await flushErrs(15e3); return r; }

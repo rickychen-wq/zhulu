@@ -79,6 +79,9 @@
       if (b.dataset.k) { tab = b.dataset.k; draw(); return; } if (b.dataset.p) { deal(b.dataset.p); return; } if (b.dataset.at) { close(); ZL.Profile.close && ZL.Profile.close(); ZL.go('map'); ZL.Map.lookAt(...b.dataset.at.split(',').map(Number), 1.2); }
     };
   }
-  N.on(w => { if (w === 'meta' && $('#rank')) draw(); });
+  /* 開著遊戲就不會跳手機通知：使者來了，當官的在遊戲裡看到一條提醒 */
+  let asked = '';
+  const envoy = () => { const k = (N.meta || {}).ask, v = ZL.view; if (!v || !k || k.to !== v.fac || !(k.e > ZL.now()) || asked === k.f + k.e) return; const r = title(N.uid); if (!r || r > R.PACT.who) return; asked = k.f + k.e; if (!$('#rank')) setTimeout(() => ZL.toast(`${F(k.f).full}派使者來了，到群英榜的「外交」回覆`), 1400); };
+  N.on(w => { if (w === 'meta' && $('#rank')) draw(); if (w === 'meta' || w === 'ready') envoy(); });
   ZL.Rank = { open, close, pactRow, get tab() { return $('#rank') ? tab : ''; } };
 })();

@@ -18,8 +18,14 @@
     }
     known = ids; render();
   }
+  /* 集結和國家號令：在地圖頁本來就看得到，在別的頁面就跳一條（開著遊戲不會有手機通知） */
+  let calls = null;
+  function rally() {
+    const v = ZL.view; if (!v) return; const now = ZL.now(), l = R.rallies(N.live, v.fac, now).filter(x => x.u !== N.uid).map(x => ['r' + x.id, `${x.a} 號召攻打${x.nm}，${R.hm(x.t)} 一起到`]), d = R.decree(N.live, v.fac, now); if (d && d.u !== N.uid) l.push(['d' + d.k + d.e, `國家號令：8 小時內去打${d.n}有加成`]);
+    if (calls && ZL.page !== 'map' && !document.body.classList.contains('battling')) { const x = l.filter(y => !calls.has(y[0])).pop(); if (x) { SFX.drum(); ZL.toast(x[1]); } } calls = new Set(l.map(x => x[0]));
+  }
   el.onclick = () => { const m = list()[0]; if (!m) return; SFX.tap(); ZL.go('map'); setTimeout(() => ZL.Map.defend(...m.to), 60); };
-  N.on(w => { if (w === 'live' || w === 'ready') check(); });
+  N.on(w => { if (w === 'live' || w === 'ready') { check(); rally(); } else if (!calls) rally(); });
 
   /** 對這個人反擊的最佳目標：被搶走的那塊地 → 他的主城 → 前線上他最好的地 */
   function target(uid, k) {
