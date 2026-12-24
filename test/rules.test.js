@@ -33,7 +33,7 @@ R.settle(old, Date.now(), 1); assert.deepEqual([old.v, old.squads[0].fm, old.gen
 /* ---------- 打其他主公的規矩：宵禁、新手保護、劫掠範圍與上限 ---------- */
 {
   const day = Date.parse('2026-12-25T19:00:00+08:00'), night = Date.parse('2026-12-26T03:00:00+08:00'), S = { speed: 20, siegeAlways: false, start: day - 864e5 };
-  assert.deepEqual([R.curfew(day), R.curfew(night), R.inClass(Date.parse('2026-12-25T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-26T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-25T10:00:00+08:00'), { cls: false })], [false, true, true, false, false]);
+  assert.deepEqual([R.curfew(day), R.curfew(night), R.inClass(Date.parse('2026-12-24T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-25T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-26T10:00:00+08:00'), S), R.inClass(Date.parse('2026-12-24T10:00:00+08:00'), { cls: false })], [false, true, true, false, false, false]);      // 12/25 是國定假日
   const mk = (uid, f, home) => { const p = R.newPlayer(uid, uid, f, home, day); p.last = day; p.bld.palace = 5; return p; }, a = mk('a', 'wei', [30, 5]), b = mk('b', 'shu', [35, 5]), map = { t: { '30,5': { o: 'a', f: 'wei', a: 'a', h: 1, np: day + 9e9 }, '35,5': { o: 'b', f: 'shu', a: 'b', h: 1 } } }, live = { m: {} };
   const ctx = (p, now) => ({ now, speed: 20, season: S, uid: p.uid, p, map, live, meta: {}, others: { a, b }, rnd: R.rng(5), reports: [], notes: [] });
   assert.match(R.whyNot(a, map, '35,5', day, S), /3 格以內/); a.land.push('32,5'); map.t['32,5'] = { o: 'a', f: 'wei', a: 'a' }; assert.equal(R.whyNot(a, map, '35,5', day, S), ''); assert.match(R.whyNot(a, map, '35,5', night, S), /宵禁/); assert.match(R.whyNot(b, map, '30,5', day, S), /新手保護/);
@@ -448,5 +448,15 @@ for (let i = 0; i < 40; i++) {
   assert.equal(R.FRAME_IDS.length, 12); assert.throws(() => R.ops.frame(C(now), { id: 'dragon' }), /還沒達成/); p.coin = 30000; assert.ok(R.ops.frame(C(now), { id: 'treasure' }).first); p.coin = 0; assert.equal(R.frameOf(p), 'treasure'); assert.ok(!R.ops.frame(C(now), { id: 'treasure' }).first); assert.equal(R.rankRow(p).v, 'treasure'); assert.equal(R.cardOf(p, meta).v, 'treasure');
   p.md = [{ n: 1, k: 'r1' }]; assert.ok(R.frameState(p).find(x => x.x.id === 'dragon').ready && R.frameState(p).find(x => x.x.id === 'phoenix').ready); R.ops.frame(C(now), { id: '' }); assert.equal(R.frameOf(p), ''); assert.ok(!('v' in R.cardOf(p, meta)));
   p.gens.guanyu = Object.assign(R.newGen(), { up: 3 }); p.avatar = 'guanyu'; assert.equal(R.avatarOf(p), 'guanyu:x'); assert.ok(!JSON.stringify(R.cardOf(p, meta)).includes('null'));
+}
+/* ---------- 勝負比全國總分：洛陽 40 塊地、郡城 15、縣城 10；一座城不會決定輸贏 ---------- */
+{
+  const now = Date.parse('2027-02-04T17:00:00+08:00'), C = lv => R.CITIES.filter(c => c.lv === lv).map(c => R.key(c.c, c.r)), LY = C(3)[0], land = []; for (let r = 0; r < 70 && land.length < 200; r++) for (let c = 0; c < 70 && land.length < 200; c++) { const t = R.tile(c, r); if (t && !t.city) land.push(R.key(c, r)); }
+  assert.deepEqual([1, 2, 3].map(l => R.tilePts(R.tile(...R.unkey(C(l)[0])))), [100, 150, 400]); assert.equal(R.tilePts(R.tile(...R.unkey(land[0]))), 10); assert.deepEqual([1, 2, 3].map(l => R.tileMe(R.tile(...R.unkey(C(l)[0])))), [50, 75, 200], '城是一起打的，個人只算一半');
+  const go = give => { const P = {}, map = { t: {} }; for (const f of ['wei', 'shu', 'wu']) { const p = R.newPlayer('u_' + f, f, f, [0, 0], now); p.land = give[f].slice(); P[p.uid] = p; map.t['h' + f] = null; delete map.t['h' + f]; p.land.forEach(k => { map.t[k] = { o: p.uid, f, a: f }; }); } return { P, map, meta: { season: R.newSeason(null, now - 9e8) } }; };
+  // 魏國只有洛陽（400 分），蜀國 41 塊地（410 分）：蜀國贏
+  let g = go({ wei: [LY], shu: land.slice(0, 41), wu: [C(1)[0], C(2)[0]] }); assert.deepEqual(R.natScore(g.map), { wei: 400, shu: 410, wu: 250 }); let q = R.settleSeason(g.P, g.map, g.meta, now, R.rng(1)); assert.deepEqual([q.winner, q.luo, q.nat], ['shu', 'wei', { wei: 400, shu: 410, wu: 250 }]); assert.equal(g.P.u_shu.seasonNote.won, true); assert.equal(g.P.u_wei.seasonNote.won, false);
+  // 同分：洛陽在誰手上算誰贏；主城不算分
+  g = go({ wei: [LY], shu: land.slice(0, 40), wu: [] }); g.map.t[land[99]] = { o: 'u_shu', f: 'shu', a: 'shu', h: 1 }; assert.deepEqual(R.natScore(g.map), { wei: 400, shu: 400, wu: 0 }); assert.equal(R.settleSeason(g.P, g.map, g.meta, now, R.rng(1)).winner, 'wei');
 }
 console.log('規則測試通過；圖示重複的字：', Object.entries(ic).filter(x => x[1].length > 1).map(x => x[0] + '(' + x[1].join('、') + ')').join(' ') || '沒有');

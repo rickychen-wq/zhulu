@@ -97,9 +97,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #gate .adm{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));padding:12px 14px;font-size:13px;color:#a79e8b}
 @media (max-height:480px){#gate .logo{width:min(56vw,84vh)}#gate .ln{margin:-10px 0 12px}}
 body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
+/* 開服倒數 */
+#gate .cd{display:flex;align-items:flex-start;justify-content:center;gap:clamp(6px,2vmin,14px);margin-top:14px;animation:gup .9s .6s both}#gate .cd[hidden]{display:none}
+#gate .cd>div{position:relative;min-width:clamp(66px,19vmin,104px);padding:clamp(8px,2vmin,14px) 6px clamp(7px,1.6vmin,11px);border-radius:12px;background:linear-gradient(180deg,rgba(46,32,14,.86),rgba(12,9,8,.9));box-shadow:0 0 0 1px rgba(233,196,122,.55),0 0 26px rgba(233,196,122,.16),inset 0 1px 0 rgba(255,240,200,.25)}
+#gate .cd b{display:block;font:900 clamp(34px,11vmin,66px)/1 var(--serif);font-variant-numeric:tabular-nums;color:#ffe7ae;text-shadow:0 0 22px rgba(255,190,90,.55),0 3px 8px #000}#gate .cd b.t{animation:cdt .5s cubic-bezier(.2,.9,.3,1)}@keyframes cdt{from{transform:scale(1.16);filter:brightness(1.7)}}
+#gate .cd small{display:block;margin-top:6px;font:700 clamp(13px,3.2vmin,16px)/1 var(--sans);color:#d8c79d}
+#gate .cd>i{align-self:center;margin-bottom:clamp(16px,4vmin,24px);font:900 clamp(24px,7vmin,42px)/1 var(--serif);font-style:normal;color:#e9c47a;opacity:.8}
+#gate.soon .cd b{color:#fff1cf;text-shadow:0 0 30px rgba(255,120,60,.95),0 3px 8px #000}#gate.now h1{animation:cdp 1.4s ease-in-out infinite alternate}@keyframes cdp{from{opacity:.62}to{opacity:1;text-shadow:0 0 44px rgba(255,200,110,.95),0 3px 12px #000}}
+@media (max-height:480px){#gate .cd{margin-top:8px}#gate .cd>div{padding:7px 6px 6px}#gate .cd b{font-size:min(11vmin,44px)}#gate p{margin-top:7px}}
 </style>
 <div id="gate"><div class="bg"></div><div class="vig"></div><div class="gh l"><i></i><b></b></div><div class="gh r"><i></i><b></b></div><canvas id="gcv"></canvas>
-  <div class="box"><img class="logo" src="assets/title.webp" alt="逐鹿"><div class="ln"></div><h1 id="gateMsg">正在更新，等待正式版本</h1><p>目前暫停開放登入</p><button class="fbt" id="gateFilm" hidden>▶　看開場動畫</button></div>
+  <div class="box"><img class="logo" src="assets/title.webp" alt="逐鹿"><div class="ln"></div><h1 id="gateMsg">正在更新，等待正式版本</h1><div class="cd" id="gateCd" role="timer" hidden></div><p id="gateSub">目前暫停開放登入</p><button class="fbt" id="gateFilm" hidden>▶　看開場動畫</button></div>
   <button class="adm" id="gateAdm">管理員登入</button>
 </div>
 
@@ -155,7 +163,7 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
   <div class="bg"></div><div class="shade"></div>
   <img class="logo" src="assets/title.webp" alt="逐鹿">
   <div class="tag">三國 · 地盤戰略</div>
-  <div class="season"><b>第一季　群雄割據</b><span>六週一季，最後佔領洛陽的國家稱霸天下。</span></div>
+  <div class="season"><b>第一季　群雄割據</b><span>六週一季，總分最高的國家稱霸天下。一座洛陽抵四十塊地。</span></div>
   <div class="demo">第一季內測中 · 時間加速 20 倍</div>
 </section>
 
@@ -336,9 +344,23 @@ function gateFx() {
 }
 $('#gateFilm').onclick = () => { audio(); film(); };
 $('#gateAdm').onclick = () => { gateLogin = true; gateUI(); audio(); $('#splash').classList.add('ready'); show('login'); ambient = 0.25; $('#lgHint').textContent = '維護中，只開放管理員的帳號'; };
+/* 開服倒數：時間到伺服器自己打開，這一頁收到就直接換成登入畫面 */
+let openAt = 0, gMsg = '', cdN = '';
+const cdDay = (t, n) => { const d = x => Math.floor((x + 8 * 3600e3) / 864e5), k = d(t) - d(n), z = new Date(t + 8 * 3600e3), hm = `${z.getUTCHours()}:${String(z.getUTCMinutes()).padStart(2, '0')}`; return `${k <= 0 ? '今天' : k === 1 ? '明天' : `${z.getUTCMonth() + 1} 月 ${z.getUTCDate()} 日`} ${hm} 開服`; };
+function gateCd() {
+  const el = $('#gateCd'), g = $('#gate'), n = Date.now(), s = Math.ceil((openAt - n) / 1000), on = !!openAt && gateOn;
+  el.hidden = !on || s <= 0; g.classList.toggle('soon', on && s > 0 && s <= 60); g.classList.toggle('now', on && s <= 0);
+  $('#gateMsg').textContent = !on ? gMsg || '正在更新，等待正式版本' : s > 0 ? cdDay(openAt, n) : '正在開服';
+  $('#gateSub').textContent = !on ? '目前暫停開放登入' : s > 0 ? '時間到這一頁會自己打開，大家從零開始' : s > -240 ? '大約一分鐘，不用重新整理' : '快好了，再等一下';
+  if (el.hidden) { cdN = ''; return; }
+  const p = x => String(x).padStart(2, '0'), d = Math.floor(s / 86400), v = d ? [[d, '天'], [p(Math.floor(s / 3600) % 24), '時'], [p(Math.floor(s / 60) % 60), '分']] : [[p(Math.floor(s / 3600)), '時'], [p(Math.floor(s / 60) % 60), '分'], [p(s % 60), '秒']], k = v.map(x => x[1]).join('');
+  if (cdN !== k) { cdN = k; el.innerHTML = v.map(x => `<div><b>${x[0]}</b><small>${x[1]}</small></div>`).join('<i>:</i>'); return; }
+  el.querySelectorAll('b').forEach((b, i) => { const t = String(v[i][0]); if (b.textContent !== t) { b.textContent = t; b.classList.remove('t'); void b.offsetWidth; b.classList.add('t'); } });
+}
+setInterval(() => { if (openAt && gateOn && !document.hidden && $('#gate').classList.contains('on')) gateCd(); }, 1000);
 if (FB) FB.firestore().doc('pub/status').onSnapshot(s => {
-  const g = s.exists && s.data().gate; gateOn = !!(g && g.on); if (g && g.msg) $('#gateMsg').textContent = g.msg; $('#gateFilm').hidden = !(g && g.film);
-  gateUI();
+  const g = s.exists && s.data().gate; gateOn = !!(g && g.on); gMsg = (g && g.msg) || ''; openAt = (s.exists && +s.data().openAt) || 0; $('#gateFilm').hidden = !(g && g.film);
+  gateCd(); gateUI();
 }, () => {});
 
 /* ---------- 音效（WebAudio 即時合成） ---------- */

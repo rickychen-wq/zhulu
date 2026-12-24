@@ -35,9 +35,9 @@
       await N.call('setPush', { token: t });
       SFX.chime(3); ZL.toast('通知已開啟：部隊抵達、被攻擊時都會通知你');
       return true;
-    } catch (e) { console.warn(e); ZL.toast('開啟通知失敗：' + (e.message || '請稍後再試')); return false; }
+    } catch (e) { console.warn(e); ZL.toast('通知沒有開成功，晚點到個人頁的設定再開一次'); return false; }
   };
-  P.disable = async () => { try { await N.call('setPush', { off: true }); ZL.toast('通知已關閉'); } catch (e) { ZL.toast(e.message || '關閉失敗'); } };
+  P.disable = async () => { try { await N.call('setPush', { off: true }); ZL.toast('通知已關閉'); } catch (e) { ZL.toast('沒有關成功，再試一次'); } };
   /** 已經允許過：每次打開都悄悄確認權杖還在（換手機、權杖過期都會自動補上） */
   async function refresh() {
     if (!N.isLive() || !P.supported() || Notification.permission !== 'granted') return;

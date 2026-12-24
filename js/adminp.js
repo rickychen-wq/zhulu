@@ -142,7 +142,7 @@ window.ADMP = function (A) {
   }
 
   /* ---------- 紀錄 ---------- */
-  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', wipe: '全服歸零' };
+  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', openAt: '設定自動開服', openNo: '取消自動開服', wipe: '全服歸零' };
   async function logs(all) { try { const r = await call('alog', all ? {} : { uid }); L = { all: !!all, uid, l: r.l }; } catch (e) { L = { all: !!all, uid, l: [], err: e.message }; } A.draw(); }
   const logRow = (x, all) => `<div class="card lgr${x.un ? ' un' : ''}"><div class="h"><b>${KN[x.k] || x.k}${all ? `　<span class="au">${esc(x.a)}</span>` : ''}</b><small>${dt(x.t)}</small></div>${x.ch && x.ch.length ? `<p>${x.ch.slice(0, 14).map(c => say(c, { gear: {} })).join('<br>')}${x.ch.length > 14 ? `<br><small>…還有 ${x.ch.length - 14} 項</small>` : ''}</p>` : ''}${x.x ? `<p class="dim">「${esc(x.x)}」</p>` : ''}${x.un ? `<small class="dim">${ago(x.un)}復原了</small>` : x.ch && x.ch.length && x.u !== 'all' ? `<button class="btn ghost sm" data-undo="${x.id}">復原這一筆</button>` : ''}</div>`;
   function logTab() { if (!L || L.all || L.uid !== uid) { logs(false); return '<div class="empty">讀取中…</div>'; } return L.err ? `<div class="empty">${esc(L.err)}</div>` : L.l.map(x => logRow(x)).join('') || '<div class="empty">還沒有調整過他</div>'; }

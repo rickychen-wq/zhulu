@@ -170,7 +170,7 @@
 
   /* ================= 軍事 ================= */
   /** 諸侯什麼時候可以找真人麻煩：平日放學後和午休、假日白天；只找一天內有上線的人，而且有次數上限 */
-  R.lordHours = (now, season) => { const d = new Date(now + 8 * HOUR), h = d.getUTCHours() + d.getUTCMinutes() / 60, w = d.getUTCDay(), off = (season && season.cls === false) || w === 0 || w === 6; return off ? h >= 9 && h < 23.5 : (h >= 12 && h < 13) || (h >= 16.5 && h < 23.5); };
+  R.lordHours = (now, season) => { const d = new Date(now + 8 * HOUR), h = d.getUTCHours() + d.getUTCMinutes() / 60; return R.dayOff(now, season) ? h >= 9 && h < 23.5 : (h >= 12 && h < 13) || (h >= 16.5 && h < 23.5); };
   R.LORD_HIT = { gap: 50 * MIN, day: 4, gapG: 25 * MIN, dayG: 7 };
   function canHit(ctx, uid, B, pw) {
     if (R.isAI(uid)) return ctx.rnd() < 0.35;

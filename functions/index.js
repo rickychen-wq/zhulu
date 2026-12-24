@@ -32,10 +32,14 @@ const PUB = db.doc('pub/status');
 const GATE_MSG = '正在更新，等待正式版本';
 let gateNow = null;
 const gated = (meta, uid) => { gateNow = (meta && meta.gate) || null; return !!(gateNow && gateNow.on && !(gateNow.allow || []).includes(uid)); };
+/** 還沒登入的人也看得到的狀態：入口開著還關著、幾點自動開服（等待頁倒數用） */
+const pubStatus = m => { const g = m.gate || {}; return PUB.set({ gate: { on: !!g.on, msg: g.msg || GATE_MSG, at: g.at || 0, film: !!g.film }, openAt: g.on && !m.open && m.openAt ? m.openAt : 0 }); };
+/** 第一次開服的時間：後台沒改過的話就照這個 */
+const OPEN_FIRST = Date.parse('2026-12-24T17:00:00+08:00');
 async function setGate(patch) {
   const m = data(await META.get()) || {}, g = Object.assign({ on: false, msg: GATE_MSG, allow: [] }, m.gate, patch, { at: Date.now() });
   await META.update({ gate: g });
-  await PUB.set({ gate: { on: !!g.on, msg: g.msg, at: g.at, film: !!g.film } });
+  await pubStatus(Object.assign({}, m, { gate: g }));
   gateNow = g; metaVal = null;
   return g;
 }
@@ -268,7 +272,7 @@ async function wipe(tag) {
   const now = Date.now(), old = data(await META.get()) || {}, rv = async ref => (data(await ref.get()) || {}).rev || 0, b = db.batch();
   for (const x of [DAY, ASU, ARE, BOS, AUC, RANK, DAYX, db.doc('world/talk'), db.doc('chat/wei'), db.doc('chat/shu'), db.doc('chat/wu')]) b.delete(x);
   b.set(MAP, mapDoc({ t: {}, rev: await rv(MAP) })).set(LIVE, bump({ m: {}, rev: await rv(LIVE) })).set(KEEP, bump({ rev: await rv(KEEP) }));
-  const meta = { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, log: [], mapv: R.MAPV, ep: R.EPOCH, born: now }; if (old.gate) meta.gate = old.gate; b.set(META, meta); await b.commit();
+  const meta = { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, log: [], mapv: R.MAPV, ep: R.EPOCH, born: now }; if (old.gate) meta.gate = old.gate; for (const k of ['openAt', 'openDays', 'openKeep']) if (old[k] != null) meta[k] = old[k]; b.set(META, meta); await b.commit();
   await AI.set({ at: 0, bench: null }, { merge: true }); aiVal = null; metaVal = null; dayDone = bossDone = aucDone = hbDone = ''; rankAt = 0; logger.info('wiped', tag, n); return { tag, n };
 }
 
@@ -292,7 +296,7 @@ async function endSeason(force) {
     if (sum.gone.length) { const b = db.batch(); sum.gone.forEach(u => b.delete(P(u))); await b.commit(); await AI.set({ at: 0 }, { merge: true }); aiVal = null; }
     for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach(p => b.set(P(p.uid), bump(p))); await b.commit(); }
     await db.batch().set(MAP, mapDoc(map)).set(LIVE, bump({ m: {}, rev: (data(await LIVE.get()) || {}).rev })).set(KEEP, bump({ rev: (data(await KEEP.get()) || {}).rev })).set(META, meta).commit(); metaVal = null;
-    await push(docs.map(p => ({ p, tag: 'season', title: `【${sum.name}】落幕`, body: `你排名第 ${p.seasonNote.rank} 名，${R.FAC_NAME[sum.winner]}${sum.byLuo ? '佔領洛陽，一統天下' : '勢力最大'}。新賽季開始了！` })));
+    await push(docs.map(p => ({ p, tag: 'season', title: `【${sum.name}】落幕`, body: `你排名第 ${p.seasonNote.rank} 名，${R.FAC_NAME[sum.winner]}總分最高，稱霸天下。新賽季開始了！` })));
     logger.info('season settled', sum.id, sum.players);
     return sum;
   } catch (e) {
@@ -424,7 +428,7 @@ const ADMIN_OPS = {
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
     const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
-    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, ai: await aiCfg(), open: meta.open || 0, born: meta.born || 0, wiping: meta.wiping || 0 }, players, orphans, cities, tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, ai: await aiCfg(), open: meta.open || 0, openAt: meta.openAt || 0, openDays: meta.openDays || 0, openKeep: !!meta.openKeep, born: meta.born || 0, wiping: meta.wiping || 0 }, players, orphans, cities, nat: R.natScore(map), tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   /** 一位玩家的全部資料＋最近的戰報（只留看得懂的欄位，不帶整場戰鬥） */
   async player(a) {
@@ -531,6 +535,12 @@ const ADMIN_OPS = {
     const now = Date.now(); await META.update({ 'season.start': now, 'season.end': now + d * 864e5, 'season.days': d, 'season.ending': null }); metaVal = null;
     await META.update({ open: Date.now() }); const gate = await setGate({ on: false }); await alog({ u: 'all', a: '全服', k: 'open' }); return { gate, wiped: r ? r.n : 0, tag: r ? r.tag : '' };
   },
+  /** 自動開服：{ at 幾點（毫秒，0＝取消）, days 第一季幾天, keep 留住管理員現在的進度 } */
+  async openAt(a) {
+    const m = data(await META.get()) || {}, at = Math.floor(+a.at) || 0, now = Date.now(); if (m.open) fail('已經開服了');
+    if (at && (at < now + 60e3 || at > now + 60 * 864e5)) fail('時間要在一分鐘之後、六十天以內');
+    const p = { openAt: at, openDays: Math.min(90, Math.max(7, Math.floor(+a.days) || R.SEASON_DAYS)), openKeep: !!a.keep }; await META.update(p); metaVal = null; await pubStatus(Object.assign(m, p)); await alog({ u: 'all', a: '全服', k: at ? 'openAt' : 'openNo' }); return p;
+  },
   /** 開放或關閉遊戲入口 */
   async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.film != null) g.film = !!a.film; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
   /** 節慶活動：off＝全部關掉、reset＝照內建的檔期、給日期＝加開一檔（台灣日期，頭尾都算） */
@@ -619,7 +629,7 @@ exports.act = onCall({ cors: true }, async req => {
 /* 省用量：每分鐘只醒來看一眼有沒有部隊抵達（讀兩份資料，不到 0.1 秒）。
  * 諸侯行動、普查、排行這些重的工作看時段：晚上五點到半夜和假日白天每 2 分鐘，平日白天每 5 分鐘，半夜宵禁每 15 分鐘；維護中沒有人玩，最快也是每 5 分鐘。
  * 不再每分鐘戳 act 保溫：玩家打開遊戲時自己會先叫醒伺服器（net.js 的 post('ping')）。 */
-const paceOf = (now, shut) => { const d = new Date(now + 8 * 3600e3), h = d.getUTCHours(), off = [0, 6].includes(d.getUTCDay()); return process.env.ZL_TEST ? 1 : h < 7 ? 15 : h >= 17 || off ? (shut ? 5 : 2) : shut ? 15 : 5; };
+const paceOf = (now, shut) => { const d = new Date(now + 8 * 3600e3), h = d.getUTCHours(), off = R.dayOff(now); return process.env.ZL_TEST ? 1 : h < 7 ? 15 : h >= 17 || off ? (shut ? 5 : 2) : shut ? 15 : 5; };
 
 /** 每分鐘：處理所有已抵達的部隊、清掉已回城的行軍、時間到就結算賽季 */
 exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei', region: 'asia-east1', timeoutSeconds: 300, memory: '512MiB', cpu: 0.5, concurrency: 1, maxInstances: 1 }, async () => {      // 每分鐘都要跑，規格減半就省一半
@@ -631,7 +641,7 @@ async function beat() {
   // 回到城裡的部隊，手機自己會看時間收掉；為了清它寫一次等於線上每個人各讀一次，所以累積 12 隊或放了 20 分鐘才清（平常有人出兵、打仗時會順便清）
   const stale = back.length >= 12 || back.some(m => now - m.t2 > 20 * 60e3) || Object.values(live.sg || {}).some(x => x.e <= now) || Object.values(live.ra || {}).some(x => x.t + 5 * 60e3 < now) || Object.values(live.ct || {}).some(x => now - x.t > R.CITY_REST);
   // 這一分鐘沒有任何事要做，而且 10 分鐘內確認過一切正常：連全服設定都不用讀。只要有事做，下面一定重讀最新的（清空、結算賽季的時候才不會寫壞）
-  const calm = m0 && !process.env.ZL_TEST && now - metaAt < 10 * 60e3 && m0.gate && m0.season && !m0.season.ending && !m0.wiping && !m0.moving && (m0.ep || 0) >= R.EPOCH && (m0.mapv || 1) >= R.MAPV && now < m0.season.end - 11 * 60e3;
+  const calm = m0 && !process.env.ZL_TEST && now - metaAt < 10 * 60e3 && m0.open && m0.gate && m0.season && !m0.season.ending && !m0.wiping && !m0.moving && (m0.ep || 0) >= R.EPOCH && (m0.mapv || 1) >= R.MAPV && now < m0.season.end - 11 * 60e3;
   if (calm && !due.length && !stale && !auNow(now) && min % paceOf(now, !!m0.gate.on) && !R.rallies(live, null, now).length) return;
   const ms = await META.get(), meta = data(ms) || {}; if (ms.exists) { metaVal = meta; metaAt = now; }
   // 大改版開始：先備份，再關閉入口，只留管理員自己的角色（化名 ADMIN）
@@ -646,6 +656,11 @@ async function beat() {
   if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   // 正在結算或清空：什麼都不要寫。超過 12 分鐘還沒好就是中途斷掉了，解開讓下一分鐘重做
   const busy = (meta.season || {}).ending || meta.wiping; if (busy) { if (now - busy > 12 * 60e3) { await META.update({ 'season.ending': null, wiping: null }); metaVal = null; logger.warn('unlock', busy); } return; }
+  // 還沒正式開服：時間到就自己開（後台可以改時間、取消，或是提早手動按）
+  if (ms.exists && meta.gate && meta.gate.on && !meta.open) {
+    if (meta.openAt === undefined && OPEN_FIRST > now && !process.env.ZL_TEST) { meta.openAt = OPEN_FIRST; await META.update({ openAt: OPEN_FIRST }); await pubStatus(meta); metaVal = null; }
+    if (meta.openAt && now >= meta.openAt) { try { await ADMIN_OPS.launch({ sure: '開服', days: meta.openDays, keep: meta.openKeep }); logger.info('auto open'); } catch (e) { logger.error('auto open', e); } return; }
+  }
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
   if (stale) await db.runTransaction(async tx => { const s = await tx.get(LIVE), l = data(s) || { m: {} }; R.ops.cleanLive({ now: Date.now(), live: l }); tx.set(LIVE, bump(l)); });
   try { await auctionTick(now, meta); } catch (e) { logger.error('auction', e); }

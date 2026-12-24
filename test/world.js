@@ -1,9 +1,9 @@
 /* 世界模擬：9 位假玩家（各國 3 位，有的很勤勞有的很懶）＋AI 諸侯，跑好幾天，看平衡、攻擊次數、有沒有錯。
- * node test/world.js [天數] [種子] */
+ * node test/world.js [天數] [種子] [每國幾位真人，預設 3] */
 const R = require('../js/rules.js'), DAYS = +process.argv[2] || 5, SEED = +process.argv[3] || 7, rnd = R.rng(SEED), MIN = 60e3, HOUR = 3600e3;
 let now = Date.parse('2026-12-28T07:00:00+08:00'); const t0 = now;
 const map = { t: {} }, live = { m: {} }, meta = { count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, season: { id: 's1', n: 1, start: now, end: now + 28 * 864e5, speed: 20, siegeAlways: false } }, S = meta.season, P = {};
-const HUM = [0, 1, 2].flatMap(j => ['wei', 'shu', 'wu'].map((f, i) => ({ uid: `u${i}${j}`, f, gap: [15, 45, 150][j], ty: ['mad', 'fox', 'wall'][j] })));
+const NH = +process.argv[4] || 3, HUM = Array.from({ length: NH }, (_, j) => j).flatMap(j => ['wei', 'shu', 'wu'].map((f, i) => ({ uid: `u${i}${j}`, f, gap: [15, 45, 150][j % 3], ty: ['mad', 'fox', 'wall'][j % 3] })));
 const base = (uid, p) => ({ now, speed: S.speed, season: S, uid, p, map, live, meta, others: P, rnd, reports: [], bench });
 let bench = { pal: 3, lv: 3, bar: 2, tl: 1, land: 3, u: {} };
 for (const h of HUM) { const c = base(h.uid, null); c.meta = meta; R.ops.register(c, { alias: '玩家' + h.uid, fac: h.f }); P[h.uid] = c.p; c.p.seen = now; c.p.aiNext = now + rnd() * 30 * MIN; }
@@ -33,9 +33,10 @@ for (; now < t0 + DAYS * 864e5; now += MIN) {
     if (H) { p._arr = p.ai.arr; delete p.ai; p.aiNext = now + H.gap * MIN * (0.6 + rnd() * 0.8); }
   }
   if ((now - t0) % (24 * HOUR) === 23 * HOUR) {
-    const L = Object.values(P), f = {}; L.forEach(p => { f[p.fac] = (f[p.fac] || 0) + R.seasonScore(p); });
+    const L = Object.values(P), f = R.natScore(map);
     console.log(`第 ${Math.floor((now - t0) / 864e5) + 1} 天 平均主城府 ${bench.pal} 等級 ${bench.lv.toFixed(1)}｜玩家 ` + L.filter(p => isH(p.uid)).map(p => `${p.uid}:${p.land.length}地/府${p.bld.palace}/${Math.round(Math.max(...p.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(p, i, true)) : 0)) / 1000)}k`).join(' '));
     console.log('   諸侯 ' + L.filter(p => !isH(p.uid)).map(p => `${p.alias}${p.land.length}/府${p.bld.palace}/${Math.round(Math.max(...p.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(p, i, true)) : 0)) / 1000)}k`).join(' ') + `｜國家分數 ${JSON.stringify(f)} 佔地 ${Object.keys(map.t).length}`);
+    { const c = { wei: [0, 0, 0, 0], shu: [0, 0, 0, 0], wu: [0, 0, 0, 0] }, l = { wei: 0, shu: 0, wu: 0 }; for (const k in map.t) { const o = map.t[k], t = R.tile(...R.unkey(k)); if (o.h) continue; l[o.f]++; if (t.city) c[o.f][t.city.lv]++; } console.log('   城池（縣／郡／洛陽） ' + ['wei', 'shu', 'wu'].map(x => `${R.FAC_NAME[x]} ${l[x]} 地，城 ${c[x].slice(1).join('/')}，城的分數佔 ${Math.round((c[x][1] * R.CITY_N[1] + c[x][2] * R.CITY_N[2] + c[x][3] * R.CITY_N[3]) * 1000 / Math.max(1, f[x]))}%`).join('；')); }
   }
 }
 const d = o => JSON.stringify(o);

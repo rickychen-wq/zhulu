@@ -79,7 +79,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 .top5 div{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);font-size:14px}
 .top5 em{font:900 15px var(--serif);font-style:normal;color:var(--gold);text-align:center}
 /* 入口 */
-.lnch{border-color:rgba(233,196,122,.6);background:linear-gradient(160deg,rgba(120,80,26,.4),rgba(18,18,26,.95))}.lnch>b{font:900 22px var(--serif);color:#ffe2a6}.lnch p{margin-top:4px;font-size:14px;color:#dccfae}.lnch ul{margin:9px 0 10px;padding-left:20px;font-size:14px;line-height:1.75;color:#efe5d0}.lnch .lk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:#cfc4ae}.lnch .lk input{width:19px;height:19px;flex:none;margin-top:1px}.lnch .ld{align-items:center;margin-top:9px}.lnch .ld input{width:76px;height:38px;margin:0;padding:0 8px;text-align:center;font-size:16px}.lg2{display:flex;gap:9px;margin-top:12px}.lg2 input{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,196,122,.45);background:rgba(0,0,0,.4);color:#fff;font-size:16px}.lg2 .btn{height:46px;padding:0 24px}.lg2 .btn:disabled{filter:grayscale(1) brightness(.6)}
+.lnch{border-color:rgba(233,196,122,.6);background:linear-gradient(160deg,rgba(120,80,26,.4),rgba(18,18,26,.95))}.lnch>b{font:900 22px var(--serif);color:#ffe2a6}.lnch p{margin-top:4px;font-size:14px;color:#dccfae}.lnch ul{margin:9px 0 10px;padding-left:20px;font-size:14px;line-height:1.75;color:#efe5d0}.lnch .lk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:#cfc4ae}.lnch .lk input{width:19px;height:19px;flex:none;margin-top:1px}.lnch .ld{align-items:center;margin-top:9px}.lnch .ld input{width:76px;height:38px;margin:0;padding:0 8px;text-align:center;font-size:16px}.lg2{display:flex;gap:9px;margin-top:12px}.lnch .ld .oat{width:auto;flex:1;min-width:0;max-width:260px;text-align:left}.lnch .lg2 .btn{height:46px;padding:0 16px}.lnow{margin-top:16px;padding-top:12px;border-top:1px solid rgba(233,196,122,.25);font-size:13.5px;color:#cfc4ae}.lnow .lg2{margin-top:8px}.lg2 input{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,196,122,.45);background:rgba(0,0,0,.4);color:#fff;font-size:16px}.lg2 .btn{height:46px;padding:0 24px}.lg2 .btn:disabled{filter:grayscale(1) brightness(.6)}
 .gatec{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-color:rgba(63,180,111,.4)}
 .gatec.shut{border-color:rgba(255,120,100,.5)}
 .gatec b{font:900 20px var(--serif);color:var(--green)}
@@ -258,15 +258,20 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const s = D.meta.season || {}, all = D.players, ps = all.filter(p => !p.ai), lords = all.filter(p => p.ai), c = D.meta.count || {}, ai = D.meta.ai || { on: true };
     const day = 864e5, active = ps.filter(p => Date.now() - p.last < day).length;
     const tot = Math.max(1, (c.wei || 0) + (c.shu || 0) + (c.wu || 0));
-    const nat = { wei: 0, shu: 0, wu: 0 }; all.forEach(p => nat[p.fac] += p.score);
+    const nat = D.nat || { wei: 0, shu: 0, wu: 0 };
     const left = s.end - Date.now(), pct = s.start ? Math.min(100, (Date.now() - s.start) / (s.end - s.start) * 100) : 0;
     const top = ps.slice().sort((a, b) => b.score - a.score).slice(0, 5);
     const g = D.meta.gate || { on: false, allow: [] }, al = (g.allow || []).map(u => { const p = D.players.find(x => x.uid === u), o = (D.orphans || []).find(x => x.uid === u); return p ? esc(p.alias) : o ? esc(o.acct) + '（還沒建角色）' : ''; }).filter(Boolean), opened = D.meta.open || 0;
     /** 還沒正式開服：最上面只放一顆大按鈕，打「開服」兩個字才按得下去 */
-    const launch = () => `<div class="card lnch"><b>還沒正式開服</b><p>現在只有你進得來（${al.join('、') || '還沒設定'}），其他人看到「${esc(g.msg || '')}」。</p><ul><li>按下去之後，所有人的進度從零開始，只留帳號和密碼</li><li>第一季從按下去的那一刻開始算</li><li>大家馬上就能登入、註冊</li></ul>
-        <label class="lk"><input type="checkbox" id="lnKeep"><span>不要清掉我現在玩的進度（沒勾的話，連你也一起重來，大家同一條起跑線）</span></label>
-        <label class="lk ld"><span>第一季</span><input id="lnDays" type="number" inputmode="numeric" min="7" max="90" value="${R.SEASON_DAYS}"><span>天</span></label>
-        <div class="lg2"><input id="lnSure" placeholder="輸入「開服」兩個字" autocomplete="off"><button class="btn gold" id="lnGo" disabled>正式開服</button></div></div>`;
+    const oa = D.meta.openAt || 0, oLeft = oa - Date.now(), oIn = oLeft > 0 ? `還有 ${oLeft >= 36e5 ? Math.floor(oLeft / 36e5) + ' 小時 ' : ''}${Math.floor(oLeft / 6e4) % 60} 分` : '時間到了，正在開服，大約一分鐘';
+    const launch = () => `<div class="card lnch"><b>${oa ? `${dt(oa)} 自動開服` : '還沒設定開服時間'}</b><p>${oa ? `${oIn}。等待頁有倒數，時間到伺服器自己打開，你不用在線上。` : '選一個時間讓它自己開，或是用最下面的按鈕現在就開。'}</p>
+        <ul><li>開服那一刻，所有人的進度從零開始，只留帳號和密碼</li><li>第一季從那一刻開始算</li><li>大家馬上就能登入、註冊</li></ul>
+        <label class="lk"><input type="checkbox" id="lnKeep" ${D.meta.openKeep ? 'checked' : ''}><span>不要清掉我現在玩的進度（沒勾的話，連你也一起重來，大家同一條起跑線）</span></label>
+        <label class="lk ld"><span>第一季</span><input id="lnDays" type="number" inputmode="numeric" min="7" max="90" value="${D.meta.openDays || R.SEASON_DAYS}"><span>天</span></label>
+        <label class="lk ld"><span>開服時間</span><input id="oaAt" class="oat" type="datetime-local" value="${toInput(oa || Date.now() + 36e5)}"></label>
+        <div class="lg2"><button class="btn gold" id="oaSet">${oa ? '改成上面的設定' : '設定自動開服'}</button>${oa ? '<button class="btn ghost" id="oaNo">取消自動開服</button>' : ''}</div>
+        <div class="lnow"><span>不想等，現在就開：</span><div class="lg2"><input id="lnSure" placeholder="輸入「開服」兩個字" autocomplete="off"><button class="btn gold" id="lnGo" disabled>現在開服</button></div></div>
+        <p class="dim" style="font-size:13px;margin-top:9px">現在只有你進得來（${al.join('、') || '還沒設定'}）</p></div>`;
     return `${D.meta.wiping ? '<div class="card shut">正在把資料歸零，大約要一分鐘，等一下再重新整理</div>' : ''}
       ${!opened && g.on ? launch() : `<div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p>${g.on ? `<button class="btn" id="filmTog" style="margin-top:9px">等待頁的「看開場動畫」按鈕：${g.film ? '已放上去' : '沒有放'}</button>` : ''}</div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>`}${opened ? `<p class="dim" style="margin:-4px 4px 10px;font-size:13px">${dt(opened)} 正式開服</p>` : ''}
       <div class="kpis">
@@ -276,7 +281,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <div class="card kpi"><small>行軍中</small><b>${D.marches}</b><em>支部隊</em></div>
       </div>
       <div class="card gatec ${ai.on ? '' : 'shut'}"><div><b>AI 諸侯${ai.on ? ` ${lords.length} 位` : '已關閉'}</b><p>${ai.on ? `${lords.sort((a, b) => b.land - a.land).slice(0, 5).map(p => `${esc(p.alias)} ${p.land} 格`).join('、') || '下一分鐘就會進場'}。強度跟著玩家平均進度走，人越多諸侯越少` : '地圖上只有真人'}</p></div><button class="btn ${ai.on ? 'ghost' : 'gold'}" id="aiTog">${ai.on ? '全部撤走' : '請諸侯進場'}</button></div>
-      <div class="facs">${['wei', 'shu', 'wu'].map(f => `<div class="card fac"><img src="assets/ui/emb-${f}.webp" alt=""><div><b style="color:${FAC[f][1]}">${FAC[f][0]}</b> <span>${c[f] || 0} 人 · 勢力 ${fmt(nat[f])}</span><div class="bar"><i style="width:${(c[f] || 0) / tot * 100}%;background:${FAC[f][1]}"></i></div></div></div>`).join('')}</div>
+      <div class="facs">${['wei', 'shu', 'wu'].map(f => `<div class="card fac"><img src="assets/ui/emb-${f}.webp" alt=""><div><b style="color:${FAC[f][1]}">${FAC[f][0]}</b> <span>${c[f] || 0} 人 · 總分 ${fmt(nat[f])}</span><div class="bar"><i style="width:${(c[f] || 0) / tot * 100}%;background:${FAC[f][1]}"></i></div></div></div>`).join('')}</div>
       <div class="two">
         <div class="card season"><h3>目前賽季</h3><b class="nm">${esc(s.name || '—')}</b>
           <div class="cd">${s.ending ? '結算中…' : left > 0 ? '剩 ' + dur(left) : '已到期，等待結算'}</div>
@@ -409,6 +414,13 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
       if (!confirm((keep ? '正式開服？你現在的進度會留著，其他人從零開始。' : '正式開服？所有人（包含你）的進度都清掉，大家一起從零開始。') + `第一季 ${days} 天。`)) return;
       t.textContent = '開服中，大約一分鐘…'; busy(() => call('launch', { sure: '開服', keep, days }), '開服了！可以叫大家進來了'); return;
     }
+    if (t.id === 'oaSet') {
+      const keep = $('#lnKeep').checked, days = Math.round(+$('#lnDays').value) || 0, at = fromInput($('#oaAt').value); if (days < 7 || days > 90) { toast('第一季要填 7 到 90 天'); return; }
+      if (!(at > Date.now() + 6e4)) { toast('開服時間要選還沒到的時間'); return; }
+      if (!confirm(`${dt(at)} 自動開服，第一季 ${days} 天。${keep ? '你現在的進度會留著，其他人從零開始。' : '到時候所有人（包含你）都從零開始。'}`)) return;
+      busy(() => call('openAt', { at, days, keep }), '設定好了，等待頁會開始倒數'); return;
+    }
+    if (t.id === 'oaNo') { if (!confirm('取消自動開服？之後要自己按才會開。')) return; busy(() => call('openAt', { at: 0, days: Math.round(+$('#lnDays').value) || 0, keep: $('#lnKeep').checked }), '取消了'); return; }
     if (t.id === 'gateTog') {
       const on = !((D.meta.gate || {}).on);
       if (!confirm(on ? '關閉入口？除了通行名單，其他人都會看到維護畫面。' : '開放給所有人？同學馬上就能登入和註冊。')) return;
@@ -484,7 +496,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
     R.LORDS.slice(0, 12).forEach((l, i) => players.push({ uid: 'ai_' + l.id, acct: '', alias: l.n, fac: l.f, ai: l.ty, land: 8 + i, score: 0, palace: 4 + i % 3, power: 21000, troops: 24000, gens: 9, tokens: 3, coin: 900, res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: 9, created: now, last: now, gar: [] }));
     players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
-    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, open: /[?&]open/.test(location.search) ? now - 864e5 : 0, ev: demoEv, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), tiles: 182, marches: 4 });
+    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, open: /[?&]open/.test(location.search) ? now - 864e5 : 0, openAt: /[?&]noat/.test(location.search) ? 0 : now + 8 * 36e5 + 12 * 6e4, ev: demoEv, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), nat: { wei: 1240, shu: 980, wu: 1410 }, tiles: 182, marches: 4 });
   }
 })();
 </script>

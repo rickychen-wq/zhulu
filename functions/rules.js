@@ -170,8 +170,11 @@
   R.isAI = uid => typeof uid === 'string' && uid.startsWith('ai_');
   const tw = now => new Date(now + 8 * HOUR);
   R.curfew = now => tw(now).getUTCHours() < 7;                 // 00:00～07:00 不能打其他主公
-  /** 上課時段（平日 08:00～12:00、13:00～17:00）；放假時可以在後台關掉 */
-  R.inClass = (now, season) => { if (season && season.cls === false) return false; const d = tw(now), w = d.getUTCDay(), h = d.getUTCHours(); return w >= 1 && w <= 5 && ((h >= 8 && h < 12) || (h >= 13 && h < 17)); };
+  /** 國定假日（週末不用寫）：不算上課日 */
+  R.HOLI = ['2026-12-25', '2027-01-01'];
+  R.dayOff = (now, season) => { if (season && season.cls === false) return true; const d = tw(now), w = d.getUTCDay(); return w === 0 || w === 6 || R.HOLI.includes(d.toISOString().slice(0, 10)); };
+  /** 上課時段（平日 08:00～12:00、13:00～17:00）；放寒暑假時在後台關掉 */
+  R.inClass = (now, season) => { if (R.dayOff(now, season)) return false; const h = tw(now).getUTCHours(); return (h >= 8 && h < 12) || (h >= 13 && h < 17); };
   R.NEWBIE_MS = 48 * HOUR;      // 新手保護
   R.RAID_PALACE = 4;            // 主城府幾級才能劫掠
   R.RAID_REACH = 3;             // 領地推進到對方主城幾格內才能劫掠
@@ -808,10 +811,16 @@
 
   /* ================= 賽季 ================= */
   R.SEASON_DAYS = 42;
-  R.CITY_PTS = [0, 30, 60, 200];   // 縣城、郡城、洛陽（天下之中）
+  /** 一座城算幾塊地：縣城 10、郡城 15、洛陽 40。季末比全國總分，拿下洛陽很有幫助，但不會一座城就決定輸贏 */
+  R.CITY_N = [0, 10, 15, 40];
+  /** 一格值幾分：國家總分一塊地 10 分、城池照上面算。城是大家一起打下來的，算進個人功業只給一半 */
+  R.tilePts = t => (t.city ? R.CITY_N[t.city.lv] : 1) * 10;
+  R.tileMe = t => (t.city ? R.CITY_N[t.city.lv] * 5 : 10);
+  /** 三國總分：看地圖上每一格是哪一國的（主城不算分） */
+  R.natScore = map => { const n = { wei: 0, shu: 0, wu: 0 }, M = (map && map.t) || {}; for (const k in M) { const o = M[k]; if (!o.h && n[o.f] != null) n[o.f] += R.tilePts(R.tile(...R.unkey(k))); } return n; };
   R.SEASON_NAMES = ['群雄割據', '天下三分', '烽火連天', '逐鹿中原', '龍爭虎鬥', '赤壁風雲', '問鼎天下'];
-  /** 個人賽季分數：每格土地 10 分，城池另外加分 */
-  R.seasonScore = p => (p.land || []).reduce((a, k) => { const t = R.tile(...R.unkey(k)); return a + 10 + (t.city ? R.CITY_PTS[t.city.lv] : 0); }, 0);
+  /** 個人功業 */
+  R.seasonScore = p => (p.land || []).reduce((a, k) => a + R.tileMe(R.tile(...R.unkey(k))), 0);
   /** 排名獎勵 */
   R.rankReward = rank => rank === 1 ? { tokens: 50, coin: 5000, bag: { bookL: 3 } } : rank === 2 ? { tokens: 40, coin: 3500, bag: { bookL: 2 } } : rank === 3 ? { tokens: 30, coin: 2500, bag: { bookL: 2 } } : rank <= 10 ? { tokens: 20, coin: 1500, bag: { bookL: 1 } } : { tokens: 10, coin: 800 };
   R.NATION_REWARD = { tokens: 20, bag: { bookL: 2, spd60: 1 } };
@@ -823,18 +832,18 @@
   R.settleSeason = (players, map, meta, now, rnd) => {
     meta.pol = null; meta.kp = null;      // 國策和大主堡每一季重新開始
     const season = meta.season || R.newSeason(null, now);
-    const nat = { wei: 0, shu: 0, wu: 0 }, gone = [];
-    Object.values(players).forEach(p => { nat[p.fac] = (nat[p.fac] || 0) + R.seasonScore(p); });
+    const nat = R.natScore(map), gone = [];
     // 諸侯的地算進國家總分，但不佔玩家的名次；結算完全部撤走，新賽季再換一批
     for (const uid in players) if (players[uid].ai) { gone.push(uid); delete players[uid]; }
     const list = Object.values(players).map(p => ({ p, score: R.seasonScore(p) })).sort((a, b) => b.score - a.score || (b.p.mt || 0) - (a.p.mt || 0) || (b.p.wins || 0) - (a.p.wins || 0));
-    const luo = (map.t || {})[R.key(LUO.c, LUO.r)];
-    const winner = luo && !luo.h ? luo.f : Object.keys(nat).sort((a, b) => nat[b] - nat[a])[0];
+    // 比全國總分；剛好同分的話，洛陽在誰手上算誰贏
+    const luo = (map.t || {})[R.key(LUO.c, LUO.r)], lf = luo && !luo.h ? luo.f : '';
+    const winner = Object.keys(nat).sort((a, b) => nat[b] - nat[a] || (b === lf) - (a === lf))[0];
     const face = p => p.avatar || (p.squads[0] || { g: [] }).g.find(Boolean) || 'guanyu';
     const top = list.slice(0, 10).map((x, i) => ({ r: i + 1, a: x.p.alias, f: x.p.fac, g: face(x.p), s: x.score }));
     // 全服大獎：每個獎一位得主
     const aw = R.awardsOf ? R.awardsOf(list.map(x => ({ u: x.p.uid, a: x.p.alias, f: x.p.fac, g: face(x.p), s: x.score, z: R.ssRow(x.p) }))) : [];
-    const sum = { id: season.id, n: season.n || 1, name: season.name, end: now, winner, byLuo: !!(luo && !luo.h), nat, top, aw, players: list.length };
+    const sum = { id: season.id, n: season.n || 1, name: season.name, end: now, winner, luo: lf, nat, top, aw, players: list.length };
     // 重置地圖：先清空，再幫每位玩家重新找出生點
     map.t = {};
     list.forEach((x, i) => {
@@ -842,7 +851,7 @@
       R.giveReward(p, rw); if (won) R.giveReward(p, R.NATION_REWARD);
       const my = aw.filter(y => y.u === p.uid).map(y => y.k); my.forEach(() => R.giveReward(p, R.AWARD_RW));
       p.md = (p.md || []).concat([rank <= 3 ? 'r' + rank : null, won ? 'win' : null, ...my].filter(Boolean).map(k => ({ n: sum.n, k }))).slice(-60);      // 勳章：第幾季、什麼獎
-      p.seasonNote = { id: season.id, n: sum.n, name: season.name, rank, of: list.length, score: x.score, winner, won, byLuo: sum.byLuo, reward: rw, nation: won ? R.NATION_REWARD : null, nat, top: top.slice(0, 5), aw, my, ss: R.ssNote ? R.ssNote(p) : null, mt: p.mt || 0, t: now };
+      p.seasonNote = { id: season.id, n: sum.n, name: season.name, rank, of: list.length, score: x.score, winner, won, luo: lf, reward: rw, nation: won ? R.NATION_REWARD : null, nat, top: top.slice(0, 5), aw, my, ss: R.ssNote ? R.ssNote(p) : null, mt: p.mt || 0, t: now };
       p.history = (p.history || []).concat([{ id: season.id, name: season.name, rank, score: x.score, won }]).slice(-12);
     });
     list.forEach(x => {

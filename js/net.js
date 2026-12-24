@@ -30,6 +30,8 @@
     if (!window.firebase) return null;
     fb = firebase.apps.length ? firebase.app() : firebase.initializeApp(ZL.FIREBASE);
     fns = fb.functions('asia-east1');
+    // Firebase 10.14.1 的壓縮版有個錯：手機只要允許過通知，每次呼叫伺服器都會先去拿通知權杖，而且拿不到的時候沒有接住錯誤，整個操作就失敗。我們用不到這個權杖，直接關掉
+    const cp = (fns._delegate || fns).contextProvider; if (cp) cp.getMessagingToken = () => Promise.resolve(undefined);
     return fb;
   };
   const base = { p: null, map: { t: {} }, live: { m: {} } };
@@ -121,7 +123,7 @@
       const r = (await fns.httpsCallable('act', { timeout: 20000 })({ op, a: a || {}, v: base.p ? rev(base.p) : null })).data, t1 = Date.now();
       if (r.now && t1 - t0 < 4000) { const d = r.now - (t0 + t1) / 2; if (Math.abs(d - skew) > 1200) skew = Math.abs(d) > 1200 ? d : 0; }
       return r;
-    } catch (e) { const m = e && e.message && !/internal|deadline|unavailable/i.test(e.code || '') ? e.message : '連線不穩，請再試一次'; throw new R.Err(m); }
+    } catch (e) { console.warn('act', op, e); const m = e && /[\u4e00-\u9fff]/.test(e.message || '') && !/internal|deadline|unavailable/i.test(e.code || '') ? e.message : '連線不穩，請再試一次'; throw new R.Err(m); }      // 只有伺服器自己寫的中文訊息才給玩家看
   }
   /* 先算後送：排隊一次送一包，連點十下也只要一兩趟 */
   let sending = false;
