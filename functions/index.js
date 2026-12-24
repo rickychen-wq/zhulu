@@ -34,8 +34,6 @@ let gateNow = null;
 const gated = (meta, uid) => { gateNow = (meta && meta.gate) || null; return !!(gateNow && gateNow.on && !(gateNow.allow || []).includes(uid)); };
 /** 還沒登入的人也看得到的狀態：入口開著還關著、幾點自動開服（等待頁倒數用） */
 const pubStatus = m => { const g = m.gate || {}; return PUB.set({ gate: { on: !!g.on, msg: g.msg || GATE_MSG, at: g.at || 0, film: !!g.film }, openAt: g.on && !m.open && m.openAt ? m.openAt : 0 }); };
-/** 第一次開服的時間：後台沒改過的話就照這個 */
-const OPEN_FIRST = Date.parse('2026-12-24T17:00:00+08:00');
 async function setGate(patch) {
   const m = data(await META.get()) || {}, g = Object.assign({ on: false, msg: GATE_MSG, allow: [] }, m.gate, patch, { at: Date.now() });
   await META.update({ gate: g });
@@ -656,9 +654,8 @@ async function beat() {
   if (meta.season && !meta.season.ending && now >= meta.season.end && !(meta.gate && meta.gate.on)) { try { await endSeason(false); } catch (e) { logger.error('season', e); } return; }
   // 正在結算或清空：什麼都不要寫。超過 12 分鐘還沒好就是中途斷掉了，解開讓下一分鐘重做
   const busy = (meta.season || {}).ending || meta.wiping; if (busy) { if (now - busy > 12 * 60e3) { await META.update({ 'season.ending': null, wiping: null }); metaVal = null; logger.warn('unlock', busy); } return; }
-  // 還沒正式開服：時間到就自己開（後台可以改時間、取消，或是提早手動按）
+  // 還沒正式開服：平常等管理員在後台按。有設定開服時間的話，時間到就自己開
   if (ms.exists && meta.gate && meta.gate.on && !meta.open) {
-    if (meta.openAt === undefined && OPEN_FIRST > now && !process.env.ZL_TEST) { meta.openAt = OPEN_FIRST; await META.update({ openAt: OPEN_FIRST }); await pubStatus(meta); metaVal = null; }
     if (meta.openAt && now >= meta.openAt) { try { await ADMIN_OPS.launch({ sure: '開服', days: meta.openDays, keep: meta.openKeep }); logger.info('auto open'); } catch (e) { logger.error('auto open', e); } return; }
   }
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { logger.error('resolve', m.id, e); } }
