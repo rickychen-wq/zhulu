@@ -10,6 +10,9 @@
   const DEFW = { act: 'act', chase: 'chase', cmd: 'start', pas: 'start' };
   R.ROUNDS = 8;
   R.HITK = 0.112;          // 每一兵的基本傷害
+  /** 屬性差距：a＝出手的屬性，d＝擋的屬性。一樣是 1 倍，最少半倍、最多兩倍（說明頁也用這一條） */
+  R.dmgK = (a, d) => Math.max(0.5, Math.min(2, Math.pow(a / Math.max(10, d), 0.7)));
+  R.AOE_K = 0.72;          // 打全體的戰法，每個人吃到寫的多少
   // 依時機先分組，打仗時不用每次過濾
   const byW = {}, byWhen = id => { let g = byW[id]; if (!g) { g = byW[id] = {}; const t = T[id]; for (const f of t.fx) { const w = f.w || DEFW[t.t]; (g[w] = g[w] || []).push(f); } } return g; };
   // 反應型戰法整組一起判定機率，之後執行時不再各自判定
@@ -124,7 +127,7 @@
       const F = fac[a.s], add = (k, f) => { if (f !== 1) mul[k] = (mul[k] || 1) * f; };
       const mul = {};
       const sa = o.i ? stat(a, 'int') : Math.max(stat(a, 'atk'), stat(a, 'int') * 0.8), sd = o.i ? (stat(d, 'int') + stat(d, 'def')) / 2 : stat(d, 'def');
-      let x = (45 + (a.pw || a.hp) * R.HITK) * m * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7)));
+      let x = (45 + (a.pw || a.hp) * R.HITK) * m * R.dmgK(sa, sd);
       // 兵種相剋
       if (COUNTER[a.tp] === d.tp) add('troop', o.i ? 1.07 : 1.15); else if (COUNTER[d.tp] === a.tp) add('troop', o.i ? 0.94 : 0.87);
       // 陣形
@@ -151,7 +154,7 @@
       let crit = false;
       if (o.crit || rnd() < 0.05 + mod(a, 'crit')) { crit = true; add('crit', 1.5); }
       for (const k in mul) x *= mul[k];
-      x *= Math.max(0.35, 1 + a.dmg + mod(a, 'dmg')) * Math.max(0.35, 1 + d.grd + mod(d, 'grd')) * (o.aoe ? 0.72 : 1) * (0.93 + rnd() * 0.14);
+      x *= Math.max(0.35, 1 + a.dmg + mod(a, 'dmg')) * Math.max(0.35, 1 + d.grd + mod(d, 'grd')) * (o.aoe ? R.AOE_K : 1) * (0.93 + rnd() * 0.14);
       // 兵器：兵刃／計策／屬性增傷；藤甲怕火
       if (a.gm) { const g = (o.i ? a.gm.mi : a.gm.mw) || 0, e = (o.el && a.gm[o.el]) || 0; if (g || e) x *= 1 + g + e; }
       if (d.gm && d.gm.vfire && o.el === 'fire') x *= 1 + d.gm.vfire;
@@ -184,7 +187,7 @@
       if (f.s === 'soak') { if (terr === '河岸') n++; if (d.dots.some(x => x.s === 'burn')) d.dots = d.dots.filter(x => x.s !== 'burn'); }
       if (S.dot) {
         const sa = stat(u, 'int') > stat(u, 'atk') * 0.8 ? stat(u, 'int') : stat(u, 'atk') * 0.8, sd = (stat(d, 'int') + stat(d, 'def')) / 2;
-        const x = (45 + (u.pw || u.hp) * R.HITK) * f.v * K * Math.max(0.5, Math.min(2, Math.pow(sa / Math.max(10, sd), 0.7))) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s] * (f.s === 'burn' ? (1 + ((u.gm && u.gm.fire) || 0)) * (1 + ((d.gm && d.gm.vfire) || 0)) : 1);
+        const x = (45 + (u.pw || u.hp) * R.HITK) * f.v * K * R.dmgK(sa, sd) * Math.max(0.35, 1 + u.dmg + mod(u, 'dmg')) * R.moraleK(mor[u.s]) * starve[u.s] * (f.s === 'burn' ? (1 + ((u.gm && u.gm.fire) || 0)) * (1 + ((d.gm && d.gm.vfire) || 0)) : 1);
         const same = d.dots.find(y => y.s === f.s && y.u === u && y.tid === tid);
         if (same) { same.x = Math.max(same.x, x); same.n = Math.max(same.n, n); } else if (d.dots.filter(y => y.s === f.s).length < 3) d.dots.push({ s: f.s, x, n, u, tid });
       } else {

@@ -51,10 +51,12 @@
     return [].concat(cut(on.filter(id => R.GEN[id]), id => { const x = (r.gs || {})[id] || [0, 1]; return `<em>${fc(id, x[0] >= R.awakeAt(id) && ZL.AWK && ZL.AWK[id] ? '-x' : '')}${nm(id)}${x[0] ? ` ${x[0]} 階` : ''}${x[1] > 1 ? ` Lv${x[1]}` : ''}</em>`; }, '位武將'), cut(Object.entries(r.ups || {}).filter(x => R.GEN[x[0]]), ([id, n]) => `<em>${fc(id, n >= R.awakeAt(id) && ZL.AWK && ZL.AWK[id] ? '-x' : '')}${nm(id)} 突破 ${n} 階</em>`, '位突破'), cut(Object.entries(r.lvs || {}).filter(x => R.GEN[x[0]]), ([id, n]) => `<em>${fc(id)}${nm(id)} Lv${n}</em>`, '位升級'),
       cut((r.skn || []).filter(id => R.SKIN_N[id]), id => `<em>${fc(id, '-n')}${R.SKIN_N[id]}</em>`, '套造型'), cut(Object.entries(r.gears || {}).filter(x => R.GEAR[x[0]]), ([b, n]) => `<em><img src="assets/gear/${b}.webp" alt="">${R.GEAR[b].n}${n > 1 ? ' ×' + n : ''}</em>`, '種兵器'), cut(Object.entries(r.tacs || {}).filter(x => R.TAC[x[0]]), ([t, n]) => `<em>${ZL.tacI(t)}${R.TAC[t].n} Lv${n}</em>`, '個戰法'),
       (r.open || []).map(k => ((ZL.Unlock || { L: [] }).L.find(x => x.id === k) || {}).n).filter(Boolean).map(n => `<em>開放 ${n}</em>`)); };
+  /** 戰法的文字：兩種傷害用兩種顏色，一眼看得出靠武力還是智力 */
+  ZL.tacTx = (id, lv) => R.tacText(id, lv).replace(/兵刃傷害/g, '<b class="dkw">兵刃傷害</b>').replace(/計策傷害/g, '<b class="dki">計策傷害</b>');
   /** 戰法說明卡 */
   ZL.tacCard = (id, lv, o) => {
     o = o || {}; const t = R.TAC[id];
-    return `<${o.tag || 'div'} class="tcard${o.cls ? ' ' + o.cls : ''}" ${o.attr || ''}>${ZL.tacI(id, { lv, c: 'lgx' })}<div class="h">${t.n}<small>${R.tacHead(id)}</small></div>${o.btn || ''}<p>${R.tacText(id, lv)}${o.extra || ''}</p></${o.tag || 'div'}>`;
+    return `<${o.tag || 'div'} class="tcard${o.cls ? ' ' + o.cls : ''}" ${o.attr || ''}>${ZL.tacI(id, { lv, c: 'lgx' })}<div class="h">${t.n}<small>${R.tacHead(id)}</small></div>${o.btn || ''}<p>${ZL.tacTx(id, lv)}${o.extra || ''}</p></${o.tag || 'div'}>`;
   };
   /* 點任何戰法圓章都看得到說明 */
   document.addEventListener('click', e => {
@@ -69,6 +71,16 @@
   const open = ZL.pickOpen = (html, h) => { el.querySelector('.box').innerHTML = html; on = h || null; el.classList.add('on'); ZL.fades(); };
   const close = ZL.pickClose = () => { el.classList.remove('on'); on = null; };
   el.addEventListener('click', e => { if (e.target.closest('.x') || e.target.classList.contains('bk')) { SFX.tap(); close(); return; } if (on) on(e); });
+  /** 傷害怎麼算、每種屬性做什麼用。gid＝順便帶出這位武將的數字 */
+  ZL.ST_D = ['兵刃傷害、單挑', '計策傷害、補血', '受到的傷害變少', '每回合誰先出手'];
+  ZL.dmgHelp = gid => {
+    const G = R.GEN[gid], n = G && ZL.view.gens[gid] ? ZL.Gen.nums(gid) : null, fit = i => !!n && n[i] >= n[1 - i] * .92, both = fit(0) && fit(1), k = x => `×${+R.dmgK(x * 100, 100).toFixed(2)}`;
+    const card = (i, c, t, who, d) => `<div class="dhc ${c}${fit(i) ? ' on' : ''}"><div class="h"><b>${t}</b>${n ? `<em>${['武力', '智力'][i]} ${n[i]}</em>` : ''}</div><p>${who}</p><small>${d}</small>${fit(i) ? `<i>${G.n}${both ? '兩種都行' : '適合這種'}</i>` : ''}</div>`;
+    open(`<button class="x" aria-label="關閉">×</button><h3>傷害怎麼算</h3><div class="scy dh"><div class="dh2">${card(0, 'w', '兵刃傷害', '自己的<u>武力</u>，對方用<u>統率</u>擋', '普通攻擊都是這種')}${card(1, 'i', '計策傷害', '自己的<u>智力</u>，對方用<u>智力和統率的平均</u>擋', '灼燒、中毒、潰散也是這種')}</div>
+      <div class="dhf"><b>傷害</b>＝<b>兵力</b>×<b>戰法寫的 %</b>×<b>屬性差距</b></div><div class="dhr"><span>自己的屬性是對方的</span>${[['一半', .5], ['一樣', 1], ['1.5 倍', 1.5], ['2 倍', 2], ['3 倍', 3]].map(([t, x]) => `<em>${t}<b>${k(x)}</b></em>`).join('')}</div>
+      <p>之後再乘上兵種相剋、陣形、地形、天氣和士氣。打全體的戰法，每個人吃到寫的 ${Math.round(R.AOE_K * 100)}%。</p>
+      <div class="dhs">${[['武力', '兵刃傷害、陣前單挑'], ['智力', '計策傷害、補血，也比較不怕計策'], ['統率', '受到的傷害變少，護盾大多也看它'], ['速度', '每回合誰先出手，跟行軍快慢無關'], ['政治', '派去管建築的時候，加成更多']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div></div>`);
+  };
   const FORM_AT = { yulin: 3, yanxing: 6, changshe: 9, heyi: 12 };
   /** 選陣形 */
   ZL.pickForm = (cur, cb, foe) => {
