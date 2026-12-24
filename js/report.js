@@ -12,12 +12,12 @@
     if (r.kind === 'miss' || PLOT[r.kind]) return ZL.esc(r.text) + (r.kind === 'plotted' && !r.dwin && !r.by ? '。查不出是誰做的' : r.kind === 'plotted' && !r.dwin && r.c !== 'feint' ? `。是 ${ZL.esc(r.by.a)} 幹的` : '');
     if (r.kind === 'fall') return `${R.FAC_NAME[r.f]} ${ZL.esc(r.a)} 攻破${r.name}，你出了 ${r.pc}% 的力`;
     if (r.kind === 'raid') return r.win ? `殺進${ZL.esc(r.name)}，搬走一批物資` : r.draw ? `在${ZL.esc(r.name)}前打成僵持` : `${r.gar ? `${ZL.esc(r.gar.a)} 有部隊留守` : '城防軍守住了'}，沒能攻進去`;
-    if (r.kind === 'raided') return r.dwin ? `${by} 來劫掠主城，${r.gar ? '留守的部隊' : '城防軍'}把他們擋下來了` : r.draw ? `${by} 來劫掠主城，雙方僵持，什麼都沒被搶走` : `${by} 闖進主城，搬走了一批物資`;
+    if (r.kind === 'raided') return r.dwin ? `擋下 ${by} 的劫掠` : r.draw ? `${by} 來劫掠，什麼都沒搶走` : `${by} 闖進主城，搬走一批物資`;
     if (r.kind === 'lost') return `${r.name} 被 ${by} 攻佔`;
-    if (r.kind === 'defend') return r.dwin ? `${by} 來犯 ${r.name}，${amb(r) ? '伏兵四起，把敵軍打爆' : '駐守部隊擊退敵軍'}` : r.draw ? `${by} 來犯 ${r.name}，雙方僵持` : `${by} 打敗駐守部隊${r.taken ? '，佔領了 ' + r.name : ''}`;
-    if (r.win && r.siege && !r.siege.fall) return `打贏${r.gar ? ` ${ZL.esc(r.gar.a)} 的駐軍` : r.guard || '守軍'}，${r.name}城防 -${r.siege.hit}，還剩 ${r.siege.hp}`;
+    if (r.kind === 'defend') return r.dwin ? `${by} 來犯 ${r.name}，${amb(r) ? '中了埋伏' : '被打退'}` : r.draw ? `${by} 來犯 ${r.name}，雙方僵持` : r.taken ? `${by} 佔領了 ${r.name}` : `${by} 打敗駐守部隊`;
+    if (r.win && r.siege && !r.siege.fall) return `${r.name}城防 -${r.siege.hit}，還剩 ${r.siege.hp}`;
     if (r.win) return r.gar ? `擊敗 ${ZL.esc(r.gar.a)} 的${r.gar.amb ? '伏兵' : '駐守部隊'}${r.taken ? '，佔領 ' + r.name : ''}` : r.taken ? `佔領 ${r.name}` : `擊敗 ${r.name} 的${r.guard || '守軍'}`;
-    if (r.draw) return `${r.name} · 8 回合未分勝負。守軍已經受傷，快派下一隊接力`;
+    if (r.draw) return `${r.name} 沒分勝負，守軍受傷了，再派一隊`;
     if (amb(r)) return `${r.name} 藏著 ${ZL.esc(r.gar.a)} 的埋伏！`;
     return r.gar ? `打不過 ${r.name} 的駐守部隊` : `打不過 ${r.name} 的${r.guard || '守軍'}`;
   };
