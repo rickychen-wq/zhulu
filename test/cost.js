@@ -7,7 +7,7 @@ for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege',
 const F = require('./fakebase.js'), DAYS = +process.argv[2] || 3, N = +process.argv[3] || 25, MORE = process.argv[4] === '1', MIN = 60e3, DAY = 864e5;
 let T = Date.parse('2027-01-05T00:00:00+08:00'); const T0 = T; Date.now = () => T;      // 星期二開始
 const fn = require('../functions/index.js'), R = require('../functions/rules.js'), rnd = R.rng(11), O = R.ops;
-const D = k => F.docs.get(k), size = o => Buffer.byteLength(JSON.stringify(o || null));
+const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(d); }, size = o => Buffer.byteLength(JSON.stringify(o || null));
 R.bornPlayer = R.newPlayer;      // 直接用有底子的角色，等於已經玩過新手教學
 /* ---------- 記帳 ---------- */
 let who = 'tick'; const zero = () => ({ rd: {}, wr: {}, ls: {}, call: {}, out: 0, sync: 0, tickN: 0, heavy: 0, err: {} }); let A = zero();
