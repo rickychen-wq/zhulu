@@ -96,7 +96,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #gate .fbt{margin-top:18px;height:48px;padding:0 26px;border-radius:99px;border:1px solid rgba(233,196,122,.6);background:rgba(10,8,6,.55);color:#ffe9b8;font:700 16px var(--sans);animation:gup .9s .8s both}#gate .fbt[hidden]{display:none}
 #gate .adm{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));padding:12px 14px;font-size:13px;color:#a79e8b}
 @media (max-height:480px){#gate .logo{width:min(56vw,84vh)}#gate .ln{margin:-10px 0 12px}}
-body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
+body.gated #lgSwap,body.gated .links{display:none}
 /* 開服倒數 */
 #gate .cd{display:flex;align-items:flex-start;justify-content:center;gap:clamp(6px,2vmin,14px);margin-top:14px;animation:gup .9s .6s both}#gate .cd[hidden]{display:none}
 #gate .cd>div{position:relative;min-width:clamp(66px,19vmin,104px);padding:clamp(8px,2vmin,14px) 6px clamp(7px,1.6vmin,11px);border-radius:12px;background:linear-gradient(180deg,rgba(46,32,14,.86),rgba(12,9,8,.9));box-shadow:0 0 0 1px rgba(233,196,122,.55),0 0 26px rgba(233,196,122,.16),inset 0 1px 0 rgba(255,240,200,.25)}
@@ -157,14 +157,12 @@ body.gated #lgSwap,body.gated .links,body.gated .demo{display:none}
 .gdot{width:20px;height:20px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0)}
 .step{display:none}.step.on{display:block;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
-.demo{display:none}
 </style>
 <section id="login" class="scene">
   <div class="bg"></div><div class="shade"></div>
   <img class="logo" src="assets/title.webp" alt="逐鹿">
   <div class="tag">三國 · 地盤戰略</div>
   <div class="season"><b>第一季　群雄割據</b><span>六週一季，總分最高的國家稱霸天下。一座洛陽抵四十塊地。</span></div>
-  <div class="demo">第一季內測中 · 時間加速 20 倍</div>
 </section>
 
 <style>
@@ -308,7 +306,7 @@ let gateOn = false, gatePass = false, gateLogin = false, gRun = false;
 /** 這個帳號在不在名單內（入口開放時所有人都算） */
 const inList = async u => { try { const m = await FB.firestore().doc('world/meta').get(), g = m.exists && m.data().gate; return !g || !g.on || (g.allow || []).includes(u.uid); } catch (x) { return false; } };
 function gateUI() {
-  const shut = gateOn && !gatePass && !gateLogin;
+  const shut = gateOn && !gatePass && !gateLogin && !want;      // 網址加 #film：還沒開服也能單獨看開場動畫
   document.body.classList.toggle('gated', gateOn);
   $('#gate').classList.toggle('on', shut);
   if (gateOn) $('#install').classList.remove('on');
@@ -359,7 +357,7 @@ function gateCd() {
 }
 setInterval(() => { if (openAt && gateOn && !document.hidden && $('#gate').classList.contains('on')) gateCd(); }, 1000);
 if (FB) FB.firestore().doc('pub/status').onSnapshot(s => {
-  const g = s.exists && s.data().gate; gateOn = !!(g && g.on); gMsg = (g && g.msg) || ''; openAt = (s.exists && +s.data().openAt) || 0; $('#gateFilm').hidden = !(g && g.film);
+  const g = s.exists && s.data().gate, was = gateOn; gateOn = !!(g && g.on); if (was && !gateOn && window.ZFilm && !ZFilm.seen() && !(navigator.connection && navigator.connection.saveData)) ZFilm.warm(); gMsg = (g && g.msg) || ''; openAt = (s.exists && +s.data().openAt) || 0; $('#gateFilm').hidden = !(g && g.film);
   gateCd(); gateUI();
 }, () => {});
 
@@ -476,7 +474,7 @@ if (FB) FB.auth().onAuthStateChanged(async u => {
 });
 $('#splash').onclick = () => {
   audio(); goFull(); if (!ready) return;
-  if (want) { want = false; film(() => { $('#splash .tap').textContent = autoGo ? '觸碰進入天下' : '觸碰任意處開始'; }); return; }
+  if (want) { want = false; film(() => { $('#splash .tap').textContent = autoGo ? '觸碰進入天下' : '觸碰任意處開始'; }); setTimeout(gateUI, 600); return; }
   if (autoGo) { try { localStorage.removeItem('zl-mode'); } catch (x) {} sfx.whoosh(0.7); setTimeout(() => location.href = 'game.html#map', 200); return; }
   // 第一次來的人先看開場動畫，看完就是登入畫面；已經登入、還沒有角色的直接去取名選國
   const next = () => { if (noChar) toFaction(); else show('login'); };
