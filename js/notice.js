@@ -37,9 +37,9 @@
   function ann(a) {
     document.querySelectorAll('#annb').forEach(x => x.remove());
     const el = document.createElement('div'); el.id = 'annb';
-    el.innerHTML = `<b>公告</b><span>${String(a.text).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</span><button aria-label="關閉">×</button>`;
-    $('#stage').appendChild(el); SFX.chime(2);
-    el.querySelector('button').onclick = () => { SFX.tap(); mark('zl-ann-', a.t); el.remove(); };
+    el.innerHTML = `<b>公告</b><span>${String(a.text).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</span>${a.sp ? '<button class="go">去出價</button>' : ''}<button class="cl" aria-label="關閉">×</button>`;
+    $('#stage').appendChild(el); SFX.chime(2); if (a.sp) el.querySelector('.go').onclick = () => { SFX.tap(); mark('zl-ann-', a.t); el.remove(); ZL.go('map'); ZL.Auction.open(); };
+    el.querySelector('.cl').onclick = () => { SFX.tap(); mark('zl-ann-', a.t); el.remove(); };
   }
 
   function check() {

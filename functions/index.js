@@ -743,9 +743,9 @@ async function auctionTick(now, meta) {
 }
 /** 管理員加開的拍賣開始了：畫面上方、三國頻道、手機通知都說一次 */
 async function extraAuction(L, now) {
-  const what = `${L.n}，${L.p.toLocaleString('en-US')} 銅幣起拍`, text = `加開拍賣：${what}，現在開始，${R.hm(L.z)} 落槌，只有今天有。點地圖上的「拍賣」就能出價`;
+  const what = `${L.n}，${L.p.toLocaleString('en-US')} 銅幣起拍`, text = `加開拍賣：${what}，現在開始，${R.hm(L.z)} 落槌，只有今天有`;
   await META.update({ ann: { t: now, text, sp: 1 } }); metaVal = null;
-  for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const c = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '公告', t: now, x: text, sys: true }]).slice(-60); tx.set(db.doc('chat/' + f), c); });
+  for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const c = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '公告', t: now, x: text + '。點地圖上的「拍賣」就能出價', sys: true }]).slice(-60); tx.set(db.doc('chat/' + f), c); });
   const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban);
   await push(all.map(p => ({ p, tag: 'auc', title: `【加開拍賣】${L.n}`, body: `${L.p.toLocaleString('en-US')} 銅幣起拍，${R.hm(L.z)} 落槌，只有今天有。${R.auOpen(p) ? '現在就能出價' : `先通過百戰試煉第 ${R.AU.open} 關就能出價`}` })), true);
 }
