@@ -17,7 +17,7 @@
   /* ---------- 開關 ---------- */
   function open(i) {
     const d = doc(), now = ZL.now(); N.watchAu(); gen++; shown = d.l.map(cnt); queue = Promise.resolve(); arm = null; asked = {};
-    const k = d.l.findIndex(L => !L.x && now < L.e), mine = R.auLead(d, uid()); cur = i != null ? i : mine >= 0 && !d.l[mine].x ? mine : k < 0 ? 3 : k;
+    const k = d.l.findIndex(L => !L.x && now < L.e), mine = R.auLead(d, uid()), sp = d.l.findIndex(L => L.sp && !L.x && now < L.e); cur = i != null ? i : mine >= 0 && !d.l[mine].x ? mine : sp >= 0 ? sp : k < 0 ? 3 : k;
     el.innerHTML = `<i class="aubg"></i><i class="auli"></i><button class="x" aria-label="關閉">×</button><div class="aus"></div><div class="auh"><div><h2 class="br">拍賣會</h2><span class="aut"></span></div><div class="aul"></div></div><div class="aur glass"><div class="auf"></div><div class="aub"></div></div>`;
     liveN = R.auNow(d, now); el.className = 'on'; SFX.gong(); all(); clearInterval(timer); timer = setInterval(tick, 250);
   }
@@ -33,18 +33,19 @@
   }
   function lots() {
     const d = doc(), now = ZL.now();
-    ZL.setHTML(el.querySelector('.aul'), d.l.map((L, i) => { const b = L.b, me = b && b.u === uid(), st = R.auLot(L, now); return `<button class="${i === cur ? 'on ' : ''}${st}${me ? ' me' : ''}" data-l="${i}" style="--q:${QN[L.q]}"><i class="${L.k}" style="background-image:url(${thumb(L)})"></i><span><b>${R.hm(L.s)}</b><em>${st === 'live' ? '開拍' : st === 'end' ? (me ? '得標' : b ? '成交' : '流標') : '等待'}</em></span><small>${st === 'end' && b ? num(b.v) : nm(L).split('、')[0]}</small><u></u></button>`; }).join(''));
+    const w = el.querySelector('.aul'); w.classList.toggle('n5', d.l.length > 4);
+    ZL.setHTML(w, d.l.map((L, i) => [L, i]).sort((x, y) => (y[0].sp || 0) - (x[0].sp || 0)).map(([L, i]) => { const b = L.b, me = b && b.u === uid(), st = R.auLot(L, now); return `<button class="${i === cur ? 'on ' : ''}${st}${me ? ' me' : ''}${L.sp ? ' sp' : ''}" data-l="${i}" style="--q:${QN[L.q]}"><i class="${L.k}" style="background-image:url(${thumb(L)})"></i><span><b>${R.hm(L.s)}</b><em>${st === 'live' ? '開拍' : st === 'end' ? (me ? '得標' : b ? '成交' : '流標') : '等待'}</em></span><small>${st === 'end' && b ? num(b.v) : nm(L).split('、')[0]}</small><u></u></button>`; }).join(''));
     return now;
   }
   function feed() {
     const L = doc().l[cur], k = cnt(L) - at(cur), l = (L.h || []).slice(k), st = R.auLot(L, ZL.now()) === 'soon' ? 'wait' : 'live';
     ZL.setHTML(el.querySelector('.auf'), l.length ? l.map((e, i) => `${e.q ? `<div class="auq">${ZL.lordI(e.q.u)}<p><b>${esc(e.q.a)}</b>放棄了<em>「${esc(e.q.x)}」</em></p></div>` : ''}<div class="${i ? '' : 'nw'}${e.u === uid() ? ' me' : ''}">${face(e)}<p><b>${e.u === uid() ? '你' : esc(e.a)}</b>出 <u>${fmt(e.v)}</u>${e.x ? `<em>「${esc(e.x)}」</em>` : ''}</p></div>`).join('')
-      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>一個晚上只能標一件${(ZL.Net.meta || {}).noai ? '' : '<br>諸侯也會來搶'}</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
+      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>${L.sp ? '今天限定，不算在一晚一件裡' : '一個晚上只能標一件'}${(ZL.Net.meta || {}).noai ? '' : '<br>諸侯也會來搶'}</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
   }
   /** 三個出價按鈕：剛好超過、多一點、多很多。按第一下變成確認，再按一下才真的出 */
   const nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; }, asks = L => { const m = R.auMin(L); return [m, nice(m * 1.18), nice(m * 1.45)]; };
   function bar() {
-    const d = doc(), L = d.l[cur], v = V(), st = R.auState(d, ZL.now()), lead = R.auLead(d, uid()), bx = el.querySelector('.aub'), purse = `<div class="aum">你的銅幣<b><img src="assets/item/coin.webp" alt="">${fmt(v.coin || 0)}</b></div>`;
+    const d = doc(), L = d.l[cur], v = V(), st = R.auState(d, ZL.now()), lead = R.auLead(d, uid(), L.sp), bx = el.querySelector('.aub'), purse = `<div class="aum">你的銅幣<b><img src="assets/item/coin.webp" alt="">${fmt(v.coin || 0)}</b></div>`;
     if (!R.auOpen(v)) return ZL.setHTML(bx, `<p class="tp">通過百戰試煉第 ${A.open} 關，就能進場出價</p>`);
     if (st === 'over') { const t = R.auLots(R.day(ZL.now() + 24 * HOUR)); return ZL.setHTML(bx, `<div class="aumo"><b>明晚 ${R.hm(t.t0)}</b>${t.l.map(x => `<span style="--q:${QN[x.q]}"><i class="${x.k}" style="background-image:url(${thumb(x)})"></i>${x.n.split('、')[0]}</span>`).join('')}</div>`); }
     if (L.x) return ZL.setHTML(bx, `${purse}<p class="tp">這件已經落槌，看下一場</p>`);
@@ -57,7 +58,7 @@
   const all = () => { stage(); lots(); feed(); bar(); clock(); };
   function clock() {
     const d = doc(), L = d.l[cur], now = ZL.now(), st = R.auLot(L, now), t = el.querySelector('.aut'), s = left(L), hot = st === 'live' && s <= 20;
-    d.l.forEach((q, i) => { const u = el.querySelectorAll('.aul u')[i]; if (u) u.style.width = R.auLot(q, now) === 'live' ? Math.max(0, Math.min(100, (q.e - now) / (q.z - q.s) * 100)).toFixed(1) + '%' : '0'; });
+    d.l.forEach((q, i) => { const u = el.querySelector(`.aul [data-l="${i}"] u`); if (u) u.style.width = R.auLot(q, now) === 'live' ? Math.max(0, Math.min(100, (q.e - now) / (q.z - q.s) * 100)).toFixed(1) + '%' : '0'; });
     t.classList.toggle('hot', hot); const x = st === 'soon' ? `${R.hm(L.s)} 開拍` : L.x ? '已落槌' : s > 0 ? `落槌 ${ZL.fmtT(s)}` : '落槌中'; if (t.textContent !== x) { t.textContent = x; if (hot && s > 0) { SFX.drum(); t.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 260 }); } }
     const w = el.querySelector('[data-au=t]'); if (w) w.textContent = ZL.fmtT((L.s - now) / 1000);
   }
@@ -90,7 +91,7 @@
     setTimeout(() => { if (!h.isConnected) return; const [x, y] = ZL.stagePos(h); SFX.boom(); setTimeout(() => SFX.gong(), 130); FX.shake = 14; ZL.pop(x, y, 110, '255,205,105', { k: 1.05 }); }, 300);
     if (me) setTimeout(() => prize(L), 1500); setTimeout(() => { if (!isOn()) return; const k = R.auNow(doc(), ZL.now()); if (k >= 0 && !me) { cur = k; shown[k] = cnt(doc().l[k]); all(); } }, 3600);
   }
-  const foe = L => { const z = R.auRival(L); return z ? `。${z.a}盯上你了` : ''; }, wonKey = L => N.au.day + L.i;
+  const foe = L => { const z = R.auRival(L); return z ? `。${z.a}盯上你了` : ''; }, wonKey = L => N.au.day + (L.sp ? 'sp' : '') + L.i;
   /** 得標：武將用金卡登場，其他的用落章 */
   async function prize(L) {
     const k = wonKey(L); if (mineSeen.includes(k)) return; mineSeen += k; try { localStorage.setItem('zl-auw-' + uid(), k); } catch (e) {}
@@ -113,17 +114,19 @@
 
   /* ---------- 地圖上的入口、被超過的提醒 ---------- */
   const btn = document.createElement('button'); btn.id = 'auBtn'; btn.className = 'pill'; btn.style.display = 'none'; $('#mapL').appendChild(btn); btn.onclick = () => { SFX.tap(); open(); };
-  let led = -1;
+  let led = [];
   function pill() {
     const v = V(); if (!v) return; const d = doc(), now = ZL.now(), st = R.auState(d, now), lead = R.auLead(d, uid()), k = d.l[R.auNow(d, now)] || d.l.find(L => !L.x && now < L.e); btn.style.display = R.auOpen(v) && st !== 'over' ? '' : 'none'; btn.classList.toggle('hot', st === 'live');
-    const L = st === 'live' ? (lead >= 0 && !d.l[lead].x ? d.l[lead] : k || d.l[3]) : d.l[0]; ZL.setHTML(btn, `<img src="${thumb(L)}" alt=""><b>${st === 'live' ? (lead >= 0 && !d.l[lead].x ? '拍賣 你領先' : `拍賣 ${R.hm(L.e)} 落槌`) : `拍賣 ${R.hm(d.t0)}`}</b>`);
+    const sp = d.l.find(x => x.sp && !x.x && now < x.e), hold = lead >= 0 && !d.l[lead].x ? d.l[lead] : sp && sp.b && sp.b.u === uid() ? sp : null, L = hold || (sp && (st === 'live' || st === 'wait') ? sp : st === 'live' ? k || d.l[3] : d.l[0]);
+    ZL.setHTML(btn, `<img src="${thumb(L)}" alt=""><b>${hold ? '拍賣 你領先' : L === sp ? `拍賣 ${L.n.replace('招募令 ', '招募令')}` : st === 'live' ? `拍賣 ${R.hm(L.e)} 落槌` : `拍賣 ${R.hm(d.t0)}`}</b>`);
     // 沒開著拍賣頁的時候被超過：跳一條，點地圖上的按鈕就能回去
-    if (led >= 0 && lead < 0 && !isOn() && d.l[led] && !d.l[led].x) { SFX.bad(); ZL.toast(`${d.l[led].b ? d.l[led].b.a : '有人'} 超過你了，你的錢退回來了`); } led = lead;
+    const mine = d.l.map((x, i) => (x.b && x.b.u === uid() ? i : -1)).filter(i => i >= 0), lost = led.find(i => !mine.includes(i) && d.l[i] && !d.l[i].x);
+    if (lost != null && !isOn()) { SFX.bad(); ZL.toast(`${d.l[lost].b ? d.l[lost].b.a : '有人'} 超過你了，你的錢退回來了`); } led = mine;
     // 沒看到落槌的得標者：回到遊戲時補一次
     if (!isOn() && !document.body.classList.contains('battling') && !(ZL.Brief && ZL.Brief.busy()) && N.au) { let s = ''; try { s = localStorage.getItem('zl-auw-' + uid()) || ''; } catch (e) {} mineSeen += s; const w = d.l.find(q => q.x && q.b && q.b.u === uid() && !mineSeen.includes(wonKey(q))); if (w) prize(w); }
   }
   N.on(w => {
-    if (w === 'ready' && V() && R.auOpen(V())) { const h = ((ZL.now() + 8 * HOUR) % (24 * HOUR)) / HOUR; if (h > A.h0 - .1) N.watchAu(); }
+    if (w === 'ready' && V() && R.auOpen(V())) { const h = ((ZL.now() + 8 * HOUR) % (24 * HOUR)) / HOUR; if (h > ((R.auSp(R.day(ZL.now())) || { h: [A.h0] }).h[0]) - .1) N.watchAu(); }
     if (w !== 'au') { if (w === 'ready' || w === 'p') pill(); if (w === 'p' && isOn()) bar(); return; }
     pill(); if (!isOn()) return; lots(); const i = cur; if (at(i) < cnt(doc().l[i]) || doc().l[i].x) play(i); else { stage(); bar(); }
   });

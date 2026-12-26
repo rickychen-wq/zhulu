@@ -721,7 +721,7 @@ async function beat() {
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { oops('held', e); } }
 }
 /** 現在是不是要顧拍賣會 */
-const auNow = now => { const h = ((now + 8 * 3600e3) % 864e5) / 3600e3; return (process.env.ZL_TEST || (h >= R.AU.h0 && h <= R.AU.h1 + .25)) && aucDone !== R.day(now); };
+const auNow = now => { const h = ((now + 8 * 3600e3) % 864e5) / 3600e3, sp = R.auSp(R.day(now)); return (process.env.ZL_TEST || (h >= (sp ? sp.h[0] : R.AU.h0) && h <= R.AU.h1 + .25)) && aucDone !== R.day(now); };
 /** 拍賣會：20:00 開場通知大家；到 22:00 為止每分鐘看一次，讓諸侯喊價、時間到就落槌。其他時間不讀資料 */
 async function auctionTick(now, meta) {
   const day = R.day(now); if (!auNow(now)) return;
@@ -729,16 +729,25 @@ async function auctionTick(now, meta) {
   const r = await db.runTransaction(async tx => {
     notes = []; const au = R.auRoll(data(await tx.get(AUC)), now), au0 = JSON.stringify(au), others = {};
     for (const u of R.auUsers(au, 'tick', null, '', now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
-    const ctx = { now, uid: '', p: null, au, others, season, dseed, noai: !!meta.noai, rnd: rnd(), notes }, first = !au.an && now >= au.t0; if (first) au.an = 1;
+    const ctx = { now, uid: '', p: null, au, others, season, dseed, noai: !!meta.noai, rnd: rnd(), notes }, first = !au.an && now >= au.l[0].s, sp = au.l.find(x => x.sp), extra = sp && !sp.an && now >= sp.s && now < sp.e ? sp : null; if (first) au.an = 1; if (extra) sp.an = 1;
     R.auSettle(ctx); R.auWarm(ctx);
     for (const u of new Set(ctx.touched || [])) if (others[u]) tx.set(P(u), bump(others[u]));
     if (JSON.stringify(au) !== au0) tx.set(AUC, bump(au));
     if (ctx.wlog) { tx.update(META, { log: R.addLog(Object.assign({}, meta), ctx.wlog) }); metaVal = null; }
-    return { au, first };
+    return { au, first, extra };
   });
   if (r.au.done && r.au.day === day) aucDone = day;
-  if (r.first && !r.au.done) { const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban && R.auOpen(p)); await push(all.map(p => ({ p, tag: 'auc', title: '【拍賣會】開始了', body: `今晚四場：${r.au.l.map(x => R.hm(x.s) + ' ' + x.n.split('、')[0]).join('、')}。一場半小時，出價最高的人帶走` }))); }
+  const spl = r.au.l.find(x => x.sp); if (r.extra) await extraAuction(r.extra, now); else if (spl && spl.x && ((data(await META.get()) || {}).ann || {}).sp) { await META.update({ ann: null }); metaVal = null; }      // 加開的那一場：開始就通知所有人，結束就把畫面上的公告收掉
+  if (r.first && !r.au.done) { const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban && R.auOpen(p)); await push(all.map(p => ({ p, tag: 'auc', title: '【拍賣會】開始了', body: `今晚四場：${r.au.l.filter(x => !x.sp).map(x => R.hm(x.s) + ' ' + x.n.split('、')[0]).join('、')}。一場半小時，出價最高的人帶走` }))); }
   if (notes.length) await pushWarn(notes);
+}
+/** 管理員加開的拍賣開始了：畫面上方、三國頻道、手機通知都說一次 */
+async function extraAuction(L, now) {
+  const what = `${L.n}，${L.p.toLocaleString('en-US')} 銅幣起拍`, text = `加開拍賣：${what}，現在開始，${R.hm(L.z)} 落槌，只有今天有。點地圖上的「拍賣」就能出價`;
+  await META.update({ ann: { t: now, text, sp: 1 } }); metaVal = null;
+  for (const f of ['wei', 'shu', 'wu']) await db.runTransaction(async tx => { const c = data(await tx.get(db.doc('chat/' + f))) || { m: [] }; c.m = (c.m || []).concat([{ u: 'sys', a: '公告', t: now, x: text, sys: true }]).slice(-60); tx.set(db.doc('chat/' + f), c); });
+  const all = (await db.collection('players').get()).docs.map(q => q.data()).filter(p => p && !p.ai && !p.ban);
+  await push(all.map(p => ({ p, tag: 'auc', title: `【加開拍賣】${L.n}`, body: `${L.p.toLocaleString('en-US')} 銅幣起拍，${R.hm(L.z)} 落槌，只有今天有。${R.auOpen(p) ? '現在就能出價' : `先通過百戰試煉第 ${R.AU.open} 關就能出價`}` })), true);
 }
 /** 整點紅包：活動期間中午、傍晚、晚上各發一包到三國的頻道，同一個時刻只發一次 */
 async function redPackets(now) {

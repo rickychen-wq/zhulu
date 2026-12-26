@@ -21,8 +21,12 @@
     const l = [lot('item', G[0], 3, G[1], G[2], { i: G[3] }), lot('gear', R.GEAR[b].n, R.GEAR[b].q, { gear: [b] }, leg ? 7000 : 2200, leg ? { i: b } : { i: b, l: 5, af: [R.rollAff({ b, x: [] }, rnd)] }), lot('tac', '兵法・' + R.TAC[t].n, top ? 5 : 4, { tac: t }, top ? 4200 : 1800, { i: t }), lot('gen', R.GEN[g].n, R.GEN[g].s, { gen: g }, big ? 9000 : 2600, { i: g })];
     l.forEach((x, i) => { x.s = z + (A.h0 + i * A.len) * HOUR; x.z = x.e = x.s + A.len * HOUR; }); return { day, t0: z + A.h0 * HOUR, l };
   };
+  /** 管理員臨時加開的場次：哪一天、幾點到幾點、拍什麼、底價多少。跟原本四場同時進行，不算在「一晚一件」裡。放在 l 的最後面，原本四場的編號不變 */
+  const SP = { '2026-12-26': { h: [19.5, 21], k: 'item', n: '招募令 ×100', q: 5, r: { tokens: 100 }, v: 30000, p: 1500, i: 'token' } };
+  R.auSp = day => SP[day] || null;
+  const addSp = doc => { const x = SP[doc.day]; if (!x || doc.l.some(L => L.sp)) return doc; const z = doc.l[0].s - A.h0 * HOUR, e = z + x.h[1] * HOUR; doc.l.push({ k: x.k, n: x.n, q: x.q, r: Object.assign({}, x.r), v: x.v, p: x.p, i: x.i, s: z + x.h[0] * HOUR, z: e, e, sp: 1 }); doc.t0 = Math.min(doc.t0, z + x.h[0] * HOUR); delete doc.done; return doc; };
   /** 換日就換一批；前一晚還沒結完帳的先不換，等伺服器把東西交出去 */
-  R.auRoll = (doc, now) => { const day = R.day(now); if (doc && doc.day !== day && !doc.done && doc.l.some(x => x.b && !x.x)) return doc; return doc && doc.day === day ? doc : Object.assign(R.auLots(day), { rev: (doc && doc.rev) || 0 }); };
+  R.auRoll = (doc, now) => { const day = R.day(now); if (doc && doc.day !== day && !doc.done && doc.l.some(x => x.b && !x.x)) return doc; return addSp(doc && doc.day === day ? doc : Object.assign(R.auLots(day), { rev: (doc && doc.rev) || 0 })); };
   /** wait 還沒開始、live 有東西在拍、over 今晚結束了 */
   R.auState = (doc, now) => now < doc.t0 ? 'wait' : doc.l.some(x => !x.x && now < x.e) ? 'live' : 'over';
   /** 某一場的狀態：soon 還沒輪到、live 正在拍、end 結束了 */
@@ -31,8 +35,8 @@
   R.auNow = (doc, now) => doc.l.findIndex(x => !x.x && now >= x.s && now < x.e);
   /** 現在至少要出多少 */
   R.auMin = L => L.b ? nice(L.b.v + Math.max(20, L.b.v * A.step)) : L.p;
-  /** 我現在領先哪一件（-1 沒有） */
-  R.auLead = (doc, uid) => doc.l.findIndex(x => x.b && x.b.u === uid);
+  /** 我現在領先哪一件（-1 沒有）。sp：看加開的那一場 */
+  R.auLead = (doc, uid, sp) => doc.l.findIndex(x => !x.sp === !sp && x.b && x.b.u === uid);
 
   /* ================= 諸侯 ================= */
   /** 每件東西有兩位諸侯想要，心裡各有一個最高價。賽季越後面大家越有錢 */
@@ -72,7 +76,7 @@
   O.bid = (ctx, a) => {
     const p = ctx.p, d = ctx.au, now = ctx.now, i = a.i | 0, L = d && d.l[i]; if (!p) fail('還沒建立角色'); if (!R.auOpen(p)) fail(`通過百戰試煉第 ${A.open} 關就開放`); if (!L) fail('沒有這件東西');
     if (now < L.s) fail(`這一場 ${R.hm(L.s)} 才開始`); if (L.x || now >= L.e) fail('已經落槌了'); if (L.b && L.b.u === p.uid) fail('現在就是你領先');
-    if (d.l.some((x, j) => j !== i && x.b && x.b.u === p.uid)) fail('一個晚上只能標一件，等別人超過你才能換');
+    if (!L.sp && d.l.some((x, j) => j !== i && !x.sp && x.b && x.b.u === p.uid)) fail('一個晚上只能標一件，等別人超過你才能換');
     const min = R.auMin(L), v = Math.floor(+a.v || 0); if (v < min) fail(`有人先加價了，現在至少要 ${min.toLocaleString('en-US')}`); if ((p.coin || 0) < v) fail('銅幣不夠');
     const old = L.b; p.coin -= v; back(ctx, old); put(L, { u: p.uid, a: p.alias, f: p.fac }, v, now); if (L.e - now < A.snipe) L.e = Math.min(L.z + A.ext, now + A.snipe);
     if (old && !R.isAI(old.u) && ctx.notes) ctx.notes.push({ k: 'outbid', uid: old.u, a: p.alias, n: L.n, v, i });
