@@ -70,7 +70,7 @@
   function close() { if (!el || busy) return; shut(); const e = el; el = null; e.style.pointerEvents = 'none'; e.classList.remove('on'); setTimeout(() => e.remove(), 240); }
 
   /* ---------- 右上角的入口：餘額變多了會亮紅點，打開看過就消掉 ---------- */
-  const btn = document.createElement('button'); btn.id = 'cashBtn'; btn.setAttribute('aria-label', '儲值商城'); btn.innerHTML = `<img src="${im('twd')}" alt=""><b>儲值</b>`; $('#top').insertBefore(btn, $('#chatBtn')); btn.onclick = () => { SFX.tap(); open(); }; if (!/[?&]cash/.test(location.search)) btn.style.display = 'none';      // 上線前先藏著
+  const btn = document.createElement('button'); btn.id = 'cashBtn'; btn.setAttribute('aria-label', '儲值商城'); btn.innerHTML = `<img src="${im('twd')}" alt=""><b>儲值</b>`; $('#top').insertBefore(btn, $('#chatBtn')); btn.onclick = () => { SFX.tap(); open(); };
   const key = () => 'zl-twd-' + N.uid, seen = () => { try { localStorage.setItem(key(), bal()); } catch (e) {} dot(); };
   function dot() { let s = 0; try { s = +localStorage.getItem(key()) || 0; } catch (e) {} btn.classList.toggle('dot', bal() > s); }
   N.on(w => { if (w !== 'p' && w !== 'ready') return; setTimeout(() => { if (!V()) return; dot(); if (isOn() && !busy) money(); }, 0); });
