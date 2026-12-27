@@ -16,9 +16,9 @@
     { id: 'c2', g: 'coin', v: 150, r: { coin: 3000 }, im: 'coin', q: 4 },
     { id: 'c3', g: 'coin', v: 300, r: { coin: 6600 }, im: 'pouch', q: 5, ex: 600 },
     { id: 'c4', g: 'coin', v: 990, r: { coin: 22800 }, im: 'chest', q: 6, ex: 3000 },
-    { id: 'm1', g: 'mat', n: '加速包', v: 100, r: { bag: { spd60: 4, spd15: 4 } }, im: 'spd60', q: 4 },
-    { id: 'm2', g: 'mat', n: '練兵包', v: 100, r: { bag: { bookL: 3 } }, im: 'bookL', q: 4 },
-    { id: 'm3', g: 'mat', n: '鍛造包', v: 100, r: { xt: 25, bp: 3 }, im: 'bp', q: 4 },
+    { id: 'm1', g: 'mat', n: '加速包', v: 100, r: { bag: { spd60: 4, spd15: 4 } }, im: 'spd60', q: 5 },
+    { id: 'm2', g: 'mat', n: '練兵包', v: 100, r: { bag: { bookL: 3 } }, im: 'bookL', q: 6 },
+    { id: 'm3', g: 'mat', n: '鍛造包', v: 100, r: { xt: 25, bp: 3 }, im: 'bp', q: 3 },
     { id: 'm4', g: 'mat', n: '戰法包', v: 100, r: { tp: 180 }, im: 'tp', q: 4 }
   ];
   R.cashOf = id => R.CASH.find(x => x.id === id) || null;

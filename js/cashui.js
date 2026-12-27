@@ -22,7 +22,7 @@
   const when = t => { const d = new Date(t + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   function code() {
     const l = ((V().cz || {}).l || []);
-    return `<div class="czc glass"><h4>輸入兌換碼</h4><p>管理員給你的代碼打在這裡，馬上就能拿到東西。每個人一組只能用一次</p><div class="czi"><input id="czIn" maxlength="24" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="例如 ABCD2345"><button class="btn gold" data-a="redeem" disabled>兌換</button></div><small>大小寫都可以</small></div>
+    return `<div class="czc glass"><h4>輸入兌換碼</h4><p>管理員給你的代碼打在這裡，馬上就能拿到東西。每個人一組只能用一次</p><div class="czi"><input id="czIn" maxlength="24" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="例如 ABCD2345"><button class="btn gold" data-a="redeem" disabled>兌換</button></div><small>大小寫都可以</small><div class="art"><i></i><img src="${im('hongbao')}" alt=""></div></div>
       <div class="czl glass"><h4>最近的紀錄</h4><div>${l.map(e => { const it = e.i && R.cashOf(e.i); return it ? `<p><img src="${im(it.im)}" alt=""><span><b>${nameOf(it)} ${numOf(it)}</b><small>${when(e.t)}</small></span><em>−${fmt(e.v)}</em></p>` : e.c ? `<p><img src="${im('hongbao')}" alt=""><span><b>${inside(e.r || {}).join('、')}</b><small>${when(e.t)}　兌換碼 ${esc(e.c)}</small></span></p>` : ''; }).join('') || '<p class="none">還沒有紀錄</p>'}</div></div>`;
   }
   function draw(keep) {
@@ -50,7 +50,7 @@
     try {
       const [r] = await Promise.all([N.call('cashBuy', { id: it.id, k }), wait(850)]); ZL.apply(); ZL.renderRes(); seen(); busy = false; money();
       if (box !== b) { ZL.gain([r.r], { t: '付款成功' }); return; }
-      b.classList.remove('go'); b.classList.add('ok'); b.querySelector('.tx').innerHTML = `<h3>付款成功</h3><dl><dt>訂單編號</dt><dd>ZL${k.toUpperCase().slice(-10)}</dd><dt>付款金額</dt><dd>${nt(it.v)}</dd><dt>剩下</dt><dd>${nt(r.left)}</dd></dl><div class="rw2"><button class="btn gold" data-a="get">收下</button></div>`;
+      b.classList.remove('go'); b.classList.add('ok'); b.querySelector('.tx').innerHTML = `<h3>付款成功</h3><dl><dt>訂單編號</dt><dd>ZL${k.toUpperCase().slice(-10)}</dd><dt>付款金額</dt><dd>${nt(it.v)}</dd><dt>剩下</dt><dd>${nt(r.left)}</dd></dl><p>用的是遊戲幣，沒有扣到真的錢</p><div class="rw2"><button class="btn gold" data-a="get">收下</button></div>`;
       const h = document.createElement('div'); h.className = 'czs'; h.textContent = '已付款'; b.querySelector('.bx').appendChild(h); SFX.chime(4); setTimeout(() => { if (!h.isConnected) return; SFX.drum(); FX.shake = 7; FX.spark(...ZL.stagePos(h), 36, '255,214,130', [3, 12]); }, 210);
       let took = false; const take = () => { if (took) return; took = true; if (box === b) shut(); ZL.gain([r.r], { t: '獲得' }); draw(true); }; b.onclick = e => { if (e.target.closest('[data-a=get],.bk')) { SFX.tap(); take(); } };
     } catch (e) {
