@@ -728,7 +728,7 @@ async function beat() {
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { oops('held', e); } }
 }
 /** 現在是不是要顧拍賣會 */
-const auNow = now => { const h = ((now + 8 * 3600e3) % 864e5) / 3600e3, sp = R.auSp(R.day(now)); return (process.env.ZL_TEST || (h >= (sp ? sp.h[0] : R.AU.h0) && h <= R.AU.h1 + .25)) && aucDone !== R.day(now); };
+const auNow = now => { const h = ((now + 8 * 3600e3) % 864e5) / 3600e3, sp = R.auSp(R.day(now)); return (process.env.ZL_TEST || (h >= (sp ? sp.h[0] : R.AU.h0) && h <= Math.max(R.AU.h1, sp ? sp.h[1] : 0) + .25)) && aucDone !== R.day(now); };
 /** 拍賣會：20:00 開場通知大家；到 22:00 為止每分鐘看一次，讓諸侯喊價、時間到就落槌。其他時間不讀資料 */
 async function auctionTick(now, meta) {
   const day = R.day(now); if (!auNow(now)) return;

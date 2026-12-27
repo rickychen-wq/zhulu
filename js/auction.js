@@ -22,7 +22,8 @@
     l.forEach((x, i) => { x.s = z + (A.h0 + i * A.len) * HOUR; x.z = x.e = x.s + A.len * HOUR; }); return { day, t0: z + A.h0 * HOUR, l };
   };
   /** 管理員臨時加開的場次：哪一天、幾點到幾點、拍什麼、底價多少。跟原本四場同時進行，不算在「一晚一件」裡。放在 l 的最後面，原本四場的編號不變 */
-  const SP = { '2026-12-26': { h: [19.5, 21], k: 'item', n: '招募令 ×100', q: 5, r: { tokens: 100 }, v: 30000, p: 1500, i: 'token' } };
+  const SP = { '2026-12-26': { h: [19.5, 21], k: 'item', n: '招募令 ×100', q: 5, r: { tokens: 100 }, v: 30000, p: 1500, i: 'token' },
+    '2026-12-27': { h: [22.5, 23], k: 'item', n: '招募令 ×1', q: 5, r: { tokens: 1 }, v: 300, p: 100, i: 'token' } };
   R.auSp = day => SP[day] || null;
   const addSp = doc => { const x = SP[doc.day]; if (!x || doc.l.some(L => L.sp)) return doc; const z = doc.l[0].s - A.h0 * HOUR, e = z + x.h[1] * HOUR; doc.l.push({ k: x.k, n: x.n, q: x.q, r: Object.assign({}, x.r), v: x.v, p: x.p, i: x.i, s: z + x.h[0] * HOUR, z: e, e, sp: 1 }); doc.t0 = Math.min(doc.t0, z + x.h[0] * HOUR); delete doc.done; return doc; };
   /** 換日就換一批；前一晚還沒結完帳的先不換，等伺服器把東西交出去 */
