@@ -349,7 +349,7 @@
     // 維護中連示範模式也一起關（只有在自己電腦上開發測試時例外）
     if (demo && !/^(localhost|127\.|\[?::1)/.test(location.hostname) && N.fb()) N.fb().firestore().doc('pub/status').get().then(s => { const g = s.exists && s.data().gate; if (g && g.on) { try { localStorage.removeItem('zl-mode'); } catch (e) {} location.replace('index.html'); } }).catch(() => {});
     if (demo || !N.fb()) {
-      N.mode = 'demo'; demoLoad();
+      N.mode = 'demo'; demoLoad(); if (/[?&]skip/.test(location.search) && db.p && R.gdOn(db.p)) seed();
       if (!db.p) { let alias = '赤壁孤狼'; try { alias = localStorage.getItem('zl-alias') || alias; } catch (e) {} if (/[?&]skip/.test(location.search)) R.bornPlayer = R.newPlayer;      /* 示範模式加 &skip：跳過教學，直接拿有底子的角色（看畫面用） */ demoRun('register', { alias: db.meta.aliases[alias] ? alias + '2' : alias, fac: 'shu' }); }
       sync(); N.uid = 'me'; N.ready = true;
       setInterval(demoTick, 1000);
