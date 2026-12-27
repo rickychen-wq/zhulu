@@ -37,7 +37,7 @@
     el.innerHTML = `<div class="bk"></div><div class="sc"><img class="ed" src="assets/pol/edict.webp" alt=""><div class="tx"><i style="background-image:url(assets/pol/${x.id}.webp)"></i><div><small>${ZL.FACTIONS[V().fac].full}頒行國策</small><b class="${ZL.br(x.n).trim()}">${x.n}</b><p>${x.d}</p></div></div></div><p class="by">${esc(who || '')}</p>`;
     $('#stage').appendChild(el); SFX.page(5); setTimeout(() => { if (!el.isConnected) return; SFX.gong(); FX.shake = 12; const [a, b] = ZL.mid(); ZL.pop(a, b - 30, 110, '255,206,96', { k: 1.15, up: 1 }); }, 620); let off = false; const close = () => { if (off) return; off = true; el.classList.add('out'); setTimeout(() => el.remove(), 320); }; setTimeout(() => { el.onclick = close; }, 700); setTimeout(close, 5200);
   }
-  const calm = () => !!V() && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#gal,#news,#brief,#talk.on,#gift,#gain,#polc,.res,#guide.on');
+  const calm = () => !!V() && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#gal,#news,#brief,#talk.on,#gift,#gain,#cash,#polc,.res,#guide.on');
   setInterval(() => { if (!calm()) return; const p = P(), l = p.last; if (!l || l.t <= was() || now() - l.t > 30 * 3600e3) return; seen(p); show(l.b + l.s, l.a); }, 2500);
   ZL.Policy = { html, click, row, need, show };
 })();

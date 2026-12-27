@@ -2,7 +2,7 @@
  * apply(p, set, ctx)：set＝{ 路徑: 新的值 }，只收下面認得的路徑，逐項檢查範圍，回傳 [[路徑, 改之前, 改之後], …]
  * undo(p, ch, ctx)：照剛剛那份清單改回去。數量類（銅幣、招募令…）是扣回當初多給的，不會蓋掉他這段時間自己賺的
  *
- * 路徑：coin、tokens、tp、bp、xt、mr、mt、horn、hb、res.糧、bag.spd15、bld.palace、trial.top、open.arena、
+ * 路徑：twd、coin、tokens、tp、bp、xt、mr、mt、horn、hb、res.糧、bag.spd15、bld.palace、trial.top、open.arena、
  *       gens.guanyu.own／lv／up／so／il、skn.guanyu、tac.shuiyan、forms.yulin、fr.jade、
  *       gear.e3.l／s／del、gear.+.chitu（送幾件） */
 const R = require('./rules.js');
@@ -12,7 +12,7 @@ const int = (v, a, b) => { v = Math.round(Number(v)); if (!Number.isFinite(v)) f
 const spent = up => sum(R.UP_COST.slice(0, up || 0));
 
 /** 數量類：上限 */
-const NUM = { coin: 99999999, tokens: 99999, tp: 999999, bp: 99999, xt: 99999, mr: 999999, mt: 999999, horn: 999, hb: 99 };
+const NUM = { twd: 999999, coin: 99999999, tokens: 99999, tp: 999999, bp: 99999, xt: 99999, mr: 999999, mt: 999999, horn: 999, hb: 99 };
 const RES_MAX = 99999999, BAG_MAX = 9999, OPEN = ['day', 'auc', 'arena', 'boss', 'asura'];
 const out = (p, id) => p.squads.findIndex(s => s.st !== 'home' && s.g.includes(id));
 const NO = '一二三四五';
@@ -134,7 +134,7 @@ exports.gain = ch => {
   const r = {}; const put = (k, id, n) => { (r[k] = r[k] || {})[id] = n; };
   for (const [k, f, t] of ch) {
     const [a, b, c] = k.split('.');
-    if (['coin', 'tokens', 'tp', 'bp', 'xt', 'mr', 'horn', 'hb'].includes(k) && t > f) r[k] = t - f;
+    if (['twd', 'coin', 'tokens', 'tp', 'bp', 'xt', 'mr', 'horn', 'hb'].includes(k) && t > f) r[k] = t - f;
     else if (a === 'res' && t > f) put('res', b, t - f); else if (a === 'bag' && t > f) put('bag', b, t - f);
     else if (a === 'gens' && c === 'own' && t) (r.gens = r.gens || []).push(b);
     else if (a === 'gens' && c === 'up' && t > f) put('ups', b, t); else if (a === 'gens' && c === 'lv' && t > f.n) put('lvs', b, t);

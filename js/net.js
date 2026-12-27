@@ -243,7 +243,7 @@
     if (op === 'dayPlay' || op === 'dayClaim') demoDay(); if (op === 'asura' || op === 'asClaim') db.as = R.asRoll(db.as, R.week(now)); if (op === 'arSet' || op === 'arena' || op === 'arClaim') demoAr(); if (op === 'boss' || op === 'bzClaim') demoBz(); if (op === 'bid' || op === 'auEnd') demoAu();
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     db.map.al = R.pactNow(db.meta, now);
-    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, kd: db.kd || (db.kd = {}), dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
+    const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, kd: db.kd || (db.kd = {}), cd: db.cd || (db.cd = R.codeDemo()), dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
     const res = R.ops[op](ctx, args || {});
     db.p = ctx.p; if (ctx.rep && ctx.repSet) Object.assign(ctx.rep, ctx.repSet);
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
@@ -350,7 +350,7 @@
     if (demo && !/^(localhost|127\.|\[?::1)/.test(location.hostname) && N.fb()) N.fb().firestore().doc('pub/status').get().then(s => { const g = s.exists && s.data().gate; if (g && g.on) { try { localStorage.removeItem('zl-mode'); } catch (e) {} location.replace('index.html'); } }).catch(() => {});
     if (demo || !N.fb()) {
       N.mode = 'demo'; demoLoad();
-      if (!db.p) { let alias = '赤壁孤狼'; try { alias = localStorage.getItem('zl-alias') || alias; } catch (e) {} demoRun('register', { alias: db.meta.aliases[alias] ? alias + '2' : alias, fac: 'shu' }); }
+      if (!db.p) { let alias = '赤壁孤狼'; try { alias = localStorage.getItem('zl-alias') || alias; } catch (e) {} if (/[?&]skip/.test(location.search)) R.bornPlayer = R.newPlayer;      /* 示範模式加 &skip：跳過教學，直接拿有底子的角色（看畫面用） */ demoRun('register', { alias: db.meta.aliases[alias] ? alias + '2' : alias, fac: 'shu' }); }
       sync(); N.uid = 'me'; N.ready = true;
       setInterval(demoTick, 1000);
       resolve('demo'); emit('ready');

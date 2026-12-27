@@ -3,7 +3,7 @@
 (function () {
   const { $, fmt, FX, SFX } = ZL, R = window.ZLR;
   // 名稱、品質（1 灰 2 綠 3 藍 4 紫 5 金 6 紅）
-  const ONE = { tokens: ['token', '招募令', 5], coin: ['coin', '銅幣', 3], tp: ['tp', '戰法點', 4], mr: ['mr', '戰功', 4], bp: ['bp', '圖紙', 5], xt: ['xt', '玄鐵', 3], horn: ['horn', '年獸角', 6], hb: ['hongbao', '紅包', 5], fc: ['baozhu', '爆竹', 4] };
+  const ONE = { twd: ['twd', '新台幣', 6], tokens: ['token', '招募令', 5], coin: ['coin', '銅幣', 3], tp: ['tp', '戰法點', 4], mr: ['mr', '戰功', 4], bp: ['bp', '圖紙', 5], xt: ['xt', '玄鐵', 3], horn: ['horn', '年獸角', 6], hb: ['hongbao', '紅包', 5], fc: ['baozhu', '爆竹', 4] };
   const RES = { 糧: ['grain', '糧草'], 木: ['wood', '木材'], 鐵: ['iron', '鐵礦'], 石: ['stone', '石材'] }, IQ = { spd60: 3, bookL: 4 };
   const QC = { 1: '190,196,208', 2: '130,220,140', 3: '110,180,255', 4: '196,150,255', 5: '255,206,110', 6: '255,130,100' };
 

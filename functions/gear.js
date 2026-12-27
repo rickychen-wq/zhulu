@@ -129,8 +129,9 @@
   const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
   R.setAt = terr => Object.keys(R.SETS).find(k => R.SETS[k].at === terr);
   /** 打贏一塊地掉什麼兵器。o：{ lv, terr, city, night, raid } */
+  R.CITY_LEG = 0.05;      // 城被打下來的那一刻抽到傳說兵器的機率，縣城、郡城、洛陽都一樣；沒抽中一定給一件八陣
   R.gearDrop = (o, rnd) => {
-    if (o.city) return rnd() < 0.05 + o.city * 0.03 ? pick(LOOSE(5), rnd) : `bazhen_${pick(R.SLOTS, rnd)}`;
+    if (o.city) return rnd() < R.CITY_LEG ? pick(LOOSE(5), rnd) : `bazhen_${pick(R.SLOTS, rnd)}`;
     if (rnd() > (o.raid ? 0.5 : 0.22 + o.lv * 0.035) * (o.lucky || 1)) return null;
     const x = rnd(), L = o.lv, s = L >= 8 ? .3 : L >= 6 ? .16 : L >= 5 ? .06 : 0, r = L >= 6 ? .6 : L >= 4 ? .35 : L >= 3 ? .12 : .03;
     if (x < s) return `${o.night && rnd() < 0.4 ? 'yexing' : R.setAt(o.terr) || 'hubao'}_${pick(R.SLOTS, rnd)}`;

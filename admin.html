@@ -211,7 +211,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="js/policy.js"></script>
 <script src="js/keep.js"></script>
 <script src="js/begin.js"></script>
+<script src="js/cash.js"></script>
 <script src="js/adminp.js"></script>
+<script src="js/admincash.js"></script>
 <script>
 (function () {
   const R = window.ZLR, $ = s => document.querySelector(s);
@@ -309,6 +311,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   const ITEM_OPTS = () => Object.entries(R.ITEMS).map(([k, v]) => `<label>${v.n}<input type="number" min="0" inputmode="numeric" data-bag="${k}" placeholder="0"></label>`).join('');
   const giveForm = all => `
     <div class="give">
+      <label>新台幣（遊戲幣）<input type="number" min="0" inputmode="numeric" data-k="twd" placeholder="0"></label>
       <label>招募令<input type="number" min="0" inputmode="numeric" data-k="tokens" placeholder="0"></label>
       <label>銅幣<input type="number" min="0" inputmode="numeric" data-k="coin" placeholder="0"></label>
       ${[['tp', '戰法點'], ['bp', '神兵圖紙'], ['xt', '玄鐵'], ['mr', '戰功'], ['horn', '年獸角'], ['hb', '紅包']].map(([k, n]) => `<label>${n}<input type="number" min="0" inputmode="numeric" data-k="${k}" placeholder="0"></label>`).join('')}
@@ -324,7 +327,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     return a;
   };
   function give() {
-    return `<div class="card" id="giveAll"><h3>發獎勵給所有玩家</h3><p class="dim" style="font-size:13px;margin:-4px 0 12px">共 ${D.players.filter(p => !p.ai).length} 位玩家會收到；他們下次打開遊戲會看到領取畫面${D.players.some(p => p.push) ? '，有開通知的人也會收到推播' : ''}。</p>${giveForm(true)}<div class="row"><button class="btn gold" id="giveAllGo">發給所有人</button></div></div>`;
+    return `${window.ADM.C.html()}<div class="card" id="giveAll"><h3>發獎勵給所有玩家</h3><p class="dim" style="font-size:13px;margin:-4px 0 12px">共 ${D.players.filter(p => !p.ai).length} 位玩家會收到；他們下次打開遊戲會看到領取畫面${D.players.some(p => p.push) ? '，有開通知的人也會收到推播' : ''}。</p>${giveForm(true)}<div class="row"><button class="btn gold" id="giveAllGo">發給所有人</button></div></div>`;
   }
   function ann() {
     const a = D.meta.ann;
@@ -400,11 +403,11 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   function go(p) { if (page === 'player' && p !== 'player' && window.ADM.P.dirty()) { if (!confirm('還有改了沒存的，確定離開？')) return; window.ADM.P.drop(); } page = p; closeSheet(); render(); scrollTo(0, 0); if (old && p !== 'player') load(); }
   // 給 adminp.js（玩家詳細頁、總表、調整紀錄）用
   window.ADM = { $, esc, fmt, ago, dt, toast, call, FAC, sheet, closeSheet, giveForm, readGive, inGate, load, go, draw: () => render(), stale: () => { old = true; }, get D() { return D; }, get page() { return page; } };
-  window.ADM.P = window.ADMP(window.ADM);
+  window.ADM.P = window.ADMP(window.ADM); window.ADM.C = window.ADMC(window.ADM);
 
   /* ---------- 事件 ---------- */
   document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.p); };
-  $('#reload').onclick = () => { $('#body').innerHTML = '<div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div>'; load(); };
+  $('#reload').onclick = () => { window.ADM.C.stale(); $('#body').innerHTML = '<div class="loading"><div style="text-align:center"><i></i><div>讀取中…</div></div></div>'; load(); };
   $('#sheet .bk').onclick = closeSheet;
   $('#body').addEventListener('input', e => {
     if (e.target.id === 'lnSure') { $('#lnGo').disabled = e.target.value.trim() !== '開服'; return; }
@@ -499,6 +502,8 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     if (op === 'player') { const x = D.players.find(y => y.uid === a.uid) || D.players[0], rnd = R.rng(x.uid.length * 7 + (+x.uid.slice(1) || 3)), p = R.newPlayer(x.uid, x.alias, x.fac, [9, 9], Date.now() - 4e8); Object.keys(R.GEN).forEach(id => { if (rnd() < .5) p.gens[id] = R.newGen(); }); Object.values(p.gens).forEach(g => { g.exp = R.expFor(1 + Math.floor(rnd() * 40)); g.up = Math.floor(rnd() * 5); g.n = 9; }); p.bld.palace = 8; p.ai = x.ai ? { ty: x.ai } : undefined; R.GEAR_IDS.filter(() => rnd() < .2).forEach(b => R.addGear(p, b)); p.push = 1; return Promise.resolve({ p, acct: x.acct, made: p.created, last: x.last, title: 1, rep: [{ t: Date.now() - 3e5, kind: 'attack', name: '漢中', lv: 5, win: true, taken: true }, { t: Date.now() - 9e6, kind: 'defend', name: '宛城', dwin: false, by: { a: '曹營夜梟' } }] }); }
     if (op === 'alog') return Promise.resolve({ l: [{ id: 'a', t: Date.now() - 6e5, u: 'u0', a: '赤壁孤狼', k: 'edit', ch: [['gens.guanyu.own', 0, 1], ['gens.guanyu.up', 0, 3], ['tokens', 12, 50]], x: '補償 bug', un: 0 }] });
     if (op === 'edit' || op === 'undo' || op === 'userPw') return Promise.reject(new Error('示範資料不能存'));
+    if (op === 'codes') return Promise.resolve({ l: [{ k: '跨年快樂', r: { twd: 150, tokens: 5 }, max: 0, n: 4, end: Date.now() + 5 * 864e5, off: 0, t: Date.now() - 864e5, x: '群組發的', u: { u1: ['曹營夜梟', Date.now() - 36e5], u2: ['江東小霸王', Date.now() - 72e5] } }, { k: 'KX7M2PQA', r: { twd: 300 }, max: 1, n: 1, end: 0, off: 0, t: Date.now() - 2 * 864e5, x: '段考第一名', u: { u5: ['臥龍門生', Date.now() - 864e5] } }] });
+    if (op === 'codeNew') return Promise.resolve({ k: R.codeKey(a.code) || 'DEMO2345' });
     if (op !== 'overview') return Promise.resolve({});
     const now = Date.now(), names = [['ricky', '赤壁孤狼', 'shu'], ['amy0214', '曹營夜梟', 'wei'], ['kevin', '江東小霸王', 'wu'], ['jason_c', '鐵騎無名', 'wei'], ['yuting', '錦帆少年', 'wu'], ['bobo', '臥龍門生', 'shu'], ['leo99', '許都狐', 'wei'], ['mia', '赤壁東風', 'wu'], ['test01', '測試帳號', 'shu']];
     const rnd = R.rng(5);

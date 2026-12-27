@@ -26,7 +26,7 @@ window.ADMP = function (A) {
   const ro = () => !!(W && W.p.ai);
 
   /* ---------- 一項調整怎麼說 ---------- */
-  const NM = { coin: '銅幣', tokens: '招募令', tp: '戰法點', bp: '神兵圖紙', xt: '玄鐵', mr: '戰功（可以花）', mt: '本季戰功（決定官職）', horn: '年獸角', hb: '紅包' }, fv = f => (f && typeof f === 'object' && 'n' in f ? f.n : f), gn = id => (G[id] || { n: id }).n;
+  const NM = { twd: '新台幣', coin: '銅幣', tokens: '招募令', tp: '戰法點', bp: '神兵圖紙', xt: '玄鐵', mr: '戰功（可以花）', mt: '本季戰功（決定官職）', horn: '年獸角', hb: '紅包' }, fv = f => (f && typeof f === 'object' && 'n' in f ? f.n : f), gn = id => (G[id] || { n: id }).n;
   function say([k, f0, t], p) {
     const [a, b, c] = k.split('.'), f = fv(f0), to = (x, y) => `<s>${x}</s> → <b>${y}</b>`;
     if (NM[k]) return `${NM[k]} ${to(fmt(f), fmt(t))}`; if (a === 'res') return `${b} ${to(fmt(f), fmt(t))}`; if (a === 'bag') return `${(R.ITEMS[b] || { n: b }).n} ${to(fmt(f), fmt(t))}`;
@@ -127,7 +127,7 @@ window.ADMP = function (A) {
   }
 
   /* ---------- 道具 ---------- */
-  const IT = [['tokens', 'item/token', 99999, 10], ['coin', 'item/coin', 99999999, 1000], ['tp', 'item/tp', 999999, 50], ['bp', 'item/bp', 99999, 5], ['xt', 'item/xt', 99999, 10], ['mr', 'item/mr', 999999, 100], ['mt', 'item/mr', 999999, 60], ['horn', 'item/horn', 999, 1], ['hb', 'item/hongbao', 99, 1]], RI = { 糧: 'item/grain', 木: 'item/wood', 鐵: 'item/iron', 石: 'item/stone' };
+  const IT = [['twd', 'item/twd', 999999, 50], ['tokens', 'item/token', 99999, 10], ['coin', 'item/coin', 99999999, 1000], ['tp', 'item/tp', 999999, 50], ['bp', 'item/bp', 99999, 5], ['xt', 'item/xt', 99999, 10], ['mr', 'item/mr', 999999, 100], ['mt', 'item/mr', 999999, 60], ['horn', 'item/horn', 999, 1], ['hb', 'item/hongbao', 99, 1]], RI = { 糧: 'item/grain', 木: 'item/wood', 鐵: 'item/iron', 石: 'item/stone' };
   const line = (k, img, n, max, s) => `<div class="it${has(k) ? ' ch' : ''}">${pic(img)}<div><b>${n}</b><small>${has(k) ? `原本 ${fmt(cur(k))}` : cur(k) >= 1e5 ? big(cur(k)) : ''}</small></div>${ro() ? `<em>${fmt(cur(k))}</em>` : step(k, 0, max, s, { n })}</div>`;
   const items = () => `<h3>錢和材料</h3><div class="its">${IT.map(([k, i, m, s]) => line(k, i, NM[k], m, s)).join('')}</div><h3 style="margin-top:14px">資源 <small class="dim">倉庫上限 ${big(R.cap(W.p))}，給超過也不會不見</small></h3><div class="its">${R.RES.map(k => line('res.' + k, RI[k], { 糧: '糧草', 木: '木材', 鐵: '鐵礦', 石: '石材' }[k], 99999999, 10000)).join('')}</div><h3 style="margin-top:14px">行囊</h3><div class="its">${Object.keys(R.ITEMS).map(id => line('bag.' + id, 'item/' + id, R.ITEMS[id].n, 9999, 1)).join('')}</div>`;
 
@@ -142,7 +142,7 @@ window.ADMP = function (A) {
   }
 
   /* ---------- 紀錄 ---------- */
-  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', openAt: '設定自動開服', openNo: '取消自動開服', wipe: '全服歸零' };
+  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', openAt: '設定自動開服', openNo: '取消自動開服', wipe: '全服歸零', code: '新增兌換碼', codeDel: '刪除兌換碼' };
   async function logs(all) { try { const r = await call('alog', all ? {} : { uid }); L = { all: !!all, uid, l: r.l }; } catch (e) { L = { all: !!all, uid, l: [], err: e.message }; } A.draw(); }
   const logRow = (x, all) => `<div class="card lgr${x.un ? ' un' : ''}"><div class="h"><b>${KN[x.k] || x.k}${all ? `　<span class="au">${esc(x.a)}</span>` : ''}</b><small>${dt(x.t)}</small></div>${x.ch && x.ch.length ? `<p>${x.ch.slice(0, 14).map(c => say(c, { gear: {} })).join('<br>')}${x.ch.length > 14 ? `<br><small>…還有 ${x.ch.length - 14} 項</small>` : ''}</p>` : ''}${x.x ? `<p class="dim">「${esc(x.x)}」</p>` : ''}${x.un ? `<small class="dim">${ago(x.un)}復原了</small>` : x.ch && x.ch.length && x.u !== 'all' ? `<button class="btn ghost sm" data-undo="${x.id}">復原這一筆</button>` : ''}</div>`;
   function logTab() { if (!L || L.all || L.uid !== uid) { logs(false); return '<div class="empty">讀取中…</div>'; } return L.err ? `<div class="empty">${esc(L.err)}</div>` : L.l.map(x => logRow(x)).join('') || '<div class="empty">還沒有調整過他</div>'; }
@@ -219,7 +219,7 @@ window.ADMP = function (A) {
   /* ---------- 所有人總表 ---------- */
   let view = 'list', ts = ['score', -1];
   const cnt = (g, f) => Object.keys(g || {}).filter(id => G[id] && f(id, g[id] % 10, Math.floor(g[id] / 10))).length;
-  const COL = [['score', '分數', p => p.score], ['land', '土地', p => p.land], ['palace', '主城府', p => p.palace], ['power', '戰力', p => p.power], ['trial', '試煉', p => p.trial || 0], ['gens', '武將', p => p.gens], ['s5', '五星', p => cnt(p.g, id => G[id].s === 5)], ['aw', '覺醒', p => cnt(p.g, (id, up) => up >= R.awakeAt(id))], ['lv', '最高等級', p => Math.max(1, ...Object.values(p.g || {}).map(x => Math.floor(x / 10)))], ['gear', '兵器', p => p.gear || 0], ['god', '神器', p => p.god || 0], ['tokens', '招募令', p => p.tokens], ['coin', '銅幣', p => p.coin], ['bp', '圖紙', p => p.bp || 0], ['xt', '玄鐵', p => p.xt || 0], ['tp', '戰法點', p => p.tp || 0], ['wins', '勝場', p => p.wins], ['last', '上線', p => p.last]];
+  const COL = [['score', '分數', p => p.score], ['land', '土地', p => p.land], ['palace', '主城府', p => p.palace], ['power', '戰力', p => p.power], ['trial', '試煉', p => p.trial || 0], ['gens', '武將', p => p.gens], ['s5', '五星', p => cnt(p.g, id => G[id].s === 5)], ['aw', '覺醒', p => cnt(p.g, (id, up) => up >= R.awakeAt(id))], ['lv', '最高等級', p => Math.max(1, ...Object.values(p.g || {}).map(x => Math.floor(x / 10)))], ['gear', '兵器', p => p.gear || 0], ['god', '神器', p => p.god || 0], ['tokens', '招募令', p => p.tokens], ['coin', '銅幣', p => p.coin], ['twd', '新台幣', p => p.twd || 0], ['bp', '圖紙', p => p.bp || 0], ['xt', '玄鐵', p => p.xt || 0], ['tp', '戰法點', p => p.tp || 0], ['wins', '勝場', p => p.wins], ['last', '上線', p => p.last]];
   function table() {
     const D = A.D, one = p => { const x = p.g && p.g[pf]; return x == null ? -1 : (x % 10) * 100 + Math.floor(x / 10); }, C = pf ? [['one', G[pf].n, one]].concat(COL) : COL, S = C.find(c => c[0] === ts[0]) || COL[0], l = D.players.filter(p => !p.ai).sort((a, b) => (S[2](a) - S[2](b)) * ts[1]), top = Object.fromEntries(C.map(c => [c[0], Math.max(...l.map(c[2]), 1)]));
     return `<div class="tools"><select id="pf" aria-label="看誰有這位武將"><option value="">看誰有哪位武將…</option>${IDS.slice().sort((a, b) => G[b].s - G[a].s).map(id => `<option value="${id}" ${id === pf ? 'selected' : ''}>${'★'.repeat(G[id].s)} ${G[id].n}</option>`).join('')}</select></div>

@@ -18,7 +18,7 @@ for (const k of ['create', 'set', 'update']) { const f = WriteBatch.prototype[k]
 // 花費保護：最多同時開 4 台（一台能同時處理 80 個請求，四十個人一起玩也綽綽有餘），被人亂刷也不會無限長大
 setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank'), KEEP = db.doc('world/keep');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank'), KEEP = db.doc('world/keep'), CODES = db.doc('admin/codes');
 const P = uid => db.doc('players/' + uid);
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: !!process.env.ZL_TEST });      // 攻城照時段開（縣城每天傍晚、郡城和洛陽有固定的日子）
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
@@ -143,7 +143,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameAll: {}, fameSet: {}, guide: {}, keepGive: { meta: 1, kd: 1, chat: 1 }, keepGift: {}, frame: {}, donate: { meta: 1 }, polVote: { meta: 1 }, polSet: { meta: 1, chat: 1 }, polFeast: { meta: 1, chat: 1 }, feast: { meta: 1 }, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameAll: {}, fameSet: {}, guide: {}, keepGive: { meta: 1, kd: 1, chat: 1 }, keepGift: {}, cashBuy: {}, redeem: { cd: 1 }, frame: {}, donate: { meta: 1 }, polVote: { meta: 1 }, polSet: { meta: 1, chat: 1 }, polFeast: { meta: 1, chat: 1 }, feast: { meta: 1 }, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -177,14 +177,14 @@ async function run(uid, op, args, list, v) {
     const season = meta.season || DEFAULT_SEASON(now), p = data(ps); R.evSet(meta); R.npUse(meta);
     check(meta, p, uid); const parts = p && v != null && (p.rev || 0) === v ? partsOf(p) : null;
     if (p) { R.settle(p, now, season.speed); p.seen = now; }
-    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au), kd = need.kd ? data(await tx.get(KEEP)) || {} : null;
+    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au), kd = need.kd ? data(await tx.get(KEEP)) || {} : null, cd = need.cd ? data(await tx.get(CODES)) || { c: {} } : null;
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {}; if (map) map.al = R.pactNow(meta, now);
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
     if (au) for (const u of R.auUsers(au, op, args, uid, now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
     const CH = need.chat && p ? db.doc(op === 'say' && args.w ? 'world/talk' : 'chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null, chat0 = chat && JSON.stringify(chat), meta0 = need.meta ? JSON.stringify(meta) : '';
     const RP = need.rep && p && /^[\w-]{1,40}$/.test(String(args.id || '')) ? P(uid).collection('reports').doc(args.id) : null, rep = RP ? data(await tx.get(RP)) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, dseed, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, cd, dseed, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now };
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -197,6 +197,7 @@ async function run(uid, op, args, list, v) {
     if (live) { R.ops.cleanLive({ now, live }); tx.set(LIVE, bump(live)); res.live = live; }
     if (CH && JSON.stringify(chat) !== chat0) tx.set(CH, chat);
     if (kd) { tx.set(KEEP, bump(kd)); res.kd = kd; res.kp = ctx.meta.kp || {}; }
+    if (cd && ctx.cdHit) tx.set(CODES, bump(cd));      // 兌換碼：誰用過、用了幾次
     if (day) { tx.set(DAY, bump(day)); if (DR.team) tx.set(DAYX, { day: day.day, team: DR.team }); res.day = day; }
     if (as) { if (JSON.stringify(as) !== as0) tx.set(ASU, bump(as)); res.as = as; }      // 有打贏、名次變了才寫
     if (ar) { tx.set(ARE, bump(ar)); res.ar = ar; }
@@ -466,7 +467,7 @@ const ADMIN_OPS = {
         power: Math.max(0, ...pw), troops: R.troopsOf(p), gens: Object.keys(p.gens).length, tokens: p.tokens, coin: p.coin || 0, res: p.res,
         wins: p.wins || 0, starve: !!p.starve, ban: !!p.ban, push: !!(p.push && p.push.length && !p.pushOff), created: p.created, last: Math.max(p.last || 0, (acct[p.uid] || {}).seen || 0),
         gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home, ai: p.ai ? p.ai.ty : null, mt: p.mt || 0,
-        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 10 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p) })
+        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 10 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, twd: p.twd || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p) })
       });
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
@@ -517,7 +518,7 @@ const ADMIN_OPS = {
   },
   /** 發獎勵：a.uid 為 'all' 時發給所有人 */
   async give(a) {
-    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['tp', 'bp', 'xt', 'mr', 'horn', 'hb'];
+    const r = { tokens: Math.max(0, a.tokens | 0), coin: Math.max(0, a.coin | 0), res: {}, bag: {} }, MT = ['twd', 'tp', 'bp', 'xt', 'mr', 'horn', 'hb'];
     for (const k of MT) if (a[k] > 0) r[k] = Math.min(9999, a[k] | 0);
     for (const k of R.RES) if (a.res && a.res[k] > 0) r.res[k] = a.res[k] | 0;
     for (const id in (a.bag || {})) if (R.ITEMS[id] && a.bag[id] > 0) r.bag[id] = a.bag[id] | 0;
@@ -635,6 +636,7 @@ const ADMIN_OPS = {
     return {};
   }
 };
+Object.assign(ADMIN_OPS, require('./codes.js')({ db, data, fail, alog, bump, R, crypto }));
 exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB', maxInstances: 1 }, async req => {
   const a = req.data || {};
   try {
@@ -654,6 +656,9 @@ exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB', maxI
 /** 防連點、防腳本亂刷：同一個人 10 秒內最多 120 次，超過就直接擋掉，不碰資料庫 */
 const HOT = new Map();
 function tooFast(uid) { const now = Date.now(), h = HOT.get(uid); if (!h || now - h.t > 10e3) { if (HOT.size > 500) HOT.clear(); HOT.set(uid, { t: now, n: 1 }); return false; } return ++h.n > 120; }
+/** 兌換碼亂猜：十分鐘內打錯 12 次就先停，不碰資料庫 */
+const BADC = new Map();
+const badCode = (uid, add) => { const now = Date.now(); let h = BADC.get(uid); if (!h || now - h.t > 10 * 60e3) { if (BADC.size > 500) BADC.clear(); BADC.set(uid, h = { t: now, n: 0 }); } if (add) h.n++; return h.n >= 12; };
 /** 玩家的唯一入口：{ op, a } → { out, p, live, mapRev } */
 exports.act = onCall({ cors: true }, async req => {
   const { op, a, v } = req.data || {};
@@ -666,8 +671,10 @@ exports.act = onCall({ cors: true }, async req => {
     const has = x => Object.prototype.hasOwnProperty.call(NEED, x);
     if (op === 'batch') { const list = ((a || {}).list || []).slice(0, 20); if (!list.length || !list.every(x => x && has(x.op) && !Object.keys(NEED[x.op]).length)) fail('沒有這個操作'); const r = await run(req.auth.uid, op, {}, list, v); await flushErrs(15e3); return r; }
     if (!has(op)) fail('沒有這個操作');
+    if (op === 'redeem' && badCode(req.auth.uid)) fail('打錯太多次了，過十分鐘再試');
     return await run(req.auth.uid, op, a || {}, null, v);
   } catch (e) {
+    if (op === 'redeem' && /沒有這組/.test(e.message || '')) badCode(req.auth.uid, 1);
     if (e.user) throw new HttpsError('failed-precondition', e.message);
     oops(op, e); await flushErrs(15e3); throw new HttpsError('internal', '伺服器忙碌，請再試一次');
   }

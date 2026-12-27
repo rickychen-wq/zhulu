@@ -108,7 +108,7 @@
     $('#stage').appendChild(o); SFX.swell(.6); let done = false; const end = () => { if (done) return; done = true; o.classList.add('out'); setTimeout(() => o.remove(), 420); setTimeout(ok, 160); };
     setTimeout(() => { if (done) return; SFX.burst(5); SFX.gong(); FX.shake = 18; ZL.FW.grand(o.querySelector('.sky'), { s: 1, sp: .6 }); }, 700); setTimeout(() => { o.onclick = end; }, 900); setTimeout(end, 6200);
   });
-  const calm = () => !!V() && V().land.length > 0 && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#gal,#news,#brief,#talk.on,#gift,#gain,.res,#guide.on');
+  const calm = () => !!V() && V().land.length > 0 && !document.hidden && !/battling|pulling/.test(document.body.className) && !document.querySelector('#burst,#fall,#fin,#hbo,#ny,#gal,#news,#brief,#talk.on,#gift,#gain,#cash,.res,#guide.on');
   (function watch() {
     const now = ZL.now(), x = R.greetNext(now), g = R.greetAt(now), ms = x ? x.t - now : 9e9; if (x && ms < 10400 && ms > 1500 && calm()) newyear(x.g, x.t); else if (g && shown !== g.d && V() && V().gr !== g.d && calm()) newyear(g);
     setTimeout(watch, ms < 60e3 ? 500 : 15e3);
