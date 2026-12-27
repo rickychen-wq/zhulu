@@ -18,7 +18,7 @@
     if (mode === 'avatar') {
       const own = ZL.GENERALS.filter(g => v.gens[g.id]).sort((a, b) => b.star - a.star);
       const FR = R.frameState(v), cur = R.frameOf(v), ag = R.avatarOf(v), head = `<button class="x" aria-label="關閉">×</button><div class="avh"><button class="btn ghost sm" data-m="main">返回</button><div class="tabs">${['頭像', `頭像框 ${FR.filter(x => x.ready).length}/${FR.length}`].map((n, i) => `<button data-at="${i}" class="${i === atab ? 'on' : ''}">${n}</button>`).join('')}</div></div>`;
-      if (atab) { box.innerHTML = `${head}<div class="avs frs">${FR.map(({ x, cur: c, own: o, ready: r }) => `<button class="frb${r ? '' : ' no'}${x.id === cur ? ' on' : ''}" data-fr="${x.id}">${ZL.avf(ag, x.id, 50)}<b>${x.n}</b><small>${x.d}</small>${r ? `<em>${x.id === cur ? '使用中' : o ? '換上' : '可以用了'}</em>` : `<span class="fpg"><i style="width:${c / x.need * 100}%"></i></span>`}</button>`).join('')}</div>`; return; }
+      if (atab) { box.innerHTML = `${head}<div class="avs frs">${FR.map(({ x, cur: c, own: o, ready: r, wait: w }) => `<button class="frb${r ? '' : ' no'}${x.id === cur ? ' on' : ''}" data-fr="${x.id}">${ZL.avf(ag, x.id, 50)}<b>${x.n}</b><small>${x.d}</small>${r ? `<em>${x.id === cur ? '使用中' : o ? '換上' : '可以用了'}</em>` : w ? '<em>去領取</em>' : `<span class="fpg"><i style="width:${c / x.need * 100}%"></i></span>`}</button>`).join('')}</div>`; return; }
       box.innerHTML = `${head}
         <div class="avs">${own.map(g => `<button class="av s${g.star}${g.id === av.id ? ' on' : ''}" data-av="${g.id}"><img src="${ZL.face(g.id, ZL.awake(g.id))}" alt=""><span>${g.name}</span></button>`).join('')}</div>
         `;
@@ -52,7 +52,7 @@
     const at = e.target.closest('[data-at]'); if (at) { SFX.tap(); atab = +at.dataset.at; render(); return; }
     const fr = e.target.closest('[data-fr]');
     if (fr && !busy) {
-      const id = fr.dataset.fr, x = R.frameState(ZL.view).find(q => q.x.id === id); SFX.tap(); if (!x.ready) { ZL.toast(`${x.x.n}：${x.x.d}（${fmt(x.cur)}/${fmt(x.x.need)}）`); return; } busy = true;
+      const id = fr.dataset.fr, x = R.frameState(ZL.view).find(q => q.x.id === id); SFX.tap(); if (!x.ready && x.x.cz) { close(); ZL.Cash.open('gift'); return; } if (!x.ready) { ZL.toast(`${x.x.n}：${x.x.d}（${fmt(x.cur)}/${fmt(x.x.need)}）`); return; } busy = true;
       try { const o = await N.call('frame', { id: R.frameOf(ZL.view) === id ? '' : id }); if (o.first) { SFX.gong(); FX.spark(...ZL.mid(), 60, '255,214,140', [3, 12]); } else SFX.chime(3); } catch (err) { ZL.toast(err.message || '更換失敗'); }
       busy = false; ZL.apply(); render(); return;
     }

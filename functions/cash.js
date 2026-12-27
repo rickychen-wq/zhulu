@@ -1,5 +1,5 @@
 /* 《逐鹿》儲值商城：遊戲裡的假儲值。「新台幣」只是遊戲幣的名字，只有管理員能從後台或兌換碼送，沒有任何真的付款。
- * p.twd＝手上的新台幣。p.cz＝{ v 一共花了多少, k:[最近幾筆的單號（同一筆不會扣兩次）], l:[最近的紀錄：{ t, i 商品, v 價錢 } 或 { t, c 兌換碼, r 獎勵 }] }
+ * p.twd＝手上的新台幣。p.cz＝{ v 一共花了多少, g 領過的累積獎勵 { 代號: 時間 }, k:[最近幾筆的單號（同一筆不會扣兩次）], l:[最近的紀錄：{ t, i 商品, v 價錢 } 或 { t, c 兌換碼, r 獎勵 }] }
  * 兌換碼放在 admin/codes（玩家讀不到）：{ c:{ 代碼:{ r 獎勵, max 幾個人能用（0 不限）, n 用了幾次, end 到期（0 不限）, off 停用, t 建立時間, x 備註, u:{ uid:[名字, 時間] } } } }
  *
  * 幣值：1 元 ≈ 20 銅幣，一張招募令 15 元（拍賣會一張估 300 銅幣）。物資包照行囊商店七折上下、拍賣會估價算，一包都值 2,000 銅幣左右 */
@@ -53,6 +53,29 @@
     (c.u = c.u || {})[p.uid] = [p.alias, ctx.now]; c.n = (c.n || 0) + 1; ctx.cdHit = 1;
     log(p, { t: ctx.now, c: k, r: c.r }); R.cashGive(p, c.r); return { c: k, r: c.r, left: p.twd || 0 };
   };
+
+  /* ================= 累積獎勵 =================
+   * 花掉的新台幣（p.cz.v）到了門檻，就能領一個專屬頭像框加一個名號，兩個用同一個代號。只有好看：不送任何資源，也不加戰力。
+   * 門檻照商城的包：150 是一次十連、990 是最大的一包，買一包 990 就直接到第三階；3,000 大約是三包 990。
+   * 代號: [門檻, 名號, 頭像框, 稀有度] */
+  const CZ = { cz1: [150, '出手大方', '紅運當頭', 2], cz2: [500, '家有金山', '金玉滿堂', 3], cz3: [990, '千金散盡', '銀龍吐珠', 4], cz4: [3000, '富甲天下', '紫氣東來', 5] };
+  const spent = p => (p.cz || {}).v || 0, took = (p, id) => !!((p.cz || {}).g || {})[id];
+  R.CZ = Object.keys(CZ).map(id => ({ id, v: CZ[id][0], n: CZ[id][1], f: CZ[id][2], q: CZ[id][3] })); R.FAME_G.push(['cz', '儲值']);
+  for (const x of R.CZ) {
+    const d = `儲值累積 ${x.v.toLocaleString('en-US')} 元`; R.FAME_IDS.push(x.id); R.FRAME_IDS.push(x.id);
+    R.FAME[x.id] = { id: x.id, g: 'cz', n: x.n, d, q: x.q, need: x.v, cur: spent, tac: 'g_yuanshao', cz: 1 }; R.FRAMES[x.id] = { id: x.id, n: x.f, d, need: x.v, cur: spent, cz: 1 };
+  }
+  /** 每一階：cur 花了多少、got 領過了、ready 可以領 */
+  R.czState = p => R.CZ.map(x => { const got = took(p, x.id), cur = Math.min(x.v, spent(p)); return { x, cur, got, ready: !got && cur >= x.v }; });
+  O.cashGift = (ctx, a) => {
+    const p = ctx.p; if (!p) fail('還沒建立角色'); const x = R.CZ.find(y => y.id === a.id); if (!x) fail('沒有這個獎勵'); if (took(p, x.id)) fail('這個獎勵已經領過了');
+    if (spent(p) < x.v) fail(`還差 ${x.v - spent(p)} 元才能領`); (p.cz.g = p.cz.g || {})[x.id] = ctx.now;
+    for (const k of ['fr', 'fa']) { p[k] = p[k] || {}; if (!p[k][x.id]) p[k][x.id] = ctx.now; } return { id: x.id };
+  };
+  /* 名號頁的領取會送招募令，頭像框頁是達成就能直接換上；累積獎勵兩邊都不走，只能在商城領 */
+  const only = f => p => f(p).map(s => s.x.cz && !(s.done || s.own) ? Object.assign(s, { ready: false, wait: s.cur >= s.x.need }) : s); R.fameState = only(R.fameState); R.frameState = only(R.frameState);
+  for (const [op, k] of [['fame', 'fa'], ['frame', 'fr']]) { const f = O[op]; O[op] = (ctx, a) => { if (ctx.p && R.CZ.some(x => x.id === a.id) && !(ctx.p[k] || {})[a.id]) fail('到儲值商城的「累積獎勵」領取'); return f(ctx, a); }; }
+
   /** 示範模式用的兌換碼 */
   R.codeDemo = () => ({ c: { DEMO: { r: { twd: 1280, tokens: 5 }, max: 0, n: 0, end: 0, t: 0, u: {} } } });
 });

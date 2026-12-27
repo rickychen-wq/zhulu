@@ -53,6 +53,26 @@ let id = 0; const k = () => 'k' + (++id);
   await admin({ op: 'give', uid: 'all', twd: 50 }); assert.deepEqual(['u1', 'u2', 'u3'].map(u => P(u).twd), [350, 350, 350]); assert.equal((await admin({ op: 'overview' })).players.find(x => x.uid === 'u1').twd, 350);
   { const ps = { u1: P('u1') }; R.settleSeason(ps, { t: {} }, { season: R.newSeason(null, Date.now()) }, Date.now(), R.rng(3)); assert.equal(ps.u1.twd, 350, '換季之後新台幣還在'); }
 
+  /* ---------- 累積獎勵：到門檻才能領、只能領一次、只有好看 ---------- */
+  {
+    await act('u4', 'register', { alias: '玩家四', fac: 'shu' }); const go = id => act('u4', 'cashGift', { id }), cz = () => R.czState(P('u4')).map(x => x.ready ? 'r' : x.got ? 'g' : '-').join('');
+    assert.deepEqual(R.CZ.map(x => x.v), [150, 500, 990, 3000]); assert.equal(Math.max(...R.CASH.map(x => x.v)), 990, '買一包最大的剛好到第三階');
+    for (const x of R.CZ) { assert.ok(R.FAME[x.id].n === x.n && R.FRAMES[x.id].n === x.f && R.FAME_IDS.includes(x.id) && R.FRAME_IDS.includes(x.id)); for (const d of ['fr', 'fame']) assert.ok(fs.existsSync(path.join(__dirname, `../assets/${d}/${x.id}.webp`)), d + x.id); }
+    assert.equal(new Set(R.FAME_IDS.map(i => R.FAME[i].n)).size, 40); assert.equal(new Set(R.FRAME_IDS.map(i => R.FRAMES[i].n)).size, 16);
+    await assert.rejects(go('cz1'), /還差 150 元/); await admin({ op: 'give', uid: 'u4', twd: 2000 }); await assert.rejects(go('cz1'), /還差 150 元/, '拿到新台幣不算，要花掉才算'); assert.equal(cz(), '----');
+    for (let i = 0; i < 4; i++) await act('u4', 'cashBuy', { id: 't1', k: k() }); await assert.rejects(go('cz1'), /還差 30 元/); await act('u4', 'cashBuy', { id: 't1', k: 'last' }); assert.equal(cz(), 'r---', '剛好 150 元就能領'); await act('u4', 'cashBuy', { id: 't1', k: 'last' }); assert.equal(P('u4').cz.v, 150, '重送同一筆不會多算');
+    // 名號頁、一鍵領取、頭像框頁都不能繞過去，也不會送出名號的招募令
+    await assert.rejects(act('u4', 'fame', { id: 'cz1' }), /累積獎勵/); await assert.rejects(act('u4', 'frame', { id: 'cz1' }), /累積獎勵/); await assert.rejects(act('u4', 'fameSet', { id: 'cz1' }), /還沒有/); await act('u4', 'fameAll').catch(e => assert.match(e.message, /沒有可以領/)); assert.ok(!(P('u4').fa || {}).cz1);
+    const strip = p => { const o = JSON.parse(JSON.stringify(p)); for (const f of ['fr', 'fa', 'cz', 'rev', 'seen', 'out']) delete o[f]; return o; }, b4 = P('u4'); assert.equal((await go('cz1')).out.id, 'cz1'); const af = P('u4');
+    for (const f of ['twd', 'tokens', 'coin', 'tp', 'bp', 'xt', 'mr', 'bag', 'gens', 'gear']) assert.deepEqual(af[f], b4[f], f + ' 不會變'); assert.deepEqual(Object.keys(strip(af)).sort(), Object.keys(strip(b4)).sort()); assert.ok(af.fr.cz1 && af.fa.cz1 && af.cz.g.cz1 && af.cz.v === 150 && !af.avf && !af.nm, '不會自己換上');
+    await assert.rejects(go('cz1'), /已經領過/); await assert.rejects(go('cz2'), /還差 350 元/); assert.equal(cz(), 'g---');
+    await act('u4', 'frame', { id: 'cz1' }); await act('u4', 'fameSet', { id: 'cz1' }); const c = R.cardOf(P('u4'), {}); assert.deepEqual([c.v, c.n], ['cz1', 'cz1'], '聊天和排行看得到');
+    await act('u4', 'cashBuy', { id: 'c4', k: k() }); assert.equal(cz(), 'grr-'); const dbl = await Promise.allSettled([go('cz3'), go('cz3')]); assert.deepEqual(dbl.map(x => x.status).sort(), ['fulfilled', 'rejected'], '連點兩下只領一次'); await go('cz2'); assert.equal(cz(), 'ggg-'); await assert.rejects(go('cz4'), /還差 1860 元/);
+    const bt = await act('u4', 'batch', { list: [{ op: 'cashGift', a: { id: 'cz3' } }, { op: 'cashGift', a: { id: 'cz4' } }] }); assert.ok(bt.err); assert.ok(!P('u4').fr.cz4);
+    for (const x of ['', 'cz9', '__proto__', 'dragon', null, { a: 1 }]) await assert.rejects(go(x), /沒有這個獎勵/); await assert.rejects(act('u4', 'cashGift', { id: 'cz4', v: 9999, cz: { v: 9999 } }), /還差/, '金額只看伺服器的');
+    { const ps = { u4: P('u4') }; R.settleSeason(ps, { t: {} }, { season: R.newSeason(null, Date.now()) }, Date.now(), R.rng(3)); const p = ps.u4; assert.ok(p.cz.v === 1140 && p.cz.g.cz3 && p.fr.cz3 && p.fa.cz3 && p.avf === 'cz1', '換季之後都還在'); }
+  }
+
   /* ---------- 傳說兵器 5% ---------- */
   for (const city of [1, 2, 3]) { const rnd = R.rng(40 + city); let n = 0; for (let i = 0; i < 40000; i++) { const b = R.gearDrop({ lv: 8, terr: '平原', city }, rnd); assert.ok(b); if (R.GEAR[b].q === 5) n++; else assert.equal(R.GEAR[b].set, 'bazhen'); } assert.ok(Math.abs(n / 40000 - 0.05) < 0.005, `城池等級 ${city}：${n / 400}%`); }
   console.log('儲值商城測試通過');
