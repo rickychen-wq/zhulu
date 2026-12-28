@@ -1,7 +1,7 @@
 /* 儲值商城：買東西、餘額、兌換碼、後台送新台幣，還有傳說兵器的機率。node test/cash.test.js */
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert'), fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash', 'fun', 'gm']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js'); R.bornPlayer = R.newPlayer;
 const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(JSON.parse(JSON.stringify(d))); }, P = u => D('players/' + u);
 const act = (uid, op, a) => fn.act({ auth: { uid }, data: { op, a, v: null } }), admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });

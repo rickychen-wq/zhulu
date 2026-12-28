@@ -3,7 +3,7 @@ name: 部署後端
 on:
   push:
     branches: [main]
-    paths: ['functions/**', 'js/rules.js', 'js/tactics.js', 'js/engine.js', 'js/trial.js', 'js/lords.js', 'js/daily.js', 'js/gear.js', 'js/plot.js', 'js/siege.js', 'js/story.js', 'js/meet.js', 'js/arena.js', 'js/boss.js', 'js/pact.js', 'js/fame.js', 'js/auction.js', 'js/trend.js', 'js/social.js', 'js/festival.js', 'js/policy.js', 'js/keep.js', 'js/begin.js', 'js/cash.js', 'firestore.rules', 'firestore.indexes.json', 'firebase.json', '.github/workflows/deploy.yml']
+    paths: ['functions/**', 'js/rules.js', 'js/tactics.js', 'js/engine.js', 'js/trial.js', 'js/lords.js', 'js/daily.js', 'js/gear.js', 'js/plot.js', 'js/siege.js', 'js/story.js', 'js/meet.js', 'js/arena.js', 'js/boss.js', 'js/pact.js', 'js/fame.js', 'js/auction.js', 'js/trend.js', 'js/social.js', 'js/festival.js', 'js/policy.js', 'js/keep.js', 'js/begin.js', 'js/cash.js', 'js/fun.js', 'js/gm.js', 'firestore.rules', 'firestore.indexes.json', 'firebase.json', '.github/workflows/deploy.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,10 +22,10 @@ jobs:
           service_account: zhulu-deploy@zhulu-5768a.iam.gserviceaccount.com
       - name: 準備
         run: |
-          cp js/rules.js js/tactics.js js/engine.js js/trial.js js/lords.js js/daily.js js/gear.js js/plot.js js/siege.js js/story.js js/meet.js js/arena.js js/boss.js js/pact.js js/fame.js js/auction.js js/trend.js js/social.js js/festival.js js/policy.js js/keep.js js/begin.js js/cash.js functions/
+          cp js/rules.js js/tactics.js js/engine.js js/trial.js js/lords.js js/daily.js js/gear.js js/plot.js js/siege.js js/story.js js/meet.js js/arena.js js/boss.js js/pact.js js/fame.js js/auction.js js/trend.js js/social.js js/festival.js js/policy.js js/keep.js js/begin.js js/cash.js js/fun.js js/gm.js functions/
           cd functions && npm ci
       - name: 測試
-        run: node test/rules.test.js && node test/server.test.js && node test/cash.test.js
+        run: node test/rules.test.js && node test/server.test.js && node test/cash.test.js && node test/fun.test.js
       - name: 部署
         run: npx -y firebase-tools@latest deploy --only firestore,functions --project zhulu-5768a --non-interactive --force
       - name: 舊的部署檔只留一天（省儲存費）

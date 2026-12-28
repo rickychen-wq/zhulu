@@ -39,6 +39,22 @@
   const LOCAL = new Set(['build', 'setSquad', 'refill', 'buy', 'daily', 'useItem', 'awaken', 'claimQuest', 'claimDaily', 'setAvatar', 'addPt', 'equip', 'tacUp', 'tacReset', 'inherit', 'march', 'rally', 'garrison', 'recall', 'setQuiet', 'setAdv', 'officer', 'wear', 'wearBest', 'gearLock', 'melt', 'forge', 'gearStar', 'guide']);
   let pend = [], pid = 0;
   const rev = d => (d && d.rev) || 0;
+  /* 管理員模式：真的帳號那份帶著 gm 記號的時候，畫面改看分身 gm/{uid}（見 gm.js）。別人的帳號永遠不會走到這裡 */
+  let realRev = 0, gmOff = null, last = null; const gmStop = () => { if (gmOff) { const f = gmOff; gmOff = null; f(); } };
+  function gmWatch(uid) { if (gmOff) return; let dead = false; const f = N.fb().firestore().doc('gm/' + uid).onSnapshot(s => { if (dead || !s.exists) return; const c = un(s.data()); if (R.isGm(base.p) && rev(c) < rev(base.p)) return; base.p = c; rebuild(); emit('gm'); }, e => { console.warn(e); if (!base.p) { base.p = last; rebuild(); emit('gm'); } }); gmOff = () => { dead = true; if (f) f(); }; }
+  /** 收到真的帳號那份。回傳 false＝這一份不用管 */
+  function real(d, uid) {
+    if (d && rev(d) < realRev) return false; realRev = rev(d); last = d;
+    if (d && d.gm) { gmWatch(uid); return false; }
+    gmStop(); if (d && !R.isGm(base.p) && rev(d) < rev(base.p)) return false; base.p = d; rebuild(); return true;
+  }
+  N.gmOn = () => R.isGm(base.p);
+  /** 誰看得到按鈕（真正能不能開由伺服器決定） */
+  N.gmCan = () => { const p = base.p; return N.mode === 'live' && !!p && (p.gmok != null ? p.gmok === 1 : N.account === 'tester' || String(p.alias).toLowerCase() === 'tester'); };
+  N.gm = async (k, set) => {
+    while (sending || pend.length) await new Promise(r => setTimeout(r, 40));
+    const r = await post('gm', { k, set }); if (r.rr < realRev && !r.p.gm) return r; realRev = Math.max(realRev, r.rr); if (R.isGm(r.p)) gmWatch(N.uid); else gmStop(); base.p = r.p; rebuild(); emit('p'); emit('gm'); return r;
+  };
   function apply(o, st) {
     const sp = N.speed(); if (st.p) R.settle(st.p, o.t, sp);
     if (st.map) st.map.al = R.pactNow(N.meta, o.t);
@@ -179,10 +195,14 @@
     let chatFac = null;
     db.doc('players/' + uid).onSnapshot(s => {
       const d = s.exists ? un(s.data()) : null;
-      if (!d || rev(d) >= rev(base.p)) { base.p = d; rebuild(); } if (!d && N.ready) { location.replace('index.html#faction'); return; }      // 全部歸零了：回去重新取名選國
+      real(d, uid); if (!d && N.ready) { location.replace('index.html#faction'); return; }      // 全部歸零了：回去重新取名選國
+      if (N.p || !d) got();
+    }, e => console.error(e));
+    N.on(w => { if (w === 'gm' && N.p) got(); });
+    function got() {
       done('p'); emit('p');
       if (N.p && N.p.fac !== chatFac) { chatFac = N.p.fac; db.doc('chat/' + chatFac).onSnapshot(c => { N.chat = c.exists ? un(c.data()) : { m: [] }; emit('chat'); }, e => console.warn(e)); }
-    }, e => console.error(e));
+    }
     db.doc('world/map').onSnapshot(s => { base.map = (s.exists && R.unpackMap(un(s.data()))) || { t: {} }; rebuild(); done('map'); emit('map'); });
     db.doc('world/live').onSnapshot(s => { const d = s.exists ? un(s.data()) : { m: {} }; if (rev(d) >= rev(base.live)) { base.live = d; rebuild(); } done('live'); emit('live'); arm(); });
     db.doc('world/meta').onSnapshot(s => {
@@ -326,6 +346,7 @@
 
   /* ================= 對外介面 ================= */
   N.call = async (op, args) => {
+    if (N.gmOn() && !R.GM_OK.has(op) && !R.GM_REAL.has(op)) throw new R.Err(R.GM_NO);
     if (N.mode === 'live') return liveCall(op, args);
     const { res } = demoRun(op, args); emit('p'); if (op === 'march' || op === 'plot' || op === 'rally' || op === 'decree') emit('live'); if (op === 'rally' || op === 'decree') emit('chat'); if (op === 'plot') { emit('map'); emit('reports'); } if (op === 'register' || op === 'garrison' || op === 'recall') emit('map'); if (op === 'say') { if (args.w) { N.talk = db.talk; emit('talk'); } else emit('chat'); } if (op === 'poke') emit('reports'); if (op === 'hbSend' || op === 'hbGrab') emit('chat'); if (op === 'dayPlay' || op === 'dayClaim') { N.day = db.day; emit('day'); } if (op === 'asura' || op === 'asClaim') { N.as = db.as; emit('as'); } if (op === 'arSet' || op === 'arena' || op === 'arClaim') { N.ar = db.ar; emit('ar'); } if (op === 'boss' || op === 'bzClaim') { N.bz = db.bz; emit('bz'); } if (op === 'keepGive') { N.kd = db.kd; R.npUse(db.meta); emit('kd'); emit('meta'); emit('chat'); } if (op === 'bid' || op === 'auEnd') { db.au.rev = (db.au.rev || 0) + 1; save(); N.au = db.au; emit('au'); }
     return res;

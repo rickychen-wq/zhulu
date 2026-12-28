@@ -278,6 +278,9 @@
     return o;
   };
   R.rates = p => { const o = R.prod(p); o.糧 -= R.upkeep(p); return o; };
+  R.dblAt = () => null; R.dblEdges = () => [];      // 限時雙倍資源，真的內容在 fun.js
+  /** 某一刻的淨產量：雙倍時段裡產的加倍，軍糧照吃 */
+  R.ratesAt = (p, t) => { const o = R.rates(p); if (R.dblAt(t)) { const x = R.prod(p); for (const k of RES) o[k] += x[k]; } return o; };
 
   /** 舊版角色補上新系統的欄位 */
   R.migrate = p => {
@@ -300,8 +303,8 @@
     const cool = x => { for (const k in p.fi || {}) if (p.fi[k] <= x || !(p.land || []).includes(k)) delete p.fi[k]; };    // 火滅了
     cool(t);
     while (t < now) {
-      const nx = p.queue.map(q => q.end).concat(Object.values(p.fi || {})).filter(x => x > t && x <= now).sort((a, b) => a - b)[0] || now;
-      const h = (nx - t) / HOUR * speed, cap = R.cap(p), rt = R.rates(p);
+      const nx = p.queue.map(q => q.end).concat(Object.values(p.fi || {}), R.dblEdges(t, now)).filter(x => x > t && x <= now).sort((a, b) => a - b)[0] || now;
+      const h = (nx - t) / HOUR * speed, cap = R.cap(p), rt = R.ratesAt(p, t);
       for (const k of RES) {
         const v = p.res[k], d = rt[k] * h;
         p.res[k] = d >= 0 ? (v >= cap ? v : Math.min(cap, v + d)) : Math.max(0, v + d);
@@ -1415,6 +1418,6 @@
     return out;
   };
 
-  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash']) require('./' + f + '.js')(R); }
+  if (typeof module === 'object' && module.exports) { module.exports = R; for (const f of ['tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash', 'fun', 'gm']) require('./' + f + '.js')(R); }
   else root.ZLR = R;   // 瀏覽器：後面接著載入 tactics.js、engine.js、trial.js、lords.js、daily.js
 })(typeof window !== 'undefined' ? window : globalThis);

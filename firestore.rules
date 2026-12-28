@@ -8,6 +8,10 @@ service cloud.firestore {
         allow read: if request.auth != null && request.auth.uid == uid;
       }
     }
+    // 管理員模式的分身：只有本人讀得到
+    match /gm/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
     match /chat/{fac} {
       allow read: if request.auth != null && get(/databases/$(database)/documents/players/$(request.auth.uid)).data.fac == fac;
     }

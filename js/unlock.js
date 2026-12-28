@@ -19,7 +19,7 @@
   }
   /** 看有沒有剛開放的。第一次用這支手機登入的老玩家：先把已經開的記起來，不要一次跳一堆 */
   function look() {
-    const p = V(); if (!p || document.hidden) return; const on = L.filter(x => x.ok(p)).map(x => x.id), l = load(); if (!l) { save(on); return; }
+    const p = V(); if (!p || document.hidden || N.gmOn()) return; const on = L.filter(x => x.ok(p)).map(x => x.id), l = load(); if (!l) { save(on); return; }
     const x = L.find(q => on.includes(q.id) && !l.includes(q.id)); if (!x || !ZL.clear()) return; save(l.concat([x.id])); show(x);
   }
   setInterval(() => { if (N.ready) look(); }, 1500);

@@ -25,9 +25,9 @@
   const SP = { '2026-12-26': { h: [19.5, 21], k: 'item', n: '招募令 ×100', q: 5, r: { tokens: 100 }, v: 30000, p: 1500, i: 'token' },
     '2026-12-27': { h: [22.5, 23], k: 'item', n: '招募令 ×1', q: 5, r: { tokens: 1 }, v: 300, p: 100, i: 'token' } };
   R.auSp = day => SP[day] || null;
-  const addSp = doc => { const x = SP[doc.day]; if (!x || doc.l.some(L => L.sp)) return doc; const z = doc.l[0].s - A.h0 * HOUR, e = z + x.h[1] * HOUR; doc.l.push({ k: x.k, n: x.n, q: x.q, r: Object.assign({}, x.r), v: x.v, p: x.p, i: x.i, s: z + x.h[0] * HOUR, z: e, e, sp: 1 }); doc.t0 = Math.min(doc.t0, z + x.h[0] * HOUR); delete doc.done; return doc; };
+  const addSp = doc => { const x = SP[doc.day]; if (!x || doc.l.some(L => L.sp && !L.bx)) return doc; const z = doc.l[0].s - A.h0 * HOUR, e = z + x.h[1] * HOUR; doc.l.push({ k: x.k, n: x.n, q: x.q, r: Object.assign({}, x.r), v: x.v, p: x.p, i: x.i, s: z + x.h[0] * HOUR, z: e, e, sp: 1 }); doc.t0 = Math.min(doc.t0, z + x.h[0] * HOUR); delete doc.done; return doc; };
   /** 換日就換一批；前一晚還沒結完帳的先不換，等伺服器把東西交出去 */
-  R.auRoll = (doc, now) => { const day = R.day(now); if (doc && doc.day !== day && !doc.done && doc.l.some(x => x.b && !x.x)) return doc; return addSp(doc && doc.day === day ? doc : Object.assign(R.auLots(day), { rev: (doc && doc.rev) || 0 })); };
+  R.auRoll = (doc, now) => { const day = R.day(now); if (doc && doc.day !== day && !doc.done && doc.l.some(x => !x.x && (x.b || (x.bx && now < x.e)))) return doc; return addSp(doc && doc.day === day ? doc : Object.assign(R.auLots(day), { rev: (doc && doc.rev) || 0 })); };
   /** wait 還沒開始、live 有東西在拍、over 今晚結束了 */
   R.auState = (doc, now) => now < doc.t0 ? 'wait' : doc.l.some(x => !x.x && now < x.e) ? 'live' : 'over';
   /** 某一場的狀態：soon 還沒輪到、live 正在拍、end 結束了 */
@@ -37,7 +37,7 @@
   /** 現在至少要出多少 */
   R.auMin = L => L.b ? nice(L.b.v + Math.max(20, L.b.v * A.step)) : L.p;
   /** 我現在領先哪一件（-1 沒有）。sp：看加開的那一場 */
-  R.auLead = (doc, uid, sp) => doc.l.findIndex(x => !x.sp === !sp && x.b && x.b.u === uid);
+  R.auLead = (doc, uid, sp) => doc.l.findIndex(x => !x.sp === !sp && x.b && x.b.u === uid && !(x.bx && x.x));
 
   /* ================= 諸侯 ================= */
   /** 每件東西有兩位諸侯想要，心裡各有一個最高價。賽季越後面大家越有錢 */
@@ -100,8 +100,9 @@
 
   /* ================= 落槌 ================= */
   /** 把東西交給得標的人 */
-  R.auGive = (p, L) => {
-    if (L.r.gen) { const g = L.r.gen; if (p.gens[g]) p.gens[g].n = (p.gens[g].n || 1) + 1; else p.gens[g] = R.newGen(); }
+  R.auGive = (p, L, rnd) => {
+    if (L.bx) L.got = R.boxOpen(p, rnd || Math.random);
+    else if (L.r.gen) { const g = L.r.gen; if (p.gens[g]) p.gens[g].n = (p.gens[g].n || 1) + 1; else p.gens[g] = R.newGen(); }
     else if (L.r.gear) { const it = p.gear[R.addGear(p, L.r.gear[0], true)]; if (L.l) { it.l = L.l; it.x = (L.af || []).map(x => x.slice()); } }
     else R.giveReward(p, L.r);
     R.tally(p, 'auc');
@@ -111,9 +112,10 @@
     const d = ctx.au, now = ctx.now, got = [];
     d.l.forEach((L, i) => {
       if (L.x || now < L.e) return; L.x = now; const b = L.b; if (!b) return;
-      if (!R.isAI(b.u)) { const q = b.u === ctx.uid ? ctx.p : (ctx.others || {})[b.u]; if (!q) { delete L.x; return; } R.auGive(q, L); if (q !== ctx.p) (ctx.touched = ctx.touched || []).push(b.u); R.worldLog(ctx, { k: 'auc', f: b.f, a: b.a, c: L.n, v: b.v }); const z = R.auRival(L), zp = z && (ctx.others || {})[z.u]; if (zp) { R.foeAdd(zp, q, 'auc', R.key(...q.home), now); (ctx.touched = ctx.touched || []).push(z.u); } if (ctx.notes) ctx.notes.push({ k: 'aucwin', uid: b.u, n: L.n, v: b.v }); }
+      if (!R.isAI(b.u)) { const q = b.u === ctx.uid ? ctx.p : (ctx.others || {})[b.u]; if (!q) { delete L.x; return; } R.auGive(q, L, ctx.rnd); if (q !== ctx.p) (ctx.touched = ctx.touched || []).push(b.u); R.worldLog(ctx, { k: 'auc', f: b.f, a: b.a, c: L.got ? `盲盒，打開是${L.got.n}` : L.n, v: b.v }); const z = R.auRival(L), zp = z && (ctx.others || {})[z.u]; if (zp) { R.foeAdd(zp, q, 'auc', R.key(...q.home), now); (ctx.touched = ctx.touched || []).push(z.u); } if (ctx.notes) ctx.notes.push({ k: 'aucwin', uid: b.u, n: L.n, v: b.v, g: L.got ? `${L.got.n}（${L.got.d}）` : '' }); }
       got.push({ i, u: b.u, a: b.a, v: b.v });
     });
+    if (d.l.some(x => x.bx)) { const l = d.l.filter(x => !x.x); if (l.length) d.t0 = Math.min(...l.map(x => x.s)); }      // 白天開過盲盒，晚上那四場還是照原本的時間
     if (d.l.every(x => x.x)) d.done = now; return got;
   };
   O.auEnd = ctx => { if (!ctx.p) fail('還沒建立角色'); if (!ctx.au.l.some(x => !x.x && ctx.now >= x.e)) return { got: [] }; return { got: R.auSettle(ctx) }; };

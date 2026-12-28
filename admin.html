@@ -212,8 +212,11 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="js/keep.js"></script>
 <script src="js/begin.js"></script>
 <script src="js/cash.js"></script>
+<script src="js/fun.js"></script>
+<script src="js/gm.js"></script>
 <script src="js/adminp.js"></script>
 <script src="js/admincash.js"></script>
+<script src="js/adminfun.js"></script>
 <script>
 (function () {
   const R = window.ZLR, $ = s => document.querySelector(s);
@@ -231,7 +234,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 
   /* ---------- 連線（?demo 用假資料看介面） ---------- */
   const DEMO = /[?&]demo/.test(location.search);
-  let demoEv = null;
+  let demoEv = null, demoFun = {};
   let fb = null, D = null, page = 'home', q = '', sort = 'score';
   const PWK = 'zl-admin-pw';
   let PW = ''; try { PW = localStorage.getItem(PWK) || ''; } catch (e) {}
@@ -274,7 +277,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <details class="lnow" ${oa ? 'open' : ''}><summary>想讓它自己在某個時間開</summary><label class="lk ld"><span>開服時間</span><input id="oaAt" class="oat" type="datetime-local" value="${toInput(oa || Date.now() + 36e5)}"></label>
         <div class="lg2"><button class="btn ghost" id="oaSet">${oa ? '改成這個時間' : '設定自動開服'}</button>${oa ? '<button class="btn ghost" id="oaNo">取消自動開服</button>' : ''}</div></details></div>`;
     return `${D.meta.wiping ? '<div class="card shut">正在把資料歸零，大約要一分鐘，等一下再重新整理</div>' : ''}
-      ${!opened && g.on ? launch() : `<div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p>${g.on ? `<button class="btn" id="filmTog" style="margin-top:9px">等待頁的「看開場動畫」按鈕：${g.film ? '已放上去' : '沒有放'}</button>` : ''}</div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>`}${opened ? `<p class="dim" style="margin:-4px 4px 10px;font-size:13px">${dt(opened)} 正式開服</p>` : ''}
+      ${!opened && g.on ? launch() : `<div class="card gatec ${g.on ? 'shut' : ''}"><div><b>${g.on ? '入口關閉中' : '入口開放中'}</b><p>${g.on ? `其他人看到「${esc(g.msg || '')}」。能進來的：${al.join('、') || '沒有人'}（在「玩家」點名字可以加人）` : '所有人都可以登入和註冊'}</p>${g.on ? `<button class="btn" id="filmTog" style="margin-top:9px">等待頁的「看開場動畫」按鈕：${g.film ? '已放上去' : '沒有放'}</button>` : ''}</div><button class="btn ${g.on ? 'gold' : 'danger'}" id="gateTog">${g.on ? '開放給所有人' : '關閉入口'}</button></div>`}${opened ? `<p class="dim" style="margin:-4px 4px 10px;font-size:13px">${dt(opened)} 正式開服</p>` : ''}${opened || !g.on ? window.ADM.F.html() : ''}
       <div class="kpis">
         <div class="card kpi"><small>玩家總數</small><b>${ps.length}</b><em>人</em></div>
         <div class="card kpi"><small>24 小時內上線</small><b>${active}</b><em>人</em></div>
@@ -403,7 +406,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   function go(p) { if (page === 'player' && p !== 'player' && window.ADM.P.dirty()) { if (!confirm('還有改了沒存的，確定離開？')) return; window.ADM.P.drop(); } page = p; closeSheet(); render(); scrollTo(0, 0); if (old && p !== 'player') load(); }
   // 給 adminp.js（玩家詳細頁、總表、調整紀錄）用
   window.ADM = { $, esc, fmt, ago, dt, toast, call, FAC, sheet, closeSheet, giveForm, readGive, inGate, load, go, draw: () => render(), stale: () => { old = true; }, get D() { return D; }, get page() { return page; } };
-  window.ADM.P = window.ADMP(window.ADM); window.ADM.C = window.ADMC(window.ADM);
+  window.ADM.P = window.ADMP(window.ADM); window.ADM.C = window.ADMC(window.ADM); window.ADM.F = window.ADMF(window.ADM);
 
   /* ---------- 事件 ---------- */
   document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.p); };
@@ -503,6 +506,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     if (op === 'alog') return Promise.resolve({ l: [{ id: 'a', t: Date.now() - 6e5, u: 'u0', a: '赤壁孤狼', k: 'edit', ch: [['gens.guanyu.own', 0, 1], ['gens.guanyu.up', 0, 3], ['tokens', 12, 50]], x: '補償 bug', un: 0 }] });
     if (op === 'edit' || op === 'undo' || op === 'userPw') return Promise.reject(new Error('示範資料不能存'));
     if (op === 'codes') return Promise.resolve({ l: [{ k: '跨年快樂', r: { twd: 150, tokens: 5 }, max: 0, n: 4, end: Date.now() + 5 * 864e5, off: 0, t: Date.now() - 864e5, x: '群組發的', u: { u1: ['曹營夜梟', Date.now() - 36e5], u2: ['江東小霸王', Date.now() - 72e5] } }, { k: 'KX7M2PQA', r: { twd: 300 }, max: 1, n: 1, end: 0, off: 0, t: Date.now() - 2 * 864e5, x: '段考第一名', u: { u5: ['臥龍門生', Date.now() - 864e5] } }] });
+    if (op === 'stir') { const n = Date.now(), f = D.meta.fun = D.meta.fun || {}; demoFun = f; if (a.k === 'box') f.bx = n + 6e5; else if (a.k === 'dbl') f.dbl = [{ s: n, e: n + 12e5 }]; else f.ch = { id: 'c', t: n, e: n + 6e5, n: 5, w: [{ a: '曹營夜梟' }, { a: '鐵騎無名' }] }; return Promise.resolve({ t: n, e: n + 6e5 }); }
     if (op === 'codeNew') return Promise.resolve({ k: R.codeKey(a.code) || 'DEMO2345' });
     if (op !== 'overview') return Promise.resolve({});
     const now = Date.now(), names = [['ricky', '赤壁孤狼', 'shu'], ['amy0214', '曹營夜梟', 'wei'], ['kevin', '江東小霸王', 'wu'], ['jason_c', '鐵騎無名', 'wei'], ['yuting', '錦帆少年', 'wu'], ['bobo', '臥龍門生', 'shu'], ['leo99', '許都狐', 'wei'], ['mia', '赤壁東風', 'wu'], ['test01', '測試帳號', 'shu']];
@@ -510,7 +514,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
     R.LORDS.slice(0, 12).forEach((l, i) => players.push({ uid: 'ai_' + l.id, acct: '', alias: l.n, fac: l.f, ai: l.ty, land: 8 + i, score: 0, palace: 4 + i % 3, power: 21000, troops: 24000, gens: 9, tokens: 3, coin: 900, res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: 9, created: now, last: now, gar: [] }));
     players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
-    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, open: /[?&]open/.test(location.search) ? now - 864e5 : 0, openAt: /[?&]oat/.test(location.search) ? now + 8 * 36e5 : 0, ev: demoEv, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), nat: { wei: 1240, shu: 980, wu: 1410 }, tiles: 182, marches: 4 });
+    return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, open: /[?&]open/.test(location.search) ? now - 864e5 : 0, openAt: /[?&]oat/.test(location.search) ? now + 8 * 36e5 : 0, ev: demoEv, fun: demoFun, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), nat: { wei: 1240, shu: 980, wu: 1410 }, tiles: 182, marches: 4 });
   }
 })();
 </script>

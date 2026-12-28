@@ -2,7 +2,7 @@
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert');
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash', 'fun', 'gm']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js');
 const born = R.bornPlayer; R.bornPlayer = R.newPlayer;      // 測試用有底子的角色，全部是零的新角色在最後面測
 const trendOf = R.trendOf; R.trendOf = () => 'none';      // 今日大勢每天不同，會讓數字變來變去，這裡先關掉
@@ -181,7 +181,8 @@ const map = () => { const m = M(), save = () => F.docs.set('world/map', R.packMa
       assert.ok(bz() && bz().hp === bz().max && bz().n >= 1, '普查就會先準備好今天的頭目'); D('world/meta').season.end = z + 9e8; for (const u of ['u1', 'u2']) { const p = D('players/' + u); for (let i = 1; i <= 8; i++) p.trial.s[i] = 1; p.bld.palace = 14; p.seen = p.last = z; for (const g of ['zhaoyun', 'liaohua', 'zhoucang', 'madai', 'guanping', 'yujin']) p.gens[g] = Object.assign(R.newGen(), { exp: 40000 }); }
       clock(12); await assert.rejects(act('u1', 'boss', { g: ['zhaoyun', 'liaohua', 'zhoucang'] }), /19:00 到 22:00/); clock(19.01); F.pushed && (F.pushed.length = 0); await fn.tick(); assert.equal(bz().an, 1, '19:00 通知過了'); const rv = bz().rev; await fn.tick(); assert.ok(bz().rev <= rv + 1, '不會每分鐘都寫');
       const r = await act('u1', 'boss', { g: ['zhaoyun', 'liaohua', 'zhoucang'], fm: 'fangyuan' }); assert.ok(r.out.dm > 0 && r.bz.hp === bz().hp && bz().hp === bz().max - r.out.dm && r.p.bz.n === 1); await assert.rejects(act('u1', 'boss', { g: ['madai', 'zhaoyun', null] }), /已經出戰過/);
-      bz().hp = 200; const k = await act('u2', 'boss', { g: ['madai', 'guanping', 'yujin'] }); assert.ok(k.out.kill && bz().hp === 0 && bz().last.u === 'u2'); const c = await act('u1', 'bzClaim'); assert.ok(c.out.kill && c.out.kill.loot === 1 && c.p.bz.tr[bz().k] === 1); await assert.rejects(act('u1', 'bzClaim'), /沒有可以領/);
+      bz().hp = 200; const CR = require('crypto'), ri = CR.randomInt; let k; CR.randomInt = () => 20261228; try { k = await act('u2', 'boss', { g: ['madai', 'guanping', 'yujin'] }); } finally { CR.randomInt = ri; } // 這一場的亂數固定，不然主將偶爾會先被秒掉，測試就看運氣
+      assert.ok(k.out.kill && bz().hp === 0 && bz().last.u === 'u2'); const c = await act('u1', 'bzClaim'); assert.ok(c.out.kill && c.out.kill.loot === 1 && c.p.bz.tr[bz().k] === 1); await assert.rejects(act('u1', 'bzClaim'), /沒有可以領/);
       clock(22.02); await fn.tick(); assert.ok(bz().end && bz().ed && bz().snap.win && bz().snap.n === 2); assert.ok((await act('u1', 'bzClaim')).out.rank); clock(24 + 9); await fn.tick(); assert.ok(bz().day === R.day(Date.now()) && !bz().end && bz().lv > 1 && bz().snap.s.u2, '隔天換新的頭目');
       assert.equal(F.logs.slice(t0).filter(x => x[0] === 'error').length, 0, JSON.stringify(F.logs.slice(t0).filter(x => x[0] === 'error')).slice(0, 300));
     } finally { Date.now = real; } }

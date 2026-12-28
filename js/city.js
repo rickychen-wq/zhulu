@@ -62,10 +62,10 @@
   function pick(id) { cur = id; if (id) last = id; scene(); detail(); cam(); }
   $('#cview').addEventListener('click', e => { const b = e.target.closest('.cyb'); if (b) { SFX.tap(); pick(b.dataset.id === cur ? null : b.dataset.id); } else if (cur) { SFX.tap(); pick(null); } });
   $('#queue').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { SFX.tap(); pick(b.dataset.id); } };
-  let lvs = null;
+  let lvs = null, gmw = false;
   /** 完工特效：在任何頁面都會提示 */
   function celebrate() {
-    const v = V(), now = Object.assign({}, v.bld);
+    const v = V(), now = Object.assign({}, v.bld); if (N.gmOn() !== gmw) { gmw = N.gmOn(); lvs = null; } // 開關管理員模式不是升級，不要跳完工
     if (lvs) for (const id in now) if (now[id] > lvs[id]) { if (!document.body.classList.contains('guiding')) ZL.toast(`${byId(id).name} 升級到 Lv${now[id]}！`); SFX.chime(4); const el = elOf(id); if (el && ZL.page === 'city') { const [x, y] = ZL.stagePos(el); FX.spark(x, y, 90, '255,224,150', [4, 15], [0.6, 1.3]); FX.rise(x, y + 40, 40, '255,214,140', 70); FX.shake = 6; el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 700); } }
     lvs = now;
   }

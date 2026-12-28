@@ -2,10 +2,10 @@
 (function () {
   const { $, fmt, esc, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view, A = R.AU, HOUR = 3600e3, uid = () => N.uid;
   const doc = () => { if (N.au) N.au = R.auRoll(N.au, ZL.now()); return N.au || R.auRoll(null, ZL.now()); }, F = f => ZL.FACTIONS[f];
-  const num = n => n >= 1e5 ? (n / 1e4).toFixed(1).replace(/\.0$/, '') + '萬' : fmt(n), QN = { 3: '#7fb6ff', 4: '#c79bff', 5: '#ffc861' };
-  const big = L => L.k === 'gen' ? (ZL.CUTY[L.i] != null ? ZL.splash(L.i) : `assets/gen/${ZL.GI[L.i].img}.webp`) : L.k === 'gear' ? `assets/gear/${L.i}.webp` : L.k === 'tac' ? `assets/tac/${L.i}.webp` : `assets/item/${L.i}.webp`, thumb = L => L.k === 'gen' ? ZL.av(L.i) : big(L);
-  const nm = L => L.n.replace('兵法・', '');
-  const sub = L => L.k === 'gen' ? `${'★'.repeat(L.q)}　${F(R.GEN[L.i].f).full}武將${V().gens[L.i] ? '　已經有了，多一份將魂' : ''}` : L.k === 'gear' ? `${R.GQ[L.q].n}${{ w: '武器', a: '防具', m: '坐騎', t: '寶物' }[R.GEAR[L.i].s]}${L.l ? `　+${L.l}` : ''}${L.af ? '　' + L.af.map(x => R.affText ? R.affText(x) : '').join('、') : ''}` : L.k === 'tac' ? `${R.TAC[L.i].q} 級戰法${V().tac[L.i] ? `　已經會了，換成 ${R.TAC_PTS[R.TAC[L.i].q]} 戰法點` : '　標到馬上學會'}<br>${R.tacText(L.i, 1)}` : '直接放進行囊';
+  const num = n => n >= 1e5 ? (n / 1e4).toFixed(1).replace(/\.0$/, '') + '萬' : fmt(n), QN = { 3: '#7fb6ff', 4: '#c79bff', 5: '#ffc861', 6: '#ff7f62' };
+  const big = L => L.got ? `assets/${L.got.g ? 'gear' : 'item'}/${L.got.i}.webp` : L.k === 'gen' ? (ZL.CUTY[L.i] != null ? ZL.splash(L.i) : `assets/gen/${ZL.GI[L.i].img}.webp`) : L.k === 'gear' ? `assets/gear/${L.i}.webp` : L.k === 'tac' ? `assets/tac/${L.i}.webp` : `assets/item/${L.i}.webp`, thumb = L => L.k === 'gen' ? ZL.av(L.i) : big(L);
+  const nm = L => L.got ? L.got.n : L.n.replace('兵法・', '');
+  const sub = L => L.bx ? (L.got ? `${L.b && L.b.u === uid() ? '你' : esc((L.b || {}).a || '')}打開了盲盒<br>${L.got.d}` : '可能是神器，也可能是一根草<br>得標才會打開，在那之前誰都不知道') : L.k === 'gen' ? `${'★'.repeat(L.q)}　${F(R.GEN[L.i].f).full}武將${V().gens[L.i] ? '　已經有了，多一份將魂' : ''}` : L.k === 'gear' ? `${R.GQ[L.q].n}${{ w: '武器', a: '防具', m: '坐騎', t: '寶物' }[R.GEAR[L.i].s]}${L.l ? `　+${L.l}` : ''}${L.af ? '　' + L.af.map(x => R.affText ? R.affText(x) : '').join('、') : ''}` : L.k === 'tac' ? `${R.TAC[L.i].q} 級戰法${V().tac[L.i] ? `　已經會了，換成 ${R.TAC_PTS[R.TAC[L.i].q]} 戰法點` : '　標到馬上學會'}<br>${R.tacText(L.i, 1)}` : '直接放進行囊';
   const face = b => R.isAI(b.u) ? ZL.lordI(b.u) : `<i class="lordi me" style="--fc:${F(b.f).color}">${esc(b.a.slice(0, 1))}</i>`;
 
   const el = document.createElement('div'); el.id = 'auc'; $('#stage').insertBefore(el, $('#pick'));
@@ -27,20 +27,20 @@
   const left = L => Math.max(0, (L.e - ZL.now()) / 1000);
   function stage() {
     const d = doc(), L = d.l[cur], st = R.auLot(L, ZL.now()) === 'soon' ? 'wait' : 'live', b = top(cur), me = b && b.u === uid(), end = !!L.x && at(cur) >= cnt(L), c = L.k === 'gen' && ZL.CUTY[L.i];
-    ZL.setHTML(el.querySelector('.aus'), `<div class="aua ${L.k}${L.k === 'gen' && c == null ? ' po' : ''}" style="--q:${QN[L.q]}">${L.k === 'gen' ? `<i style="background-image:url(${big(L)})${c != null ? `;background-position:50% ${c}%` : ''}"></i>` : `<i class="ray"></i><img src="${big(L)}" alt="">`}</div>
-      <div class="aun"><h3 class="${ZL.br(nm(L)).trim()}" style="color:${QN[L.q]}">${L.k === 'item' ? L.n.split('、').join('<br>') : nm(L)}</h3><p>${sub(L)}</p></div>
+    ZL.setHTML(el.querySelector('.aus'), `<div class="aua ${L.k}${L.k === 'gen' && c == null ? ' po' : ''}" style="--q:${QN[(L.got || L).q]}">${L.k === 'gen' ? `<i style="background-image:url(${big(L)})${c != null ? `;background-position:50% ${c}%` : ''}"></i>` : `<i class="ray"></i><img src="${big(L)}" alt="">`}</div>
+      <div class="aun"><h3 class="${ZL.br(nm(L)).trim()}" style="color:${QN[(L.got || L).q]}">${L.k === 'item' ? L.n.split('、').join('<br>') : nm(L)}</h3><p>${sub(L)}</p></div>
       <div class="aup${me ? ' me' : ''}${end ? ' end' : ''}"><small>${st === 'wait' || !b ? '底價' : end ? '成交價' : '目前最高'}</small><b><img src="assets/item/coin.webp" alt="">${fmt(b ? b.v : L.p)}</b>${b ? `<span>${face(b)}${me ? (end ? '你標到了' : '你領先') : esc(b.a) + (end ? ' 標走了' : ' 領先')}</span>` : `<span class="no">${end ? '沒有人出價' : st === 'wait' ? `${R.hm(L.s)} 開拍` : '還沒有人出價'}</span>`}</div>`);
   }
   function lots() {
     const d = doc(), now = ZL.now();
-    const w = el.querySelector('.aul'); w.classList.toggle('n5', d.l.length > 4);
-    ZL.setHTML(w, d.l.map((L, i) => [L, i]).sort((x, y) => (y[0].sp || 0) - (x[0].sp || 0)).map(([L, i]) => { const b = L.b, me = b && b.u === uid(), st = R.auLot(L, now); return `<button class="${i === cur ? 'on ' : ''}${st}${me ? ' me' : ''}${L.sp ? ' sp' : ''}" data-l="${i}" style="--q:${QN[L.q]}"><i class="${L.k}" style="background-image:url(${thumb(L)})"></i><span><b>${R.hm(L.s)}</b><em>${st === 'live' ? '開拍' : st === 'end' ? (me ? '得標' : b ? '成交' : '流標') : '等待'}</em></span><small>${st === 'end' && b ? num(b.v) : nm(L).split('、')[0]}</small><u></u></button>`; }).join(''));
+    const w = el.querySelector('.aul'); w.classList.toggle('n5', d.l.filter(x => !x.bx).length + d.l.some(x => x.bx) > 4);
+    const lb = d.l.filter(x => x.bx).pop(); ZL.setHTML(w, d.l.map((L, i) => [L, i]).filter(([L]) => !L.bx || L === lb).sort((x, y) => (y[0].sp || 0) - (x[0].sp || 0)).map(([L, i]) => { const b = L.b, me = b && b.u === uid(), st = R.auLot(L, now); return `<button class="${i === cur ? 'on ' : ''}${st}${me ? ' me' : ''}${L.sp ? ' sp' : ''}" data-l="${i}" style="--q:${QN[L.q]}"><i class="${L.k}" style="background-image:url(${thumb(L)})"></i><span><b>${R.hm(L.s)}</b><em>${st === 'live' ? '開拍' : st === 'end' ? (me ? '得標' : b ? '成交' : '流標') : '等待'}</em></span><small>${st === 'end' && b ? num(b.v) : nm(L).split('、')[0]}</small><u></u></button>`; }).join(''));
     return now;
   }
   function feed() {
     const L = doc().l[cur], k = cnt(L) - at(cur), l = (L.h || []).slice(k), st = R.auLot(L, ZL.now()) === 'soon' ? 'wait' : 'live';
     ZL.setHTML(el.querySelector('.auf'), l.length ? l.map((e, i) => `${e.q ? `<div class="auq">${ZL.lordI(e.q.u)}<p><b>${esc(e.q.a)}</b>放棄了<em>「${esc(e.q.x)}」</em></p></div>` : ''}<div class="${i ? '' : 'nw'}${e.u === uid() ? ' me' : ''}">${face(e)}<p><b>${e.u === uid() ? '你' : esc(e.a)}</b>出 <u>${fmt(e.v)}</u>${e.x ? `<em>「${esc(e.x)}」</em>` : ''}</p></div>`).join('')
-      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>${L.sp ? '今天限定，不算在一晚一件裡' : '一個晚上只能標一件'}${(ZL.Net.meta || {}).noai ? '' : '<br>諸侯也會來搶'}</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
+      : st === 'wait' ? `<p class="hp"><b>${R.hm(L.s)} 開拍，${R.hm(L.e)} 落槌</b>出價先扣錢，被超過馬上全部退回<br>${L.bx ? '盲盒限時開拍，不算在一晚一件裡' : L.sp ? '今天限定，不算在一晚一件裡' : '一個晚上只能標一件'}${(ZL.Net.meta || {}).noai ? '' : '<br>諸侯也會來搶'}</p>` : '<p class="hp">還沒有人出價，用底價就能領先</p>');
   }
   /** 三個出價按鈕：剛好超過、多一點、多很多。按第一下變成確認，再按一下才真的出 */
   const nice = v => { const s = v >= 1e4 ? 100 : v >= 1e3 ? 50 : 10; return Math.ceil(v / s) * s; }, asks = L => { const m = R.auMin(L); return [m, nice(m * 1.18), nice(m * 1.45)]; };
@@ -86,16 +86,17 @@
   /** 落槌 */
   const done = {};
   function hammer(i) {
-    const d = doc(), L = d.l[i], key = d.day + i; if (!L.x || done[key] || !isOn()) return; done[key] = 1; all(); if (!L.b) { SFX.whoosh(.4); return; }
+    const d = doc(), L = d.l[i], key = d.day + i + (L.bx ? '-' + L.s : ''); if (!L.x || done[key] || !isOn()) return; done[key] = 1; all(); if (!L.b) { SFX.whoosh(.4); return; }
     const me = L.b.u === uid(), h = document.createElement('div'); h.className = 'auhm'; h.innerHTML = '<b class="br">成交</b>'; el.querySelector('.aus').appendChild(h); SFX.whoosh(.4);
     setTimeout(() => { if (!h.isConnected) return; const [x, y] = ZL.stagePos(h); SFX.boom(); setTimeout(() => SFX.gong(), 130); FX.shake = 14; ZL.pop(x, y, 110, '255,205,105', { k: 1.05 }); }, 300);
     if (me) setTimeout(() => prize(L), 1500); setTimeout(() => { if (!isOn()) return; const k = R.auNow(doc(), ZL.now()); if (k >= 0 && !me) { cur = k; shown[k] = cnt(doc().l[k]); all(); } }, 3600);
   }
-  const foe = L => { const z = R.auRival(L); return z ? `。${z.a}盯上你了` : ''; }, wonKey = L => N.au.day + (L.sp ? 'sp' : '') + L.i;
+  const foe = L => { const z = R.auRival(L); return z ? `。${z.a}盯上你了` : ''; }, wonKey = L => N.au.day + (L.bx ? 'bx' + L.s : (L.sp ? 'sp' : '') + L.i);
   /** 得標：武將用金卡登場，其他的用落章 */
   async function prize(L) {
     const k = wonKey(L); if (mineSeen.includes(k)) return; mineSeen += k; try { localStorage.setItem('zl-auw-' + uid(), k); } catch (e) {}
-    if (L.k === 'gen' && ZL.Burst.has(L.i)) await ZL.Burst(L.i, { note: `你用 ${fmt(L.b.v)} 銅幣標下${foe(L)}` });
+    if (L.bx) { const g = L.got || { n: '神秘盲盒', q: 3, d: '' }; await ZL.stamp({ img: big(L), n: g.n, d: `盲盒打開是「${g.n}」。${g.d}。你花了 ${fmt(L.b.v)} 銅幣`, q: Math.min(5, g.q), rw: '', share: { hero: ZL.avatarOf(V()), title: '盲盒', sub: g.n, note: `${fmt(L.b.v)} 銅幣` } }); }
+    else if (L.k === 'gen' && ZL.Burst.has(L.i)) await ZL.Burst(L.i, { note: `你用 ${fmt(L.b.v)} 銅幣標下${foe(L)}` });
     else await ZL.stamp({ img: L.k === 'gen' ? ZL.av(L.i) : big(L), n: L.n.split('、')[0], d: `${L.n.includes('、') ? '還有' + L.n.split('、').slice(1).join('、') + '。' : ''}你用 ${fmt(L.b.v)} 銅幣標下${foe(L)}`, q: L.q >= 5 ? 5 : L.q, rw: '', share: { hero: L.k === 'gen' ? L.i : ZL.avatarOf(V()), title: '得標', sub: L.n, note: `${fmt(L.b.v)} 銅幣` } });
   }
 
@@ -125,6 +126,8 @@
     // 沒看到落槌的得標者：回到遊戲時補一次
     if (!isOn() && !document.body.classList.contains('battling') && !(ZL.Brief && ZL.Brief.busy()) && N.au) { let s = ''; try { s = localStorage.getItem('zl-auw-' + uid()) || ''; } catch (e) {} mineSeen += s; const w = d.l.find(q => q.x && q.b && q.b.u === uid() && !mineSeen.includes(wonKey(q))); if (w) prize(w); }
   }
+  // 管理員臨時開的盲盒：伺服器在行軍那份資料裡留了記號，看到才去聽拍賣會
+  N.on(w => { if ((w === 'live' || w === 'ready') && N.mode === 'live' && (N.live || {}).bx > ZL.now() - 60e3 && V()) N.watchAu(); });
   N.on(w => {
     if (w === 'ready' && V() && R.auOpen(V())) { const h = ((ZL.now() + 8 * HOUR) % (24 * HOUR)) / HOUR; if (h > ((R.auSp(R.day(ZL.now())) || { h: [A.h0] }).h[0]) - .1) N.watchAu(); }
     if (w !== 'au') { if (w === 'ready' || w === 'p') pill(); if (w === 'p' && isOn()) bar(); return; }

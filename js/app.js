@@ -6,7 +6,7 @@
   ZL.view = null;
   ZL.apply = () => {
     const v = N.view(); if (!v) return null;
-    ZL.view = v; const cap = R.cap(v), rt = R.rates(v), sp = N.speed();      // 畫面上寫的「每小時」都是真實時間
+    ZL.view = v; const cap = R.cap(v), rt = R.ratesAt(v, ZL.now()), sp = N.speed();      // 畫面上寫的「每小時」都是真實時間
     for (const k of R.RES) P.res[k] = [v.res[k], cap, rt[k] * sp];
     Object.assign(P, { alias: v.alias, fac: v.fac, home: v.home, tokens: v.tokens, pity: v.pity, coin: v.coin, starve: v.starve });
     ZL.BUILDINGS.forEach(b => b.lv = v.bld[b.id] || 0);

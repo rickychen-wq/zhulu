@@ -67,7 +67,7 @@ window.ADMP = function (A) {
         <div class="pwr"><input id="usrPw" type="text" maxlength="32" placeholder="新密碼（6 到 32 個字）" value="${esc(npw)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="btn ghost" data-a="rnd">幫我想</button><button class="btn gold" data-a="pw">換掉</button></div><div id="pwOk"></div></div>
       <div class="sec"><h3>頭像框</h3><div class="frs">${R.FRAME_IDS.map(id => `<button class="${val('fr.' + id) ? 'on' : ''}${has('fr.' + id) ? ' ch' : ''}" data-sw="fr.${id}">${pic('fr/' + id)}<small>${R.FRAMES[id].n}</small></button>`).join('')}</div></div>`}
       <div class="sec"><h3>最近的戰報</h3>${W.rep.length ? W.rep.map(r => `<div class="rpl"><i class="${r.draw || r.kind === 'miss' || r.kind === 'poke' ? '' : good(r) ? 'w' : 'l'}">${(K[r.kind] || (() => '戰報'))(r)}</i><span>${esc(r.name || '')}${r.lv && r.kind === 'attack' ? ` <small>Lv${r.lv}</small>` : ''}${r.by && r.by.a ? ` <small>${esc(r.by.a)}</small>` : r.foe && r.foe.a ? ` <small>${esc(r.foe.a)}</small>` : ''}</span><small>${ago(r.t)}</small></div>`).join('') : '<p class="dim t13">還沒有戰報</p>'}</div>
-      ${ro() ? '' : `<div class="sec"><h3>管理</h3><div class="row" style="margin-top:0"><button class="btn ghost" data-a="pass">${A.inGate(uid) ? '取消維護中通行' : '維護中允許進入'}</button><button class="btn ${p.ban ? 'ghost' : 'danger'}" data-a="ban">${p.ban ? '解除停權' : '停權'}</button><button class="btn danger" data-a="del">刪除角色</button></div><p class="dim" style="font-size:12px;margin-top:8px">刪除角色會放掉他的土地、名字和國家名額，不能復原。</p></div>`}`;
+      ${ro() ? '' : `<div class="sec"><h3>管理</h3><div class="row" style="margin-top:0"><button class="btn ghost" data-a="pass">${A.inGate(uid) ? '取消維護中通行' : '維護中允許進入'}</button><button class="btn ghost" data-a="gmok">${p.gmok ? '收回管理員按鈕' : '給他管理員按鈕'}</button><button class="btn ${p.ban ? 'ghost' : 'danger'}" data-a="ban">${p.ban ? '解除停權' : '停權'}</button><button class="btn danger" data-a="del">刪除角色</button></div><p class="dim" style="font-size:12px;margin-top:8px">刪除角色會放掉他的土地、名字和國家名額，不能復原。</p></div>`}`;
   }
 
   /* ---------- 武將 ---------- */
@@ -142,7 +142,7 @@ window.ADMP = function (A) {
   }
 
   /* ---------- 紀錄 ---------- */
-  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', openAt: '設定自動開服', openNo: '取消自動開服', wipe: '全服歸零', code: '新增兌換碼', codeDel: '刪除兌換碼' };
+  const KN = { edit: '調整', give: '發獎勵', pw: '重設登入密碼', ban: '停權', unban: '解除停權', del: '刪除角色', open: '正式開服', openAt: '設定自動開服', openNo: '取消自動開服', wipe: '全服歸零', code: '新增兌換碼', codeDel: '刪除兌換碼', fun_box: '開盲盒拍賣', fun_chest: '開天降寶箱', fun_dbl: '開雙倍資源', gmOn: '給管理員按鈕', gmOff: '收回管理員按鈕' };
   async function logs(all) { try { const r = await call('alog', all ? {} : { uid }); L = { all: !!all, uid, l: r.l }; } catch (e) { L = { all: !!all, uid, l: [], err: e.message }; } A.draw(); }
   const logRow = (x, all) => `<div class="card lgr${x.un ? ' un' : ''}"><div class="h"><b>${KN[x.k] || x.k}${all ? `　<span class="au">${esc(x.a)}</span>` : ''}</b><small>${dt(x.t)}</small></div>${x.ch && x.ch.length ? `<p>${x.ch.slice(0, 14).map(c => say(c, { gear: {} })).join('<br>')}${x.ch.length > 14 ? `<br><small>…還有 ${x.ch.length - 14} 項</small>` : ''}</p>` : ''}${x.x ? `<p class="dim">「${esc(x.x)}」</p>` : ''}${x.un ? `<small class="dim">${ago(x.un)}復原了</small>` : x.ch && x.ch.length && x.u !== 'all' ? `<button class="btn ghost sm" data-undo="${x.id}">復原這一筆</button>` : ''}</div>`;
   function logTab() { if (!L || L.all || L.uid !== uid) { logs(false); return '<div class="empty">讀取中…</div>'; } return L.err ? `<div class="empty">${esc(L.err)}</div>` : L.l.map(x => logRow(x)).join('') || '<div class="empty">還沒有調整過他</div>'; }
@@ -198,6 +198,7 @@ window.ADMP = function (A) {
       try { const r = await call('userPw', { uid, newPw: npw }), txt = `逐鹿登入\n帳號：${r.acct}\n密碼：${npw}`; toast('密碼換好了'); $('#pwOk').innerHTML = `<div class="pwok"><p>換好了，只有現在看得到，記得抄下來或複製給他：</p><p>帳號 <b>${esc(r.acct)}</b>　密碼 <b>${esc(npw)}</b></p><button class="btn ghost sm" id="pwCp">複製</button></div>`; $('#pwCp').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('已複製'), () => toast('複製不了，用抄的吧')); npw = ''; $('#usrPw').value = ''; L = null; } catch (x) { toast(x.message); } a.disabled = false;
     }
     else if (k === 'pass') { const on = !A.inGate(uid); run(async () => { await call('gateAllow', { uid, on }); await A.load(true); }, on ? `維護中 ${W.p.alias} 也能進來` : `已取消 ${W.p.alias} 的通行`); }
+    else if (k === 'gmok') { const on = !W.p.gmok; if (!confirm(on ? `「${W.p.alias}」的遊戲上面會多一顆「管理員」按鈕，可以把自己變成滿級的分身。確定給？` : `收回「${W.p.alias}」的管理員按鈕？正開著的話會直接變回原本的樣子。`)) return; run(() => call('gmok', { uid, on }), on ? '給了，他重開遊戲就看得到' : '收回了'); }
     else if (k === 'ban') { const on = !W.p.ban; if (on && !confirm(`停權「${W.p.alias}」？他將無法進行任何操作。`)) return; run(() => call('ban', { uid, on, alias: W.p.alias }), on ? '已停權' : '已解除停權'); }
     else if (k === 'del') {
       if (!confirm(`確定刪除「${W.p.alias}」的角色？土地、建築、武將都會消失，不能復原。`)) return; if (prompt('再確認一次：請輸入他的化名') !== W.p.alias) { toast('已取消'); return; }
