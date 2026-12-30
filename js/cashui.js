@@ -3,7 +3,6 @@
 (function () {
   const { $, fmt, esc, SFX, FX } = ZL, R = window.ZLR, N = ZL.Net, V = () => ZL.view;
   const TABS = [['token', '招募令'], ['coin', '銅幣'], ['mat', '物資'], ['gen', '武將'], ['gear', '兵器'], ['tac', '戰法'], ['gift', '累積獎勵'], ['code', '兌換碼']], QC = { 3: '98,170,240', 4: '178,132,255', 5: '255,190,84', 6: '255,118,84' };
-  const FULL = false, full = () => FULL || !N.isLive(), sold = x => full() || /^[tcm][1-4]$/.test(x.id), tabs = () => TABS.filter(x => full() || !['gen', 'gear', 'tac'].includes(x[0]));      // 先只在示範模式開放
   let el = null, tab = 'token', busy = false, box = null;
   const isOn = () => !!(el && el.isConnected), im = id => `assets/item/${id}.webp`, bal = () => (V() || {}).twd || 0, nt = n => `<i>NT$</i>${fmt(n)}`;
   const wait = ms => new Promise(r => setTimeout(r, ms)), no0 = () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).slice(-14);
@@ -16,7 +15,7 @@
   /* ---------- 主畫面 ---------- */
   function shell() {
     document.querySelectorAll('#cash').forEach(x => x.remove()); el = document.createElement('div'); el.id = 'cash';
-    el.innerHTML = `<div class="bg"></div><div class="hd"><h2>儲值商城</h2><div class="czt">${tabs().map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}</div><div class="czb"><img src="${im('twd')}" alt=""><span><small>新台幣</small><b></b></span></div><button class="x" aria-label="關閉">×</button></div><div class="bd"></div><p class="ftn"></p>`;
+    el.innerHTML = `<div class="bg"></div><div class="hd"><h2>儲值商城</h2><div class="czt">${TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}</div><div class="czb"><img src="${im('twd')}" alt=""><span><small>新台幣</small><b></b></span></div><button class="x" aria-label="關閉">×</button></div><div class="bd"></div><p class="ftn"></p>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el && el.classList.add('on')); el.addEventListener('click', click);
     el.addEventListener('input', e => { if (e.target.id === 'czIn') { const b = el.querySelector('[data-a=redeem]'); if (b) b.disabled = busy || R.codeKey(e.target.value).length < 3; } });
     el.addEventListener('keydown', e => { if (e.target.id === 'czIn' && e.key === 'Enter') { e.preventDefault(); redeem(); } });
@@ -33,7 +32,7 @@
   function picks(t) {
     const l = R.cashPicks(t), k = x => t === 'tac' ? 'tac' + R.TAC[x.i].q : t + x.q, ks = [...new Set(l.map(k))], loose = R.CASH.filter(x => x.g === t);
     const own = x => /已經/.test(R.cashNo(V(), x, 1)) ? 1 : 0;
-    return (loose.length ? sec('隨機', '開出一件八大套裝的史詩兵器', loose) : '') + ks.map(q => sec(NOTEB[q][0], `每${t === 'gen' ? '位' : t === 'gear' ? '件' : '個'} ${fmt(R.CASHV[q])} 元，${NOTEB[q][1]}`, l.filter(x => k(x) === q).sort((a, b) => own(a) - own(b)), t)).join('');
+    return ks.map(q => sec(NOTEB[q][0], `每${t === 'gen' ? '位' : t === 'gear' ? '件' : '個'} ${fmt(R.CASHV[q])} 元，${NOTEB[q][1]}`, l.filter(x => k(x) === q).sort((a, b) => own(a) - own(b)), t)).join('') + (loose.length ? sec('隨機', '開出一件八大套裝的史詩兵器', loose) : '');
   }
   const when = t => { const d = new Date(t + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   function code() {
@@ -63,7 +62,7 @@
   const NOTE = '新台幣是遊戲裡的錢，由管理員發放。這裡不會扣到真的錢', NOTE2 = '之前花掉的也算。頭像框和名號只有好看，不加戰力';
   function draw(keep) {
     if (!isOn() || !V()) return; el.querySelectorAll('.czt button').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); money(); dot(); el.querySelector('.ftn').textContent = tab === 'gift' ? NOTE2 : NOTE; const list = { mat: 1, gen: 1, gear: 1, tac: 1 }[tab], y0 = keep ? el.querySelector('.bd').scrollTop : 0;
-    const bd = el.querySelector('.bd'); bd.className = 'bd' + (tab === 'code' ? ' cd' : tab === 'gift' ? ' gfs' : list ? ' ls' : full() ? ' n5' : '') + (keep ? ' keep' : ''); bd.innerHTML = tab === 'code' ? code() : tab === 'gift' ? gift() : tab === 'mat' ? sec('單買', '點一下選數量，想買多少都行', R.CASH.filter(x => x.g === 'mat' && x.c && sold(x))) + `<h4 class="csh">組合包<small>一次補齊，比較省事</small></h4><div class="cpk">${R.CASH.filter(x => x.g === 'mat' && !x.c).map(pack).join('')}</div>` : list ? picks(tab) : R.CASH.filter(x => x.g === tab && sold(x)).map(pack).join('');
+    const bd = el.querySelector('.bd'); bd.className = 'bd' + (tab === 'code' ? ' cd' : tab === 'gift' ? ' gfs' : list ? ' ls' : ' n5') + (keep ? ' keep' : ''); bd.innerHTML = tab === 'code' ? code() : tab === 'gift' ? gift() : tab === 'mat' ? sec('單買', '點一下選數量，想買多少都行', R.CASH.filter(x => x.g === 'mat' && x.c)) + `<h4 class="csh">組合包<small>一次補齊，比較省事</small></h4><div class="cpk">${R.CASH.filter(x => x.g === 'mat' && !x.c).map(pack).join('')}</div>` : list ? picks(tab) : R.CASH.filter(x => x.g === tab).map(pack).join('');
     bd.scrollTop = y0; if (!keep) { const on = el.querySelector('.czt .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   }
   function money() { if (!isOn()) return; const b = el.querySelector('.czb b'), s = nt(bal()); if (b._h === s) return; const had = b._h; b._h = s; b.innerHTML = s; if (had) b.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.4,.4,1)' }); }
@@ -86,7 +85,7 @@
       const s = sheet(`${side(it)}<div class="tx"><h3>新台幣不夠</h3><dl><dt>${nameOf(it)} ${numOf(it)}</dt><dd>${nt(it.v)}</dd><dt>你的餘額</dt><dd>${nt(have)}</dd><dt>還差</dt><dd class="bad">${nt(it.v - have)}</dd></dl>${info(it)}<div class="rw2"><button class="btn ghost" data-a="code">輸入兌換碼</button><button class="btn gold" data-a="no">知道了</button></div></div>`, 'lack');
       s.onclick = e => { const b = e.target.closest('[data-a],.bk'); if (!b) return; SFX.tap(); shut(); if (b.dataset.a === 'code') { tab = 'code'; draw(); } }; return;
     }
-    const top = !full() ? 1 : Math.max(1, Math.min(R.cashMax(V(), it), Math.floor(have / it.v))), big = it.id === 'c0' ? 100 : 10, k = no0(); let n = it.id === 'c0' ? Math.min(top, 100) : 1;
+    const top = Math.max(1, Math.min(R.cashMax(V(), it), Math.floor(have / it.v))), big = it.id === 'c0' ? 100 : 10, k = no0(); let n = it.id === 'c0' ? Math.min(top, 100) : 1;
     const s = sheet(`${side(it)}<div class="tx"><h3>${it.k ? nameOf(it) : '確認付款'}</h3>${it.k ? '' : `<div class="qty"><button data-q="${-big}">−${big}</button><button data-q="-1">−</button><b></b><button data-q="1">+</button><button data-q="${big}">+${big}</button><button data-q="max">最多</button></div>`}<dl>${it.k ? '' : `<dt>${nameOf(it)}</dt><dd class="nn"></dd>`}<dt>付款金額</dt><dd class="big"></dd><dt>付完剩下</dt><dd class="lf"></dd></dl>${info(it)}<div class="rw2"><button class="btn ghost" data-a="no">取消</button><button class="btn gold" data-a="pay"></button></div></div>`);
     const $s = q => s.querySelector(q), show = () => { const v = it.v * n; if (!it.k) { $s('.qty b').textContent = fmt(n) + ' 份'; $s('.nn').textContent = numOf(it, n) + (it.ex ? `（含多送 ${fmt(it.ex * n)}）` : '') || '×1'; s.querySelectorAll('[data-q]').forEach(b => { const q = +b.dataset.q; b.disabled = q < 0 ? n <= 1 : n >= top; }); } $s('.big').innerHTML = nt(v); $s('.lf').innerHTML = nt(have - v); $s('[data-a=pay]').innerHTML = `付款 ${nt(v)}`; }; show();
     s.onclick = e => {
