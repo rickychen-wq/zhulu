@@ -7,6 +7,7 @@ const users = [];
 const clone = o => JSON.parse(JSON.stringify(o));
 let reads = 0, writes = 0, auto = 0;
 /* 真的 Firestore 會拒絕的格式，這裡也一樣拒絕 */
+class Inc { constructor(n) { this.n = n; } }      // FieldValue.increment
 const plain = v => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 const bad = m => { throw new Error('Firestore 不收：' + m); };
 function check(v, path) {
@@ -14,6 +15,7 @@ function check(v, path) {
   if (typeof v === 'number' && !Number.isFinite(v)) bad('數字壞掉 ' + path + '=' + v);
   if (typeof v === 'string' && /[\ud800-\udbff](?![\udc00-\udfff])|(?:[^\ud800-\udbff]|^)[\udc00-\udfff]/.test(v)) bad('表情符號被切成一半 ' + path);
   if (Array.isArray(v)) { v.forEach((x, i) => { if (Array.isArray(x)) bad('陣列裡直接放陣列 ' + path + ' ' + JSON.stringify(v).slice(0, 80)); check(x, path + '.' + i); }); return; }
+  if (v instanceof Inc) { if (!Number.isFinite(v.n)) bad('加的數字壞掉 ' + path); return; }
   if (v && typeof v === 'object') { if (!plain(v)) bad('不是單純的物件 ' + path); for (const k of Object.keys(v)) { if (!k || /^__.*__$/.test(k)) bad('欄位名稱 ' + path + '.' + JSON.stringify(k)); check(v[k], path + '.' + k); } }
 }
 /** 一份文件：最多 1 MB、四萬筆索引（每個欄位兩筆，陣列一個元素一筆） */
@@ -25,7 +27,7 @@ class WriteBatch {
   constructor() { this.ops = []; }
   create(r, d) { check(d, r.path); d = clone(d); this.ops.push(() => { if (docs.has(r.path)) throw new Error('已存在 ' + r.path); put(r.path, d); }); return this; }
   set(r, d, o) { check(d, r.path); d = clone(d); this.ops.push(() => { if (o && o.merge && docs.has(r.path)) patch(r.path, d); else put(r.path, d); }); return this; }
-  update(r, d) { for (const k of Object.keys(d)) if (!k || /[~*/[\]]|\.\.|^\.|\.$/.test(k)) bad('欄位路徑 ' + r.path + ' ' + k); check(d, r.path); d = clone(d); this.ops.push(() => patch(r.path, d)); return this; }
+  update(r, d) { for (const k of Object.keys(d)) if (!k || /[~*/[\]]|\.\.|^\.|\.$/.test(k)) bad('欄位路徑 ' + r.path + ' ' + k); check(d, r.path); d = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v instanceof Inc ? v : clone(v)])); this.ops.push(() => patch(r.path, d)); return this; }
   delete(r) { this.ops.push(() => { writes++; docs.delete(r.path); }); return this; }
   async commit() { if (this.ops.length > 500) bad('一次超過 500 筆'); for (const f of this.ops) await f(); }
 }
@@ -35,7 +37,7 @@ function put(path, d) { check(d, path); limit(d, path); writes++; docs.set(path,
 function patch(path, p) {
   const o = docs.get(path); if (!o) throw new Error('更新不存在的文件：' + path);
   check(p, path); writes++;
-  for (const k in p) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const x = ks.shift(); t = t[x] = t[x] || {}; } t[ks[0]] = clone(p[k]); }
+  for (const k in p) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const x = ks.shift(); t = t[x] = t[x] || {}; } t[ks[0]] = p[k] instanceof Inc ? (typeof t[ks[0]] === 'number' ? t[ks[0]] : 0) + p[k].n : clone(p[k]); }
   if (hook.write) hook.write(path);
 }
 function doc(path) {
@@ -80,7 +82,7 @@ const fakes = {
   'firebase-functions/v2/scheduler': { onSchedule: (o, h) => h },
   'firebase-functions/v2': { setGlobalOptions() {}, logger: { info: log('info'), warn: log('warn'), error: log('error') } },
   'firebase-admin/app': { initializeApp() {} },
-  'firebase-admin/firestore': { getFirestore: () => db, WriteBatch, DocumentSnapshot, FieldValue: { increment: n => n } },
+  'firebase-admin/firestore': { getFirestore: () => db, WriteBatch, DocumentSnapshot, FieldValue: { increment: n => new Inc(n) } },
   'firebase-admin/auth': { getAuth: () => ({ listUsers: async () => ({ users }), getUser: async uid => { const u = users.find(x => x.uid === uid); if (!u) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); return Object.assign({ metadata: {} }, u); }, deleteUser: async uid => { const i = users.findIndex(u => u.uid === uid); if (i >= 0) users.splice(i, 1); }, updateUser: async (uid, o) => { const u = users.find(x => x.uid === uid); if (!u) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); if (o.password) u.pw = o.password; return u; } }) },
   'firebase-admin/messaging': { getMessaging: () => ({ sendEachForMulticast: async m => { sent.push(m); return { responses: m.tokens.map(() => ({ success: true })) }; } }) }
 };

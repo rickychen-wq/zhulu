@@ -4,7 +4,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions, logger } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore, WriteBatch, DocumentSnapshot } = require('firebase-admin/firestore');
+const { getFirestore, WriteBatch, DocumentSnapshot, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { getMessaging } = require('firebase-admin/messaging');
 const crypto = require('crypto');
@@ -20,6 +20,7 @@ setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
 const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank'), KEEP = db.doc('world/keep'), CODES = db.doc('admin/codes');
 const P = uid => db.doc('players/' + uid), GMD = uid => db.doc('gm/' + uid);
+const PT = require('./playtime.js')({ P, data: s => (s.exists ? s.data() : null), R, inc: n => FieldValue.increment(n) });      // 遊玩時數
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: !!process.env.ZL_TEST });      // 攻城照時段開（縣城每天傍晚、郡城和洛陽有固定的日子）
 const rnd = () => R.rng(crypto.randomInt(1, 2 ** 31 - 1));
 const data = s => (s.exists ? s.data() : null);
@@ -169,7 +170,7 @@ const diffOf = (o, p) => { const pd = {}, px = []; for (const k in p) if (p[k] !
 async function run(uid, op, args, list, v) {
   const need = list ? {} : NEED[op], cached = need.meta ? null : await metaNow();
   if (cached) check(cached, null, uid);
-  const dseed = need.day || need.au ? await daySeed(R.day(Date.now())) : 0; let notes = [], held = [];
+  const dseed = need.day || need.au ? await daySeed(R.day(Date.now())) : 0; let notes = [], held = [], real = false;
   const done = await db.runTransaction(async tx => {
     const now = Date.now(); notes = [];
     const [ms, ps, mps, ls] = await Promise.all([cached ? null : tx.get(META), tx.get(P(uid)), need.map ? tx.get(MAP) : null, need.live ? tx.get(LIVE) : null]);
@@ -178,7 +179,7 @@ async function run(uid, op, args, list, v) {
     check(meta, p, uid);
     // 管理員模式：玩的是分身，真的帳號那份不動。會影響到別人的操作全部擋掉
     if (p && p.gm && !(R.GM_REAL.has(op) && !list)) { const c = data(await tx.get(GMD(uid))); if (c) { if (!(list ? list.map(x => x.op) : [op]).every(x => R.GM_OK.has(x))) fail(R.GM_NO); p = c; REF = GMD(uid); gm = true; } } const parts = p && v != null && (p.rev || 0) === v ? partsOf(p) : null;
-    if (p) { R.settle(p, now, season.speed); p.seen = now; }
+    if (p) { R.settle(p, now, season.speed); if (!gm && !p.ai) PT.op(p, now); p.seen = now; }
     const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au), kd = need.kd ? data(await tx.get(KEEP)) || {} : null, cd = need.cd ? data(await tx.get(CODES)) || { c: {} } : null;
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {}; if (map) map.al = R.pactNow(meta, now);
     if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
@@ -186,7 +187,7 @@ async function run(uid, op, args, list, v) {
     const CH = need.chat && p ? db.doc(op === 'say' && args.w ? 'world/talk' : 'chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null, chat0 = chat && JSON.stringify(chat), meta0 = need.meta ? JSON.stringify(meta) : '';
     const RP = need.rep && p && /^[\w-]{1,40}$/.test(String(args.id || '')) ? P(uid).collection('reports').doc(args.id) : null, rep = RP ? data(await tx.get(RP)) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, cd, dseed, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now };
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, cd, dseed, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now }; real = !gm && !!p;
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
@@ -212,6 +213,7 @@ async function run(uid, op, args, list, v) {
     if ((need.meta && JSON.stringify(ctx.meta) !== meta0) || (ms && !ms.exists)) { tx.set(META, Object.assign({ season }, ctx.meta)); metaVal = null; }
     return res;
   });
+  if (real) PT.mark(uid, done.now);
   if (notes.length) await pushWarn(notes).catch(e => logger.warn('warn', e.message));
   if (held.length) await push(held.map(x => ({ p: x.p, tag: 'plot', title: x.r.dwin ? '【識破計謀】' : '【中計】', body: x.r.text }))).catch(e => logger.warn('plot', e.message));
   return done;
@@ -470,7 +472,7 @@ const ADMIN_OPS = {
         power: Math.max(0, ...pw), troops: R.troopsOf(p), gens: Object.keys(p.gens).length, tokens: p.tokens, coin: p.coin || 0, res: p.res,
         wins: p.wins || 0, starve: !!p.starve, ban: !!p.ban, push: !!(p.push && p.push.length && !p.pushOff), created: p.created, last: Math.max(p.last || 0, (acct[p.uid] || {}).seen || 0),
         gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home, ai: p.ai ? p.ai.ty : null, mt: p.mt || 0,
-        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 10 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, twd: p.twd || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p) })
+        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 10 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, twd: p.twd || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p), pt: PT.view(p), on: inGame(p, now), gmok: p.gmok === 1 })
       });
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
@@ -670,7 +672,7 @@ exports.act = onCall({ cors: true }, async req => {
   if (!req.auth) throw new HttpsError('unauthenticated', '請先登入');
   if (tooFast(req.auth.uid)) throw new HttpsError('resource-exhausted', '操作太快了，休息十秒再試');
   try {
-    if (op === 'here' || op === 'away') { const now = Date.now(); await P(req.auth.uid).update({ seen: now, out: op === 'away' ? now : 0 }).catch(() => {}); return { now }; }      // 只寫一筆，不讀
+    if (op === 'here' || op === 'away') { await PT.beat(req.auth.uid, op === 'away'); return { now: Date.now() }; }      // 只寫一筆，順便把這段時間記進遊玩時數
     if (op === 'sync') return await syncMine(req.auth.uid);
     if (op === 'gm') return await GMR(req.auth.uid, a || {});      // 管理員模式：開、關、改數據
     if (op === 'chest') { const x = R.chestOf(await metaNow(), Date.now(), req.auth.uid); if (x && x.c.id === (a || {}).id && !x.left) fail('慢了一步，全部被搶走了'); }      // 已經搶完就不用再碰資料庫

@@ -215,6 +215,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="js/fun.js"></script>
 <script src="js/gm.js"></script>
 <script src="js/adminp.js"></script>
+<script src="js/admintime.js"></script>
 <script src="js/admincash.js"></script>
 <script src="js/adminfun.js"></script>
 <script>
@@ -514,6 +515,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     const players = names.map(([acct, alias, fac], i) => ({ uid: 'u' + i, acct, alias, fac, land: Math.floor(rnd() * 25), score: 0, palace: 2 + Math.floor(rnd() * 4), power: Math.floor(8000 + rnd() * 30000), troops: Math.floor(5000 + rnd() * 30000), gens: 5 + Math.floor(rnd() * 30), tokens: Math.floor(rnd() * 80), coin: Math.floor(rnd() * 9000), res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: Math.floor(rnd() * 40), starve: i === 4, ban: i === 8, push: i % 3 === 0, created: now - i * 864e5, last: now - Math.floor(rnd() * 3) * 36e5 * (i + 1), gar: i % 2 ? [{ at: '3,4', amb: i === 1 }] : [] }));
     R.LORDS.slice(0, 12).forEach((l, i) => players.push({ uid: 'ai_' + l.id, acct: '', alias: l.n, fac: l.f, ai: l.ty, land: 8 + i, score: 0, palace: 4 + i % 3, power: 21000, troops: 24000, gens: 9, tokens: 3, coin: 900, res: { 糧: 12000, 木: 9800, 鐵: 6400, 石: 5100 }, wins: 9, created: now, last: now, gar: [] }));
     players.forEach(p => p.score = p.land * 10 + (p.uid === 'u2' ? 60 : 0));
+    players.forEach((p, i) => { if (p.ai) return; const d = {}, w = [.95, 1.7, .5, 1.25, .8, 2.1, .3, .62, .2][i]; for (let k = 9; k >= 0; k--) { const v = Math.round(w * (1.1 + rnd() * 1.5) * (k ? 1 : .45) * 36e5); if (i !== 6 || k % 3 === 0) d[new Date(now - k * 864e5 + 8 * 36e5).toISOString().slice(0, 10).replace(/-/g, '')] = v; } p.pt = { s: now - 9.4 * 864e5, t: Object.values(d).reduce((a, b) => a + b, 0), d }; p.on = i === 1 || i === 5; p.gmok = i === 8; p.face = ['zhaoyun', 'simayi', 'sunce', 'zhangliao', 'ganning', 'zhugeliang', 'guojia', 'zhouyu', 'guanyu'][i]; if (p.on) p.last = now; });
     return Promise.resolve({ now, meta: { season: { name: '第一季 · 群雄割據', start: now - 10 * 864e5, end: now + 18 * 864e5 + 3 * 36e5, speed: 20, siegeAlways: true, days: 28 }, count: { wei: 3, shu: 3, wu: 3 }, history: [], ann: { t: now - 2 * 36e5, text: '今晚 9 點開放攻城，大家準備好！' }, gate: { on: true, msg: '正在更新，等待正式版本', allow: ['u0'] }, open: /[?&]open/.test(location.search) ? now - 864e5 : 0, openAt: /[?&]oat/.test(location.search) ? now + 8 * 36e5 : 0, ev: demoEv, fun: demoFun, ai: { on: true } }, players, orphans: [{ uid: 'x', acct: 'newbie', made: now - 6e5 }], cities: R.CITIES.map((c, i) => ({ name: c.name, lv: c.lv, f: i % 3 === 1 ? 'wu' : i % 4 === 2 ? 'wei' : null, a: i % 3 === 1 ? '江東小霸王' : i % 4 === 2 ? '鐵騎無名' : null })), nat: { wei: 1240, shu: 980, wu: 1410 }, tiles: 182, marches: 4 });
   }
 })();
