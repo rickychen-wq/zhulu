@@ -9,19 +9,20 @@
 
   /** 好幾份獎勵加成一份 */
   function sum(l) {
-    const o = { items: {}, res: {}, gear: [], form: [], tac: [], frame: [], plot: 0 };
+    const o = { items: {}, res: {}, gear: [], form: [], tac: [], frame: [], plot: 0, gen: [], plots: [] };
     for (const r of l) {
       if (!r) continue;
       for (const k in ONE) if (r[k]) o[k] = (o[k] || 0) + r[k];
       for (const [k, n] of Object.entries(r.items || r.bag || {})) o.items[k] = (o.items[k] || 0) + n;
       for (const [k, n] of Object.entries(r.res || {})) o.res[k] = (o.res[k] || 0) + n;
-      if (r.gear) o.gear.push(...r.gear); if (r.frame) o.frame.push(r.frame); if (r.form) o.form.push(r.form); if (r.tac) o.tac.push(r.tac); if (r.plot) o.plot += r.plot === true ? 1 : r.plot;
+      if (r.gear) o.gear.push(...r.gear); if (r.frame) o.frame.push(r.frame); if (r.form) o.form.push(r.form); if (r.tac) o.tac.push(r.tac); if (r.gen) o.gen.push([r.gen, r.soul]); if (r.plots) o.plots.push(...r.plots); if (r.plot) o.plot += r.plot === true ? 1 : r.plot;
     }
     return o;
   }
   /** 攤成一格一格，稀有的放前面 */
   function cells(o) {
     const L = [], im = (s, a) => `<img src="${s}" alt="${a}">`;
+    for (const [g, d] of o.gen) L.push([R.GEN[g].s, im(ZL.av(g), ''), '', R.GEN[g].n + (d ? '　將魂 +1' : '')]);
     for (const b of o.gear) L.push([R.GEAR[b].q, `<img src="assets/gear/${b}.webp" alt="">`, '', R.GEAR[b].n]);
     for (const f of o.form) L.push([5, ZL.formI(f), '', R.FORMS[f].n]);
     for (const t of o.tac) L.push([5, ZL.tacI(t), '', R.TAC[t].n]);
@@ -29,6 +30,7 @@
     for (const k in o.items) if (R.ITEMS[k]) L.push([IQ[k] || 2, im(`assets/item/${k}.webp`, ''), o.items[k], R.ITEMS[k].n]);
     for (const k in o.res) if (RES[k] && o.res[k]) L.push([2, im(`assets/item/${RES[k][0]}.webp`, ''), o.res[k], RES[k][1]]);
     for (const f of o.frame) if (R.FRAMES[f]) L.push([6, im(`assets/fr/${f}.webp`, ''), '', R.FRAMES[f].n]);
+    for (const t of o.plots) L.push([4, im(`assets/plot/${t}.webp`, ''), '', R.PLOTS[t].n]);
     if (o.plot) L.push([4, im('assets/item/pouch.webp', ''), o.plot, '錦囊']);
     return L.sort((a, b) => b[0] - a[0]);
   }
