@@ -122,7 +122,9 @@
   function pickHero() {
     return new Promise(done => {
       const v = V(), l = Object.keys(R.GEN).filter(id => R.GEN[id].s === 5), el = document.createElement('div'); el.id = 'hero5'; let c = null;
-      const draw = () => { el.innerHTML = `<div class="hd3"><h2 class="br">選一個人</h2><p>「我去說服他，跟你走。」${c ? `　<b>${R.GEN[c].n}</b>：${R.TAC['g_' + c].n}，${R.tacText('g_' + c, 1)}` : ''}</p></div><div class="g5">${l.map(id => ZL.cardOf(id, { cls: c === id ? 'sel' : '', tag: v.gens[id] ? '已有' : '' })).join('')}</div><div class="ft3"><button class="btn ghost" data-a="later">之後再選</button><button class="btn gold" data-a="ok" ${c ? '' : 'disabled'}>${c ? `請 ${R.GEN[c].n} 出山` : '先點一位'}</button></div>`; };
+      el.innerHTML = `<div class="h5l"><h2 class="br">選一個人</h2><div class="h5t"></div><div class="ft3"><button class="btn gold" data-a="ok"></button><button class="btn ghost" data-a="later">之後再選</button></div></div><div class="h5r"><div class="g5">${l.map(id => ZL.cardOf(id, { tag: v.gens[id] ? '已有' : '' })).join('')}</div></div>`;
+      /* 點人只換左邊的字和框，不重畫卡片（重畫會閃，捲到哪裡也會跑掉） */
+      const draw = () => { el.querySelector('.h5t').innerHTML = c ? `<b>${R.GEN[c].n}${v.gens[c] ? '<small>已有，會變成將魂 +1</small>' : ''}</b><p><u>${R.TAC['g_' + c].n}</u>${R.tacText('g_' + c, 1)}</p>` : '<p>「我去說服他，跟你走。」</p><p>右邊點一位，可以上下滑。已經有的也能選，會變成將魂。</p>'; const b = el.querySelector('[data-a=ok]'); b.disabled = !c; b.textContent = c ? `請 ${R.GEN[c].n} 出山` : '先點一位'; el.querySelectorAll('.card').forEach(x => x.classList.toggle('sel', x.dataset.id === c)); };
       draw(); $('#stage').appendChild(el); SFX.gong();
       el.onclick = async e => {
         const k = e.target.closest('.card'), b = e.target.closest('[data-a]'); if (k) { c = k.dataset.id; SFX.chime(2); draw(); return; } if (!b || b.disabled) return; SFX.tap();
