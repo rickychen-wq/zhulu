@@ -11,9 +11,9 @@
 
   /* ================= 材料 ================= */
   R.xjName = i => `${NO[i]}等星晶`;
-  for (let i = 1; i <= 7; i++) R.ITEMS['xj' + i] = { n: R.xjName(i), d: i < 4 ? `低階星晶。試煉第 1～40 關打贏會掉。武將升星的材料，還沒開放，先收著` : `高階星晶。試煉第 41～60 關打贏會掉。武將升星的材料，還沒開放，先收著`, i: 20 + i, mat: 1 };
+  for (let i = 1; i <= 7; i++) R.ITEMS['xj' + i] = { n: R.xjName(i), d: i < 4 ? `低階星晶。試煉第 1～40 關打贏會掉。武將升星的材料，還沒開放，先收著` : `高階星晶。試煉第 41～60 關打贏會掉。${i === 4 ? '神器衝七星要用，' : ''}武將升星也會用到，武將的還沒開放，先收著`, i: 20 + i, mat: 1 };
   R.ITEMS.msoul = { n: '天命將魂', d: '武將升星的材料，可以代替任何一位武將的將魂。還沒開放，先收著', i: 28, mat: 1 };
-  R.ITEMS.orb = { n: '戰魂水晶球', d: '神器衝七星要用。打贏別的玩家守著的地、劫掠別的玩家才有機會掉', i: 29, mat: 1 };
+  R.ITEMS.orb = { n: '戰魂水晶球', d: '神器衝七星要用，還要四等星晶。打贏別的玩家守著的地、劫掠別的玩家才有機會掉', i: 29, mat: 1 };
   /** 付材料：c＝{ coin, bp, xt, bag:{ id: 幾個 } }。不夠的一次講完 */
   R.matLack = (p, c) => [].concat((c.coin || 0) > (p.coin || 0) ? ['銅幣'] : [], (c.bp || 0) > (p.bp || 0) ? ['圖紙'] : [], (c.xt || 0) > (p.xt || 0) ? ['玄鐵'] : [], Object.keys(c.bag || {}).filter(k => c.bag[k] > bagOf(p, k)).map(k => R.ITEMS[k].n));
   const pay = (p, c) => { const l = R.matLack(p, c); if (l.length) fail(l.join('、') + '不足'); for (const k of ['coin', 'bp', 'xt']) if (c[k]) p[k] = (p[k] || 0) - c[k]; for (const k in c.bag || {}) { p.bag[k] -= c.bag[k]; if (!p.bag[k]) delete p.bag[k]; } };
@@ -76,7 +76,7 @@
   /* ================= 兵器六星、七星 ================= */
   R.STAR_TOP = 7;
   /** 衝星：一次要吃幾把同樣的神器、多少材料、基本機率、每失敗一次加多少 */
-  R.GOD = { 5: { eat: 1, bp: 20, xt: 40, coin: 5000, p: .22, add: .1 }, 6: { eat: 1, bp: 40, xt: 100, coin: 15000, bag: { orb: 1 }, p: .1, add: .07 } };
+  R.GOD = { 5: { eat: 1, bp: 20, xt: 40, coin: 5000, p: .22, add: .1 }, 6: { eat: 1, bp: 40, xt: 100, coin: 15000, bag: { orb: 1, xj4: 2 }, p: .1, add: .07 } };
   R.godRate = it => { const c = R.GOD[it.s]; return c ? Math.min(1, c.p + (it.sf || 0) * c.add) : 0; };
   /** 這一件可以吃掉哪些：同樣的神器、沒上鎖、沒人穿、不是自己，星數低的先吃 */
   R.godFood = (p, id) => { const it = p.gear[id], worn = new Set(Object.values(p.gens).flatMap(g => g.eq || [])); return Object.keys(p.gear).filter(x => x !== id && p.gear[x].b === it.b && !p.gear[x].k && !worn.has(x) && (p.gear[x].s || 1) < 6).sort((x, y) => (p.gear[x].s || 1) - (p.gear[y].s || 1) || (p.gear[x].l || 0) - (p.gear[y].l || 0)); };
