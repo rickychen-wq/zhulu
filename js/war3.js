@@ -1,6 +1,7 @@
 /* 立體戰場接進戰鬥播放：battle.js 算好順序，這裡負責把它演成兩軍交戰。
  * 支援的手機（WebGL2）才會用；不支援、或特效關到最低，就照原本的圖卡演。 */
 (function () {
+  ZL.W3ON = 0;      // 立體戰場要不要開：0＝先收起來，戰鬥一律用圖卡演
   const R = window.ZLR, { SFX, SET } = ZL;
   /* 每位武將在戰場上的樣子：帽子｜鬍子｜兵器｜衣服｜甲｜馬｜披風 */
   const CFG = {
@@ -19,7 +20,7 @@
   const MG = 26;      // 畫布四邊多留一點，畫面震動時才不會露出黑邊
   let E = null, W = null, cv = null, able = null, raf = 0, last = 0, on = false, U = null, host = null, army = null, q = 1, slow = .016, nf = 0, hold = 0, lost = false, was = 0, q0 = 1, fixed = false, weak = false, bgOn = '', wide = 0, shotN = 0;
   /** 這支手機能不能用 */
-  const ok = () => { if (able != null) return able && SET.fx !== 'low' && SET.field !== false; try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); able = !!g && g.getParameter(g.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0; if (g) { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { able = false; } return able && SET.fx !== 'low' && SET.field !== false; };
+  const ok = () => { if (!ZL.W3ON) return false; if (able != null) return able && SET.fx !== 'low' && SET.field !== false; try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); able = !!g && g.getParameter(g.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0; if (g) { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { able = false; } return able && SET.fx !== 'low' && SET.field !== false; };
   const img = s => new Promise((r, j) => { const i = new Image(); i.onload = () => (i.decode ? i.decode() : Promise.resolve()).then(() => r(i), () => r(i)); i.onerror = () => j(new Error(s)); i.src = s; });
   function init() {
     if (E && !lost) return true; if (cv && cv.parentNode) cv.remove(); lost = false; army = null; bgOn = ''; cv = document.createElement('canvas'); cv.className = 'w3c'; E = ZL.Field.make(cv, { keep: !!ZL.shotMode }); if (!E) { able = false; return false; } cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (host) host.classList.remove('w3'); });      // 畫面被系統收走：這一場先不畫，下一場重新建

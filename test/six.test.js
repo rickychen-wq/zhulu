@@ -3,6 +3,7 @@ const assert = require('assert/strict'), R = require('../js/rules.js'), now = Da
 const T = (n, f) => { f(); console.log('✓ ' + n); }, bad = (f, re) => assert.throws(f, e => re.test(e.message));
 const mk = (seed, uid = 'u') => { const ctx = { now, speed: 1, season: {}, uid, p: null, map: { t: {} }, live: { m: {} }, meta: {}, others: {}, rnd: R.rng(seed || 3), reports: [], notes: [] }; R.ops.register(ctx, { alias: '測試' + uid, fac: 'shu' }); return ctx; };
 const run = (ctx, op, a) => R.ops[op](ctx, a);
+R.S6_ON = 1;      // 這裡測的是開放之後的規則
 T('新武將六位：資料、戰法、傳承、神器、神技都齊', () => {
   assert.equal(Object.keys(R.GEN).length, 56);
   for (const id in R.GEN) { assert.ok(R.TAC['g_' + id] && R.INHERIT[id] && R.GEN[id].cost && R.GEN[id].pol, id); if (R.GEN[id].s > 3) assert.ok(R.GEAR['s_' + id] && R.TAC['w6_' + id], id); if (R.GEN[id].s === 5) assert.ok(R.TAC['tm_' + id], id); }
@@ -17,6 +18,7 @@ T('升六星：條件、材料、等級歸零', () => {
   // 六星的突破用星晶，不用將魂；到頂就不能再升
   bad(() => run(ctx, 'awaken', { g: 'guanyu' }), /不足/); p.coin = 1e6; for (let i = 1; i < 8; i++) p.bag['xj' + i] = 30; for (let i = 7; i <= 11; i++) assert.equal(run(ctx, 'awaken', { g: 'guanyu' }).up, i); bad(() => run(ctx, 'awaken', { g: 'guanyu' }), /到頂/); assert.equal(R.soulsOf(g), 0); g.n++; assert.equal(R.soulsOf(g), 1);
 });
+T('武將六星沒開的時候：不能升、不能突破，後台上限是五；已經六星的留著', () => { R.S6_ON = 0; const ctx = mk(), p = ctx.p; p.gens.guanyu = Object.assign(R.newGen(), { up: 5, n: 40 }); p.bag = { xj3: 9, xj4: 9, xj5: 9 }; p.coin = 9e5; bad(() => run(ctx, 'ascend', { g: 'guanyu' }), /還沒開放/); assert.equal(R.upTop('guanyu'), 5); p.gens.guanyu.up = 6; bad(() => run(ctx, 'awaken', { g: 'guanyu' }), /還沒開放/); assert.equal(p.gens.guanyu.up, 6); assert.equal(p.coin, 9e5); R.S6_ON = 1; });
 T('出征中不能升六星', () => { const ctx = mk(), p = ctx.p; p.gens.guanyu = R.newGen(); Object.assign(p.gens.guanyu, { up: 5, n: 30 }); p.bag = { xj3: 9, xj4: 9 }; p.coin = 1e6; Object.assign(p.squads[0], { g: ['guanyu', null, null], st: 'out' }); bad(() => run(ctx, 'ascend', { g: 'guanyu' }), /出征中/); });
 T('六星比五星強很多，剛升上去會先變弱', () => {
   const s = (id, o) => { const u = R.mkUnit(id, Object.assign({ troops: 1 }, o), 0); return u.atk + u.int + u.def; };

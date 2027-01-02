@@ -1463,7 +1463,7 @@
   };
   O.useItem = (ctx, a) => {
     const p = needP(ctx), id = a.id, it = R.ITEMS[id], n = Math.max(1, Math.min(99, a.n | 0 || 1));
-    if (!it) fail('沒有這個道具'); if (it.mat) fail('這是材料，升六星、突破、衝七星的時候會用到');
+    if (!it) fail('沒有這個道具'); if (it.mat) fail('這是材料，不能直接使用');
     p.bag = p.bag || {};
     if ((p.bag[id] || 0) < n) fail(it.n + '不夠');
     let out = {};

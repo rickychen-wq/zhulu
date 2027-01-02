@@ -31,7 +31,7 @@
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
           <div><span>音樂</span>${toggle('music', S.music, '開', '關')}</div>
           <div><span>戰鬥速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [3, '×2']].map(([k, n]) => `<button class="${(S.bspeed > 2) === (k > 2) ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
-          <div><span>戰鬥畫面<small class="pst">兩軍交戰，跑不動再換圖卡</small></span>${toggle('field', S.field !== false, '戰場', '圖卡')}</div>
+          ${ZL.W3ON ? `<div><span>戰鬥畫面<small class="pst">兩軍交戰，跑不動再換圖卡</small></span>${toggle('field', S.field !== false, '戰場', '圖卡')}</div>` : ''}
           <div><span>打完自動播放</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
           <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>

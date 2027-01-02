@@ -12,10 +12,10 @@
   /* ================= 武將頁「突破」分頁 ================= */
   /** 五星滿階：升六星的入口；已經六星：六星的突破 */
   function block(id, g) {
-    if (R.GEN[id].s !== 5) return ''; const up = g.up || 0;
+    const up = g.up || 0; if (R.GEN[id].s !== 5 || !R.S6_ON && up < R.S6) return '';
     if (up >= R.S6) {
-      const k = up - R.S6, top = up >= R.S6_TOP, c = R.S6_UP[k], ok = !top && !R.matLack(V(), c).length;
-      return `<div class="blk six"><h5>六星突破 <span class="gems g6">${[0, 1, 2, 3, 4].map(i => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${ok ? 'gold' : 'ghost'} sm" data-a="up6" ${ok ? '' : 'disabled'}>${top ? '滿階' : '突破'}</button></h5><p>目前 ${k} 階，全屬性 +${Math.round(k * R.UP6_K * 100)}%${top ? '' : `；下一階 +${Math.round((k + 1) * R.UP6_K * 100)}%，天命也會變強`}</p>${top ? '' : `<div class="nds">${cost(c)}</div>`}</div>${tmHTML(id, R.S6_TL(up), 1)}`;
+      const k = up - R.S6, top = up >= R.S6_TOP, c = R.S6_UP[k], ok = R.S6_ON && !top && !R.matLack(V(), c).length;
+      return `<div class="blk six"><h5>六星突破 <span class="gems g6">${[0, 1, 2, 3, 4].map(i => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${ok ? 'gold' : 'ghost'} sm" data-a="up6" ${ok ? '' : 'disabled'}>${top ? '滿階' : R.S6_ON ? '突破' : '還沒開放'}</button></h5><p>目前 ${k} 階，全屬性 +${Math.round(k * R.UP6_K * 100)}%${top ? '' : `；下一階 +${Math.round((k + 1) * R.UP6_K * 100)}%，天命也會變強`}</p>${top ? '' : `<div class="nds">${cost(c)}</div>`}</div>${tmHTML(id, R.S6_TL(up), 1)}`;
     }
     const s = R.ascendSay(V(), id), ready = up >= R.UP_MAX;
     return `<div class="blk six"><h5>升六星<button class="btn ${s.ok ? 'red' : 'ghost'} sm" data-a="asc" ${ready ? '' : 'disabled'}>${ready ? '升六星' : `先突破滿 ${R.UP_MAX} 階`}</button></h5><p>強很多，換成會動的新立繪，多一個「天命」。等級會從 1 重新練。</p>${ready ? `<div class="nds">${soul(s)}${cost(R.S6_COST)}</div>` : ''}</div>`;

@@ -117,7 +117,7 @@
     { name: '一騎絕塵', terr: '平原', wx: 'sun', form: 'fengshi', lim: { tp: 'arc' }, e: [G('machao', ['chongzhen', 'qixi'], { up: 5, k: 1.04 }), G('madai', ['tuji', 'xiejia'], { up: 5 }), G('pangde', ['sizhan', 'chongzhen'], { up: 5 })],
       tip: '只能帶弓兵。他們前兩回合的衝鋒，會讓你沒有第三回合。', hint: '弓兵剋騎兵。先手控制住馬超，或是用減傷撐過鋒矢陣的前兩回合。', s3: { keep: 0.35 } },
     { name: '秋風五丈原', terr: '丘陵', wx: 'fog', night: 1, form: 'heyi', boss: 1, e: [G('zhugeliang', ['bamen', 'jiedongfeng'], { up: 6 }), G('jiangwei', ['fencheng', 'danshi'], { up: 5 }), G('weiyan', ['chencang', 'sizhan'], { up: 5 })],
-      tip: '六星的諸葛亮。每一回合開始，天上的星都會替他打你一次。', hint: '從這裡開始，你會需要一位六星武將。全體傷害躲不掉，那就比誰先倒。', s3: { keep: 0.25 }, rw: { tokens: 10, bag: { msoul: 3 } } },
+      tip: '六星的諸葛亮。每一回合開始，天上的星都會替他打你一次。', hint: '從這裡開始，要靠六星七星的神器。全體傷害躲不掉，那就比誰先倒。', s3: { keep: 0.25 }, rw: { tokens: 10, bag: { msoul: 3 } } },
     /* ---------- 第六章 ---------- */
     { name: '江東不夜天', terr: '河岸', wx: 'sun', night: 1, form: 'changshe', e: [G('xiaoqiao', ['guose', 'meiren'], { up: 5 }), G('zhouyu', ['fanjian', 'huoji'], { up: 6 }), G('sunce', ['qixi', 'danshi'], { up: 5 })],
       tip: '小喬讓人迷路，周瑜讓人著火，孫策負責收尾。', hint: '洞察可以免疫混亂。帶一位有洞察的當主將。', s3: { alive: 1 } },
@@ -134,7 +134,7 @@
     { name: '小霸王', terr: '山地', wx: 'sun', form: 'changshe', e: [G('sunce', ['qixi', 'xushi'], { up: 8 }), G('taishici', ['lianzhu', 'baibu'], { up: 5 }), G('zhoutai', ['ganglie', 'huchi'], { up: 5 })],
       tip: '孫策前三回合一定先動，而且每放一次戰法就更痛一點。', hint: '不要讓他放第四次。恐懼、技窮、暈眩都可以。', s3: { r: 6 } },
     { name: '三顧', terr: '森林', wx: 'snow', form: 'fangyuan', e: [G('liubei', ['yiboyuntian', 'jianxian'], { up: 7 }), G('zhugeliang', ['jiedongfeng', 'bamen'], { up: 8 }), G('pangtong', ['lianhuan', 'fencheng'], { up: 7 })],
-      tip: '臥龍、鳳雛，兩個人都在他那裡。', hint: '得一人可安天下，他有兩個。你至少要有一個六星，才有資格坐下來談。', s3: { r: 7 } },
+      tip: '臥龍、鳳雛，兩個人都在他那裡。', hint: '得一人可安天下，他有兩個。你要有滿階的隊伍和最好的神器，才有資格坐下來談。', s3: { r: 7 } },
     { name: '三國', terr: '城池', wx: 'sun', form: 'heyi', e: [G('caocao', ['wangmei', 'danshi'], { up: 9 }), G('sunquan', ['zhiheng', 'tashang'], { up: 9 }), G('liubei', ['yiboyuntian', 'guagu'], { up: 9 })],
       tip: '三個人這輩子只有在這裡會站在同一邊。', hint: '三個人都在幫隊友，沒有一個人專心打你。那就由你來專心。', s3: { r: 7 } },
     { name: '天命', terr: '平原', wx: 'fog', night: 1, form: 'yulin', boss: 1, e: [G('guanyu', ['baibu', 'yiqidangqian'], { up: 11 }), G('zhugeliang', ['bamen', 'jiedongfeng'], { up: 11 }), G('lubu', ['sizhan', 'yiqidangqian'], { up: 11 })],

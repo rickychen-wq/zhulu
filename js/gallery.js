@@ -2,7 +2,7 @@
 (function () {
   const { $, SFX, FX, SET } = ZL, R = window.ZLR, V = () => ZL.view, F = ZL.FACTIONS;
   let el = null, id = '', aw = '', ids = [], full = false, P = { x: 0, y: 0, s: 1 }, T = { x: 0, y: 0, s: 1 }, raf = 0, ease = .1, drag = null, W = 0, H = 0, iw = 0, ih = 0;
-  const forms = g => [['', '原版']].concat(ZL.AWK[g] ? [['x', '覺醒']] : [], ZL.SIX[g] && R.GEN[g].s === 5 ? [['6', '六星']] : [], ZL.SKN[g] && (R.evOn(ZL.now()) || ((V() || {}).skn || {})[g]) ? [['n', R.SKIN_N[g]]] : []), url = (g, a) => a === '' ? `assets/splash/${g}.webp` : ZL.splash(g, ZL.awV(a));
+  const forms = g => [['', '原版']].concat(ZL.AWK[g] ? [['x', '覺醒']] : [], ZL.SIX[g] && R.GEN[g].s === 5 && (R.S6_ON || R.isSix(((V() || {}).gens || {})[g])) ? [['6', '六星']] : [], ZL.SKN[g] && (R.evOn(ZL.now()) || ((V() || {}).skn || {})[g]) ? [['n', R.SKIN_N[g]]] : []), url = (g, a) => a === '' ? `assets/splash/${g}.webp` : ZL.splash(g, ZL.awV(a));
   const face = () => (aw ? ZL.awF(id, ZL.awV(aw)) : ZL.FACE[id]) || [.5, .16];
   /** 圖不能拖到畫面外面：全身時置中，放大時上下可以從頭看到腳 */
   const clamp = p => { const h = ih * p.s, lo = H - h - 24, hi = 24; p.y = h <= H ? (H - h) / 2 : Math.max(lo, Math.min(hi, p.y)); const w = iw * p.s, m = W * .34; p.x = Math.max(-m, Math.min(m, p.x)); return p; };

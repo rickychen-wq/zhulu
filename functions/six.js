@@ -11,14 +11,16 @@
 
   /* ================= 材料 ================= */
   R.xjName = i => `${NO[i]}等星晶`;
-  for (let i = 1; i <= 7; i++) R.ITEMS['xj' + i] = { n: R.xjName(i), d: i < 4 ? `低階星晶。試煉第 1～40 關打贏會掉，升六星、六星突破要用` : `高階星晶。試煉第 41～60 關打贏會掉，升六星、六星突破要用`, i: 20 + i, mat: 1 };
-  R.ITEMS.msoul = { n: '天命將魂', d: '升六星的時候，可以代替任何一位武將的將魂', i: 28, mat: 1 };
+  for (let i = 1; i <= 7; i++) R.ITEMS['xj' + i] = { n: R.xjName(i), d: i < 4 ? `低階星晶。試煉第 1～40 關打贏會掉。武將升星的材料，還沒開放，先收著` : `高階星晶。試煉第 41～60 關打贏會掉。武將升星的材料，還沒開放，先收著`, i: 20 + i, mat: 1 };
+  R.ITEMS.msoul = { n: '天命將魂', d: '武將升星的材料，可以代替任何一位武將的將魂。還沒開放，先收著', i: 28, mat: 1 };
   R.ITEMS.orb = { n: '戰魂水晶球', d: '神器衝七星要用。打贏別的玩家守著的地、劫掠別的玩家才有機會掉', i: 29, mat: 1 };
   /** 付材料：c＝{ coin, bp, xt, bag:{ id: 幾個 } }。不夠的一次講完 */
   R.matLack = (p, c) => [].concat((c.coin || 0) > (p.coin || 0) ? ['銅幣'] : [], (c.bp || 0) > (p.bp || 0) ? ['圖紙'] : [], (c.xt || 0) > (p.xt || 0) ? ['玄鐵'] : [], Object.keys(c.bag || {}).filter(k => c.bag[k] > bagOf(p, k)).map(k => R.ITEMS[k].n));
   const pay = (p, c) => { const l = R.matLack(p, c); if (l.length) fail(l.join('、') + '不足'); for (const k of ['coin', 'bp', 'xt']) if (c[k]) p[k] = (p[k] || 0) - c[k]; for (const k in c.bag || {}) { p.bag[k] -= c.bag[k]; if (!p.bag[k]) delete p.bag[k]; } };
 
   /* ================= 六星武將 ================= */
+  /** 武將升六星要不要開：0＝先收起來（不能升、畫面不出現），已經是六星的人留著。兵器的六七星不受影響 */
+  R.S6_ON = 0;
   R.S6 = 6; R.S6_TOP = 11; R.S6_SOUL = R.UP_COST[5];
   R.isSix = g => ((g && g.up) || 0) >= R.S6;
   /** 畫面上的星數：六星武將是 6 */
@@ -26,7 +28,7 @@
   /** 換哪一張立繪：6 六星、1 覺醒、0 原本；檔名後面接什麼 */
   R.awOf = (id, up) => (up || 0) >= R.S6 ? 6 : (up || 0) >= R.awakeAt(id) ? 1 : 0; R.awSfx = (id, up) => ({ 6: '-6', 1: '-x', 0: '' })[R.awOf(id, up)];
   /** 這位武將最高能突破到第幾階 */
-  R.upTop = id => R.GEN[id].s === 5 ? R.S6_TOP : R.UP_MAX;
+  R.upTop = id => R.S6_ON && R.GEN[id].s === 5 ? R.S6_TOP : R.UP_MAX;
   /** 升六星要的東西（將魂另外算） */
   R.S6_COST = { coin: 30000, bag: { xj3: 2, xj4: 3 } };
   /** 六星的突破：第 1～5 階 */
@@ -42,13 +44,13 @@
   };
   O.ascend = (ctx, a) => {
     const p = needP(ctx), g = p.gens[a.g]; if (g && busy(p, a.g)) fail(`${R.GEN[a.g].n}出征中，回城後才能升`);
-    const s = R.ascendSay(p, a.g); if (!s.ok) fail(s.why);
+    if (!R.S6_ON) fail('武將升六星還沒開放'); const s = R.ascendSay(p, a.g); if (!s.ok) fail(s.why);
     const lv = R.genLv(g.exp); pay(p, s.ms ? { coin: R.S6_COST.coin, bag: Object.assign({ msoul: s.ms }, R.S6_COST.bag) } : R.S6_COST); g.n = (g.n || 1) + s.ms;      // 天命將魂先變成他的將魂，再一起用掉
     g.up = R.S6; g.exp = 0; g.pt = [0, 0, 0, 0]; g.t = [null, null]; g.s6 = ctx.now; return { g: a.g, up: g.up, lv };
   };
   const awaken = O.awaken;
   O.awaken = (ctx, a) => {
-    const p = needP(ctx), g = p.gens[a.g]; if (!R.isSix(g)) return awaken(ctx, a); if (g.up >= R.S6_TOP) fail('六星已經突破到頂了');
+    const p = needP(ctx), g = p.gens[a.g]; if (!R.isSix(g)) return awaken(ctx, a); if (!R.S6_ON) fail('六星突破還沒開放'); if (g.up >= R.S6_TOP) fail('六星已經突破到頂了');
     pay(p, R.S6_UP[g.up - R.S6]); g.up++; return { g: a.g, up: g.up };
   };
 
