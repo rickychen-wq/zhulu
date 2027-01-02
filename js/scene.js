@@ -2,7 +2,7 @@
  * ZL.scene({ id, title, bg, head(), draw(), click(d, b, e), open(), close(), tick() }) → { open(k), close(), draw(), el, pg } */
 (function () {
   const { $, SFX } = ZL;
-  const all = []; ZL.sceneOff = () => { all.forEach(s => s.close()); const n = $('#nxnew'); if (n) n.remove(); };
+  const all = []; ZL.sceneOff = () => { all.forEach(s => s.close()); const n = $('#nxnew'); if (n) n.remove(); if (ZL.Teach) ZL.Teach.close(); };
   /** 第一次打開這個玩法：先給看說明（看過就不再自己跳） */
   ZL.nxFirst = k => { const q = 'zl-nx1-' + k; try { if (localStorage.getItem(q)) return false; localStorage.setItem(q, '1'); } catch (e) { return false; } return true; };
   ZL.scene = o => {
@@ -31,9 +31,9 @@
   };
   /* ---------- 後台打開一個新玩法：玩家在地圖上會看到一張卡，一次一張，看過就不再出現 ---------- */
   const R = window.ZLR, NEW = [
-    ['yecha', () => R.miOn(ZL.Net.meta, 'yecha'), 0, '夜叉局', '每天早上八點，每個人拿到一張牌。有一個人是夜叉，晚上八點以前把他找出來。', 'assets/yc/yecha.webp', () => ZL.Yecha.open(), '點地圖上面的陰陽圖案'],
+    ['yecha', () => R.miOn(ZL.Net.meta, 'yecha'), 0, '夜叉局', '每天早上八點，每個人拿到一張牌。有一個人是夜叉，晚上八點以前把他找出來。禮拜一開始第一輪。', 'assets/yc/yecha.webp', () => ZL.Yecha.open(), '點地圖上面的陰陽圖案'],
     ['drill', () => R.nx('drill'), 3, '練兵場', '每位武將能帶的兵不一樣了，還可以花糧和木慢慢練上去。', 'assets/drill/bg.webp', () => ZL.Drill.open(), '主城裡點兵營'],
-    ['gong', () => R.nx('gong') && R.kpLv(ZL.view.fac) >= 18, 3, '貢品', '大主堡 20 級以後只收貢品，越深入別國的地，產得越多。', 'assets/bg-keep.webp', () => ZL.Keep.open('gong'), '打開大主堡'],
+    ['gong', () => R.nx('gong'), 3, '大主堡 25 級', '20 級以後只收三國的貢品。自己的算 1 分，別國的算 3 分或 5 分，要去佔、去搶、去換。', 'assets/bg-keep.webp', () => ZL.Keep.open('gong'), '打開大主堡'],
     ['trade', () => R.nx('trade'), 8, '商道', '四個市集、六種特產。派商隊去別國賣東西，也可以搶別人的。', 'assets/good/bg.webp', () => ZL.Trade.open('mk'), '點地圖上面的馬'],
     ['rule', () => R.nx('rule'), 8, '治理', '每天兩件事要你決定。民心比鄰國高，他們的地半夜會自己跑過來。', 'assets/bg-council.webp', () => ZL.Rule.open('ev'), '點地圖上面的聖旨'],
     ['spy', () => R.nx('spy'), 10, '暗線和密約', '派武將去別人那裡臥底，或是跟敵國私下簽約。', 'assets/spy/bg.webp', () => ZL.Spy.open('in'), '點地圖上面的黑衣人']

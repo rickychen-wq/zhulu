@@ -1,14 +1,14 @@
 /* 《逐鹿》貢品和大主堡 20 級以後。20 級以後糧、木、鐵、石不收，只收三種貢品：魏的烏金、蜀的天錦、吳的明珠。
- * 貢品是地裡長出來的：離哪一國的大主堡越近，那塊地產的那種貢品越多。商店和市集都沒賣，只能去佔地、去搶，或跟別人換。
+ * 貢品是地裡長出來的：離哪一國的大主堡越近，那塊地產的那種貢品越多。算的是「最近的第幾塊」（at＝[到第幾塊, 一天多少]），三國一樣多：水和山多的國家不會吃虧。商店和市集都沒賣，只能去佔地、去搶，或跟別人換。
  * 自己國家的貢品只算 1 分，別國的算 3 分或 5 分，每個星期一對調。
  * 資料：p.gp = { wei, shu, wu } 手上有多少；p.gpt 算到什麼時候；p.ps = { d, n } 今天寄出去多少（寄越多抽越重） */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, fail = m => { throw new R.Err(m); }, needP = ctx => ctx.p || fail('還沒建立角色'), DAY = 864e5, FS = ['wei', 'shu', 'wu'];
   const G = R.GP = {
-    n: { wei: '烏金', shu: '天錦', wu: '明珠' }, at: [[3, 40], [6, 20], [10, 8], [15, 3]], from: 20,
+    n: { wei: '烏金', shu: '天錦', wu: '明珠' }, at: [[30, 40], [80, 20], [170, 8], [300, 3]], from: 20,
     /* 三個人的國家，每一級要幾分 */ need: [14000, 22000, 30000, 40000, 54000], kv: 3000, raid: .15, fee: [.1, .05, 200, .5]
   };
-  const on = () => R.nx('gong'), hd = {}, near = f => { if (hd[f]) return hd[f]; const m = hd[f] = {}, a = R.KEEP.at[f]; for (let c = 0; c < R.COLS; c++) for (let r = 0; r < R.ROWS; r++) { const d = R.hd([c, r], a), x = G.at.find(y => d <= y[0]); if (x) m[R.key(c, r)] = x[1]; } return m; };
+  const on = () => R.nx('gong'), hd = {}, near = f => { if (hd[f]) return hd[f]; const m = hd[f] = {}, a = R.KEEP.at[f], l = []; for (let c = 0; c < R.COLS; c++) for (let r = 0; r < R.ROWS; r++) if (!R.wall(c, r)) l.push([R.hd([c, r], a), c, r]); l.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]); let i = 0; for (const [n, v] of G.at) for (; i < n && i < l.length; i++) m[R.key(l[i][1], l[i][2])] = v; return m; };
   /** 這塊地一天產多少：{ wei: 40 } */
   R.gpTile = k => { const o = {}; for (const f of FS) { const n = near(f)[k]; if (n) o[f] = n; } return o; };
   /** 一天總共產多少 */

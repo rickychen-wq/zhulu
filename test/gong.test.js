@@ -4,7 +4,9 @@ const mk = (u, f) => { const p = R.newPlayer(u, u, f, [20, 20], T0); p.last = T0
 { R.npUse(meta({})); assert.equal(R.kpMax(), 20); assert.equal(R.kpNeed({ lv: 20, n: 3 }) , R.kpNeed({ lv: 20, n: 3 })); const p = mk('a', 'shu'); R.settle(p, T0 + D, 1); assert(!p.gp); }
 const M = meta({ gong: T0 }); R.npUse(M); assert.equal(R.kpMax(), 25);
 /* 產量：每一國大主堡旁邊三格一塊地 40 */
-{ const p = mk('a', 'shu'), at = R.KEEP.at.wu; p.land = [R.key(...at), R.key(at[0], at[1] - 9)]; p.gpt = T0; assert.equal(R.gpRate(p).wu, 48); R.settle(p, T0 + D, 1); assert.equal(R.gpHave(p, 'wu'), 48); R.settle(p, T0 + D * 1.5, 1); assert.equal(R.gpHave(p, 'wu'), 72); }
+{ const p = mk('a', 'shu'), all = []; for (let c = 0; c < R.COLS; c++) for (let r = 0; r < R.ROWS; r++) all.push(R.key(c, r)); const F = n => all.find(k => { const o = R.gpTile(k); return o.wu === n && Object.keys(o).length === 1; }); p.land = [F(40), F(8)]; p.gpt = T0; assert.equal(R.gpRate(p).wu, 48); R.settle(p, T0 + D, 1); assert.equal(R.gpHave(p, 'wu'), 48); R.settle(p, T0 + D * 1.5, 1); assert.equal(R.gpHave(p, 'wu'), 72); }
+/* 三國產量一樣多，不會因為水和山吃虧 */
+{ const t = { wei: 0, shu: 0, wu: 0 }; for (let c = 0; c < R.COLS; c++) for (let r = 0; r < R.ROWS; r++) { const o = R.gpTile(R.key(c, r)); if (R.wall(c, r)) assert.equal(Object.keys(o).length, 0); for (const f in o) t[f] += o[f]; } assert.equal(t.wei, t.shu); assert.equal(t.shu, t.wu); assert.equal(t.wu, 3310); }
 /* 三角：每一國都有一個 5 一個 3，隔週對調 */
 for (const w of [0, 1]) for (const f of ['wei', 'shu', 'wu']) { const l = ['wei', 'shu', 'wu'].map(k => R.gpK(f, k, T0 + w * 7 * D)); assert.deepEqual(l.slice().sort(), [1, 3, 5]); for (const k of ['wei', 'shu', 'wu']) if (k !== f) assert.equal(R.gpK(f, k, T0) + R.gpK(f, k, T0 + 7 * D), 8); }
 /* 捐：20 級收貢品、收到升級；資源不收 */

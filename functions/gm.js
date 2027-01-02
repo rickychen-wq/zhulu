@@ -8,7 +8,7 @@
   /** 這幾個照樣作用在真的帳號上：說話、手機通知 */
   R.GM_REAL = new Set(['say', 'setPush', 'setQuiet']);
   /** 人心的題目：晚上結算看的是真的帳號，分身選了也沒有用，所以直接擋掉，免得以為自己選過了 */
-  R.GM_SKIP = new Set(['mindSplit', 'mindPaper', 'mindLook', 'ycOpen', 'ycKeep', 'ycShow', 'ycTake']);
+  R.GM_SKIP = new Set(['mindSplit', 'mindPaper', 'mindLook', 'ycOpen', 'ycTake']);
   R.GM_NO = '管理員模式開著，這個會影響到同學。先關掉再用';
   R.isGm = p => !!(p && p.gm && p.gm.c);
 
