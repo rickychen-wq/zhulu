@@ -1,7 +1,7 @@
 /* 治理的畫面：今天的兩件事、民心和稅、變法。規則在 rule.js */
 (function () {
   const { SFX, FX, esc } = ZL, R = window.ZLR, N = ZL.Net, U = R.RU, E = R.RUE, V = () => ZL.view || N.p || {}, now = () => ZL.now(), fmt = n => Math.round(n || 0).toLocaleString('en-US'), sg = n => (n > 0 ? '+' : '') + n, C = '<i class="coin"></i>', cl = n => (n > 0 ? 'up' : n < 0 ? 'dn' : '');
-  const PIC = { han: 1, debt: 1 };      // 有插圖的政務
+  const PIC = { badson: 1, bandit: 1, bridge: 1, debt: 1, fight: 1, gift: 1, greed: 1, greed2: 1, han: 1, harvest: 1, merchant: 1, old: 1, plague: 1, refugee: 1, scholar: 1, sick: 1, tale: 1, thief: 1, wall: 1, wed: 1 };      // 有插圖的政務
   const TB = [['ev', '政務'], ['mo', '民心'], ['rf', '變法']], off = () => V().bld.palace < U.pal, M = () => R.moOf(V()), day = () => R.ruDay(now()); let info = 0, last = null;
   /** 一個選法的效果，看得到會加減多少；會不會有後續只寫「之後可能還有事」 */
   const eff = o => { const f = R.ruFx(V(), o), l = []; if (f.mo) l.push(`<i class="${cl(f.mo)}">民心 ${sg(f.mo)}</i>`); if (f.coin) l.push(`<i class="${cl(f.coin)}">${C}${sg(f.coin)}</i>`); if (f.g) l.push(`<i class="${cl(f.g)}">${ZL.ri('糧', 'sm')}${f.g > 0 ? '+' : '-'}${ZL.short(Math.abs(f.g))}</i>`); if (f.pt) l.push(`<i class="${cl(f.pt)}">政績 ${sg(f.pt)}</i>`); if (o.fu) l.push('<i>之後還有事</i>'); return l.join('') || '<i>沒有影響</i>'; };
