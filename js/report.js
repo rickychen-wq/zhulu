@@ -12,6 +12,8 @@
     if (r.kind === 'miss' || PLOT[r.kind]) return ZL.esc(r.text) + (r.kind === 'plotted' && !r.dwin && !r.by ? '。查不出是誰做的' : r.kind === 'plotted' && !r.dwin && r.c !== 'feint' ? `。是 ${ZL.esc(r.by.a)} 幹的` : '');
     if (r.kind === 'fall') return `${R.FAC_NAME[r.f]} ${ZL.esc(r.a)} 攻破${r.name}，你出了 ${r.pc}% 的力`;
     if (r.kind === 'raid') return r.win ? `殺進${ZL.esc(r.name)}，搬走一批物資` : r.draw ? `在${ZL.esc(r.name)}前打成僵持` : `${r.gar ? `${ZL.esc(r.gar.a)} 有部隊留守` : '城防軍守住了'}，沒能攻進去`;
+    if (r.kind === 'raided' && r.cv) return r.dwin ? `護送的人擋下了 ${by}` : `${by} 搶了你的商隊`;
+    if (r.kind === 'raid' && r.cv) return r.win ? `搶到了${ZL.esc(r.name)}` : `沒能搶下${ZL.esc(r.name)}`;
     if (r.kind === 'raided') return r.dwin ? `擋下 ${by} 的劫掠` : r.draw ? `${by} 來劫掠，什麼都沒搶走` : `${by} 闖進主城，搬走一批物資`;
     if (r.kind === 'lost') return `${r.name} 被 ${by} 攻佔`;
     if (r.kind === 'defend') return r.dwin ? `${by} 來犯 ${r.name}，${amb(r) ? '中了埋伏' : '被打退'}` : r.draw ? `${by} 來犯 ${r.name}，雙方僵持` : r.taken ? `${by} 佔領了 ${r.name}` : `${by} 打敗駐守部隊`;
@@ -22,7 +24,11 @@
     return r.gar ? `打不過 ${r.name} 的駐守部隊` : `打不過 ${r.name} 的${r.guard || '守軍'}`;
   };
   const extra = r => {
-    if (r.find && r.kind === 'attack') return r.find === 'v' ? '佔下村落，鄉親送來招募令' : r.find === 'g' ? '在古戰場挖出一件兵器' : '古寺在手，出征士氣 +3';
+    if (r.find && r.kind === 'attack') return r.find === 'v' ? '佔下村落，鄉親送來招募令' : r.find === 'g' ? '在古戰場挖出一件兵器' : '古寺在手，出征士氣 +3' + (r.swap ? `。換掉了${r.swap.n}` : '');
+    if (r.swap && r.kind === 'attack') return `換地：放掉了${r.swap.n}，今天還能換 ${r.swap.left} 塊`;
+    if (r.full && r.win && r.kind === 'attack') return '你的地滿了，這一塊沒有佔下來';
+    if (r.cv) { const x = Object.entries(r.got || {}).map(([k, n]) => `${R.GOOD[k].n} ${n}`).join('、'); return r.win && x ? `${r.kind === 'raid' ? '搶到' : '損失'} ${x}` : ''; }
+    if (r.heal) return `金瘡藥救回 ${fmt(r.heal)} 兵`;
     if (r.kind === 'raid' || r.kind === 'raided') { const x = resTxt(r.stolen); return !r.win ? '' : x ? `${r.kind === 'raid' ? '搶到' : '損失'} ${x}` : r.kind === 'raid' ? '他的倉庫幾乎是空的，沒搶到什麼' : '倉庫沒有多餘的資源，沒被搶走東西'; }
     if (r.od && r.win && r.kind === 'attack') return `國家號令：這一場的戰功 ${R.DEC.mr} 倍`;
     if (!r.stolen && !r.chase) return '';
@@ -77,8 +83,10 @@
     if (r.kind === 'miss' || PLOT[r.kind]) { el.innerHTML = `<div class="dsc">${vs(r)}${PLOT[r.kind] ? `<div class="pcd">${ZL.Plot.icon(r.c)}<div><b>${R.PLOTS[r.c].n}</b><p>${R.PLOTS[r.c].d}</p></div></div>${r.stolen ? `<p class="xtra ${r.kind === 'plot' ? 'good' : ''}">${r.kind === 'plot' ? '借到' : '少了'} ${resTxt(r.stolen)}</p>` : ''}${r.kind === 'plotted' && !r.dwin ? '<p class="hint2">密探所等級越高，越容易查出是誰做的；軍師智力越高，越不容易中計</p>' : ''}` : '<p class="none">部隊沒有損失，已經在回家的路上。</p>'}</div><div class="row">${map}${rev}</div>`; return; }
     if (r.kind === 'fall') { el.innerHTML = `<div class="dsc">${vs(r, null, null, null, r.old ? `原本是${R.FAC_NAME[r.old.f]} ${ZL.esc(r.old.a)} 的` : '')}<div class="fallr"><div class="bars">${r.top.map(x => `<div class="${x.u === N.uid ? 'me' : ''}"><span>${ZL.esc(x.a)}</span><i><u style="width:${x.pc}%;background:${ZL.FACTIONS[x.f].color}"></u></i><b>${x.pc}%</b></div>`).join('')}</div></div><div class="rw"><span class="dim">你分到</span>${ZL.rw(r.got)}</div></div><div class="row">${map}<button class="btn gold sm" data-a="fall">重看破城</button>${r.win ? ZL.Share.btn('in', 'data-a="share"') : ''}</div>`; return; }
     const foe = def ? `${ZL.esc(r.by.a)} 的部隊` : r.gar && r.gar.home ? `${ZL.esc(r.gar.a)} 的守城部隊` : r.gar ? `${ZL.esc(r.gar.a)} 的${r.gar.amb ? '伏兵' : '駐軍'}` : r.guard || '守軍', k = x ? tb : 0, bad = tone(r) === 'lose';
+    /* 吹牛的結果：我報了多少、他信不信 */
+    const brag = () => { const b = r.bl; if (!b) return ''; const n = fmt(b.cl), B = R.MB, him = ZL.esc(def ? r.by.a : (r.foe || {}).a || '對方'); return `<p class="xtra ${(def ? (b.lie ? b.db : 0) : b.lie ? !b.db : b.db) ? 'good' : ''}">${def ? (b.lie ? (b.db ? `他號稱 ${n} 人，被你拆穿了，他的士氣 -${B.burst}` : `他號稱 ${n} 人，其實只有一半。你信了，士氣 -${B.scare}`) : b.db ? `他說有 ${n} 人，你不信，結果是真的，士氣 -${B.wrong}` : `他說有 ${n} 人，是真的`) : b.lie ? (b.db ? `你號稱 ${n} 人，被${him}拆穿了，士氣 -${B.burst}` : `你號稱 ${n} 人，${him}信了，他的士氣 -${B.scare}`) : b.db ? `你老實說有 ${n} 人，${him}不信，他的士氣 -${B.wrong}` : `你老實說有 ${n} 人，${him}也信了`}</p>`; };
     const sides = () => `${quote(r)}<div class="sides"><div><h5><span class="nx">${r.kind === 'raided' ? '守城部隊' : def ? '我方駐軍' : '我軍'}</span>${fm(m)}<em>折損 ${fmt(loss(us))}</em></h5>${us.map(unit).join('')}</div><div><h5><span class="nx">${foe}</span>${fm(1 - m)}<em>折損 ${fmt(loss(them))}</em></h5>${them.map(unit).join('')}</div></div>
-      ${extra(r) ? `<p class="xtra ${(def && r.kind !== 'raided') || r.kind === 'raid' ? 'good' : ''}">${extra(r)}</p>` : ''}${(r.loot && !def) || r.mr ? `<div class="rw"><span class="dim">${def ? '獲得' : '戰利品'}</span>${ZL.rw(Object.assign({ mr: r.mr }, def ? null : r.loot))}${r.rev ? '<em class="au">報仇成功 戰功 ×1.5</em>' : ''}</div>` : ''}`;
+      ${brag()}${r.loot && r.loot.gp && r.kind === 'raid' ? `<p class="xtra good">搶到貢品：${Object.entries(r.loot.gp).map(([k, n]) => `${R.GP.n[k]} ${n}`).join('、')}</p>` : ''}${extra(r) ? `<p class="xtra ${(def && r.kind !== 'raided') || r.kind === 'raid' ? 'good' : ''}">${extra(r)}</p>` : ''}${(r.loot && !def) || r.mr ? `<div class="rw"><span class="dim">${def ? '獲得' : '戰利品'}</span>${ZL.rw(Object.assign({ mr: r.mr }, def ? null : r.loot))}${r.rev ? '<em class="au">報仇成功 戰功 ×1.5</em>' : ''}</div>` : ''}`;
     el.innerHTML = `<div class="dsc">${vs(r, bt, us, them, bt ? [`${r.rounds} 回合`, bt.terr, R.WX[bt.wx].n + (bt.night ? '夜' : '')] : [])}
       ${r.kind === 'lost' ? `${quote(r)}<p class="none">對方打贏了屯田兵，佔走這塊地。去把它搶回來！</p>` : k === 1 ? `<div class="ana"><div>${ZL.dmgHTML(us, x.stat[m], '我方傷害')}</div><div>${ZL.dmgHTML(them, x.stat[1 - m], '對方傷害')}</div></div>` : k === 2 ? `<p class="why">${ZL.verdict(x, m)}</p><div class="ana"><div>${ZL.factorHTML(x, m)}</div><div>${logHTML(r, bt, m)}</div></div>` : sides()}</div>
       <div class="row">${x ? `<div class="tabs">${['戰況', '傷害', bad ? '敗因' : '關鍵'].map((n, i) => `<button data-tb="${i}" class="${i === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}${map}${rev}${bt ? '<button class="btn gold sm" data-a="play">播放戰鬥</button>' : ''}${bt && tone(r) === 'win' ? ZL.Share.btn('in', 'data-a="share"') : ''}</div>`;

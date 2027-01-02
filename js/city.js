@@ -33,8 +33,8 @@
     const el = $('#bdet'); el.classList.toggle('on', !!cur); if (!cur) return;
     const v = V(), b = byId(cur), lv = v.bld[b.id], c = R.bldCost(b.id, lv), q = v.queue.find(x => x.id === b.id), max = R.bldMax(v, b.id), no = lack(v, c), sf = b.id === 'store' ? 0 : R.storeFor(v, c), big = !q && lv < max && sf > v.bld.store;
     const warn = q ? '升級中' : lv >= max ? (b.id === 'palace' || max === (R.BLD[b.id].max || 0) ? '已達最高等級' : `先把主城府升到 Lv${lv + 1}`) : v.queue.length >= R.QUEUE ? '兩位工匠都在忙' : no.length ? `${no.join('、')}不足` : '';
-    ZL.setHTML(el, `<button class="x" aria-label="關閉">×</button><div class="hd"><img src="${pic(b.id, lv)}" alt=""><div><h2>${b.name}</h2><span>${lv ? 'Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div>${ofBtn(v, b.id, lv)}</div><p>${b.desc}</p>
-      <dl class="ef"><dt>現在</dt><dd>${b.eff(lv)}</dd>${lv < (R.BLD[b.id].max || 20) ? `<dt>升級後</dt><dd class="nx">${b.eff(lv + 1)}</dd>` : ''}${R.ofc(v, b.id) ? `<dt>內政官</dt><dd class="nx">${R.OF[b.id].t(Math.round(R.ofc(v, b.id) * 100))}</dd>` : ''}</dl>
+    ZL.setHTML(el, `<button class="x" aria-label="關閉">×</button><div class="hd"><img src="${pic(b.id, lv)}" alt=""><div><h2>${b.name}</h2><span>${lv ? 'Lv' + lv : '尚未建造'} · 上限 Lv${max}</span></div>${ofBtn(v, b.id, lv)}</div><p>${b.desc}</p>${(x => x && x.on() && lv ? `<button class="btn bxt${x.todo && x.todo() ? ' dot' : ''}" data-a="bx">${x.n}</button>` : '')((ZL.BX || {})[b.id])}
+      <dl class="ef"><dt>現在</dt><dd>${b.eff(lv)}</dd>${lv < (b.id === 'palace' ? R.PAL_MAX : R.BLD[b.id].max || 20) ? `<dt>升級後</dt><dd class="nx">${b.eff(lv + 1)}</dd>` : ''}${R.ofc(v, b.id) ? `<dt>內政官</dt><dd class="nx">${R.OF[b.id].t(Math.round(R.ofc(v, b.id) * 100))}</dd>` : ''}</dl>
       <div class="cost">${Object.entries(c).map(([k, x]) => `<div class="${v.res[k] < x ? 'no' : ''}">${ZL.ri(k)}${fmt(x)}</div>`).join('')}</div><div class="tm"><span>需要 ${hm(R.bldSec(b.id, lv, v, ZL.now()) / N.speed())}</span>${q && (v.bag || {}).spd15 ? `<button class="btn ghost sm" data-a="spd"><img class="rimg" src="assets/item/spd15.webp" alt="">加速 15 分 ×${v.bag.spd15}</button>` : ''}</div>
       ${big ? `<p class="bigw">材料比倉庫的上限還多，要先把倉庫升到 Lv${sf}</p><button class="btn gold" data-a="store">去升倉庫</button>` : `<button class="btn gold" data-a="up" ${warn ? 'disabled' : ''}>${warn || (lv ? '升級到 Lv' + (lv + 1) : '建造')}</button>`}`);
   }
@@ -54,7 +54,7 @@
   $('#bdet').onclick = e => {
     if (e.target.closest('.x')) { SFX.tap(); pick(null); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
-    if (b.dataset.a === 'of') { SFX.tap(); pickOf(); return; } if (b.dataset.a === 'store') { SFX.tap(); pick('store'); return; }
+    if (b.dataset.a === 'of') { SFX.tap(); pickOf(); return; } if (b.dataset.a === 'bx') { SFX.tap(); ZL.BX[cur].open(); return; } if (b.dataset.a === 'store') { SFX.tap(); pick('store'); return; }
     if (b.dataset.a === 'spd') { const i = V().queue.findIndex(q => q.id === cur); if (i > 0) { ZL.toast('加速令只對第一位工匠有效'); return; } N.call('useItem', { id: 'spd15', n: 1 }).then(() => { SFX.whoosh(0.4); ZL.apply(); all(); }).catch(er => ZL.toast(er.message)); return; }
     N.call('build', { id: cur }).then(() => { SFX.drum(); const el = elOf(cur); if (el) { const [x, y] = ZL.stagePos(el); FX.spark(x, y + 20, 46, '255,214,140', [2, 9]); FX.rise(x, y + 40, 16, '214,186,140', 60); } FX.shake = 4; ZL.apply(); all(); ZL.renderRes(); }).catch(er => ZL.toast(er.message || '升級失敗'));
   };

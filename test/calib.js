@@ -9,12 +9,13 @@ function account(S, seed) {
   const n = S.n, rnd = R.rng(seed * 977 + n), shuf = a => a.slice().sort(() => rnd() - .5), fac = ['wei', 'shu', 'wu'][seed % 3];
   let own = shuf(by(5)).slice(0, 1).concat(shuf(by(4)).slice(0, 1), shuf(by(3)).slice(0, 5));      // 教學那一次十連：保證一位五星
   if (n > 2) own = own.concat(shuf(by(3)).slice(0, Math.min(18, 3 + n * 2)), shuf(by(4)).slice(0, Math.min(20, Math.floor(n * 0.8))), shuf(by(5)).slice(0, Math.min(12, Math.floor(n / 4))));
+  if (n > 40) own = shuf(by(5)).slice(0, 9).concat(by(4));      // 四十關以後的人：五星抽到九位、四星全有
   own = [...new Set(own)];
   const q = { B: shuf(R.LEARN.filter(t => R.TAC[t].q === 'B')), A: shuf(R.LEARN.filter(t => R.TAC[t].q === 'A')), S: shuf(R.LEARN.filter(t => R.TAC[t].q === 'S')) };
   const tac = {}, tl = Math.max(1, Math.round(S.lv / 6)); [].concat(q.B.slice(0, n < 4 ? 0 : 2 + n), q.A.slice(0, Math.floor(n * 0.45)), q.S.slice(0, Math.floor(n * 0.2))).forEach(t => tac[t] = tl);
   for (let i = 1; i < n; i++) { const r = R.TRIALS[i - 1].rw; if (r && r.tac) tac[r.tac] = tl; }
   const forms = ['fangyuan', 'fengshi'].concat(n > 3 ? ['yulin'] : [], n > 6 ? ['yanxing'] : [], n > 9 ? ['changshe'] : [], n > 12 ? ['heyi'] : []);
-  const palace = Math.min(14, 3 + Math.floor(n / 3)), up = id => R.GEN[id].s === 3 ? Math.min(4, Math.floor(n / 7)) : R.GEN[id].s === 4 ? Math.min(3, Math.floor(n / 14)) : Math.floor(n / 25);
+  const palace = Math.min(14, 3 + Math.floor(n / 3)), ace = n > 40 && own.find(i => R.GEN[i].s === 5), up = id => n > 50 && id === ace ? (n > 57 ? 9 : n > 54 ? 8 : 6) : n > 40 ? (R.GEN[id].s === 4 ? 4 : id === ace ? 5 : 2) : R.GEN[id].s === 3 ? Math.min(4, Math.floor(n / 7)) : R.GEN[id].s === 4 ? Math.min(3, Math.floor(n / 14)) : Math.floor(n / 25);
   return { fac, own, tac, tl, forms, up, p: { fac, bld: { palace }, gens: Object.fromEntries(own.map(i => [i, 1])) } };
 }
 const slots = lv => lv >= 15 ? 2 : lv >= 5 ? 1 : 0;
@@ -37,7 +38,7 @@ function mut(t, acc, S, rnd) {
   return t;
 }
 /** 走到這一關的人大概穿什麼（兵器系統上線後的實際進度） */
-const { kit } = require('./gearsim.js'), KIT = [[5, 'loose1', 0], [10, 'loose1', 3], [15, 'loose2', 5], [20, 'loose3', 5], [25, 'loose3', 8], [30, 'set', 5], [35, 'set', 8], [99, 'set', 10]], KC = {};
+const { kit } = require('./gearsim.js'), KIT = [[5, 'loose1', 0], [10, 'loose1', 3], [15, 'loose2', 5], [20, 'loose3', 5], [25, 'loose3', 8], [30, 'set', 5], [35, 'set', 8], [40, 'set', 10], [50, 'set', 13], [99, 'set', 15]], KC = {};
 const gearFor = (n, id, j) => { const [, k, l] = KIT.find(x => n <= x[0]), kk = n > 35 && j === 0 ? 'art' : k, key = kk + l + id; return KC[key] || (KC[key] = kit(kk, l)(id)); };
 const units = (t, acc, S) => { const bond = R.bondFx(t.g), q = R.ptsOf(S.lv); return t.g.map((id, j) => R.mkUnit(id, { lv: S.lv, up: acc.up(id), il: acc.tl, pt: PT[t.pt[j]].map(v => v * q), tac: t.tac[j].map(x => [x, acc.tac[x]]), troops: S.tr, bond, gear: gearFor(S.n, id, j) }, j)); };
 const wr = (t, acc, S, n) => { const A = units(t, acc, S), E = R.trialFoes(S), o = Object.assign(R.trialOpt(S, t.form), { fast: true }); let w = 0; for (let i = 0; i < n; i++) if (R.battle(A, E, sd += 7919, o).win) w++; return w / n; };
@@ -60,8 +61,8 @@ if (require.main === module) {
   for (let n = from; n <= to; n++) {
     const S = R.TRIALS[n - 1], A = Array.from({ length: NA }, (_, i) => account(S, i + 1));
     // 目標：教學關很寬鬆，後面越來越緊，王關更緊
-    const goal = n <= 3 ? .93 : n <= 9 ? .85 : n <= 10 ? .74 : n <= 15 ? .62 : n <= 20 ? .52 : n <= 25 ? .42 : n <= 30 ? .34 : n <= 35 ? .27 : n < 40 ? .2 : .15, tg = goal - (S.boss ? .07 : 0);
-    let lo = .35, hi = n < 10 ? 1.6 : 2.4, info;
+    const goal = n <= 3 ? .93 : n <= 9 ? .85 : n <= 10 ? .74 : n <= 15 ? .62 : n <= 20 ? .52 : n <= 25 ? .42 : n <= 30 ? .34 : n <= 35 ? .27 : n < 40 ? .2 : n === 40 ? .15 : n <= 45 ? .42 : n <= 49 ? .34 : n <= 50 ? .3 : n <= 54 ? .36 : n <= 57 ? .3 : n <= 59 ? .24 : .2, tg = goal - (S.boss ? .07 : 0);
+    let lo = .35, hi = n < 10 ? 1.6 : n > 40 ? 3 : 2.4, info;
     for (let k = 0; k < 7; k++) {
       const m = (lo + hi) / 2; R.TRIAL_EM[n - 1] = m;
       const w = A.map((a, i) => best(a, S, i + 1).w).sort((x, y) => x - y), h = NA >> 1, md = (w[h - 1] + w[h] + w[h + 1]) / 3; info = { md, w, nv: A.reduce((x, a) => x + wr(naive(a, S), a, S, 60), 0) / NA };

@@ -18,7 +18,7 @@ for (const k of ['create', 'set', 'update']) { const f = WriteBatch.prototype[k]
 // 花費保護：最多同時開 4 台（一台能同時處理 80 個請求，四十個人一起玩也綽綽有餘），被人亂刷也不會無限長大
 setGlobalOptions({ region: 'asia-east1', maxInstances: 4, memory: '256MiB' });
 
-const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank'), KEEP = db.doc('world/keep'), CODES = db.doc('admin/codes');
+const MAP = db.doc('world/map'), LIVE = db.doc('world/live'), META = db.doc('world/meta'), DAY = db.doc('world/daily'), DAYX = db.doc('admin/day'), ASU = db.doc('world/asura'), ARE = db.doc('world/arena'), BOS = db.doc('world/boss'), AUC = db.doc('world/auction'), RANK = db.doc('world/rank'), KEEP = db.doc('world/keep'), MIND = db.doc('world/mind'), MINDX = db.doc('admin/mind'), LANES = db.doc('world/lanes'), YC = db.doc('world/yecha'), YCX = db.doc('admin/yecha'), EC = db.doc('world/econ'), EX = db.doc('admin/econ'), HID = db.doc('admin/hid'), CODES = db.doc('admin/codes');
 const P = uid => db.doc('players/' + uid), GMD = uid => db.doc('gm/' + uid);
 const PT = require('./playtime.js')({ P, data: s => (s.exists ? s.data() : null), R, inc: n => FieldValue.increment(n) });      // 遊玩時數
 const DEFAULT_SEASON = now => Object.assign(R.newSeason(null, now), { speed: 20, siegeAlways: !!process.env.ZL_TEST });      // 攻城照時段開（縣城每天傍晚、郡城和洛陽有固定的日子）
@@ -41,6 +41,35 @@ async function flushErrs(gap) {
     });
   } catch (e) { logger.warn('errs', e.message); }
 }
+/* ================= 玩家傳來的參數 =================
+ * 只收單純的值，會送清單的只有下面這幾個（新操作要送清單就加在這裡，test/fuzz.test.js 會提醒）。
+ * 名字不能是 JavaScript 內建的，不然查表會查到內建的東西，被當成「有這位武將」 */
+const named = v => typeof v === 'string' && !(v in Object.prototype), has = (o, k) => named(k) && Object.prototype.hasOwnProperty.call(o || {}, k);
+const bare = v => v == null || v === true || v === false || (typeof v === 'number' ? Number.isFinite(v) : named(v) && v.length <= 500);
+const listOf = (n, ok) => v => Array.isArray(v) && v.length <= n && v.every(ok);
+const SQUAD = { setSquad: 1, trial: 1, story: 1, arena: 1, boss: 1, dayPlay: 1, asura: 1, meetBig: 1, };      // 這幾個的 g 是一隊三位，其他操作的 g 是一位
+const SHAPE = {
+  to: v => bare(v) || listOf(2, bare)(v), pt: listOf(4, bare), ids: listOf(400, bare), tac: listOf(3, v => v == null || listOf(3, bare)(v)), text: v => v == null || (typeof v === 'string' && v.length <= 500),
+  p: listOf(3, bare),      // 三路佈兵
+  r: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 12 && Object.keys(v).every(named) && Object.values(v).every(bare)
+}; SHAPE.ld = SHAPE.by = SHAPE.r;      // 商隊帶的貨、要買的貨
+function argsOf(op, a) {
+  const o = {}; if (a == null) return o; if (typeof a !== 'object' || Array.isArray(a)) fail('參數不對');
+  for (const k of Object.keys(a)) { if (!named(k) || !(k === 'g' && SQUAD[op] ? v => v == null || listOf(3, bare)(v) : SHAPE[k] || bare)(a[k])) fail('參數不對'); o[k] = a[k]; }
+  return o;
+}
+/** 角色資料裡有不存在的武將、戰法、兵器就拿掉並記一筆：一個人的資料壞掉，不能拖垮排行榜和其他人 */
+function tidy(p) {
+  if (!p || !p.gens || !Array.isArray(p.squads)) return p; const bad = [], seen = new Set();
+  for (const s of p.squads) (s.g || []).forEach((g, i) => { if (!g) return; if (has(p.gens, g) && has(R.GEN, g) && !seen.has(g)) { seen.add(g); return; } bad.push(g); s.g[i] = null; if (s.tr) s.tr[i] = 0; });
+  for (const b in p.of || {}) if (!has(p.gens, p.of[b])) { bad.push(p.of[b]); delete p.of[b]; }
+  if (p.adv && !has(p.gens, p.adv)) { bad.push(p.adv); p.adv = null; } if (p.avatar && !has(R.GEN, p.avatar)) { bad.push(p.avatar); p.avatar = Object.keys(p.gens).find(g => has(R.GEN, g)) || null; }
+  for (const k of ['nm', 'avf']) if (p[k] && !named(p[k])) { bad.push(p[k]); p[k] = null; }
+  for (const g in p.gens) { const G = p.gens[g]; (G.t || []).forEach((t, i) => { if (t && !has(R.TAC, t)) { bad.push(t); G.t[i] = null; } }); (G.eq || []).forEach((q, i) => { if (q && !named(q)) { bad.push(q); G.eq[i] = null; } }); }
+  if (bad.length) oops('壞掉的角色', `${p.uid} ${JSON.stringify(bad).slice(0, 160)}`);
+  return p;
+}
+const who = s => tidy(data(s));
 /** 整張地圖存成壓縮格式（不到 10KB），每位玩家收到的更新才省流量 */
 const mapOf = s => R.unpackMap(data(s)) || { t: {} }, mapDoc = m => R.packMap(bump(m));
 const SITE = 'https://rickychen-wq.github.io/zhulu/';
@@ -134,7 +163,13 @@ async function pushWarn(notes) {
   for (const n of (notes || []).filter(x => x.k === 'poke')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'poke', title: `【${n.a}】傳了一張貼圖給你`, body: `「${n.n}」　點開看看，還可以回敬一張` }); }
   for (const n of (notes || []).filter(x => x.k === 'bosskill')) for (const u of n.us) if (u !== n.uid) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'boss', title: `【擊破】${n.n}倒下了`, body: `${n.a} 打出最後一擊！你也有份，點開領擊破獎` }); }
   for (const n of (notes || []).filter(x => x.k === 'decree')) (await db.collection('players').where('fac', '==', n.f).get()).forEach(d => { const p = d.data(); if (p && !p.ai && p.uid !== n.uid) out.push({ p, tag: 'decree', title: `【國家號令】攻打${n.name}`, body: `${n.a} 下令攻打${n.name}，8 小時內去打有戰功加成。點開看地圖` }); });
-  for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: n.ra ? `${n.a} 正在集結大軍，要打你的 ${n.name}，${R.hm(n.t1)} 抵達。快派兵駐守！` : `${n.a} 的部隊往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
+  // 人心：套中了、被識破、有人找你打三路
+  for (const n of (notes || []).filter(x => x.k === 'trap' || x.k === 'seen' || x.k === 'lane')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'mind', title: n.k === 'trap' ? '【套中了】' : n.k === 'seen' ? '【被識破】' : '【三路】有人找你', body: n.k === 'trap' ? `${n.a} 說出了「${n.w}」，銅幣 +${R.MI.trap}` : n.k === 'seen' ? `${n.a} 發現你在套他的話，「${n.w}」作廢了` : `${n.a} 找你打一場三路，一分鐘內點開就能接` }); }
+  for (const n of (notes || []).filter(x => x.k === 'tell')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: n.tag || 'nx', title: n.title, body: n.body }); }
+  // 夜叉局：有人點名你、有人提早指認
+  for (const n of (notes || []).filter(x => x.k === 'ycAt')) { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'yecha', title: `【夜叉局】${n.a} 點名你`, body: n.x }); }
+  for (const n of (notes || []).filter(x => x.k === 'ycEnd')) for (const u of n.us) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'yecha', title: '【夜叉局】提早結束', body: `${n.a} 直接指認${n.b}，${n.ok ? '猜對了，他就是夜叉' : '猜錯了，夜叉跑掉了'}。點開看結果` }); }
+  for (const n of notes || []) { if (n.k !== 'warn' || R.isAI(n.uid)) continue; const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: 'warn', title: `【敵襲】${n.a}`, body: n.ra ? `${n.a} 正在集結大軍，要打你的 ${n.name}，${R.hm(n.t1)} 抵達。快派兵駐守！` : `${n.a} 的部隊${n.cl ? `號稱 ${n.cl.toLocaleString('en-US')} 人，` : ''}往你的${n.raid ? '主城' : ' ' + n.name + ' '}前進，${R.hm(n.t1)} 抵達。${n.cl ? '他有沒有吹牛？點開選信不信' : n.raid ? '快把部隊叫回家守城！' : '快派兵駐守，或在那裡設埋伏！'}` }); }
   if (out.length) await push(out);
 }
 
@@ -144,7 +179,7 @@ async function pushWarn(notes) {
 const NEED = {
   register: { map: 1, meta: 1 }, rename: { map: 1, meta: 1 }, march: { map: 1, live: 1 }, rally: { map: 1, live: 1, chat: 1 }, garrison: { map: 1 }, recall: { map: 1 }, say: { chat: 1 }, scout: { map: 1, foe: 1 },
   decree: { map: 1, live: 1, chat: 1 }, build: {}, setSquad: {}, refill: {}, recruit: {}, buy: {}, daily: { map: 1 }, useItem: {}, awaken: {}, claimQuest: {}, claimDaily: {}, setAvatar: {}, setPush: {},
-  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameAll: {}, fameSet: {}, guide: {}, keepGive: { meta: 1, kd: 1, chat: 1 }, keepGift: {}, cashBuy: {}, cashGift: {}, chest: { meta: 1 }, redeem: { cd: 1 }, frame: {}, donate: { meta: 1 }, polVote: { meta: 1 }, polSet: { meta: 1, chat: 1 }, polFeast: { meta: 1, chat: 1 }, feast: { meta: 1 }, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
+  addPt: {}, equip: {}, tacUp: {}, tacReset: {}, inherit: {}, trial: {}, story: {}, storyPick: {}, meet: {}, meetBig: {}, arSet: { ar: 1 }, arena: { ar: 1 }, arClaim: { ar: 1 }, boss: { bz: 1 }, bzClaim: { bz: 1 }, bid: { au: 1 }, auEnd: { au: 1 }, pactAsk: { meta: 1, map: 1 }, pactAns: { meta: 1, map: 1 }, pactBreak: { meta: 1, map: 1 }, fame: {}, fameAll: {}, fameSet: {}, guide: {}, keepGive: { meta: 1, kd: 1, chat: 1 }, keepGift: {}, cashBuy: {}, cashGift: {}, chest: { meta: 1 }, redeem: { cd: 1 }, frame: {}, donate: { meta: 1 }, polVote: { meta: 1 }, polSet: { meta: 1, chat: 1 }, polFeast: { meta: 1, chat: 1 }, feast: { meta: 1 }, evClaim: {}, evGreet: {}, skin: {}, hbSend: { chat: 1 }, hbGrab: { chat: 1 }, poke: { rep: 1 }, setQuiet: {}, setAdv: {}, officer: {}, plot: { map: 1, live: 1, foe: 1 }, wear: {}, wearBest: {}, gearLock: {}, melt: {}, gearUp: {}, gearGod: {}, ascend: {}, gearRe: {}, forge: {}, gearStar: {}, meritBuy: {}, mindSplit: {}, mindPaper: {}, mindLook: {}, mindSeen: { mi: 1 }, doubt: { live: 1 }, lane: { ln: 1 }, spySend: { ec: 1, u: 1 }, spyBack: { ec: 1 }, spyLook: { ec: 1, u: 1 }, spyAct: { ec: 1, u: 1 }, spyCatch: { ec: 1, u: 1 }, spyFree: { ec: 1 }, ctNew: { ec: 1, u: 1 }, ctNo: { ec: 1 }, ctOk: { ec: 1, u: 1 }, ctDo: { ec: 1, u: 1 }, ctList: { ec: 1 }, ruOpen: {}, ruTax: {}, ruEv: {}, ruDo: { ec: 1 }, ruRef: {}, tfSet: {}, wsUp: {}, wsGo: {}, kit: {}, goodUse: {}, odGive: {}, tqTake: {}, ecSync: { ec: 1 }, mkt: { ec: 1 }, cvGo: { ec: 1 }, cvMine: { ec: 1 }, cvRob: { ec: 1, u: 1 }, shopBid: { ec: 1 }, shopSet: { ec: 1 }, pjGive: { ec: 1, meta: 1, chat: 1 }, keepGong: { meta: 1, kd: 1, chat: 1 }, post: { u: 1 }, drill: {}, drillFast: {}, drillPick: {}, drillRe: {}, drillSwap: {}, ycOpen: {}, ycKeep: {}, ycShow: {}, ycTake: {}, ycSay: { yc: 1 }, ycVote: { yc: 1 }, ycAccuse: { yc: 2 }, dayPlay: { day: 1 }, dayClaim: { day: 1 }, asura: { as: 1 }, asClaim: { as: 1 }
 };
 /** 每日戰局的亂數種子：每天不同，只有伺服器知道 */
 let secret = null;
@@ -178,27 +213,43 @@ async function run(uid, op, args, list, v) {
     const season = meta.season || DEFAULT_SEASON(now); let p = data(ps), REF = P(uid), gm = false; R.evSet(meta); R.npUse(meta);
     check(meta, p, uid);
     // 管理員模式：玩的是分身，真的帳號那份不動。會影響到別人的操作全部擋掉
-    if (p && p.gm && !(R.GM_REAL.has(op) && !list)) { const c = data(await tx.get(GMD(uid))); if (c) { if (!(list ? list.map(x => x.op) : [op]).every(x => R.GM_OK.has(x))) fail(R.GM_NO); p = c; REF = GMD(uid); gm = true; } } const parts = p && v != null && (p.rev || 0) === v ? partsOf(p) : null;
+    if (p && p.gm && !(R.GM_REAL.has(op) && !list)) { const c = data(await tx.get(GMD(uid))); if (c) { if (!(list ? list.map(x => x.op) : [op]).every(x => R.GM_OK.has(x))) fail(R.GM_NO); p = c; REF = GMD(uid); gm = true; } } const parts = p && v != null && (p.rev || 0) === v ? partsOf(p) : null; tidy(p);
     if (p) { R.settle(p, now, season.speed); if (!gm && !p.ai) PT.op(p, now); p.seen = now; }
-    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au), kd = need.kd ? data(await tx.get(KEEP)) || {} : null, cd = need.cd ? data(await tx.get(CODES)) || { c: {} } : null;
+    const DR = need.day ? await dayOf(tx, R.day(now), dseed) : null, day = DR && DR.doc, as = need.as ? R.asRoll(data(await tx.get(ASU)), R.week(now)) : null, as0 = as && JSON.stringify(as), ar = need.ar ? R.arRoll(data(await tx.get(ARE)), now) : null, bz = need.bz ? R.bzRoll(data(await tx.get(BOS)), now) : null, bz0 = bz && JSON.stringify(bz), au = need.au ? R.auRoll(data(await tx.get(AUC)), now) : null, au0 = au && JSON.stringify(au), kd = need.kd ? data(await tx.get(KEEP)) || {} : null, ln = need.ln ? R.lnRoll(data(await tx.get(LANES)), now) : null, ln0 = ln && JSON.stringify(ln), cd = need.cd ? data(await tx.get(CODES)) || { c: {} } : null;
     const map = mps ? mapOf(mps) : null, live = ls ? (data(ls) || { m: {} }) : null, others = {}; if (map) map.al = R.pactNow(meta, now);
-    if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = data(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
-    if (au) for (const u of R.auUsers(au, op, args, uid, now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+    if (need.foe) { const o = map.t[R.key((args.to || [])[0] | 0, (args.to || [])[1] | 0)]; if (o && o.o !== uid) { const f = who(await tx.get(P(o.o))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
+    if (au) for (const u of R.auUsers(au, op, args, uid, now)) { const f = who(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+    // 三路：對手的角色要一起讀（他偷偷佈的兵在他自己那裡、贏的人可能是他）
+    if (ln && p) { const x = ln.r[args.id], u = args.k === 'ask' ? String(args.u || '') : x ? x.u.find(y => y !== uid) : ''; if (u && named(u) && u.length < 60 && !u.includes('/') && u !== uid) { const f = who(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
+    // 套話：說話的時候看有沒有中計；指認的時候要看那個人的任務
+    let mx = null, mw = null, trap = null; if (need.mi || (op === 'say' && args.text && R.miOn(meta, 'trap'))) { mx = data(await tx.get(MINDX)); trap = op === 'say' ? R.miCaught(mx, uid, args.text, now) : null; if (need.mi || trap) { mw = data(await tx.get(MIND)) || {}; const h = trap || String(args.u || ''); if (h !== uid && has((mx || {}).tg, h)) { const f = who(await tx.get(P(h))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } } }
+    // 夜叉局：聊天和投票讀大家看得到的那份；指認要知道夜叉是誰，也要動到夜叉和被指認的人
+    const yw = need.yc ? data(await tx.get(YC)) : null, yw0 = yw && JSON.stringify(yw), yx = need.yc === 2 ? data(await tx.get(YCX)) : null; if (yx && yx.y) for (const u of new Set([yx.y, String(args.u || '')])) if (u !== uid && has((yw || {}).w, u)) { const f = who(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+    // 要動到另一個人的（寄東西、簽約）：a.u＝他的帳號
+    if (need.u && p) { const u = String(args.u || ''); if (u && named(u) && u.length < 60 && !u.includes('/') && u !== uid && !others[u]) { const f = who(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } } }
+    // 商道、治理、暗線：公開的市集和只有伺服器看得到的那份一起讀
+    const E2 = need.ec || (op === 'march' && p && p.pk) ? await econ(tx, now) : null, ec = E2 && E2.ec, ex = E2 && E2.ex, ec0 = ec && JSON.stringify(ec), ex0 = ex && JSON.stringify(ex);
     const CH = need.chat && p ? db.doc(op === 'say' && args.w ? 'world/talk' : 'chat/' + p.fac) : null, chat = CH ? (data(await tx.get(CH)) || { m: [] }) : null, chat0 = chat && JSON.stringify(chat), meta0 = need.meta ? JSON.stringify(meta) : '';
     const RP = need.rep && p && /^[\w-]{1,40}$/.test(String(args.id || '')) ? P(uid).collection('reports').doc(args.id) : null, rep = RP ? data(await tx.get(RP)) : null;
     const t0 = map && JSON.stringify(map.t);
-    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, cd, dseed, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now }; real = !gm && !!p;
+    const ctx = { now, speed: season.speed, season, uid, p, meta, chat, rep, map, live, others, day, as, ar, bz, au, kd, cd, dseed, ln, mx, mw, yw, yx, ec, ex, noai: !!meta.noai, rnd: rnd(), reports: [], notes }, res = { now }; real = !gm && !!p;
     if (list) {
       // 一次送來好幾個操作：照順序做，做到不行的那個就停，前面成功的照樣算數
       res.outs = [];
       for (let i = 0; i < list.length; i++) { const keep = JSON.stringify(ctx.p); try { res.outs.push(R.ops[list[i].op](ctx, list[i].a || {})); } catch (e) { ctx.p = JSON.parse(keep); if (!e.user) oops(list[i].op, e); res.err = { i, msg: e.user ? e.message : '伺服器忙碌，請再試一次' }; break; } }
     } else res.out = R.ops[op](ctx, args);
     if (gm) { ctx.wlog = null; notes.length = 0; }
+    if (trap && p) { res.trap = R.miSpring(ctx, trap, others[trap]); (ctx.touched = ctx.touched || new Set()).add(trap); }
+    const lm = (ctx.mev || []).length && ln ? data(await tx.get(MINDX)) : null;      // 三路打完：記一筆給明天的邸報（要在開始寫之前讀）
+    const hx = ctx.hide ? data(await tx.get(HID)) || { m: {} } : null;      // 暗度陳倉：公開的資料裡沒有這支部隊，另外記下哪一刻要結算誰
+    const ml = ctx.wlog && !need.meta ? data(await tx.get(META)) : null;      // 要寫天下大事：重讀最新的（手上那份可能是幾秒前的，直接寫會蓋掉別人剛寫的）；要在開始寫之前讀
     if (ctx.p) { tx.set(REF, bump(ctx.p)); if (parts) { Object.assign(res, diffOf(parts, ctx.p)); res.pv = v; } else res.p = ctx.p; }
+    if (need.u) for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r);
     if (op === 'plot') { for (const f of Object.values(others)) tx.set(P(f.uid), bump(f)); for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r); held = ctx.reports.filter(r => r.uid !== uid).map(r => ({ p: others[r.uid], r: r.r })); }
     if (RP && ctx.repSet) { tx.update(RP, ctx.repSet); for (const r of ctx.reports) if (!R.isAI(r.uid)) tx.set(db.collection(`players/${r.uid}/reports`).doc(), r.r); }
     if (map && JSON.stringify(map.t) !== t0) { tx.set(MAP, mapDoc(map)); res.mapRev = map.rev; }
     if (live) { R.ops.cleanLive({ now, live }); tx.set(LIVE, bump(live)); res.live = live; }
+    if (hx) { hx.m[ctx.hide.id] = { u: ctx.hide.u, t1: ctx.hide.t1 }; tx.set(HID, hx); }
     if (CH && JSON.stringify(chat) !== chat0) tx.set(CH, chat);
     if (kd) { tx.set(KEEP, bump(kd)); res.kd = kd; res.kp = ctx.meta.kp || {}; }
     if (cd && ctx.cdHit) tx.set(CODES, bump(cd));      // 兌換碼：誰用過、用了幾次
@@ -207,8 +258,14 @@ async function run(uid, op, args, list, v) {
     if (ar) { tx.set(ARE, bump(ar)); res.ar = ar; }
     if (bz) { if (JSON.stringify(bz) !== bz0) tx.set(BOS, bump(bz)); res.bz = bz; }
     if (au) { if (JSON.stringify(au) !== au0) tx.set(AUC, bump(au)); res.au = au; for (const u of new Set(ctx.touched || [])) if (others[u]) tx.set(P(u), bump(others[u])); }
+    if (ln) { if (JSON.stringify(ln) !== ln0) tx.set(LANES, bump(ln)); res.ln = ln; }
+    if (mw) { tx.set(MIND, bump(mw)); if (mx) tx.set(MINDX, mx); res.mind = mw; }
+    if (yw && JSON.stringify(yw) !== yw0) { tx.set(YC, bump(yw)); res.yc = yw; } if (yx && yx.night) tx.set(YCX, yx);
+    if (ec) { if (E2.fresh || JSON.stringify(ec) !== ec0) tx.set(EC, bump(ec)); if (E2.fresh || JSON.stringify(ex) !== ex0) tx.set(EX, ex); res.ec = ec; if (ctx.notes2) notes.push(...ctx.notes2); }
+    if (lm && lm.day) tx.update(MINDX, { ev: (lm.ev || []).concat(ctx.mev).slice(-60) });
+    if (ln || mw || yx || need.u) for (const u of new Set(ctx.touched || [])) if (others[u] && u !== uid) tx.set(P(u), bump(others[u]));
     if (ctx.wlog && need.meta) R.addLog(ctx.meta, ctx.wlog);
-    if (ctx.wlog && !need.meta) { tx.update(META, { log: R.addLog(Object.assign({}, meta), ctx.wlog) }); metaVal = null; }
+    if (ml) { tx.update(META, { log: R.addLog(ml, ctx.wlog) }); metaVal = null; }
     // 全服設定每個人的手機都在聽，沒有變就不要寫（寫一次等於線上每個人各讀一次）
     if ((need.meta && JSON.stringify(ctx.meta) !== meta0) || (ms && !ms.exists)) { tx.set(META, Object.assign({ season }, ctx.meta)); metaVal = null; }
     return res;
@@ -219,32 +276,34 @@ async function run(uid, op, args, list, v) {
   return done;
 }
 
-/** 一支部隊抵達目標 */
-async function resolveMarch(id) {
+/** 一支部隊抵達目標。暗度陳倉的部隊不在公開的資料裡，要帶 u（誰的），從他的角色裡拿 */
+async function resolveMarch(id, u) {
   let notes = [], logged = false; const meta = Object.assign({}, await metaNow());
   const res = await db.runTransaction(async tx => {
     notes = []; logged = false;
     const now = Date.now();
-    const [ls, mps] = await Promise.all([tx.get(LIVE), tx.get(MAP)]);
-    const live = data(ls) || { m: {} }, map = mapOf(mps);
-    const m = live.m[id]; map.al = R.pactNow(meta, now);
-    if (!m || m.ph !== 'go' || m.t1 > now || (meta.season || {}).ending) return { skip: true };
+    const [ls, mps, hs0, ps0] = await Promise.all([tx.get(LIVE), tx.get(MAP), u ? tx.get(HID) : null, u ? tx.get(P(u)) : null]);
+    const live = data(ls) || { m: {} }, map = mapOf(mps), hx = hs0 ? data(hs0) || { m: {} } : null, mine = !!u && !live.m[id], done = () => { if (hx && hx.m[id]) { delete hx.m[id]; tx.set(HID, hx); } };
+    const m = mine ? ((data(ps0) || {}).hm || {})[id] : live.m[id]; map.al = R.pactNow(meta, now);
+    if (!m) { done(); return { skip: true }; }
+    if (m.ph !== 'go' || m.t1 > now || (meta.season || {}).ending) return { skip: true };
     gated(meta, m.u);
     const season = meta.season || DEFAULT_SEASON(now);
     const own = map.t[R.key(...m.to)];
     const kk = R.key(...m.to), helped = R.tile(...m.to).city ? Object.keys((R.cityState(live, kk, now) || { d: {} }).d).filter(u => u !== m.u && !(own && own.o === u)) : [];      // 破城時要分獎勵的人
-    const [ps, fs, ...hs] = await Promise.all([tx.get(P(m.u)), own && own.o !== m.u ? tx.get(P(own.o)) : null].concat(helped.map(u => tx.get(P(u)))));
-    const p = data(ps); if (!p) { delete live.m[id]; tx.set(LIVE, bump(live)); return { skip: true }; }
+    const [ps, fs, ...hs] = await Promise.all([mine ? ps0 : tx.get(P(m.u)), own && own.o !== m.u ? tx.get(P(own.o)) : null].concat(helped.map(u => tx.get(P(u)))));
+    const p = who(ps); if (!p) { delete live.m[id]; tx.set(LIVE, bump(live)); done(); return { skip: true }; }
     R.settle(p, now, season.speed);
     const others = {};
-    const foe = fs ? data(fs) : null;
+    const foe = fs ? who(fs) : null;
     if (foe) { R.settle(foe, now, season.speed); others[foe.uid] = foe; }
-    for (const h of hs) { const q = h && data(h); if (q) { R.settle(q, now, season.speed); others[q.uid] = q; } }
+    for (const h of hs) { const q = h && who(h); if (q) { R.settle(q, now, season.speed); others[q.uid] = q; } }
     const t0 = JSON.stringify(map.t);
     const ctx = { now, speed: season.speed, season, uid: m.u, p, meta, map, live, others, rnd: rnd(), reports: [] };
     const out = R.ops.resolve(ctx, { id });
     R.ops.cleanLive(ctx); const ml = ctx.wlog ? data(await tx.get(META)) : null;      // 要先讀完才能開始寫
-    tx.set(P(p.uid), bump(p));
+    const br = (ctx.mev || []).find(x => x.k === 'br'), [bw, bx] = br ? [data(await tx.get(MIND)) || {}, data(await tx.get(MINDX))] : [], b9 = bx && bx.day ? bx : null; if (br) { R.miBluff(bw, b9, br); tx.set(MIND, bump(bw)); if (b9) tx.set(MINDX, b9); }
+    tx.set(P(p.uid), bump(p)); done();
     if (foe) tx.set(P(foe.uid), bump(foe));
     for (const u of ctx.touched || []) if (u !== p.uid && !(foe && u === foe.uid) && others[u]) tx.set(P(u), bump(others[u]));
     if (ml) { tx.update(META, { log: R.addLog(ml, ctx.wlog) }); logged = true; }
@@ -259,17 +318,18 @@ async function resolveMarch(id) {
   return res;
 }
 /** 時間到了：把跟自己有關、已抵達的部隊打完（自己出去的、打過來的） */
-async function syncMine(uid) {
+async function syncMine(uid, id) {
   const meta = await metaNow(); check(meta, null, uid);
   const live = data(await LIVE.get()) || { m: {} }, now = Date.now(), out = [];
   for (const m of Object.values(live.m)) if ((m.u === uid || m.v === uid) && m.ph === 'go' && m.t1 <= now) out.push(await resolveMarch(m.id));
+  if (id && !live.m[id]) out.push(await resolveMarch(id, uid));      // 自己藏起來的那一支
   return { out: { resolved: out.length } };
 }
 
 /* ================= 換新地圖（一次性） =================
  * 先備份、記錄測試服每個人的投入，再把所有人搬到新地圖。玩家的武將、兵器、資源都不動。 */
 const LEGACY = db.doc('admin/legacy');
-async function everyone() { const all = {}; (await db.collection('players').get()).forEach(d => { const p = d.data(); if (p && p.uid) all[p.uid] = p; }); return all; }
+async function everyone() { const all = {}; (await db.collection('players').get()).forEach(d => { const p = who(d); if (p && p.uid) all[p.uid] = p; }); return all; }
 async function accts() { const o = {}; try { (await getAuth().listUsers(1000)).users.forEach(u => { o[u.uid] = (u.email || '').replace(/@zhulu\.game$/, ''); }); } catch (e) { logger.warn('accts', e.message); } return o; }
 async function moveMap() {
   const go = await db.runTransaction(async tx => { const m = data(await tx.get(META)), now = Date.now(); if (!m || (m.mapv || 1) >= R.MAPV || (m.moving && now - m.moving < 5 * 60e3)) return false; m.moving = now; tx.set(META, m); return true; });
@@ -281,7 +341,7 @@ async function moveMap() {
   map.rev = await rv(MAP); const live = { m: {}, rev: await rv(LIVE) };
   for (let i = 0; i < ps.length; i += 200) { const b = db.batch(); ps.slice(i, i + 200).forEach(p => b.set(P(p.uid), bump(p))); await b.commit(); }
   meta.mapv = R.MAPV; meta.mapAt = now; meta.moving = null; meta.log = [];
-  await db.batch().set(MAP, mapDoc(map)).set(LIVE, bump(live)).set(META, meta).commit(); metaVal = null; aiVal = null; await AI.set({ at: 0 }, { merge: true });
+  await db.batch().set(MAP, mapDoc(map)).set(LIVE, bump(live)).set(META, meta).delete(HID).commit(); metaVal = null; aiVal = null; await AI.set({ at: 0 }, { merge: true });
   logger.info('new map', ps.length, Object.keys(map.t).length);
   return true;
 }
@@ -297,10 +357,10 @@ async function wipe(tag) {
   const drop = async q => { for (;;) { const r = await q.limit(300).get(); if (r.empty) return; const b = db.batch(); r.docs.forEach(d => b.delete(d.ref)); await b.commit(); } };
   let n = 0; for (const ref of await db.collection('players').listDocuments()) { await drop(ref.collection('reports')); await ref.delete(); n++; }
   const now = Date.now(), old = data(await META.get()) || {}, rv = async ref => (data(await ref.get()) || {}).rev || 0, b = db.batch();
-  for (const x of [DAY, ASU, ARE, BOS, AUC, RANK, DAYX, db.doc('world/talk'), db.doc('chat/wei'), db.doc('chat/shu'), db.doc('chat/wu')]) b.delete(x);
+  for (const x of [DAY, ASU, ARE, BOS, AUC, RANK, DAYX, MIND, MINDX, LANES, YC, YCX, EC, EX, HID, db.doc('world/talk'), db.doc('chat/wei'), db.doc('chat/shu'), db.doc('chat/wu')]) b.delete(x);
   b.set(MAP, mapDoc({ t: {}, rev: await rv(MAP) })).set(LIVE, bump({ m: {}, rev: await rv(LIVE) })).set(KEEP, bump({ rev: await rv(KEEP) }));
   const meta = { season: DEFAULT_SEASON(now), count: { wei: 0, shu: 0, wu: 0 }, aliases: {}, log: [], mapv: R.MAPV, ep: R.EPOCH, born: now }; if (old.gate) meta.gate = old.gate; for (const k of ['openAt', 'openDays', 'openKeep', 'noai']) if (old[k] != null) meta[k] = old[k]; b.set(META, meta); await b.commit();
-  await AI.set({ at: 0, bench: null }, { merge: true }); aiVal = null; metaVal = null; dayDone = bossDone = aucDone = hbDone = ''; rankAt = 0; logger.info('wiped', tag, n); return { tag, n };
+  await AI.set({ at: 0, bench: null }, { merge: true }); aiVal = null; metaVal = null; dayDone = bossDone = aucDone = hbDone = mindDone = ''; rankAt = 0; logger.info('wiped', tag, n); return { tag, n };
 }
 
 /* ================= 賽季結算 ================= */
@@ -315,14 +375,17 @@ async function endSeason(force) {
   if (!go) return null;
   if (!process.env.ZL_TEST) await new Promise(r => setTimeout(r, 10e3));   // 等其他機器記憶體裡的賽季設定過期，確定沒有人還在操作
   try {
-    const [pss, ms, mps] = await Promise.all([db.collection('players').get(), META.get(), MAP.get()]);
-    const meta = data(ms), map = mapOf(mps), now = Date.now(), players = {};
-    pss.forEach(d => { const p = d.data(); if (p && p.uid) { R.settle(p, now, meta.season.speed); players[p.uid] = p; } });
+    const meta = data(await META.get()), map = mapOf(await MAP.get()), now = Date.now(); await backup('season-' + meta.season.id);
+    const players = await everyone(), rv = async ref => (data(await ref.get()) || {}).rev; for (const u in players) R.settle(players[u], now, meta.season.speed);
+    // 商道：路上的本錢、出的價、還沒領的銅幣先還給大家，市集下一季重開
+    const x0 = data(await EX.get()), c0 = data(await EC.get()); if (x0 && c0) for (const u in R.ecRefund(c0, x0)) if (players[u]) players[u].coin = (players[u].coin || 0) + R.ecRefund(c0, x0)[u];
     const sum = R.settleSeason(players, map, meta, now, rnd());
     const docs = Object.values(players);
-    if (sum.gone.length) { const b = db.batch(); sum.gone.forEach(u => b.delete(P(u))); await b.commit(); await AI.set({ at: 0 }, { merge: true }); aiVal = null; }
-    for (let i = 0; i < docs.length; i += 400) { const b = db.batch(); docs.slice(i, i + 400).forEach(p => b.set(P(p.uid), bump(p))); await b.commit(); }
-    await db.batch().set(MAP, mapDoc(map)).set(LIVE, bump({ m: {}, rev: (data(await LIVE.get()) || {}).rev })).set(KEEP, bump({ rev: (data(await KEEP.get()) || {}).rev })).set(META, meta).commit(); metaVal = null;
+    // 玩家的獎勵、地圖、新賽季放在同一批寫：要嘛全部成功，要嘛全部沒發生。中途斷掉重跑一次，才不會發兩次獎（一批最多 500 筆，人多到放不下才分批）
+    let b = db.batch(), n = 0; const put = async f => { if (++n > 480) { await b.commit(); b = db.batch(); n = 1; } f(b); };
+    for (const u of sum.gone) await put(x => x.delete(P(u))); for (const p of docs) await put(x => x.set(P(p.uid), bump(p)));
+    b.set(MAP, mapDoc(map)).set(LIVE, bump({ m: {}, rev: await rv(LIVE) })).set(KEEP, bump({ rev: await rv(KEEP) })).set(META, meta).delete(HID).delete(EC).delete(EX); await b.commit(); metaVal = null; ecHour = 0;
+    if (sum.gone.length) { await AI.set({ at: 0 }, { merge: true }); aiVal = null; }
     await push(docs.map(p => ({ p, tag: 'season', title: `【${sum.name}】落幕`, body: `你排名第 ${p.seasonNote.rank} 名，${R.FAC_NAME[sum.winner]}總分最高，稱霸天下。新賽季開始了！` })));
     logger.info('season settled', sum.id, sum.players);
     return sum;
@@ -347,7 +410,7 @@ async function aiCfg() {
 /** 群英榜與官職：跟著諸侯普查一起算（不多花讀取次數）；諸侯關掉的時候自己每 45 分鐘算一次 */
 let rankAt = 0;
 async function rankUp(now, all) {
-  if (!all) { if (!rankAt) rankAt = (data(await RANK.get()) || {}).t || 1; if (now - rankAt < 45 * 60e3) return; all = await everyone(); }
+  if (!all) { if (!rankAt) { const d = data(await RANK.get()) || {}, r = (d.l || [])[0]; rankAt = r && r.l === undefined ? 1 : d.t || 1; } if (now - rankAt < 45 * 60e3) return; all = await everyone(); }
   rankAt = now; await RANK.set(R.rankDoc(all, now));
   // 各國真人人數（註冊時決定哪一國鎖住）跟實際對一次，對不上就改正
   try { const c = { wei: 0, shu: 0, wu: 0 }; Object.values(all).forEach(p => { if (!p.ai && c[p.fac] != null) c[p.fac]++; }); await db.runTransaction(async tx => { const m = data(await tx.get(META)); if (!m || !m.count || (m.season || {}).ending || m.wiping || ['wei', 'shu', 'wu'].every(f => m.count[f] === c[f])) return; logger.warn('count', JSON.stringify(m.count), JSON.stringify(c)); tx.update(META, { count: c }); metaVal = null; }); } catch (e) { oops('count', e); }
@@ -437,17 +500,18 @@ async function lords(meta, now, live) {
  * 第一次在後台輸入的密碼會成為後台密碼；之後可以在後台「賽季」頁最下面改。 */
 const ADMIN_CFG = db.doc('admin/config');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
-async function checkPw(pw) {
-  pw = String(pw || '');
+/* 密碼錯 8 次鎖 10 分鐘是擋亂猜的，但別人一直亂猜會連管理員一起鎖住：登入成功過的手機會記一把鑰匙（只存雜湊），鎖住的時候照樣進得去。鑰匙不能代替密碼 */
+async function checkPw(pw, dev) {
+  pw = String(pw || ''); const dh = /^[0-9a-f]{32}$/.test(dev || '') ? crypto.createHash('sha256').update(dev).digest('hex') : '';
   if (pw.length < 6) fail('密碼至少 6 個字');
   return db.runTransaction(async tx => {
     const c = data(await tx.get(ADMIN_CFG)), now = Date.now();
-    if (!c || !c.hash) { const salt = crypto.randomBytes(16).toString('hex'); tx.set(ADMIN_CFG, { salt, hash: hashPw(pw, salt), made: now, fails: [] }); return 'new'; }
-    const fails = (c.fails || []).filter(t => now - t < 10 * 60e3);
+    if (!c || !c.hash) { const salt = crypto.randomBytes(16).toString('hex'); tx.set(ADMIN_CFG, { salt, hash: hashPw(pw, salt), made: now, fails: [], dev: dh ? [dh] : [] }); return 'new'; }
+    const known = !!dh && (c.dev || []).includes(dh), fk = known ? 'kf' : 'fails', fails = (c[fk] || []).filter(t => now - t < 10 * 60e3);
     if (fails.length >= 8) fail('密碼錯太多次，10 分鐘後再試');
     const ok = crypto.timingSafeEqual(Buffer.from(hashPw(pw, c.salt), 'hex'), Buffer.from(c.hash, 'hex'));
-    if (!ok) { tx.update(ADMIN_CFG, { fails: fails.concat([now]) }); return false; }
-    if (fails.length) tx.update(ADMIN_CFG, { fails: [] });
+    if (!ok) { tx.update(ADMIN_CFG, { [fk]: fails.concat([now]) }); return false; }
+    if (fails.length || (dh && !known)) tx.update(ADMIN_CFG, Object.assign({ [fk]: [] }, dh && !known ? { dev: [dh].concat(c.dev || []).slice(0, 6) } : null));
     return 'ok';
   });
 }
@@ -464,7 +528,7 @@ const ADMIN_OPS = {
     const acct = {}; us.users.forEach(u => { acct[u.uid] = { a: (u.email || '').replace(/@zhulu\.game$/, ''), seen: msOf(u.metadata.lastRefreshTime || u.metadata.lastSignInTime), made: msOf(u.metadata.creationTime) }; });
     const players = [];
     pss.forEach(d => {
-      const p = d.data(); if (!p || !p.uid) return;
+      const p = who(d); if (!p || !p.uid) return;
       R.settle(p, now, (meta.season || {}).speed || 1);
       const pw = p.squads.map((s, i) => s.g[0] ? R.power(R.squadUnits(p, i), p.starve) : 0);
       players.push({
@@ -472,12 +536,12 @@ const ADMIN_OPS = {
         power: Math.max(0, ...pw), troops: R.troopsOf(p), gens: Object.keys(p.gens).length, tokens: p.tokens, coin: p.coin || 0, res: p.res,
         wins: p.wins || 0, starve: !!p.starve, ban: !!p.ban, push: !!(p.push && p.push.length && !p.pushOff), created: p.created, last: Math.max(p.last || 0, (acct[p.uid] || {}).seen || 0),
         gar: p.squads.filter(s => s.st === 'gar').map(s => ({ at: s.at, amb: !!s.amb })), home: p.home, ai: p.ai ? p.ai.ty : null, mt: p.mt || 0,
-        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 10 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, twd: p.twd || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p), pt: PT.view(p), on: inGame(p, now), gmok: p.gmok === 1 })
+        ...(p.ai ? {} : { g: Object.fromEntries(Object.entries(p.gens).map(([id, g]) => [id, R.genLv(g.exp) * 100 + (g.up || 0)])), trial: R.trialTop(p), gear: Object.keys(p.gear || {}).length, god: Object.values(p.gear || {}).filter(x => (R.GEAR[x.b] || {}).own).length, tp: p.tp || 0, twd: p.twd || 0, bp: p.bp || 0, xt: p.xt || 0, mr: p.mr || 0, face: R.avatarOf(p), pt: PT.view(p), on: inGame(p, now), gmok: p.gmok === 1 })
       });
     });
     const orphans = us.users.filter(u => !players.some(p => p.uid === u.uid)).map(u => ({ uid: u.uid, acct: (u.email || '').replace(/@zhulu\.game$/, ''), made: acct[u.uid].made }));
     const cities = R.CITIES.map(c => { const o = map.t[R.key(c.c, c.r)]; return { name: c.name, lv: c.lv, f: o ? o.f : null, a: o ? o.a : null }; });
-    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, ai: await aiCfg(), open: meta.open || 0, openAt: meta.openAt || 0, openDays: meta.openDays || 0, openKeep: !!meta.openKeep, born: meta.born || 0, wiping: meta.wiping || 0, fun: Object.assign({}, meta.fun, { bx: live.bx || 0 }) }, players, orphans, cities, nat: R.natScore(map), tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
+    return { now, meta: { season: meta.season, count: meta.count, history: meta.history || [], ann: meta.ann || null, gate: meta.gate || null, ev: meta.ev || null, mind: meta.mind || {}, ai: await aiCfg(), open: meta.open || 0, openAt: meta.openAt || 0, openDays: meta.openDays || 0, openKeep: !!meta.openKeep, born: meta.born || 0, wiping: meta.wiping || 0, fun: Object.assign({}, meta.fun, { bx: live.bx || 0 }) }, players, orphans, cities, nat: R.natScore(map), tiles: Object.keys(map.t).length, marches: Object.values(live.m).filter(m => m.ph === 'go').length };
   },
   /** 一位玩家的全部資料＋最近的戰報（只留看得懂的欄位，不帶整場戰鬥） */
   async player(a) {
@@ -594,6 +658,18 @@ const ADMIN_OPS = {
   },
   /** 開放或關閉遊戲入口 */
   async gate(a) { const g = {}; if (a.on != null) g.on = !!a.on; if (a.film != null) g.film = !!a.film; if (a.msg) g.msg = String(a.msg).trim().slice(0, 40); return { gate: await setGate(g) }; },
+  /** 猜人的玩法：{ on: { 代號: 開不開 } }。早上七點到晚上九點之間打開，馬上出今天的題 */
+  async mind(a) {
+    const m = data(await META.get()) || {}, o = Object.assign({}, m.mind); for (const k of Object.keys(R.MIND)) if (a.on && a.on[k] != null) { if (a.on[k]) o[k] = 1; else delete o[k]; }
+    await META.update({ mind: o }); metaVal = null; mindDone = ''; const meta = Object.assign({}, m, { mind: o }), now = Date.now(), x = data(await MINDX.get());
+    // 今天的題已經出了，但是剛打開的那一種沒有題：還沒有人動過的話，重新出一次
+    if (x && x.day === R.miDay(now) && now < R.miShow(now) && ((o.paper && x.ans == null) || (o.spoil && !(x.pr || []).length) || (o.trap && !Object.keys(x.tg || {}).length))) { const mine = Object.values(await everyone()).filter(p => p.mi && p.mi.d === x.day); if (!mine.some(p => p.mi.c || p.mi.a != null || p.mi.q || p.mi.h)) { for (const p of mine) await P(p.uid).update({ mi: null, rev: (p.rev || 0) + 1 }); x.day = ''; await MINDX.set(x); } }
+    ycDone = ''; if (o.yecha) await ycTick(now, meta, true); if (R.miDaily(meta)) await mindTick(now, meta, true); await alog({ u: 'all', a: '全服', k: 'mind', x: Object.keys(o).map(k => R.MIND[k]).join('、') || '全部關掉' }); return { mind: o };
+  },
+  /** 新玩法的開關：{ on: { drill: 1 } }。值記的是打開的時間 */
+  async nx(a) { const nx = Object.assign({}, (data(await META.get()) || {}).nx), l = []; for (const k in R.NX) if (a.on && a.on[k] !== undefined) { if (a.on[k]) nx[k] = nx[k] || Date.now(); else delete nx[k]; l.push(`${R.NX[k]}${a.on[k] ? '開' : '關'}`); } if (!l.length) fail('沒有要改的'); await META.update({ nx }); metaVal = null; R.nxUse(nx); await alog({ u: 'all', a: '全服', k: 'mind', x: '新玩法 ' + l.join('、') }); return { nx }; },
+  /** 夜叉局的比例：{ pay: { hit: 30, … } }，沒給的用原本的；reset＝全部改回原本的 */
+  async yecha(a) { const y = {}; if (!a.reset) for (const k in R.YC.pay) { const v = Number((a.pay || {})[k]); if ((a.pay || {})[k] != null && Number.isFinite(v)) y[k] = v; } const o = R.ycPay({ yc: y }); await META.update({ yc: a.reset ? null : o }); metaVal = null; await alog({ u: 'all', a: '全服', k: 'mind', x: a.reset ? '夜叉局比例改回原本的' : '夜叉局比例 ' + Object.values(o).join('、') }); return { yc: o }; },
   /** 節慶活動：off＝全部關掉、reset＝照內建的檔期、給日期＝加開一檔（台灣日期，頭尾都算） */
   async event(a) {
     let ev = null; const D = /^\d{4}-\d\d-\d\d$/;
@@ -637,7 +713,7 @@ const ADMIN_OPS = {
   async setPw(a) {
     const pw = String(a.newPw || ''); if (pw.length < 6) fail('新密碼至少 6 個字');
     const salt = crypto.randomBytes(16).toString('hex');
-    await ADMIN_CFG.set({ salt, hash: hashPw(pw, salt), made: Date.now(), fails: [] });
+    await ADMIN_CFG.set({ salt, hash: hashPw(pw, salt), made: Date.now(), fails: [], dev: [] });      // 換密碼：記過的手機全部重新認
     return {};
   }
 };
@@ -646,7 +722,7 @@ const GMR = require('./gmrun.js')({ db, data, fail, bump, R, P, GMD, ED, rnd, ge
 exports.admin = onCall({ cors: true, timeoutSeconds: 300, memory: '512MiB', maxInstances: 1 }, async req => {
   const a = req.data || {};
   try {
-    const st = await checkPw(a.pw);
+    const st = await checkPw(a.pw, a.dev);
     if (!st) throw new HttpsError('permission-denied', '後台密碼錯誤');
     const fn = ADMIN_OPS[a.op];
     if (!fn) throw new HttpsError('invalid-argument', '沒有這個管理功能');
@@ -673,14 +749,13 @@ exports.act = onCall({ cors: true }, async req => {
   if (tooFast(req.auth.uid)) throw new HttpsError('resource-exhausted', '操作太快了，休息十秒再試');
   try {
     if (op === 'here' || op === 'away') { await PT.beat(req.auth.uid, op === 'away'); return { now: Date.now() }; }      // 只寫一筆，順便把這段時間記進遊玩時數
-    if (op === 'sync') return await syncMine(req.auth.uid);
-    if (op === 'gm') return await GMR(req.auth.uid, a || {});      // 管理員模式：開、關、改數據
-    if (op === 'chest') { const x = R.chestOf(await metaNow(), Date.now(), req.auth.uid); if (x && x.c.id === (a || {}).id && !x.left) fail('慢了一步，全部被搶走了'); }      // 已經搶完就不用再碰資料庫
-    const has = x => Object.prototype.hasOwnProperty.call(NEED, x);
-    if (op === 'batch') { const list = ((a || {}).list || []).slice(0, 20); if (!list.length || !list.every(x => x && has(x.op) && !Object.keys(NEED[x.op]).length)) fail('沒有這個操作'); const r = await run(req.auth.uid, op, {}, list, v); await flushErrs(15e3); return r; }
-    if (!has(op)) fail('沒有這個操作');
+    if (op === 'sync') return await syncMine(req.auth.uid, argsOf(op, a).id);
+    if (op === 'gm') return await GMR(req.auth.uid, a && typeof a === 'object' ? a : {});      // 管理員模式：開、關、改數據
+    if (op === 'chest') { const x = R.chestOf(await metaNow(), Date.now(), req.auth.uid); if (x && x.c.id === argsOf(op, a).id && !x.left) fail('慢了一步，全部被搶走了'); }      // 已經搶完就不用再碰資料庫
+    if (op === 'batch') { const l0 = (a || {}).list, list = (Array.isArray(l0) ? l0 : []).slice(0, 20); if (!list.length || !list.every(x => x && has(NEED, x.op) && !Object.keys(NEED[x.op]).length)) fail('沒有這個操作'); list.forEach((x, i) => { list[i] = { op: x.op, a: argsOf(x.op, x.a) }; }); const r = await run(req.auth.uid, op, {}, list, v); await flushErrs(15e3); return r; }
+    if (!has(NEED, op)) fail('沒有這個操作');
     if (op === 'redeem' && badCode(req.auth.uid)) fail('打錯太多次了，過十分鐘再試');
-    return await run(req.auth.uid, op, a || {}, null, v);
+    return await run(req.auth.uid, op, argsOf(op, a), null, v);
   } catch (e) {
     if (op === 'redeem' && /沒有這組/.test(e.message || '')) badCode(req.auth.uid, 1);
     if (e.user) throw new HttpsError('failed-precondition', e.message);
@@ -697,20 +772,21 @@ exports.tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Taipei'
   try { await beat(); } catch (e) { oops('tick', e); throw e; } finally { await flushErrs(); }
 });
 async function beat() {
-  const now = Date.now(), min = Math.floor(now / 60e3), live = data(await LIVE.get()) || { m: {} }, m0 = metaVal;
+  const now = Date.now(), min = Math.floor(now / 60e3), m0 = metaVal, rest = R.curfew(now) && R.curfew(now - 5 * 60e3);      // 宵禁的時候不會有人打人，不用看有沒有藏起來的部隊
+  const [ls, hs] = await Promise.all([LIVE.get(), rest ? null : HID.get()]), live = data(ls) || { m: {} }, hid = Object.entries(((hs && data(hs)) || {}).m || {}).filter(([, x]) => x.t1 <= now);
   const due = Object.values(live.m).filter(m => m.ph === 'go' && m.t1 <= now), back = Object.values(live.m).filter(m => m.ph === 'back' && m.t2 <= now);
   // 回到城裡的部隊，手機自己會看時間收掉；為了清它寫一次等於線上每個人各讀一次，所以累積 12 隊或放了 20 分鐘才清（平常有人出兵、打仗時會順便清）
   const stale = back.length >= 12 || back.some(m => now - m.t2 > 20 * 60e3) || Object.values(live.sg || {}).some(x => x.e <= now) || Object.values(live.ra || {}).some(x => x.t + 5 * 60e3 < now) || Object.values(live.ct || {}).some(x => now - x.t > R.CITY_REST);
   // 這一分鐘沒有任何事要做，而且 10 分鐘內確認過一切正常：連全服設定都不用讀。只要有事做，下面一定重讀最新的（清空、結算賽季的時候才不會寫壞）
   const calm = m0 && !process.env.ZL_TEST && now - metaAt < 10 * 60e3 && m0.open && m0.gate && m0.season && !m0.season.ending && !m0.wiping && !m0.moving && (m0.ep || 0) >= R.EPOCH && (m0.mapv || 1) >= R.MAPV && now < m0.season.end - 11 * 60e3;
-  if (calm && !due.length && !stale && !auNow(now) && !live.bx && min % paceOf(now, !!m0.gate.on) && !R.rallies(live, null, now).length) return;
+  if (calm && !due.length && !hid.length && !stale && !auNow(now) && !mindDue(m0, now) && !live.bx && min % paceOf(now, !!m0.gate.on) && !R.rallies(live, null, now).length) return;
   const ms = await META.get(), meta = data(ms) || {}; if (ms.exists) { metaVal = meta; metaAt = now; }
   // 大改版開始：先備份，再關閉入口，只留管理員自己的角色（化名 ADMIN）
   if (ms.exists && !meta.gate) {
     try { await backup('before-1.0'); await setGate({ on: true, allow: [(meta.aliases || {}).ADMIN].filter(Boolean) }); logger.info('gate closed'); } catch (e) { oops('gate', e); }
     return;
   }
-  if (meta.born && meta.born !== bornSeen) { if (bornSeen) { dayDone = bossDone = aucDone = hbDone = ''; rankAt = 0; } bornSeen = meta.born; }      // 後台按了歸零或開服：這台記著的「今天做過了」全部重來
+  if (meta.born && meta.born !== bornSeen) { if (bornSeen) { dayDone = bossDone = aucDone = hbDone = mindDone = ''; rankAt = 0; } bornSeen = meta.born; }      // 後台按了歸零或開服：這台記著的「今天做過了」全部重來
   gated(meta, ''); seasonNow = meta.season || null; R.evSet(meta); R.npUse(meta);
   // 正式服的規則上線：測試服的進度全部歸零一次（先備份）
   if (ms.exists && (meta.ep || 0) < R.EPOCH) { try { await wipe('before-ep' + R.EPOCH); } catch (e) { oops('wipe', e); await META.update({ wiping: null, 'season.ending': null }).catch(() => {}); } return; }
@@ -723,8 +799,13 @@ async function beat() {
     if (meta.openAt && now >= meta.openAt) { try { await ADMIN_OPS.launch({ sure: '開服', days: meta.openDays, keep: meta.openKeep }); logger.info('auto open'); } catch (e) { oops('auto open', e); } return; }
   }
   for (const m of due) { try { await resolveMarch(m.id); } catch (e) { oops('resolve', m.id, e); } }
+  for (const [id, x] of hid) { try { await resolveMarch(id, x.u); } catch (e) { oops('resolve', id, e); } }
   if (stale) await db.runTransaction(async tx => { const s = await tx.get(LIVE), l = data(s) || { m: {} }; R.ops.cleanLive({ now: Date.now(), live: l }); tx.set(LIVE, bump(l)); });
   try { await auctionTick(now, meta, live.bx); } catch (e) { oops('auction', e); }
+  try { await mindTick(now, meta); } catch (e) { oops('mind', e); }
+  try { await ecTick(now, meta); } catch (e) { oops('econ', e); }
+  try { await ruTick(now, meta); } catch (e) { oops('rule', e); }
+  try { await ycTick(now, meta); } catch (e) { oops('yecha', e); }
   // 每日戰局：今天的題目還沒有就馬上出（剛過 00:00、剛開服、剛歸零），有了就不會再讀資料
   try { const today = R.day(now); if (dayDone !== today) { const seed = await daySeed(today); await db.runTransaction(async tx => { const x = await dayOf(tx, today, seed); if (x.team) { tx.set(DAY, bump(x.doc)); tx.set(DAYX, { day: today, team: x.team }); } }); dayDone = today; await PUB.update({ dayq: today }).catch(() => {}); } } catch (e) { oops('daily', e); }
   if (min % paceOf(now, !!(meta.gate && meta.gate.on)) && !R.rallies(live, null, now).length) return;      // 還沒輪到：這一分鐘就到這裡
@@ -735,6 +816,68 @@ async function beat() {
   try { await redPackets(now); } catch (e) { oops('hb', e); }
   if (min % 10 === 0 || process.env.ZL_TEST) { try { await flushHeld(now); } catch (e) { oops('held', e); } }
 }
+/* ================= 人心 =================
+ * 早上七點出題（邸報、分贓的對象、套話的任務），晚上九點揭曉。mindDone 記著今天做到哪裡，做過就不再讀資料。
+ * 每一步都能重做：中途斷掉，下一分鐘接著做，不會發兩次 */
+let mindDone = '';
+const mindStep = now => R.miDay(now) + (now >= R.miShow(now) ? '晚' : '早');
+const mindDue = (meta, now) => R.miDaily(meta) && mindDone !== mindStep(now);
+async function mindTick(now, meta, force) {
+  if (!force && !mindDue(meta, now)) return null; const day = R.miDay(now), night = now >= R.miShow(now), step = mindStep(now); let mx = data(await MINDX.get());
+  // 早上：出題。九點以後才打開的，等明天早上再開始
+  if (!mx || mx.day !== day) {
+    if (night) { mindDone = step; return null; }
+    const all = await everyone(), old = data(await MIND.get()), o = R.miMorning({ all, mw: old, mx, meta, now, rnd: rnd() });
+    const go = await db.runTransaction(async tx => { const x = data(await tx.get(MINDX)); if (x && x.day === day) return false; tx.set(MINDX, o.mx); tx.set(MIND, bump(Object.assign(o.mw, { rev: (old || {}).rev || 0 }))); return true; });
+    mx = go ? o.mx : data(await MINDX.get());
+  }
+  if (!mx.ok) { const mw = data(await MIND.get()); for (const u of Object.keys(mw.w || {})) await db.runTransaction(async tx => { const p = who(await tx.get(P(u))); if (p && R.miDeal(p, mw, mx)) tx.set(P(u), bump(p)); }); await MINDX.update({ ok: now }); logger.info('mind', day, Object.keys(mw.w || {}).length); }
+  // 晚上：一對一對結，最後公布
+  if (night && !mx.night) {
+    const mw = data(await MIND.get()) || {}, us = Object.keys(mw.w || {}), pr = mx.pr || [], done = {};
+    for (const [a, b] of pr.concat(us.filter(u => !pr.some(x => x.includes(u))).map(u => [u, null]))) await db.runTransaction(async tx => { const pa = who(await tx.get(P(a))), pb = b ? who(await tx.get(P(b))) : null; if (R.miClose(pa, pb, mx)) for (const p of [pa, pb]) if (p) tx.set(P(p.uid), bump(p)); for (const p of [pa, pb]) if (p) done[p.uid] = p; });
+    await db.runTransaction(async tx => { const w = data(await tx.get(MIND)), x = data(await tx.get(MINDX)); if (!x || x.day !== day || x.night) return; R.miNight(w, x, Object.values(done), now); tx.set(MIND, bump(w)); tx.set(MINDX, x); });
+    const w = data(await MIND.get()) || {}, out = Object.values(done).map(p => { const n = R.miPush(p, w); return n ? { p, tag: 'mind', title: n.title, body: n.body } : null; }).filter(Boolean); if (out.length) await push(out);
+  }
+  mindDone = step; return { day, night };
+}
+/* ================= 商道、治理、暗線 =================
+ * 第一次有人用到的時候才開張；季末兩份都刪掉 */
+async function econ(tx, now) { const [a, b] = await Promise.all([tx.get(EC), tx.get(EX)]); let ec = data(a), ex = data(b), fresh = false; if (!ec || !ex) { ec = R.ecNew(now); ex = R.exNew(); fresh = true; } return { ec, ex, fresh }; }
+let ecHour = 0, ecDue = 0;
+/** 每分鐘：只有整點、或有商隊要到了才讀資料 */
+async function ecTick(now, meta) {
+  if (!R.miOn || !((meta.nx || {}).trade || (meta.nx || {}).spy)) return; const h = Math.floor(now / 3600e3); if (ecHour === h && now < ecDue) return; let out = [];
+  await db.runTransaction(async tx => { const { ec, ex } = await econ(tx, now); out = R.ecRun(ec, ex, now, rnd()); tx.set(EC, bump(ec)); tx.set(EX, ex); const l = Object.values(ec.cv).flatMap(c => [c.tm, c.t1]).filter(t => t > now); ecDue = Math.min(now + 5 * 60e3, ...l); });
+  ecHour = h; await tell(out);
+}
+/** 半夜 12 點的治理結算：地圖和所有人一次讀、一次寫，中途斷掉就等於沒發生，下一分鐘再來 */
+let ruDone = 0;
+async function ruTick(now, meta) {
+  if (!((meta.nx || {}).rule || (meta.nx || {}).spy || R.rdOn(meta))) return; const day = R.ruDay(now); if (ruDone === day) return; const ids = (await db.collection('players').listDocuments()).map(r => r.id); let o = null;
+  await db.runTransaction(async tx => { o = null; const [mp, ls] = await Promise.all([tx.get(MAP), tx.get(META)]), { ec, ex, fresh } = await econ(tx, now), m = data(ls), ps = {}; if ((ec.rn || 0) >= day || (m.season || {}).ending) return; for (const u of ids) { const p = who(await tx.get(P(u))); if (p && p.uid && !p.ai) { R.settle(p, now, (m.season || {}).speed); ps[u] = p; } } const map = mapOf(mp); if (!ec.rn) { ec.rn = day; o = { notes: [] }; tx.set(EC, bump(ec)); if (fresh) tx.set(EX, ex); return; }
+    o = R.ruNight({ ps, map, ec, meta: m, now, rnd: rnd() }); if (!o) { ec.rn = day; o = { notes: [], wlog: [], mv: [], us: [] }; } if ((m.nx || {}).spy) { o.notes.push(...R.spNight(ex, ps, now)); tx.set(EX, ex); o.us = [...new Set(o.us.concat(Object.keys(ps).filter(u => ps[u].cl)))]; } const wk = R.rdWeek({ ps, map, ec, meta: m, now }), md = {}; if (m.rd) md.rd = m.rd; if (wk) o.wlog.push({ t: now, k: 'road', c: Object.entries(m.rd.tot).map(([f, n]) => `${R.FAC_NAME[f]} ${n}`).join('、') }); if (o.wlog.length) md.log = R.addLog(m, o.wlog);
+    tx.set(EC, bump(ec)); if (fresh) tx.set(EX, ex); if (o.mv.length || o.us.some(u => (ps[u].mo.lg[0] || {}).yt)) tx.set(MAP, mapDoc(map)); for (const u of o.us) tx.set(P(u), bump(ps[u])); if (Object.keys(md).length) tx.update(META, md); });
+  ruDone = day; if (o && o.mv) logger.info('rule', day, o.us.length, o.mv.length); metaVal = null; if (o) await tell(o.notes);
+}
+const tell = async l => { const out = []; for (const n of l || []) if (n.k === 'tell') { const p = data(await P(n.uid).get()); if (p) out.push({ p, tag: n.tag || 'nx', title: n.title, body: n.body }); } if (out.length) await push(out); };
+/* ================= 夜叉局 =================
+ * 八點發牌、十八點通知投票、二十點開牌。ycDone 記著今天做到哪裡，做過就不再讀資料；每一步都能重做 */
+let ycDone = '';
+async function ycTick(now, meta, force) {
+  if (!R.miOn(meta, 'yecha')) return; const day = R.day(now), ph = R.ycPhase(now), key = day + ph; if (ph === 'wait' || (!force && ycDone === key)) return; let yx = data(await YCX.get());
+  if (!yx || yx.day !== day) {      // 下午四點以後才打開的，明天再開始
+    if (now >= R.ycAt(now, 16)) { ycDone = key; return; } const all = await everyone(), old = data(await YC.get()), o = R.ycDeal({ all, old, now, rnd: rnd() });
+    const go = await db.runTransaction(async tx => { const x = data(await tx.get(YCX)); if (x && x.day === day) return false; tx.set(YCX, o.yx); tx.set(YC, bump(Object.assign(o.yw, { rev: (old || {}).rev || 0 }))); return true; }); yx = go ? o.yx : data(await YCX.get());
+  }
+  if (!yx.ok) { const us = Object.keys(yx.cl || {}), out = []; for (const u of us) await db.runTransaction(async tx => { const p = who(await tx.get(P(u))); if (p && R.ycHand(p, yx)) { tx.set(P(u), bump(p)); out.push(p); } }); await YCX.update({ ok: now }); logger.info('yecha', day, us.length); if (out.length) await push(out.map(p => ({ p, tag: 'yecha', title: '【夜叉局】今天的牌發好了', body: '點開翻牌，看你是天人還是夜叉。晚上六點開始投票' }))); }
+  if (ph !== 'talk' && !yx.eve && !yx.night) { const w = data(await YC.get()) || {}, out = []; await YCX.update({ eve: now }); if (ph === 'vote') for (const u of Object.keys(w.w || {})) { const p = data(await P(u).get()); if (p) out.push({ p, tag: 'yecha', title: '【夜叉局】開始投票', body: '晚上八點開牌。沒投票會扣點數' }); } if (out.length) await push(out); }
+  if (ph === 'end' && !yx.night) {
+    const done = await db.runTransaction(async tx => { const w = data(await tx.get(YC)), x = data(await tx.get(YCX)); if (!w || !x || x.day !== day || x.night) return null; const ps = {}; for (const u of Object.keys(w.w || {})) { const p = who(await tx.get(P(u))); if (p) ps[u] = p; } if (!R.ycSettle({ yw: w, yx: x, ps, meta, now, rnd: rnd() })) return null; for (const u in ps) tx.set(P(u), bump(ps[u])); tx.set(YC, bump(w)); tx.set(YCX, x); return { w, ps }; });
+    if (done) { const out = Object.values(done.ps).map(p => { const n = R.ycPush(p, done.w); return n ? { p, tag: 'yecha', title: n.title, body: n.body } : null; }).filter(Boolean); if (out.length) await push(out); }
+  }
+  ycDone = key;
+}
 /** 現在是不是要顧拍賣會 */
 const auNow = now => { const h = ((now + 8 * 3600e3) % 864e5) / 3600e3, sp = R.auSp(R.day(now)); return (process.env.ZL_TEST || (h >= (sp ? sp.h[0] : R.AU.h0) && h <= Math.max(R.AU.h1, sp ? sp.h[1] : 0) + .25)) && aucDone !== R.day(now); };
 /** 拍賣會：20:00 開場通知大家；到 22:00 為止每分鐘看一次，讓諸侯喊價、時間到就落槌。其他時間不讀資料 */
@@ -743,7 +886,7 @@ async function auctionTick(now, meta, bx) {
   const dseed = await daySeed(day), season = meta.season || DEFAULT_SEASON(now); let notes = [];
   const r = await db.runTransaction(async tx => {
     notes = []; const au = R.auRoll(data(await tx.get(AUC)), now), au0 = JSON.stringify(au), others = {};
-    for (const u of R.auUsers(au, 'tick', null, '', now)) { const f = data(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
+    for (const u of R.auUsers(au, 'tick', null, '', now)) { const f = who(await tx.get(P(u))); if (f) { R.settle(f, now, season.speed); others[f.uid] = f; } }
     const ctx = { now, uid: '', p: null, au, others, season, dseed, noai: !!meta.noai, rnd: rnd(), notes }, first = !au.an && now >= au.l[0].s, sp = au.l.find(x => x.sp && !x.bx), extra = sp && !sp.an && now >= sp.s && now < sp.e ? sp : null; if (first) au.an = 1; if (extra) sp.an = 1;
     R.auSettle(ctx); R.auWarm(ctx);
     for (const u of new Set(ctx.touched || [])) if (others[u]) tx.set(P(u), bump(others[u]));

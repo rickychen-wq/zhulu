@@ -43,7 +43,7 @@ function one(p, path, v, ctx) {
   if (a === 'bag' && has(R.ITEMS, b)) { p.bag = p.bag || {}; return num(p.bag, b, BAG_MAX); }
 
   if (a === 'bld' && has(R.BLD, b)) {
-    const f = p.bld[b] || 0, t = int(v, b === 'palace' || b === 'drill' ? 1 : 0, b === 'palace' ? 20 : Math.min(R.BLD[b].max || 20, Math.max(f, p.bld.palace))); if (f === t) return null;
+    const f = p.bld[b] || 0, t = int(v, b === 'palace' || b === 'drill' ? 1 : 0, b === 'palace' ? R.PAL_MAX : Math.min(R.BLD[b].max || 20, Math.max(f, p.bld.palace))); if (f === t) return null;
     const from = { n: f }, q = (p.queue || []).find(x => x.id === b); if (q) from.q = q;
     if (b === 'drill') p.squads.forEach((s, i) => { if (i < Math.max(1, Math.min(5, t))) return; if (s.st !== 'home') fail(`第${NO[i]}隊還在外面，校場先不能調低`); if (s.g[0]) (from.sq = from.sq || {})[i] = { g: s.g, tr: s.tr }; s.g = [null, null, null]; s.tr = [0, 0, 0]; });
     p.bld[b] = t; p.queue = (p.queue || []).filter(x => x.id !== b); return [from, t];      // 正在蓋的那一筆先拿掉，免得完工又改回去
@@ -61,7 +61,7 @@ function one(p, path, v, ctx) {
     if (!g) fail(`他還沒有${R.GEN[b].n}，要先送給他`);
     if (c === 'lv') { const f = R.genLv(g.exp), t = int(v, 1, R.LV_MAX); if (f === t) return null; const from = { n: f, e: g.exp || 0 }, pt = g.pt, tc = g.t; g.exp = R.expFor(t); fitLv(g); if (String(pt) !== String(g.pt)) from.pt = pt; if (String(tc) !== String(g.t)) from.t = tc; return [from, t]; }
     // 突破用掉的將魂要一起算進去，手上剩的將魂才不會跟著變
-    if (c === 'up') { const f = g.up || 0, t = int(v, 0, R.UP_MAX), so = Math.max(0, R.soulsOf(g)); if (f === t) return null; g.up = t; g.n = 1 + spent(t) + so; return [f, t]; }
+    if (c === 'up') { const f = g.up || 0, t = int(v, 0, R.upTop(b)), so = Math.max(0, R.soulsOf(g)); if (f === t) return null; g.up = t; g.n = 1 + spent(t) + so; return [f, t]; }
     if (c === 'so') { const f = Math.max(0, R.soulsOf(g)), t = int(v, 0, 999); if (f === t) return null; g.n = 1 + spent(g.up) + t; return [f, t]; }
     if (c === 'il') { const f = g.il || 1, t = int(v, 1, R.TAC_MAX); if (f === t) return null; g.il = t; return [f, t]; }
   }
@@ -88,7 +88,7 @@ function one(p, path, v, ctx) {
   if (a === 'gear' && /^e\w{1,8}$/.test(b)) {
     const it = (p.gear || {})[b]; if (!it) fail('找不到這件兵器');
     if (c === 'l') { const f = it.l || 0, t = int(v, 0, R.GEAR_LV); if (f === t) return null; const x = it.x || null; it.l = t; delete it.f; fitAff(it, ctx.rnd); return [{ n: f, x, b: it.b }, t]; }
-    if (c === 's') { if (!R.GEAR[it.b].own) fail('只有神器有星數'); const f = it.s || 1, t = int(v, 1, R.STAR_MAX); if (f === t) return null; it.s = t; return [{ n: f, b: it.b }, t]; }
+    if (c === 's') { if (!R.GEAR[it.b].own) fail('只有神器有星數'); const f = it.s || 1, t = int(v, 1, R.STAR_TOP); if (f === t) return null; it.s = t; return [{ n: f, b: it.b }, t]; }
     if (c === 'del') { if (!+v) return null; const o = R.gearOwner(p, b); if (o) { if (out(p, o) >= 0) fail(`${R.GEN[o].n}穿著這一件出征中，回城後才能收回`); p.gens[o].eq = p.gens[o].eq.map(x => (x === b ? null : x)); } delete p.gear[b]; return [o ? { it, o } : { it }, 1]; }
   }
   fail('沒有這個欄位：' + String(path).slice(0, 40));

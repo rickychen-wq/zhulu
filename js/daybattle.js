@@ -20,7 +20,7 @@
   function card() {
     const el = $('#dayCard'), v = V(); if (!el || !v) return; const c = C(), m = mine(), l = left(), rk = ready() ? rankOf() : 0, prev = D() && D().prev, claim = prev && prev.s[N.uid] && (v.dl || {}).claim !== prev.day;
     if (!R.dayOpen(v)) { el.classList.remove('new'); ZL.setHTML(el, '<span class="d"><b>每日戰局</b></span><span class="n"></span><span class="r"></span><em>第 3 關後開放</em>'); return; }
-    ZL.setHTML(el, `<span class="d"><b>每日戰局</b></span><span class="n">${ZL.SVG[c.wx]}${c.name}</span><span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}` : ''}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
+    ZL.setHTML(el, `<span class="d"><b>每日戰局</b></span>${claim || m ? '' : `<span class="n">${ZL.SVG[c.wx]}${c.name}</span>`}<span class="r">${claim ? '<b class="au">昨天的名次獎勵還沒領</b>' : m ? `最高 <b class="au">${m.v}</b> 分${rk ? ` · 第 ${rk} 名` : ''}` : ''}</span><em class="${l > 0 ? 'go' : ''}">${l > 0 ? `剩 ${l} 次` : '明天換新題'}</em>`);
     el.classList.toggle('new', !m || !!claim);
   }
 
@@ -86,7 +86,7 @@
     N.call('dayClaim', {}).then(x => { ZL.apply(); ZL.gain(x.r, { t: `第 ${x.rank} 名`, s: `昨天的每日戰局 · ${x.of} 人參加` }); card(); }).catch(e => { ZL.toast(e.message); card(); });
   }
 
-  function open() { const v = V(), p = D() && D().prev; if (!v) return; N.watchDay(); load(); on = true; $('#dprep').classList.add('on'); draw(); SFX.whoosh(0.3); if (p && p.s[N.uid] && (v.dl || {}).claim !== p.day) claim(); }
+  function open() { const v = V(), p = D() && D().prev; if (!v) return; N.watchDay(); load(); on = true; $('#dprep').classList.add('on'); draw(); SFX.whoosh(0.3); if (ready()) ZL.preBattle(g.filter(Boolean), C().terr); if (p && p.s[N.uid] && (v.dl || {}).claim !== p.day) claim(); }
   function close() { on = false; $('#dprep').classList.remove('on'); $('#dprep')._h = ''; }
   $('#dayCard').onclick = () => { SFX.tap(); if (!R.dayOpen(V())) { ZL.toast('先通過百戰試煉第 3 關'); return; } open(); };
   $('#dprep').addEventListener('click', e => {

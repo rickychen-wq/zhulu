@@ -18,6 +18,9 @@
 <link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/cash.css">
 <link rel="stylesheet" href="css/fun.css">
+<link rel="stylesheet" href="css/six.css">
+<link rel="stylesheet" href="css/store.css">
+<link rel="stylesheet" href="css/next.css">
 </head>
 <body>
 <div id="rotate"><div><div class="ph"></div><h2>請將手機轉為橫向</h2><p>《逐鹿》是橫屏遊戲，轉過來看效果最好</p><button id="rotGo">直接觀看</button></div></div>
@@ -31,6 +34,11 @@
       <button id="lgTog" class="pill" aria-label="天下形勢"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 5.500H4.200c0 3.300 1.300 5 3.700 5.400M16.500 5.500h3.300c0 3.300-1.300 5-3.700 5.400M12 14v3.500M8.300 20.300c.4-1.900 1.700-2.800 3.700-2.800s3.300.9 3.700 2.800z"/></svg></button>
       <button id="wx" class="pill"></button>
       <button id="plotBtn" class="pill" aria-label="錦囊"></button>
+      <button id="mindBtn" class="pill" aria-label="人心" style="display:none"><img src="assets/mind/icon.webp" alt=""></button>
+      <button id="trBtn" class="pill" aria-label="商道" style="display:none"><img src="assets/good/ma.webp" alt=""></button>
+      <button id="ruBtn" class="pill" aria-label="治理" style="display:none"><img src="assets/item/edict.webp" alt=""></button>
+      <button id="spBtn" class="pill" aria-label="暗線" style="display:none"><img src="assets/spy/icon.webp" alt=""></button>
+      <button id="ycBtn" class="pill" aria-label="夜叉局" style="display:none"><img src="assets/yc/back.webp" alt=""></button>
     </div>
     <div id="wxbox" class="glass pop"></div>
     <div id="legend" class="glass pop"></div>
@@ -62,15 +70,21 @@
 
   <!-- 百戰試煉 -->
   <section class="page" id="pg-trial"><div class="bg"></div>
-    <div class="body cols"><div class="L"><button id="dayCard"></button><div id="tchap"></div><div id="tpath"></div></div><div id="tdet" class="glass R"></div></div>
+    <div class="body cols"><div class="L"><div id="trow"><button id="dayCard"></button><div id="tspec"></div></div><div id="tchap"></div><div id="tpath"></div></div><div id="tdet" class="glass R"></div></div>
     <div id="tprep"></div>
     <div id="dprep"></div>
   </section>
 
-  <!-- 行囊：商店與背包 -->
+  <!-- 行囊：左邊一張卷軸說明，右邊漆盒放東西 -->
   <section class="page" id="pg-shop"><div class="bg"></div>
-    <div class="body cols"><div class="S"><div id="daily" class="glass"></div><div id="purse" class="glass"></div></div>
-    <div id="shopbox" class="glass R"><div class="tabs"><button data-t="shop">商店</button><button data-t="bag">背包</button><button data-t="gear">兵器庫</button><button data-t="forge">鍛造</button><button data-t="merit">戰功</button><span class="tip"></span></div><div class="grid"></div></div></div>
+    <div class="body bagp"><div class="roll"><div id="bagd"></div><div id="purse"></div></div>
+    <div id="shopbox"><div class="tabs"><button data-t="bag">背包</button><button data-t="gear">兵器庫</button><button data-t="forge">鍛造</button><span class="tip"></span></div><div class="grid"></div></div></div>
+  </section>
+
+  <!-- 商店：掌櫃站左邊，貨擺在架上，價錢寫在掛牌上 -->
+  <section class="page" id="pg-store"><div class="bg"></div><img class="keeper" src="assets/ui/keeper.webp" alt="">
+    <div class="body storep"><div class="kside"><div id="say"></div><div id="daily"></div></div>
+    <div id="storebox"><div class="tabs"><button data-t="shop">雜貨</button><button data-t="merit">戰功兌換</button><span class="tip"></span><div id="mkt"></div></div><div class="grid"></div></div></div>
   </section>
 
   <!-- 招募 -->
@@ -92,7 +106,8 @@
     <button data-p="army"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg><span>部隊</span></button>
     <button data-p="gen"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13a7 7 0 0 1 14 0v2H5z"/><path d="M12 3v3M8 19h8l-1 2H9z"/><path d="M9 15v4M15 15v4"/></svg><span>武將</span></button>
     <button data-p="trial"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3"/></svg><span>試煉</span></button>
-    <button data-p="shop"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/><path d="M9 13h6"/></svg><span>行囊</span></button>
+    <button data-p="shop"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5C6 7 8 6 12 6s6 1 6 3.500V20H6z"/><path d="M9.500 6V4.500h5V6"/><path d="M6 13h12M10.500 13v2.500h3V13"/></svg><span>行囊</span></button>
+    <button data-p="store"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l1.500-5h13l1.500 5"/><path d="M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0"/><path d="M5.500 12.500V20h13v-7.500M10 20v-4.500h4V20"/></svg><span>商店</span></button>
     <button data-p="rec"><i class="qd"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5 5.6.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9L9.6 8z"/></svg><span>招募</span></button>
   </nav>
 
@@ -144,8 +159,17 @@
 <script src="js/policy.js"></script>
 <script src="js/keep.js"></script>
 <script src="js/begin.js"></script>
+<script src="js/mind.js"></script>
+<script src="js/yecha.js"></script>
 <script src="js/cash.js"></script>
+<script src="js/drill.js"></script>
+<script src="js/gong.js"></script>
+<script src="js/econ.js"></script>
+<script src="js/rule.js"></script>
+<script src="js/spy.js"></script>
+<script src="js/road.js"></script>
 <script src="js/fun.js"></script>
+<script src="js/six.js"></script>
 <script src="js/gm.js"></script>
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
@@ -153,11 +177,13 @@
 <script src="js/sigfx.js"></script>
 <script src="js/gl.js"></script>
 <script src="js/summon.js"></script>
+<script src="js/live6.js"></script>
 <script src="js/burst.js"></script>
 <script src="js/gearart.js"></script>
 <script src="js/film.js"></script>
 <script src="js/parts.js"></script>
 <script src="js/gain.js"></script>
+<script src="js/sixui.js"></script>
 <script src="js/gearui.js"></script>
 <script src="js/air.js"></script>
 <script src="js/amb.js"></script>
@@ -179,7 +205,18 @@
 <script src="js/vx.js"></script>
 <script src="js/vx2.js"></script>
 <script src="js/music.js"></script>
+<script src="js/field.js"></script>
+<script src="js/war.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/war3.js"></script>
+<script src="js/sanlu.js"></script>
+<script src="js/mindui.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/yechaui.js"></script>
+<script src="js/drillui.js"></script>
+<script src="js/tradeui.js"></script>
+<script src="js/ruleui.js"></script>
+<script src="js/spyui.js"></script>
 <script src="js/breach.js"></script>
 <script src="js/siegeui.js"></script>
 <script src="js/shop.js"></script>

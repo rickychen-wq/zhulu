@@ -25,7 +25,7 @@
     const S = R.storyOf(v); if (ZL.Story.need()) add(ZL.Story.bg(Math.min(7, S.i)), '主線', S.end ? '選一位五星' : S.C.n, () => ZL.Story.open());
     const q = R.questState(v).concat(R.dqState(v, now)).filter(x => !x.done && x.cur >= x.q.need).length; if (q) add('assets/item/chest.webp', '目標', `${q} 個可以領`, map(() => ZL.Quest.open()));
     const m = ZL.Meet.left(); if (m) add(ZL.Meet.img(), '奇遇', `${m} 件`, map(() => $('#mtBtn').click()));
-    if (v.daily !== R.day(now)) add('assets/item/supply.webp', '每日補給', '還沒領', () => ZL.go('shop'));
+    if (v.daily !== R.day(now)) add('assets/item/supply.webp', '每日補給', '還沒領', () => ZL.Shop.open('shop'));
     if (ZL.Day.need()) add('assets/bt/plain.webp', '每日戰局', '還沒打', () => { ZL.go('trial'); setTimeout(() => ZL.Day.open(), 260); });
     const f = R.fameState(v).filter(x => x.ready).length; if (f) add('assets/ui/news-fame.webp', '名號', `${f} 個可以領`, () => ZL.Fame.open());
     if (v.tokens >= 10) add('assets/item/token.webp', '招募', `可以抽 ${Math.floor(v.tokens / 10)} 次十連`, () => ZL.go('rec'));
@@ -75,7 +75,7 @@
 
   /* ---------- 什麼時候出現 ---------- */
   /** 畫面上有沒有別的東西（跳出來的頁面、戰鬥、演出）。空的才適合跳新的 */
-  const clear = ZL.clear = () => !document.body.classList.contains('battling') && !(ZL.Guide && ZL.Guide.active()) && !['#fin', '#gift', '#news', '#pfx', '#fall', '#broke', '#burst', '#fgot', '#shr', '#hero5', '#gal', '#brief', '#unl', '#fame', '.res', '.unite', '#talk.on', '#guide.on', '#boss.on', '#meet.on', '#auc.on', '#rank', '#keep', '#kup', '#cash', '#cpay', '#book', '#story.on', '#tprep.on', '#dprep.on', '#pushCard', '.ov.on'].some(q => $(q)) && $('#gacha').style.display !== 'block';
+  const clear = ZL.clear = () => !document.body.classList.contains('battling') && !(ZL.Guide && ZL.Guide.active()) && !['#fin', '#gift', '#news', '#pfx', '#fall', '#broke', '#burst', '#fgot', '#shr', '#hero5', '#gal', '#brief', '#unl', '#fame', '.res', '.unite', '#talk.on', '#guide.on', '#boss.on', '#meet.on', '#auc.on', '#rank', '#keep', '#kup', '#cash', '#cpay', '#book', '#story.on', '#tprep.on', '#dprep.on', '#pushCard', '.ov.on', '.scn', '#nxnew'].some(q => $(q)) && $('#gacha').style.display !== 'block';
   /** o 是離開那一刻的紀錄。資料要等伺服器同步，所以晚一點點才開 */
   function maybe(o) { const v = V(); if (!o || !v || !v.land.length) return; const ms = ZL.now() - o.t; if (ms < SHORT) return; plan = ms >= LONG; setTimeout(() => { if (!clear()) { plan = false; return; } if (plan) open(o); else { small(o); save(); } }, 700); }
   let wake = null;

@@ -44,9 +44,11 @@
     if (id === 'shadow') { p.sh = 1; return { ok: true, id }; } if (id === 'empty') { p.em = now + 2 * HOUR; return { ok: true, id, until: p.em }; }
     const T = R.tile(...to), name = own.h ? `${own.a}的主城` : R.tileName(T), mine = ctx.map.t[R.key(...p.home)]; if (mine && mine.np) delete mine.np;
     if (id === 'feint') {
-      const g = Object.keys(p.gens), lead = g[Math.floor(ctx.rnd() * g.length)], dist = R.way(p.home, to), t1 = now + Math.max(Math.round(R.wayD(dist) * 90e3 / ctx.speed), R.warnMs(R.isAI(own.o), !!own.h, ctx.season)), mid = 'f' + now.toString(36) + Math.floor(ctx.rnd() * 1e5).toString(36); if (R.curfew(t1)) { R.addPlot(p, id); fail('抵達時已經宵禁了'); }
-      ctx.live.m = ctx.live.m || {}; const m = ctx.live.m[mid] = { id: mid, u: p.uid, a: p.alias, f: p.fac, sq: -1, lead, from: p.home, to, t0: now, t1, t2: t1 + 1000, ph: 'go', tr: 6000 + Math.floor(ctx.rnd() * 90) * 100, v: own.o, fake: 1 }; if (own.h) m.raid = 1;
-      (ctx.notes = ctx.notes || []).push({ uid: own.o, k: 'warn', a: p.alias, f: p.fac, raid: !!own.h, name: own.h ? '主城' : name, t1 }); return { ok: true, id, t1 };
+      // 跟真的部隊一模一樣：編號、主將、人數、回程時間都要看不出來。是假的這件事只記在自己的角色裡（p.fk）
+      const g = Object.keys(p.gens), sum = s => s.tr.reduce((x, y) => x + y, 0), rest = p.squads.filter(s => s.st === 'home' && s.g[0]), lead = rest.length ? rest[Math.floor(ctx.rnd() * rest.length)].g[0] : g[Math.floor(ctx.rnd() * g.length)], n = Math.round(Math.max(1200, ...p.squads.map(sum)) * (.7 + .4 * ctx.rnd()));
+      const ms = Math.round(R.wayD(R.way(p.home, to)) * 90e3 / ctx.speed), t1 = now + Math.max(ms, R.warnMs(R.isAI(own.o), !!own.h, ctx.season)), mid = R.mid(ctx); if (R.curfew(t1)) { R.addPlot(p, id); fail('抵達時已經宵禁了'); }
+      ctx.live.m = ctx.live.m || {}; const m = ctx.live.m[mid] = { id: mid, u: p.uid, a: p.alias, f: p.fac, lead, from: p.home, to, t0: now, t1, t2: t1 + ms, ph: 'go', tr: n, v: own.o }; (p.fk = p.fk || {})[mid] = 1; if (R.miOn(ctx.meta, 'bluff') && !R.isAI(own.o)) m.tr = m.cl = R.claim(n, ctx.rnd() < .4); if (own.h) m.raid = 1;
+      (ctx.notes = ctx.notes || []).push({ uid: own.o, k: 'warn', cl: m.cl || 0, a: p.alias, f: p.fac, raid: !!own.h, name: own.h ? '主城' : name, t1 }); return { ok: true, id, t1 };
     }
     const rate = R.plotRate(p, id, R.wit(foe), { dist: R.way(p.home, to), wx: R.wxAt(now).id }), ok = ctx.rnd() < rate, seen = !ok || ctx.rnd() < .25 + (foe.bld.spy || 0) * .05, by = { a: p.alias, f: p.fac, u: p.uid }; let text = '', them = '', got = null;
     if (ok) {
@@ -63,8 +65,8 @@
   };
   /** 假部隊抵達：什麼事都沒發生，對方虛驚一場 */
   R.feintEnd = (ctx, m) => {
-    delete ctx.live.m[m.id]; const o = (ctx.map.t || {})[R.key(...m.to)], T = R.tile(...m.to), name = m.raid ? '主城' : R.tileName(T), foe = o && ctx.others[o.o];
-    if (foe && foe.uid === m.v) { R.foeAdd(foe, ctx.p, 'plot', R.key(...m.to), ctx.now); ctx.reports.push({ uid: foe.uid, r: { t: ctx.now, kind: 'plotted', tile: m.to, name, lv: T.lv, c: 'feint', dwin: false, text: `${m.a} 往 ${name} 的部隊是假的，全是稻草人`, by: { a: m.a, f: m.f, u: m.u } } }); }
+    delete ctx.live.m[m.id]; const fk = (ctx.p || {}).fk; if (fk) { delete fk[m.id]; if (!Object.keys(fk).length) delete ctx.p.fk; } const o = (ctx.map.t || {})[R.key(...m.to)], T = R.tile(...m.to), name = m.raid ? '主城' : R.tileName(T), foe = o && ctx.others[o.o];
+    if (foe && foe.uid === m.v) { R.foeAdd(foe, ctx.p, 'plot', R.key(...m.to), ctx.now); ctx.reports.push({ uid: foe.uid, r: { t: ctx.now, kind: 'plotted', tile: m.to, name, lv: T.lv, c: 'feint', dwin: false, text: `${m.a} 往 ${name} 的部隊是假的，全是稻草人${m.db ? '。你沒有上當' : ''}`, by: { a: m.a, f: m.f, u: m.u } } }); }
     ctx.reports.push({ uid: m.u, r: { t: ctx.now, kind: 'plot', tile: m.to, name, lv: T.lv, c: 'feint', win: true, text: `假部隊到了 ${o ? o.a : '目標'} 那裡，他應該嚇了一跳` } }); return { feint: true };
   };
   /* ---------- 諸侯也會用計（只有狡詐和貪婪的） ---------- */

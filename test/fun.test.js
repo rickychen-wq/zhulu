@@ -60,7 +60,7 @@ const act = (uid, op, a, v) => fn.act({ auth: { uid }, data: { op, a: a || {}, v
   /* ================= 管理員模式 ================= */
   {
     // 能做的操作一定只動到自己
-    const src = fs.readFileSync(path.join(__dirname, '../functions/index.js'), 'utf8'), NEED = eval('(' + /const NEED = (\{[\s\S]*?\n\});/.exec(src)[1] + ')'); for (const op of R.GM_OK) assert.ok(NEED[op] && (op === 'daily' || !Object.keys(NEED[op]).length), op); for (const op in NEED) assert.ok(R.GM_OK.has(op) || R.GM_REAL.has(op) || Object.keys(NEED[op]).length, op + ' 沒有歸類');
+    const src = fs.readFileSync(path.join(__dirname, '../functions/index.js'), 'utf8'), NEED = eval('(' + /const NEED = (\{[\s\S]*?\n\});/.exec(src)[1] + ')'); for (const op of R.GM_OK) assert.ok(NEED[op] && (op === 'daily' || !Object.keys(NEED[op]).length), op); for (const op in NEED) assert.ok(R.GM_OK.has(op) || R.GM_REAL.has(op) || R.GM_SKIP.has(op) || Object.keys(NEED[op]).length, op + ' 沒有歸類');
     const gm = (k, s, u) => act(u || 'u1', 'gm', { k, set: s }), strip = p => { const o = JSON.parse(J(p)); for (const k of ['gm', 'gmok', 'rev', 'last', 'seen', 'out', 'res', 'done', 'starve']) delete o[k]; return o; };
     // 別人開不了：名字改成 tester、或現在才註冊 tester 都不行
     await assert.rejects(gm('on', null, 'u2'), /沒有開管理員模式/); set('u2', p => { p.alias = 'Tester'; p.renamed = 1; }); await assert.rejects(gm('on', null, 'u2'), /沒有開管理員模式/); F.users[2].email = 'tester@zhulu.game'; F.users[2].metadata = { creationTime: new Date('2026-12-28T10:00:00Z').toUTCString() }; await assert.rejects(gm('on', null, 'u3'), /沒有開管理員模式/); await assert.rejects(act('nobody', 'gm', { k: 'on' }), /還沒建立/); F.users[2].email = 'u3@zhulu.game';

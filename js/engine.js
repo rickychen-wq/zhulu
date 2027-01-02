@@ -40,7 +40,7 @@
     const mk = (us, s) => us.map((u, i) => ({
       id: u.id, name: u.name, tp: u.tp, lv: u.lv, s, i, hp: u.troops, start: u.troops, atk: u.atk, int: u.int, def: u.def, spd: u.spd, dmg: u.dmg || 0, grd: u.grd || 0, pw: u.pw || 0, aw: u.aw, fl: u.fl || u.troops,      // pw＝頭目：傷害照固定兵力算，不看血量；fl＝全服共用血量的上限
       tac: (u.tac || []).filter(x => x && T[x.id]).map(x => ({ id: x.id, t: T[x.id], K: R.tacK(x.lv) * (T[x.id].z || 1), w: byWhen(x.id), ready: false })),
-      gm: u.gm || null, st: {}, dots: [], mods: [], sh: 0, guard: 0, res: {}, low: false, n: uidN++, turn: 0,
+      gm: u.gm || null, tr: u.tr || null, st: {}, dots: [], mods: [], sh: 0, guard: 0, res: {}, low: false, n: uidN++, turn: 0,
       S: { d: 0, tk: 0, h: 0, c: 0, by: {} }
     }));
     const X = [mk(A, 0), mk(D, 1)], share = [0, 0];
@@ -127,7 +127,7 @@
       const F = fac[a.s], add = (k, f) => { if (f !== 1) mul[k] = (mul[k] || 1) * f; };
       const mul = {};
       const sa = o.i ? stat(a, 'int') : Math.max(stat(a, 'atk'), stat(a, 'int') * 0.8), sd = o.i ? (stat(d, 'int') + stat(d, 'def')) / 2 : stat(d, 'def');
-      let x = (45 + (a.pw || a.hp) * R.HITK) * m * R.dmgK(sa, sd);
+      let x = (45 + (a.pw || a.hp) * R.HITK) * m * R.dmgK(sa, a.tr ? sd * R.drPierce(a) : sd);
       // 兵種相剋
       if (COUNTER[a.tp] === d.tp) add('troop', o.i ? 1.07 : 1.15); else if (COUNTER[d.tp] === a.tp) add('troop', o.i ? 0.94 : 0.87);
       // 陣形
@@ -159,6 +159,7 @@
       if (a.gm) { const g = (o.i ? a.gm.mi : a.gm.mw) || 0, e = (o.el && a.gm[o.el]) || 0; if (g || e) x *= 1 + g + e; }
       if (d.gm && d.gm.vfire && o.el === 'fire') x *= 1 + d.gm.vfire;
       if (d.gm && d.gm.rw && !o.i) x *= 1 - d.gm.rw;      // 刀槍不入：兵刃傷害打折
+      if (a.tr || d.tr) x *= R.drHit(a, d, o, rd);      // 養兵的特長
       if (a.s !== d.s) for (const k in mul) F[k] = (F[k] || 0) + x * (mul[k] - 1) / mul[k];
       // 分擔：主將受到的傷害由副將一起扛
       if (d.i === 0 && share[d.s]) { const h = alive(d.s).filter(u => u !== d); if (h.length) { const z = x * share[d.s]; x -= z; h.forEach(u => hurt(u, z / h.length, a, o.tid, out)); } }

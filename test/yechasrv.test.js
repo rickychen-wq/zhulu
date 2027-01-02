@@ -1,0 +1,21 @@
+/* 夜叉局的伺服器測試：假 Firebase 上把時間撥過完整的一天。node test/yechasrv.test.js */
+process.env.ZL_TEST = '1';
+const F = require('./fakebase.js'), assert = require('assert'), fs = require('fs'), path = require('path');
+for (const f of fs.readdirSync(path.join(__dirname, '../js'))) if (fs.existsSync(path.join(__dirname, '../functions', f)) && f !== 'index.js') fs.copyFileSync(path.join(__dirname, '../js', f), path.join(__dirname, '../functions', f));
+const fn = require('../functions/index.js'), R = require('../functions/rules.js'); R.bornPlayer = R.newPlayer; R.trendOf = () => 'none';
+let now = Date.parse('2027-01-10T05:30:00+08:00'); Date.now = () => now; const at = t => { now = Date.parse(t + '+08:00'); };
+const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(d); }, P = u => D('players/' + u), act = (uid, op, a) => { now += 9000; return fn.act({ auth: { uid }, data: { op, a } }); }, admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) }), US = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'];
+(async () => {
+  for (let i = 0; i < 6; i++) await act(US[i], 'register', { alias: '同學' + '甲乙丙丁戊己'[i], fac: ['wei', 'shu', 'wu'][i % 3] }); D('world/meta').ep = R.EPOCH; await fn.tick(); await admin({ op: 'gate', on: false });
+  at('2027-01-10T08:01:00'); await fn.tick(); assert(!D('world/yecha')); await assert.rejects(act('u1', 'ycOpen'), /沒有開/);
+  await admin({ op: 'mind', on: { yecha: 1 } }); let w = D('world/yecha'), x = D('admin/yecha'); assert.equal(Object.keys(w.w).length, 6); assert(x.y && x.ok); assert(!JSON.stringify(w).includes(`"y":`)); assert.equal(US.filter(u => P(u).yc.r === 'y').length, 1);
+  await assert.rejects(act('u1', 'ycSay', { text: '嗨' }), /先翻開/); for (const u of US) await act(u, 'ycOpen'); await act('u1', 'ycKeep'); assert(!('r' in P('u1').yc)); await act('u1', 'ycShow', { k: 'y' }); assert.equal(P('u1').yc.sh, 'y');
+  await act('u1', 'ycSay', { text: '你是夜叉嗎', u: 'u2' }); w = D('world/yecha'); assert.equal(w.m[0].to, 'u2'); await assert.rejects(act('u1', 'ycVote', { u: 'u2' }), /六點/); F.resetStats(); await fn.tick(); const r0 = F.stats().reads; await fn.tick(); assert(r0 < 40);
+  at('2027-01-10T18:00:20'); await fn.tick(); assert(D('admin/yecha').eve); for (const u of US) await act(u, 'ycVote', { u: u === x.y ? US.find(v => v !== u) : x.y }); assert(!JSON.stringify(D('world/yecha')).includes('"v"'), '投給誰不能被看到'); await assert.rejects(act('u1', 'ycAccuse', { u: 'u2' }), /改成投票/);
+  at('2027-01-10T20:00:10'); await fn.tick(); w = D('world/yecha'); assert.equal(w.end.y, x.y); assert.equal(w.end.u, x.y); for (const u of US) assert.equal(P(u).yb, u === x.y ? 150 : 280); const snap = US.map(u => P(u).yb).join(); await fn.tick(); at('2027-01-10T21:00:10'); await fn.tick(); assert.equal(US.map(u => P(u).yb).join(), snap); const tk = P(US.find(u => u !== x.y)).tokens; await act(US.find(u => u !== x.y), 'ycTake'); assert.equal(P(US.find(u => u !== x.y)).tokens, tk + 6);
+  /* 隔天：提早指認 */
+  at('2027-01-11T07:30:00'); for (const u of US) await act(u, 'here'); await fn.tick(); assert.equal(D('world/yecha').day, '2027-01-10'); at('2027-01-11T08:00:10'); await fn.tick(); x = D('admin/yecha'); assert.equal(x.day, '2027-01-11'); const a = US.find(u => u !== x.y), b = US.find(u => u !== x.y && u !== a), y0 = R.ycBal(P(x.y)), a0 = R.ycBal(P(a)), b0 = R.ycBal(P(b)); await act(a, 'ycOpen'); assert.equal((await act(a, 'ycAccuse', { u: b })).out.ok, false);
+  assert.equal(P(a).yb, a0 - 100); assert.equal(P(x.y).yb, y0 + 50); assert.equal(P(b).yb, b0 + 25); await assert.rejects(act(b, 'ycOpen').then(() => act(b, 'ycSay', { text: '等等' })), /結束/); at('2027-01-11T20:00:10'); await fn.tick(); assert.equal(P(a).yb, a0 - 100, '晚上不會再算一次');
+  const o = await admin({ op: 'yecha', pay: { hit: 40, bait: 10 } }); assert.equal(o.yc.hit, 40); assert.equal(D('world/meta').yc.bait, 10); await admin({ op: 'yecha', reset: 1 }); assert.equal(R.ycPay(D('world/meta')).hit, 30); await admin({ op: 'mind', on: { yecha: 0 } }); at('2027-01-12T08:00:10'); await fn.tick(); assert.equal(D('world/yecha').day, '2027-01-11');
+  assert.equal(F.logs.filter(z => z[0] === 'error').length, 0, JSON.stringify(F.logs.filter(z => z[0] === 'error').slice(0, 3))); console.log('夜叉局伺服器測試通過'); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -65,8 +65,10 @@
     const st = { p: base.p && (pend.length ? clone(base.p) : base.p), map: base.map, live: base.live };
     if (pend.some(o => MAPOP[o.op])) { st.map = { rev: base.map.rev, t: clone(base.map.t || {}) }; st.live = clone(base.live); st.live.m = st.live.m || {}; }
     for (const o of pend) { const keep = clone(st.p); try { apply(o, st); } catch (e) { st.p = keep; } }
-    N.p = st.p; N.map = st.map; N.live = st.live;
+    N.p = st.p; N.map = st.map; N.live = mix(st.live, st.p);
   }
+  /** 暗度陳倉的部隊只記在自己的角色裡：自己的畫面要看得到，別人的看不到 */
+  const mix = (l, p) => (p && p.hm && Object.keys(p.hm).length ? Object.assign({}, l, { m: Object.assign({}, (l || {}).m, p.hm) }) : l);
   /** 收到伺服器的資料：舊的版本不要蓋掉新的 */
   function take(d) {
     // 伺服器只回傳有變的欄位：手上還是同一版才補上去；已經從資料庫收到更新的就不用動
@@ -77,6 +79,10 @@
     if (d.as) { N.as = d.as; emit('as'); }
     if (d.ar) { N.ar = d.ar; emit('ar'); }
     if (d.bz) { N.bz = d.bz; emit('bz'); }
+    if (d.mind && (!N.mind || rev(d.mind) >= rev(N.mind))) { N.mind = d.mind; emit('mind'); }
+    if (d.yc && (!N.yc || d.yc.day !== N.yc.day || rev(d.yc) >= rev(N.yc))) { N.yc = d.yc; emit('yc'); }
+    if (d.ec) { if (!N.ec || rev(d.ec) >= rev(N.ec)) { N.ec = d.ec; emit('ec'); } }
+    if (d.ln && (!N.ln || rev(d.ln) >= rev(N.ln))) { N.ln = d.ln; emit('ln'); }
     if (d.kd) { N.kd = d.kd; if (d.kp) { N.meta.kp = d.kp; R.npUse(N.meta); } emit('kd'); }
     if (d.au && (!N.au || d.au.day !== N.au.day || rev(d.au) >= rev(N.au))) { N.au = d.au; emit('au'); }
   }
@@ -115,6 +121,9 @@
     if (!on) { if (kdOff) { kdOff(); kdOff = null; } return; } if (kdOff) return;
     kdOff = N.fb().firestore().doc('world/keep').onSnapshot(s => { const d = s.exists ? un(s.data()) : {}; if (rev(d) >= rev(N.kd)) { N.kd = d; emit('kd'); } }, e => { kdOff = null; console.warn(e); });
   };
+  /** 人心（邸報、套話的動靜、每個人的紀錄）和三路的房間：打開那一頁、正在打的時候才聽，關掉就停 */
+  const hear = (doc, key, ev) => { let off = null; return on => { if (N.mode !== 'live') return; if (!on) { if (off) { off(); off = null; } return; } if (off) return; off = N.fb().firestore().doc(doc).onSnapshot(s => { const d = s.exists ? un(s.data()) : {}; if (!N[key] || rev(d) >= rev(N[key]) || (d.day && d.day !== N[key].day)) { N[key] = d; emit(ev); } }, e => { off = null; console.warn(e); }); }; };
+  N.watchMind = hear('world/mind', 'mind', 'mind'); N.watchLn = hear('world/lanes', 'ln', 'ln'); N.watchYc = hear('world/yecha', 'yc', 'yc'); N.watchEc = hear('world/econ', 'ec', 'ec');
   /** 拍賣會：打開那一頁，或是正在拍的那半小時才聽 */
   let auOff = null;
   N.watchAu = () => {
@@ -181,7 +190,7 @@
       const o = { id: ++pid, op, a: a || {}, t: N.now(), seed: (Math.random() * 1e9) | 0 };
       const st = { p: clone(N.p), map: MAPOP[op] ? { rev: N.map.rev, t: clone(N.map.t || {}) } : N.map, live: MAPOP[op] ? Object.assign({ m: {} }, clone(N.live)) : N.live };
       const out = apply(o, st);           // 規則說不行就直接丟錯，不用問伺服器
-      pend.push(o); N.p = st.p; N.map = st.map; N.live = st.live;
+      pend.push(o); N.p = st.p; N.map = st.map; N.live = mix(st.live, st.p);
       emit('p'); if (MAPOP[op]) { emit('map'); emit('live'); }
       flush(); return out;
     }
@@ -255,8 +264,9 @@
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
     if (!db || !db.meta) seed();
   }
-  function sync() { R.npUse(db.meta); db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = db.live; N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
+  function sync() { R.npUse(db.meta); if (db.ec) N.ec = db.ec; db.chat = db.chat || { m: [] }; N.day = db.day || N.day; N.p = db.p; N.map = db.map; N.live = mix(db.live, db.p); N.meta = db.meta; N.reports = db.reports; N.chat = db.chat; }
   const demoTalk = () => db.talk || (db.talk = { m: [{ u: 'ai_zhangxiu', a: '張繡', f: 'wei', t: Date.now() - 2400e3, s: 'ganning' }, { u: 'ai_menghuo', a: '孟獲', f: 'shu', t: Date.now() - 1500e3, x: '北邊的，城門有沒有關好？' }, { u: 'ai_zulang', a: '祖郎', f: 'wu', t: Date.now() - 900e3, s: 'zhangfei' }] });
+  N.emit = emit; N.demoExt = []; N.demoDB = () => db; N.demoSave = () => { save(); sync(); };      // 示範模式：新玩法自己把需要的資料放進來
   function demoRun(op, args) {
     const now = Date.now(), season = db.meta.season;
     if (db.p) { R.settle(db.p, now, season.speed); db.p.seen = now; }
@@ -264,7 +274,7 @@
     if ((op === 'march' || op === 'rally' || op === 'scout' || op === 'plot') && args.to) { const o = db.map.t[R.key(...args.to)]; if (o && db.others[o.o]) R.settle(db.others[o.o], now, season.speed); }
     db.map.al = R.pactNow(db.meta, now);
     const ctx = { now, speed: season.speed, season, uid: 'me', p: db.p, map: db.map, live: db.live, meta: db.meta, chat: op === 'say' && args && args.w ? demoTalk() : db.chat || (db.chat = { m: [] }), rep: op === 'poke' ? db.reports.find(x => x._id === args.id) : null, others: db.others, day: db.day, as: db.as, ar: db.ar, bz: db.bz, au: db.au, kd: db.kd || (db.kd = {}), cd: db.cd || (db.cd = R.codeDemo()), dseed: R.seedOf('demo' + R.day(now)), rnd: R.rng(now % 2147483647), reports: [] };
-    const res = R.ops[op](ctx, args || {});
+    if (R.nx && (R.nx('trade') || R.nx('rule') || R.nx('spy'))) { db.ec = db.ec || R.ecNew(now, { avg: 3 }); db.ex = db.ex || R.exNew(); ctx.ec = db.ec; ctx.ex = db.ex; N.ec = db.ec; setTimeout(() => emit('ec'), 0); } for (const f of N.demoExt) f(ctx, op, args || {}); const res = R.ops[op](ctx, args || {});
     db.p = ctx.p; if (ctx.rep && ctx.repSet) Object.assign(ctx.rep, ctx.repSet);
     ctx.reports.forEach(x => { if (x.uid === 'me') { x.r._id = 'r' + now + Math.random().toString(36).slice(2, 6); db.reports.unshift(x.r); } });
     db.reports = db.reports.slice(0, 30);
@@ -302,7 +312,7 @@
   let polAt = 0;
   function demoTick() {
     const now = Date.now();
-    for (const m of Object.values(db.live.m)) if (m.ph === 'go' && m.t1 <= now) {
+    for (const m of Object.values(db.live.m).concat(Object.values((db.p || {}).hm || {}))) if (m.ph === 'go' && m.t1 <= now) {
       if (m.u !== 'me') { demoFoe(m, now); continue; }
       const { fresh } = demoRun('resolve', { id: m.id });
       emit('p'); emit('map'); emit('live'); emit('reports'); N.announce(fresh);
@@ -355,7 +365,8 @@
   N.sync = async () => {
     if (N.mode !== 'live') { demoTick(); return; }
     if (syncing) return; syncing = true;
-    try { await post('sync', {}); } catch (e) { console.warn(e); } finally { syncing = false; setTimeout(arm, 900); }
+    const h = Object.values((N.p || {}).hm || {}).find(m => m.t1 <= N.now());      // 自己藏起來的部隊到了，伺服器的公開資料裡沒有，要告訴它是哪一支
+    try { await post('sync', h ? { id: h.id } : {}); } catch (e) { console.warn(e); } finally { syncing = false; setTimeout(arm, 900); }
   };
   N.signOut = async () => { if (N.mode === 'live') { await N.fb().auth().signOut(); } try { localStorage.removeItem('zl-mode'); } catch (e) {} location.href = 'index.html'; };
   N.resetDemo = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };

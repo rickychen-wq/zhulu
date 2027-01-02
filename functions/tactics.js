@@ -122,7 +122,15 @@
   inn('guanxing', { n: '承父志', ic: '志', t: 'act', rate: 0.4, q: 'B', fx: [{ k: 'dmg', to: 'e1', m: 0.58 }, { k: 'dmg', to: 'same', m: 0.66 }] });
   inn('zhoutai', { n: '不屈', ic: '屈', t: 'pas', q: 'B', fx: [{ w: 'hit', k: 'dmg', to: 'src', m: 0.8, p: 0.32 }, { w: 'low', k: 'heal', to: 'me', m: 2.1 }, { w: 'low', k: 'mod', to: 'me', s: 'grd', v: -0.15, n: 3 }] });
 
-  /* ================= 可學戰法（40 個） ================= */
+  // --- 跨年後加入的六位 ---
+  inn('zhenji', { n: '洛水之盟', ic: '洛', t: 'cmd', fx: [{ k: 'mod', to: 'ea', s: 'dmg', v: -0.09, n: 5 }, { w: 'round', k: 'heal', to: 'a1', m: 1.2 }, { w: 'round', k: 'st', to: 'er', s: 'soak', n: 1, p: 0.5 }] });
+  inn('pangtong', { n: '連環計', ic: '鏈', t: 'act', rate: 0.4, fx: [{ k: 'dmg', to: 'ea', m: 0.7, i: 1, el: 'fire', xif: { st: 'burn' }, x: 1.5 }, { k: 'st', to: 'ea', s: 'burn', v: 0.36, n: 2 }, { k: 'st', to: 'e1', s: 'stun', n: 1, p: 0.35 }] });
+  inn('xiaoqiao', { n: '國色天香', ic: '喬', t: 'act', rate: 0.42, fx: [{ k: 'st', to: 'e2', s: 'confuse', n: 1, p: 0.55 }, { k: 'dmg', to: 'same', m: 0.95, i: 1 }, { k: 'mod', to: 'aa', s: 'dmg', v: 0.09, n: 2 }] });
+  inn('xiahouyuan', { n: '千里奔襲', ic: '奔', t: 'act', rate: 0.42, q: 'A', fx: [{ w: 'start', k: 'st', to: 'me', s: 'first', n: 2 }, { k: 'dmg', to: 'e1', m: 1.08, el: 'arrow' }, { k: 'dmg', to: 'er', m: 0.68, el: 'arrow' }] });
+  inn('xushu', { n: '擊劍任俠', ic: '劍', t: 'act', rate: 0.42, q: 'A', fx: [{ k: 'dmg', to: 'e1', m: 1.5, i: 1 }, { k: 'mod', to: 'same', s: 'def', v: -0.15, n: 2 }, { k: 'mod', to: 'aa', s: 'int', v: 0.06, n: 3 }] });
+  inn('lusu', { n: '榻上對策', ic: '榻', t: 'cmd', q: 'A', fx: [{ k: 'mod', to: 'aa', s: 'grd', v: -0.17, n: 5 }, { k: 'morale', to: 'a', v: 12 }, { w: 'round', k: 'morale', to: 'a', v: 3 }] });
+
+  /* ================= 可學戰法（46 個） ================= */
   const L = (id, from, o) => { T[id] = Object.assign({ from }, o); };
   // S 級：五星武將傳承
   L('shuiyan', ['guanyu'], { n: '水淹七軍', ic: '淹', t: 'act', rate: 0.4, prep: 1, q: 'S', fx: [{ k: 'dmg', to: 'ea', m: 1.55, i: 1, el: 'water', xif: { wx: 'rain' }, x: 1.4 }, { k: 'st', to: 'ea', s: 'soak', n: 2 }] });
@@ -166,6 +174,13 @@
   L('guwu', ['liaohua', 'guanping', 'guanxing'], { n: '擂鼓助威', ic: '鼓', t: 'cmd', q: 'B', fx: [{ k: 'morale', to: 'a', v: 14 }, { k: 'mod', to: 'aa', s: 'dmg', v: 0.07, n: 8 }] });
   L('xiejia', ['lingtong', 'dingfeng', 'madai'], { n: '卸甲', ic: '卸', t: 'act', rate: 0.42, q: 'B', fx: [{ k: 'dmg', to: 'e1', m: 0.82 }, { k: 'mod', to: 'same', s: 'def', v: -0.18, n: 2 }] });
   L('dujian', ['huanggai', 'zhoucang'], { n: '毒箭', ic: '毒', t: 'act', rate: 0.42, q: 'B', fx: [{ k: 'dmg', to: 'e1', m: 0.5, el: 'arrow' }, { k: 'st', to: 'same', s: 'poison', v: 0.3, n: 3 }] });
+  // 跨年後加入的六位傳承
+  L('luoshen', ['zhenji'], { n: '洛神賦', ic: '賦', t: 'cmd', q: 'S', fx: [{ k: 'mod', to: 'aa', s: 'heal', v: 0.25, n: 8 }, { w: 'round', k: 'heal', to: 'a1', m: 0.95 }] });
+  L('lianhuan', ['pangtong'], { n: '鐵索連環', ic: '索', t: 'act', rate: 0.4, q: 'S', fx: [{ k: 'dmg', to: 'e2', m: 0.66, i: 1, el: 'fire' }, { k: 'st', to: 'same', s: 'burn', v: 0.3, n: 2 }, { k: 'mod', to: 'same', s: 'spd', v: -16, n: 2 }] });
+  L('guose', ['xiaoqiao'], { n: '春風得意', ic: '春', t: 'act', rate: 0.4, q: 'S', fx: [{ k: 'dmg', to: 'e1', m: 1.1, i: 1 }, { k: 'st', to: 'same', s: 'confuse', n: 1, p: 0.45 }, { k: 'heal', to: 'a1', m: 0.7 }] });
+  L('benxi', ['xiahouyuan'], { n: '神速', ic: '速', t: 'cmd', q: 'A', fx: [{ k: 'mod', to: 'aa', s: 'spd', v: 12, n: 8 }, { k: 'mod', to: 'aa', s: 'dmg', v: 0.08, n: 2 }] });
+  L('jianxian', ['xushu'], { n: '走馬薦賢', ic: '薦', t: 'cmd', q: 'A', fx: [{ k: 'mod', to: 'al', s: 'rate', v: 0.16, n: 8 }, { k: 'mod', to: 'al', s: 'int', v: 0.1, n: 8 }] });
+  L('tashang', ['lusu'], { n: '聯盟抗曹', ic: '盟', t: 'cmd', q: 'A', fx: [{ k: 'mod', to: 'aa', s: 'grd', v: -0.06, n: 8 }, { k: 'mod', to: 'aa', s: 'dmg', v: 0.05, n: 8 }] });
   // 試煉限定
   L('bamen', [], { n: '八門金鎖', ic: '鎖', t: 'act', rate: 0.36, q: 'S', fx: [{ k: 'st', to: 'e1', s: 'stun', n: 1 }, { k: 'dmg', to: 'same', m: 0.95, i: 1 }], src: '百戰試煉第 20 關' });
 
@@ -177,7 +192,7 @@
   /* ================= 等級成長 ================= */
   R.TAC_MAX = 10;
   /** 倍率類的數值：Lv1 是滿級的 64%，每級 +4% */
-  R.tacK = lv => 0.6 + 0.04 * Math.max(1, Math.min(R.TAC_MAX, lv || 1));
+  R.tacK = lv => 0.6 + 0.04 * Math.max(1, Math.min(16, lv || 1));      // 一般戰法最高 10 級；六星兵器的神技才會超過
   R.TAC_COST = { S: 14, A: 10, B: 6 };
   /** 升到下一級要多少戰法點 */
   R.tacUpCost = (id, lv) => R.TAC_COST[T[id].q] * lv;
@@ -187,7 +202,7 @@
   const pc = x => Math.round(x * 100) + '%';
   const TO = { e1: '敵軍 1 人', er: '敵軍隨機 1 人', e2: '敵軍 2 人', ea: '敵軍全體', el: '敵軍主將', same: '該目標', src: '對方', me: '自己', a1: '我軍兵力最低的 1 人', a2: '我軍兵力最低的 2 人', aa: '我軍全體', al: '我軍主將', ar: '我軍隨機 1 人' };
   const EL = { fire: '火系', thunder: '雷系', water: '水系', arrow: '箭矢' };
-  const COND = c => c.st ? `目標正在${R.ST[c.st].n}` : c.ctl ? '目標正被控制' : c.hp ? `目標兵力低於 ${pc(c.hp)}` : c.tp ? `目標是${{ cav: '騎兵', inf: '步兵', arc: '弓兵' }[c.tp]}` : c.mt ? `自己是${{ cav: '騎兵', inf: '步兵', arc: '弓兵' }[c.mt]}` : c.wx ? `天氣是${R.WX[c.wx].n}` : c.night ? '夜晚' : c.r ? (c.r[0] === c.r[1] ? `第 ${c.r[0]} 回合起` : c.r[0] === 1 ? `前 ${c.r[1]} 回合` : `第 ${c.r[0]}～${c.r[1]} 回合`) : c.ally ? `${R.GEN[c.ally].n}在同一隊` : '';
+  const COND = c => c.st ? `目標正在${R.ST[c.st].n}` : c.ctl ? '目標正被控制' : c.hp ? `目標兵力低於 ${pc(c.hp)}` : c.tp ? `目標是${{ cav: '騎兵', inf: '步兵', arc: '弓兵' }[c.tp]}` : c.mt ? `自己是${{ cav: '騎兵', inf: '步兵', arc: '弓兵' }[c.mt]}` : c.wx ? `天氣是${R.WX[c.wx].n}` : c.night ? '夜晚' : c.r ? (c.r[0] === c.r[1] ? `第 ${c.r[0]} 回合` : c.r[0] === 1 ? `前 ${c.r[1]} 回合` : `第 ${c.r[0]}～${c.r[1]} 回合`) : c.ally ? `${R.GEN[c.ally].n}在同一隊` : '';
   const WHEN = { round: '每回合開始', hit: '被攻擊時', foeact: '敵軍發動主動戰法時', low: '兵力第一次低於一半時', cast: '自己每次發動主動戰法後', dodge: '閃避成功時', death: '倒下時', atk: '普通攻擊命中時' };
   R.tacText = (id, lv) => {
     const t = T[id], K = R.tacK(lv || R.TAC_MAX), out = [];
@@ -220,7 +235,7 @@
       else if (f.k === 'share') s = `${to}受到的傷害有 ${pc(f.v * K)} 由副將分擔`;
       if (f.if) s = COND(f.if) + s;
       if (f.xif) s += `（${COND(f.xif)}時 ×${f.x}）`;
-      if (w !== lastW && WHEN[w]) s = WHEN[w] + '，' + s;
+      if (w === 'round' && f.if && f.if.r && f.if.r[0] === f.if.r[1]) { /* 只有那一回合放，不用再說每回合開始 */ } else if (w !== lastW && WHEN[w]) s = WHEN[w] + '，' + s;
       else if (w !== lastW && w === 'start' && lastW) s = '開戰時' + s;
       lastW = w; out.push(s);
     }

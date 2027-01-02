@@ -1,10 +1,10 @@
 /* 花費模擬：25 位假玩家照學生的作息上線，用虛擬時鐘把 functions/index.js 跑好幾天，算出
  * 資料庫讀寫次數（伺服器讀的＋手機同步讀的）、函式次數、傳出去的流量，再換算成一個月多少錢。
- * node test/cost.js [天數，預設 3] [人數，預設 25] [細節 1/0] */
+ * node test/cost.js [天數，預設 3] [人數，預設 25] [細節 1/0] [人心全開 1/0] */
 delete process.env.ZL_TEST;
 const fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
-const F = require('./fakebase.js'), DAYS = +process.argv[2] || 3, N = +process.argv[3] || 25, MORE = process.argv[4] === '1', MIN = 60e3, DAY = 864e5;
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'mind', 'cash', 'fun', 'gm']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+const F = require('./fakebase.js'), DAYS = +process.argv[2] || 3, N = +process.argv[3] || 25, MORE = process.argv[4] === '1', HEART = process.argv[5] === '1', MIN = 60e3, DAY = 864e5;
 let T = Date.parse('2027-01-05T00:00:00+08:00'); const T0 = T; Date.now = () => T;      // 星期二開始
 const fn = require('../functions/index.js'), R = require('../functions/rules.js'), rnd = R.rng(11), O = R.ops;
 const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(d); }, size = o => Buffer.byteLength(JSON.stringify(o || null));
@@ -67,12 +67,22 @@ function routine(u, h) {
   for (let i = 0; i < 4; i++) once('claim' + i + (h > 17 ? 'b' : 'a'), () => l.push(['claimDaily', () => ({ id: (R.dqState(D('players/' + u.uid), T).find(x => !x.done && x.cur >= x.q.need) || { q: { id: 'd_all' } }).q.id })]));
   if (h >= 19 && h < 22) { once('boss', () => { look(u, 'world/boss'); for (let i = 0; i < 3; i++) l.push(['boss', { g: p.squads[0].g }]); }); }
   if (h >= 20 && h < 22) { look(u, 'world/auction'); for (let i = 0; i < [4, 2, 1][u.k]; i++) l.push(['bid', () => { const d = D('world/auction'), j = Math.min(3, Math.floor((k0() - 20) * 2)), L = d && d.l[j]; return { i: j, v: L ? R.auMin(L) + Math.floor(rnd() * 400) : 100 }; }]); }
+  if (HEART) {      // 人心：打開桌面看一次，選分贓、蓋邸報，很勤和普通的人每天找人打兩場三路
+    once('mind' + (h >= 21 ? 'n' : 'd'), () => { look(u, 'world/mind'); if (h < 21) l.push(['mindSplit', { c: rnd() < .5 ? 'g' : 's' }], ['mindPaper', { i: Math.floor(rnd() * 4) }]); else l.push(['mindLook', {}]); });
+    if (h > 16 && u.k < 2) once('lane', () => { for (let i = 0; i < 2; i++) l.push(() => laneGame(u)); });
+  }
   return l;
+}
+/** 一場三路：兩個都在線上的人，從邀請打到分出勝負 */
+async function laneGame(u) {
+  const v = U.find(x => x !== u && online.has(x.uid) && !R.lnOf(D('world/lanes'), x.uid)); if (!v || R.lnOf(D('world/lanes'), u.uid)) return; look(u, 'world/lanes'); look(v, 'world/lanes'); await act(u.uid, 'lane', { k: 'ask', u: v.uid }); const x = R.lnOf(D('world/lanes'), u.uid); if (!x) return; await act(v.uid, 'lane', { k: 'ok', id: x.id });
+  const deal = () => { const o = [0, 0, 0]; for (let i = 0; i < 12; i++) o[Math.floor(rnd() * 3)]++; return o; };
+  for (let g = 0; g < 14; g++) { const y = D('world/lanes').r[x.id]; if (!y || y.ph === 'end') break; for (const w of [u, v]) await act(w.uid, 'lane', { k: 'say', id: x.id, v: Math.floor(rnd() * 3), n: y.r }); for (const w of [u, v]) await act(w.uid, 'lane', { k: 'put', id: x.id, p: deal(), n: y.r }); }
 }
 const k0 = () => ((T + 8 * 3600e3) % DAY) / 3600e3;
 (async () => {
   await fn.tick(); for (const u of U) { F.users.push({ uid: u.uid, email: u.uid + '@zhulu.game', metadata: {} }); await act(u.uid, 'register', { alias: '玩家' + u.uid, fac: u.f }); }
-  const m = D('world/meta'); m.gate = { on: false, allow: [] }; m.ep = R.EPOCH; m.mapv = R.MAPV; U.forEach(rich);
+  const m = D('world/meta'); m.gate = { on: false, allow: [] }; m.ep = R.EPOCH; m.mapv = R.MAPV; if (HEART) m.mind = { paper: 1, spoil: 1, trap: 1, bluff: 1, lane: 1 }; U.forEach(rich);
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0), tot = [];
   for (let d = 0; d < DAYS; d++) {
     A = zero(); const wd = new Date(T + 8 * 3600e3).getUTCDay(), end = wd === 0 || wd === 6, P = end ? WEEKEND : PLAN; for (const u of U) { u.did = {}; u.ses = P[u.k].map(([h, len]) => { const s = T + (h + (rnd() - .5) * .6) * 3600e3; return [s, s + len * MIN]; }); }
@@ -81,7 +91,7 @@ const k0 = () => ((T + 8 * 3600e3) % DAY) / 3600e3;
       for (const u of U) {
         const on = u.ses.some(s => T >= s[0] && T < s[1]); if (!on) { if (online.has(u.uid)) { online.delete(u.uid); u.q = []; } continue; }
         if (!online.has(u.uid)) { open(u); add(A.call, 'ping'); u.q = routine(u, h); }
-        for (let i = 0; i < RATE[u.k]; i++) { T += 7; const x = i % 2 || !u.q.length ? next(u) : u.q.shift(); await act(u.uid, x[0], typeof x[1] === 'function' ? x[1]() : x[1]); }
+        for (let i = 0; i < RATE[u.k]; i++) { T += 7; const x = i % 2 || !u.q.length ? next(u) : u.q.shift(); if (typeof x === 'function') { await x(); continue; } await act(u.uid, x[0], typeof x[1] === 'function' ? x[1]() : x[1]); }
         const live = D('world/live') || { m: {} }; if (Object.values(live.m).some(m => m.u === u.uid && m.ph === 'go' && m.t1 <= T)) await act(u.uid, 'sync');
       }
     }

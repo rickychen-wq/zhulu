@@ -8,7 +8,7 @@
 
   /* ================= 指到哪裡 =================
    * q＝畫面上的東西、c＝地圖上的格子、go＝要先到哪一頁、end＝在等（倒數到什麼時候） */
-  const PG = { map: '地圖', city: '主城', army: '部隊', gen: '武將', trial: '試煉', shop: '行囊', rec: '招募' };
+  const PG = { map: '地圖', city: '主城', army: '部隊', gen: '武將', trial: '試煉', shop: '行囊', store: '商店', rec: '招募' };
   const page = p => ZL.page === p ? null : { q: `#nav [data-p="${p}"]`, do: `點${(n => n.width > n.height ? '下面' : '左邊')($('#nav').getBoundingClientRect())}的「${PG[p]}」`, r: 14 };
   const lead = v => v.squads[0].g[0] || Object.keys(v.gens)[0];
   /** 蓋一棟房子：到主城 → 點那一棟 → 按建造。已經在蓋就等 */
@@ -64,8 +64,8 @@
     tac: { T: '裝上戰法', d: '每個人自己帶一個戰法。Lv5、Lv15 會各多一格，可以裝別的。送你一個「固守」。', to: v => $('#pick.on') ? { q: '#pick [data-t="gushou"]', do: '選「固守」' } : gen(v, 'tac') || { q: '#gdetail [data-eq="0"]', do: '點「裝上戰法」' } },
     march: { T: '搶第一塊地', d: '跟你的地<b>連在一起</b>的格子才能打。格子上的數字是等級，先從低的打起。', to: march },
     land: { S: v => { const k = v.land[0], t = k && R.tile(...R.unkey(k)), tp = t && R.tileProd(t); return [t ? { p: 'map', c: [t.c, t.r], z: 1.15, T: '這塊地是你的了', d: `它每小時多給你${tp.all ? '四種資源各' : R.FULL && R.FULL[tp.res] || { 糧: '糧草', 木: '木材', 鐵: '鐵礦', 石: '石材' }[tp.res]} <b>${fmt(Math.round(tp.n * N.speed()))}</b>。等級越高的地給越多。` } : null, { p: 'map', q: '#me', T: '能佔幾塊地', d: `名字下面寫著領地 ${R.landN(v)}/${R.landMax(v)}。主城府越高，可以佔的越多。` }].filter(Boolean); } },
-    daily: { T: '每日補給', d: '每天都能來這裡領一次，半夜十二點重新算。', to: () => page('shop') || { q: '#dGet', do: '按「領取」' } },
-    purse: { S: () => [{ p: 'shop', q: '#res', T: '銅幣', d: '在右邊的<b>商店</b>買東西用的。每日補給、每日任務、試煉都會給。' }, { p: 'shop', q: '#purse .pu4', T: '養成用的四種', d: '<b>戰法點</b>升戰法，<b>玄鐵</b>強化兵器，<b>圖紙</b>打造神器，<b>戰功</b>在「戰功」分頁換東西。點一下會說怎麼拿。' }] },
+    daily: { T: '每日補給', d: '每天都能來這裡領一次，半夜十二點重新算。', to: () => page('store') || { q: '#dGet', do: '按「領取」' } },
+    purse: { S: () => [{ p: 'store', q: '#res', T: '銅幣', d: '在這裡的<b>商店</b>買東西用的。每日補給、每日任務、試煉都會給。' }, { p: 'shop', q: '#purse .pu4', T: '養成用的四種', d: '<b>戰法點</b>升戰法，<b>玄鐵</b>強化兵器，<b>圖紙</b>打造神器，<b>戰功</b>在商店的「戰功兌換」換東西。點一下會說怎麼拿。' }] },
     quest: { T: '領目標獎勵', d: '不知道要做什麼，就看右上角這張卡。旁邊的「每日」每天都會換新的一輪。', to: () => page('map') || ($('#qGet') ? { q: '#qGet', do: '按「領取」' } : $('#qlist.on') ? { q: '#qlist [data-q],#qlist [data-all]', do: '按「領取」' } : { q: '#qNm', do: '點開目標' }) },
     keep: { T: '大主堡', d: '這是我們國家的<b>大主堡</b>。全國一起捐資源把它升級，每個人的產量都會變多。', to: v => { const k = $('#keep'); if (k) return [...k.querySelectorAll('.ks input')].some(i => +i.value > 0) ? { q: '#keep .kgo', do: '按「捐獻」' } : { q: `#keep [data-q="${R.RES.reduce((a, r) => a + v.res[r], 0) * .1 > R.KEEP.min * 1.2 ? '.1' : '.5'}"]`, do: '先選捐多少，這次捐一點就好' }; return page('map') || { c: R.KEEP.at[v.fac], z: 1, rad: 62, do: '點我們的大主堡' }; } },
     nation: { S: () => [{ p: 'map', q: '#chatBtn', T: '國家頻道', d: '跟同國的人說話、約時間一起出兵。大城要好幾隊<b>集結</b>才打得下來。' }, { p: 'map', q: '#lgTog', T: '天下形勢', d: '三國各佔幾格、誰最強，還有大主堡和國策，都從這裡進去。' }] },
@@ -137,7 +137,7 @@
   /* ================= 一步一步走 ================= */
   const cover = () => document.body.classList.contains('battling') || ['#burst', '#gain', '#kup', '#fall', '#broke', '.unite', '#fgot', '.rban', '#rotate.on'].some(q => $(q)) || $('#gacha').style.display === 'block';
   /** 收掉不相干的視窗，回到這一步該在的畫面 */
-  function tidy() { document.querySelectorAll('#gal,#book,#news,#fame,#shr,#hero5,#story.on').forEach(e => { const x = e.querySelector('.x'); if (x) x.click(); else e.remove(); }); document.querySelectorAll('.ov.on').forEach(e => e.classList.remove('on')); ['#chat', '#legend', '#wxbox', '#boss', '#meet', '#auc'].forEach(q => { const e = $(q + '.on'); if (e) e.classList.remove('on'); }); if ($('#keep') && R.GD[at].id !== 'keep') ZL.Keep.close(); if ($('#rank')) $('#rank').remove(); if (ZL.Map.unselect && R.GD[at].id !== 'march') ZL.Map.unselect(); }
+  function tidy() { document.querySelectorAll('#gal,#book,#news,#fame,#shr,#hero5,#story.on').forEach(e => { const x = e.querySelector('.x'); if (x) x.click(); else e.remove(); }); document.querySelectorAll('.ov.on').forEach(e => e.classList.remove('on')); ['#chat', '#legend', '#wxbox', '#boss', '#meet', '#auc'].forEach(q => { const e = $(q + '.on'); if (e) e.classList.remove('on'); }); if ($('#keep') && R.GD[at].id !== 'keep') ZL.Keep.close(); if (ZL.Cash) ZL.Cash.close(); if (ZL.sceneOff) ZL.sceneOff(); if ($('#rank')) $('#rank').remove(); if (ZL.Map.unselect && R.GD[at].id !== 'march') ZL.Map.unselect(); }
   /** 目標被別的視窗蓋住就把那些收掉 */
   function clearFor(t) { if (!t.q) return; const e = $(t.q); if (e && !e.closest('.ov,#keep,#tprep,.res,#mdlg,#tile') && ($('.ov.on') || $('#chat.on') || $('#keep') || $('#rank') || $('#tprep.on'))) { if ($('#tprep.on')) { const b = $('#tprep [data-a="back"]'); if (b) b.click(); } tidy(); } }
   function enter(i) { at = i; spot = 0; said = false; key = ''; lost = 0; team = null; stay = Date.now(); }

@@ -90,7 +90,7 @@
     p.tac = {}; const tl = Math.max(1, Math.round(B.tl)); for (const id of L.g) p.tac[R.INHERIT[id]] = tl;
     p.res = { 糧: R.cap(p), 木: R.cap(p), 鐵: R.cap(p) * 0.8 | 0, 石: R.cap(p) * 0.8 | 0 };
     map.t[R.key(...home)] = { o: uid, f: L.f, a: L.n, h: 1 };
-    arrange({ p, now, rnd }); p.squads.forEach((s, i) => { if (i < R.squadSlots(p)) s.tr = s.g.map(id => id ? R.troopCap(p) : 0); });
+    arrange({ p, now, rnd }); p.squads.forEach((s, i) => { if (i < R.squadSlots(p)) s.tr = s.g.map(id => id ? R.troopCapG(p, id) : 0); });
     // 起手有幾塊地
     let n = clamp(Math.round(B.land * 0.6) + off * 2, 2, 12); const q = [home];
     for (let g = 0; g < 200 && n > 0; g++) { const c = q[Math.floor(rnd() * q.length)], nb = R.nbrs(...c), x = nb[Math.floor(rnd() * nb.length)], k = R.key(...x); if (map.t[k] || R.wall(...x) || R.tile(...x).city || nearAlly(map, x, p)) continue; map.t[k] = { o: uid, f: L.f, a: L.n }; p.land.push(k); q.push(x); n--; }
@@ -165,7 +165,7 @@
       if (!run('build', { id })) break;
     }
     if (now - (A.arr || 0) > 5 * HOUR) { arrange(ctx); A.arr = now; }
-    const n = R.squadSlots(p); for (let i = 0; i < n; i++) { const s = p.squads[i], cp = R.troopCap(p) * s.g.filter(Boolean).length; if (s.st === 'home' && s.g[0] && s.tr.reduce((a, b) => a + b, 0) < cp * 0.9) { const c = R.refillCost(p, i); if (p.res.糧 < c.糧 * 1.2) p.res.糧 = Math.min(R.cap(p), p.res.糧 + c.糧 * 0.4); run('refill', { i }); } }
+    const n = R.squadSlots(p); for (let i = 0; i < n; i++) { const s = p.squads[i], cp = R.squadCap(p, i); if (s.st === 'home' && s.g[0] && s.tr.reduce((a, b) => a + b, 0) < cp * 0.9) { const c = R.refillCost(p, i); if (p.res.糧 < c.糧 * 1.2) p.res.糧 = Math.min(R.cap(p), p.res.糧 + c.糧 * 0.4); run('refill', { i }); } }
   }
 
   /* ================= 軍事 ================= */
@@ -218,7 +218,7 @@
     const run = (op, a) => { try { return O[op](ctx, a || {}); } catch (e) { if (!e.user) throw e; return null; } };
     economy(ctx, B);
     const lost = Object.values(p.foes || {}).filter(f => f.w === 'land' && f.t > (A.lt || 0)).sort((a, b) => b.t - a.t)[0]; if (lost) { A.lt = lost.t; say(ctx, 'lost', { a: lost.a, t: R.tileName(R.tile(...R.unkey(lost.k))) }); }
-    const slots = R.squadSlots(p), cap = i => R.troopCap(p) * p.squads[i].g.filter(Boolean).length, sum = i => p.squads[i].tr.reduce((a, b) => a + b, 0);
+    const slots = R.squadSlots(p), cap = i => R.squadCap(p, i), sum = i => p.squads[i].tr.reduce((a, b) => a + b, 0);
     // 守太久或殘兵：撤回來補
     p.squads.forEach((s, i) => { if (s.st === 'gar' && s.arr <= now && (sum(i) < cap(i) * 0.5 || now - s.arr > (A.ty === 'wall' ? 6 : 3) * HOUR)) run('recall', { i }); });
     const ready = p.squads.map((s, i) => i).filter(i => i < slots && p.squads[i].st === 'home' && p.squads[i].g[0] && p.squads[i].tr[0] > 0 && sum(i) >= cap(i) * 0.7);

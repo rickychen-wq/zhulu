@@ -10,9 +10,9 @@
   const purse = () => { const v = V(); return `<div class="mats"><span>${ZL.bpI}圖紙 <b>${fmt(v.bp || 0)}</b></span><span>${ZL.xtI}玄鐵 <b>${fmt(v.xt || 0)}</b></span><span>${ZL.ri('鐵', 'sm')}鐵礦 <b>${short(v.res.鐵)}</b></span><span><i class="coin"></i><b>${fmt(v.coin || 0)}</b></span></div>`; };
   /** 這種兵器的效果說明。s＝神器星數、gid＝看誰穿 */
   function fxHTML(b, s, gid) {
-    const B = G[b], sk = B.own ? 0.5 + 0.06 * (s || 1) : 1, m = {}, out = []; for (const k in B.m || {}) m[k] = Math.round(B.m[k] * sk * 1000) / 1000;
+    const B = G[b], sk = B.own ? R.ownK(s) : 1, m = {}, out = []; for (const k in B.m || {}) m[k] = Math.round(B.m[k] * sk * 1000) / 1000;
     if (Object.keys(m).length) out.push(`<p class="ef">${R.gmText(m)}</p>`); if (B.x) out.push(`<p class="ef">${R.tacText(B.x, 10)}</p>`);
-    if (B.own) out.push(`<div class="sig${gid === B.own ? ' on' : ''}"><button class="see" data-demo="y_${B.own}">看效果</button><b>人器合一</b><span>只有${R.GEN[B.own].n}裝上才會發動</span><p>${R.tacText('y_' + B.own, (s || 1) * 2)}</p></div>`);
+    if (B.own) out.push(`<div class="sig${gid === B.own ? ' on' : ''}"><button class="see" data-demo="y_${B.own}">看效果</button><b>人器合一</b><span>只有${R.GEN[B.own].n}裝上才會發動</span><p>${R.tacText('y_' + B.own, (s || 1) * 2)}</p></div>`, ZL.Six.skills(b, s));
     if (B.set) { const S = R.SETS[B.set], n = gid ? R.gearOf(V(), gid).sets[B.set] || 0 : 0; out.push(`<div class="gset"><b>${S.n}套裝${gid ? ` ${n}/4` : ''}</b><p class="${n >= 2 ? 'on' : ''}"><em>2 件</em>${R.setText(B.set, 2)}</p><p class="${n >= 4 ? 'on' : ''}"><em>4 件</em>${R.setText(B.set, 4)}</p><p class="dim">${S.at === '夜晚' ? '19:00～07:00 打 Lv5 以上的地會掉' : S.at === '城池' ? '攻下城池一定會掉' : `打 Lv5 以上的${S.at}會掉`}</p></div>`); }
     return out.join('');
   }
@@ -65,11 +65,11 @@
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><div class="gsh"><div class="lft"><div class="anv" id="anv">${ZL.gearOf(it, { c: 'big' })}<div class="fl"></div></div>${qn(it.b)}<span><em class="qt q${B.q}">${Q(it.b).n}</em>${R.SLOT_N[B.s]}</span><span class="dim">${o ? R.GEN[o].n + '穿著' : '沒有人穿'}</span>
         <div class="sm3"><button class="btn ghost sm" data-k="lock">${it.k ? '解鎖' : '上鎖'}</button><button class="btn ghost sm" data-k="wear">${o ? '換人穿' : '給人穿'}</button><button class="btn ghost sm mlt" data-k="melt" ${o || it.k ? 'disabled' : ''}>分解</button></div></div>
       <div class="rgt">${purse()}<div class="scy">${lines(it, gid || o, true)}</div>
-        <div class="upb">${max ? '<span class="good">已經強化到最高 +15</span>' : `<div>${cost(c)}<small>成功率 <b class="${rate >= .8 ? 'good' : rate >= .5 ? 'au' : 'bad'}">${Math.round(rate * 100)}%</b>${it.f ? `　失敗 ${it.f} 次，下次比較容易` : (it.l || 0) >= 5 ? '　失敗不掉級' : ''}</small></div><button class="btn gold" data-k="up" ${can(c) && !busy ? '' : 'disabled'}>強化 +${(it.l || 0) + 1}</button>`}${star ? `<button class="btn red" data-k="star" ${can(star) && !busy ? '' : 'disabled'}>升星 ${ZL.bpI}${star.bp}</button>` : ''}</div></div></div>`, e => {
+        <div class="upb">${max ? ZL.Six.godBar(id) || `<span class="good">已經強化到最高 +15${B.own && (it.s || 1) < 5 ? '，升到五星之後可以衝六星' : ''}</span>` : `<div>${cost(c)}<small>成功率 <b class="${rate >= .8 ? 'good' : rate >= .5 ? 'au' : 'bad'}">${Math.round(rate * 100)}%</b>${it.f ? `　失敗 ${it.f} 次，下次比較容易` : (it.l || 0) >= 5 ? '　失敗不掉級' : ''}</small></div><button class="btn gold" data-k="up" ${can(c) && !busy ? '' : 'disabled'}>強化 +${(it.l || 0) + 1}</button>`}${star ? `<button class="btn red" data-k="star" ${can(star) && !busy ? '' : 'disabled'}>升星 ${ZL.bpI}${star.bp}</button>` : ''}</div></div></div>`, e => {
       const re = e.target.closest('[data-re]'), b = e.target.closest('[data-k]'); if (busy) return;
       if (re) { busy = true; N.call('gearRe', { id, i: +re.dataset.re }).then(r => { busy = false; ZL.apply(); SFX.chime(2); ZL.toast(`${R.affText(r.old)} → ${R.affText(r.now)}`); sheet(id, gid); ZL.tick(); }).catch(er => { busy = false; ZL.toast(er.message); }); return; }
       if (!b || b.disabled) return; const k = b.dataset.k;
-      if (k === 'up') hammer(id, gid); else if (k === 'star') call('gearStar', { id }, r => { SFX.gong(); FX.shake = 9; burst(120); ZL.toast(`升到 ${r.s} 星！`); sheet(id, gid); });
+      if (k === 'god') { ZL.Six.god(id, () => sheet(id, gid)); return; } if (k === 'dup') { SFX.tap(); forgeSheet(it.b); return; } if (k === 'up') hammer(id, gid); else if (k === 'star') call('gearStar', { id }, r => { SFX.gong(); FX.shake = 9; burst(120); ZL.toast(`升到 ${r.s} 星！`); sheet(id, gid); });
       else if (k === 'lock') call('gearLock', { id }, () => { SFX.tap(); sheet(id, gid); }); else if (k === 'wear') { SFX.tap(); who(id); }
       else if (k === 'melt') { if (B.q >= 4 && !confirm(`分解「${B.n}」？會得到玄鐵 ${mg.xt}${mg.bp ? `、圖紙 ${mg.bp}` : ''}，不能復原。`)) return; call('melt', { ids: [id] }, r => { SFX.boom(); ZL.pickClose(); ZL.gain({ xt: r.xt, bp: r.bp }, { mini: 1 }); }); }
     });
@@ -116,11 +116,11 @@
     return `${chips([['6', '神器'], ['5', '傳說'], ['4', '套裝']], ff, 'ff')}${h}`;
   }
   function forgeSheet(b) {
-    const v = V(), B = G[b], c = R.FORGE[B.q], it = Object.keys(v.gear || {}).find(x => v.gear[x].b === b), dup = B.own && it, ok = can(c) && !dup;
+    const v = V(), B = G[b], c = R.FORGE[B.q], it = Object.keys(v.gear || {}).find(x => v.gear[x].b === b), dup = B.own && !R.dupOk(v, b), again = B.own && it && !dup, ok = can(c) && !dup;
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><div class="gsh"><div class="lft"><div class="anv" id="anv">${ZL.gearI(b, { c: 'big' })}<div class="fl"></div></div>${qn(b)}<span><em class="qt q${B.q}">${Q(b).n}</em>${R.SLOT_N[B.s]}</span>${B.own ? `<span class="${v.gens[B.own] ? 'good' : 'dim'}">${R.GEN[B.own].n}專屬${v.gens[B.own] ? '' : '（還沒獲得他）'}</span>` : ''}</div>
-      <div class="rgt">${purse()}<div class="scy"><div class="gst">${R.gearStat({ b, l: 0 }).map((x, i) => x ? `<div><span>${SN[i]}</span><b>+${x}</b><small class="dim">＋15 時 +${R.gearStat({ b, l: 15, s: 5 })[i]}</small></div>` : '').join('')}</div>${fxHTML(b, B.own ? 5 : 0, B.own)}${B.own ? '<p class="hint2">上面是五星的數值。剛打造是一星，用圖紙升星會變強</p>' : ''}<div class="whn"><b>怎麼拿</b><p>${whence(b)}</p></div></div><div class="upb"><div>${cost(c)}<small>${dup ? '已經有這件了' : '一定成功'}</small></div>${dup ? '<button class="btn ghost" data-k="see">看我的</button>' : `<button class="btn gold" data-k="forge" ${ok ? '' : 'disabled'}>鍛造</button>`}</div></div></div>`, e => {
+      <div class="rgt">${purse()}<div class="scy"><div class="gst">${R.gearStat({ b, l: 0 }).map((x, i) => x ? `<div><span>${SN[i]}</span><b>+${x}</b><small class="dim">＋15 時 +${R.gearStat({ b, l: 15, s: 5 })[i]}</small></div>` : '').join('')}</div>${fxHTML(b, B.own ? 5 : 0, B.own)}${B.own ? '<p class="hint2">上面是五星的數值。剛打造是一星，用圖紙升星會變強</p>' : ''}<div class="whn"><b>怎麼拿</b><p>${whence(b)}</p></div></div><div class="upb"><div>${cost(c)}<small>${dup ? '已經有這件了' : again ? '多打一把，拿來融掉衝星' : '一定成功'}</small></div>${dup ? '<button class="btn ghost" data-k="see">看我的</button>' : `<button class="btn gold" data-k="forge" ${ok ? '' : 'disabled'}>鍛造</button>`}</div></div></div>`, e => {
       const k = e.target.closest('[data-k]'); if (!k || k.disabled || busy) return; if (k.dataset.k === 'see') { SFX.tap(); sheet(it, B.own); return; }
-      busy = true; k.disabled = true; const a = $('#anv'); (async () => { for (let i = 0; i < 5; i++) { a.classList.remove('hit'); void a.offsetWidth; a.classList.add('hit'); SFX.anvil(i); burst(16 + i * 8); await new Promise(r => setTimeout(r, 190)); } busy = false; call('forge', { b }, r => { SFX.boom(); setTimeout(() => SFX.gong(), 200); FX.shake = 12; sheet(r.id, B.own); $('#anv').classList.add('win'); if (B.own) ZL.Burst(B.own, { aw: ZL.awake(B.own), rite: { gear: b, tit: '神器出世', fx: R.tacText('y_' + B.own, 2) } }); else { burst(160); ZL.toast(`打造完成：${B.n}`); } }); })();
+      busy = true; k.disabled = true; const a = $('#anv'); (async () => { for (let i = 0; i < 5; i++) { a.classList.remove('hit'); void a.offsetWidth; a.classList.add('hit'); SFX.anvil(i); burst(16 + i * 8); await new Promise(r => setTimeout(r, 190)); } busy = false; call('forge', { b }, r => { SFX.boom(); setTimeout(() => SFX.gong(), 200); FX.shake = 12; sheet(r.id, B.own); $('#anv').classList.add('win'); if (again) { const m = Object.keys(V().gear).find(x => V().gear[x].b === b && (V().gear[x].s || 1) >= 5); sheet(m || r.id, B.own); ZL.toast(`多了一把${B.n}，可以拿去衝星了`); return; } if (B.own) ZL.Burst(B.own, { aw: ZL.awake(B.own), rite: { gear: b, tit: '神器出世', fx: R.tacText('y_' + B.own, 2) } }); else { burst(160); ZL.toast(`打造完成：${B.n}`); } }); })();
     });
   }
   function merit() { const v = V(), now = ZL.now(); return `<div class="mgr">${R.MSHOP.map(it => { const l = R.mshopLeft(v, now, it.id), ok = l > 0 && (v.mr || 0) >= it.price; return `<div class="it nk">${it.box ? '<img class="chest" src="assets/item/chest.webp" alt="">' : `<span class="mrw">${ZL.rw(it.r)}</span>`}<b>${it.n}</b><div class="ft"><small>${l ? `剩 ${l}` : ''}</small><button class="btn ${ok ? 'gold' : 'ghost'}" data-mb="${it.id}" ${ok ? '' : 'disabled'}>${ZL.mrI}${it.price}</button></div></div>`; }).join('')}</div>`; }
@@ -133,5 +133,5 @@
     return true;
   }
   const tips = { gear: '', forge: '', merit: '' };
-  ZL.Gear = { tab, genClick, sheet, forgeSheet, arsenal, forge, merit, shopClick, tips, unite, openForge(b) { ff = String(G[b].q); ZL.go('shop'); forgeSheet(b); } };
+  ZL.Gear = { tab, genClick, sheet, forgeSheet, arsenal, forge, merit, shopClick, tips, unite, openForge(b) { ff = String(G[b].q); ZL.Shop.open('forge'); forgeSheet(b); } };
 })();

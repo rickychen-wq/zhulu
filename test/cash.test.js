@@ -1,7 +1,7 @@
 /* 儲值商城：買東西、餘額、兌換碼、後台送新台幣，還有傳說兵器的機率。node test/cash.test.js */
 process.env.ZL_TEST = '1';
 const F = require('./fakebase.js'), assert = require('assert'), fs = require('fs'), path = require('path');
-for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'cash', 'fun', 'gm']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
+for (const f of ['rules', 'tactics', 'engine', 'trial', 'gear', 'plot', 'siege', 'story', 'lords', 'daily', 'meet', 'arena', 'boss', 'pact', 'fame', 'auction', 'trend', 'social', 'festival', 'policy', 'keep', 'begin', 'mind', 'cash', 'fun', 'gm']) fs.copyFileSync(path.join(__dirname, '../js', f + '.js'), path.join(__dirname, '../functions', f + '.js'));
 const fn = require('../functions/index.js'), R = require('../functions/rules.js'); R.bornPlayer = R.newPlayer;
 const D = k => { const d = F.docs.get(k); return d && R.fsUnpack(JSON.parse(JSON.stringify(d))); }, P = u => D('players/' + u);
 const act = (uid, op, a) => fn.act({ auth: { uid }, data: { op, a, v: null } }), admin = d => fn.admin({ auth: null, data: Object.assign({ pw: 'test-password' }, d) });
@@ -25,8 +25,8 @@ let id = 0; const k = () => 'k' + (++id);
   await act('u1', 'cashBuy', { id: 'c2', k: k() }); assert.deepEqual([P('u1').twd, P('u1').coin], [100, c0 + 3000]);
   const b0 = P('u1').bag; await act('u1', 'cashBuy', { id: 'm1', k: k() }); assert.deepEqual([P('u1').twd, P('u1').bag.spd60, P('u1').bag.spd15], [0, (b0.spd60 || 0) + 4, (b0.spd15 || 0) + 4]);
   await assert.rejects(act('u1', 'cashBuy', { id: 'c1', k: k() }), /還差 30 元/); assert.equal(P('u1').cz.v, 400); assert.equal(P('u1').cz.l.length, 3);
-  for (const a of [{ id: 'xx', k: 'a' }, { id: '__proto__', k: 'a' }, { k: 'a' }, {}, { id: 'c1' }, { id: 'c1', k: '--' }]) await assert.rejects(act('u1', 'cashBuy', a), /沒有這個商品|訂單不完整/);
-  await assert.rejects(act('u1', 'cashBuy', { id: 'c1', k: 'z', v: 0, twd: 999 }), /不夠/, '價錢只看伺服器的'); for (const n of [-5, 0, 'x', NaN, .5]) await assert.rejects(act('u1', 'cashBuy', { id: 'c1', k: 'z', n }), /數量不對/);
+  for (const a of [{ id: 'xx', k: 'a' }, { id: '__proto__', k: 'a' }, { k: 'a' }, {}, { id: 'c1' }, { id: 'c1', k: '--' }]) await assert.rejects(act('u1', 'cashBuy', a), /沒有這個商品|訂單不完整|參數不對/);
+  await assert.rejects(act('u1', 'cashBuy', { id: 'c1', k: 'z', v: 0, twd: 999 }), /不夠/, '價錢只看伺服器的'); for (const n of [-5, 0, 'x', NaN, .5]) await assert.rejects(act('u1', 'cashBuy', { id: 'c1', k: 'z', n }), /數量不對|參數不對/);
   await admin({ op: 'give', uid: 'u2', twd: 150 }); const two = await Promise.allSettled([act('u2', 'cashBuy', { id: 't2', k: k() }), act('u2', 'cashBuy', { id: 't2', k: k() })]); assert.deepEqual(two.map(x => x.status).sort(), ['fulfilled', 'rejected']); assert.equal(P('u2').twd, 0, '同時按兩筆，錢只夠一筆就只成功一筆');
   for (let i = 0; i < 9; i++) { await admin({ op: 'give', uid: 'u2', twd: 100 }); await act('u2', 'cashBuy', { id: 'm4', k: k() }); } await admin({ op: 'give', uid: 'u2', twd: 100 }); assert.ok(P('u2').cz.k.length <= 6 && P('u2').cz.l.length <= 12, '紀錄不會一直變大');
   const L = { list: [{ op: 'cashBuy', a: { id: 'm4', k: 'b1' } }, { op: 'cashBuy', a: { id: 'm4', k: 'b2' } }] }; const q = await act('u2', 'batch', L); assert.equal(q.outs.length, 1); assert.match(q.err.msg, /不夠/); assert.equal(P('u2').twd, 0);
@@ -37,7 +37,7 @@ let id = 0; const k = () => 'k' + (++id);
     // 價目表：他 12/30 談好的價錢
     const PRICE = { t0: 15, c0: 1, s1: 8, s2: 25, s3: 13, s4: 13, s5: 13, s6: 13, s7: 10, s8: 35, s9: 12, s10: 22, s11: 15, s12: 15, box: 80 }; for (const i in PRICE) assert.equal(R.cashOf(i).v, PRICE[i], i); assert.deepEqual(R.CASHV, { gen5: 750, gen4: 130, gear6: 600, gear5: 500, tacS: 210, tacA: 90 });
     assert.deepEqual([R.cashOf('t0').r, R.cashOf('c0').r, R.cashOf('s9').r, R.cashOf('s10').r, R.cashOf('s11').r], [{ tokens: 1 }, { coin: 20 }, { tp: 20 }, { xt: 10 }, { bp: 1 }]);
-    const cnt = t => R.cashPicks(t).reduce((o, x) => { o[x.v] = (o[x.v] || 0) + 1; return o; }, {}); assert.deepEqual([cnt('gen'), cnt('gear'), cnt('tac')], [{ 750: 12, 130: 20 }, { 600: 33, 500: 9 }, { 210: 13, 90: 20 }]);
+    const cnt = t => R.cashPicks(t).reduce((o, x) => { o[x.v] = (o[x.v] || 0) + 1; return o; }, {}); assert.deepEqual([cnt('gen'), cnt('gear'), cnt('tac')], [{ 750: 15, 130: 23 }, { 600: 39, 500: 9 }, { 210: 16, 90: 23 }]);
     for (const x of R.cashPicks('gear')) assert.ok(S(`gear/l/${x.i}.webp`), x.id); for (const x of R.cashPicks('tac')) assert.ok(S(`tac/${x.i}.webp`), x.id); for (const t of R.PLOT_IDS) assert.ok(S(`plot/${t}.webp`), t);
     for (const i of ['gen:zhoucang', 'gen:nobody', 'gen:__proto__', 'gen:constructor', 'gear:c0', 'gear:hubao_w', 'tac:g_guanyu', 'tac:y_guanyu', 'gen:', 'gen:lubu:x', 'tac:toString']) assert.equal(R.cashOf(i), null, i);
     await fund(9999); await fund(9999); let o = me(), t = o.twd, sp = 0; const paid = v => { sp += v; const p = me(); assert.equal(p.twd, t - sp); assert.equal(p.cz.v, sp, '累積儲值照算'); return p; };
@@ -69,7 +69,7 @@ let id = 0; const k = () => 'k' + (++id);
   const C = (await admin({ op: 'codeNew', r: { coin: 500 }, days: 1 })).k; F.docs.get('admin/codes').c[C].end = Date.now() - 1; await assert.rejects(act('u1', 'redeem', { c: C }), /過期/);
   await admin({ op: 'codeOff', code: A, off: true }); await assert.rejects(act('u3', 'redeem', { c: A }), /沒有這組/); await admin({ op: 'codeOff', code: A, off: false }); await act('u3', 'redeem', { c: A }); assert.equal(P('u3').twd, 300);
   await admin({ op: 'codeDel', code: C }); await assert.rejects(admin({ op: 'codeDel', code: C }), /找不到/); await assert.rejects(admin({ op: 'codeOff', code: '__proto__' }), /找不到/);
-  for (const c of ['', 'CONSTRUCTOR', '__proto__', 'NOPE1234', null, { a: 1 }]) await assert.rejects(act('u1', 'redeem', { c }), /先輸入|沒有這組/);
+  for (const c of ['', 'CONSTRUCTOR', '__proto__', 'NOPE1234', null, { a: 1 }]) await assert.rejects(act('u1', 'redeem', { c }), /先輸入|沒有這組|參數不對/);
   for (let i = 0; i < 14; i++) await act('u3', 'redeem', { c: 'GUESS' + i }).catch(() => {}); await assert.rejects(act('u3', 'redeem', { c: A }), /打錯太多次/); await assert.rejects(act('u1', 'redeem', { c: A }), /已經換過了/, '別人不受影響');
   assert.ok(!JSON.stringify(await act('u1', 'redeem', { c: (await admin({ op: 'codeNew', r: { tp: 5 }, code: 'ONLYME' })).k })).includes(A.slice(0, 8) + '":{"r"'), '不會把其他代碼帶出去');
   assert.match(fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), /match \/\{path=\*\*\} \{\s*allow read, write: if false/, '玩家讀不到 admin/codes');
@@ -96,7 +96,7 @@ let id = 0; const k = () => 'k' + (++id);
     await act('u4', 'frame', { id: 'cz1' }); await act('u4', 'fameSet', { id: 'cz1' }); const c = R.cardOf(P('u4'), {}); assert.deepEqual([c.v, c.n], ['cz1', 'cz1'], '聊天和排行看得到');
     await act('u4', 'cashBuy', { id: 'c4', k: k() }); assert.equal(cz(), 'grr-'); const dbl = await Promise.allSettled([go('cz3'), go('cz3')]); assert.deepEqual(dbl.map(x => x.status).sort(), ['fulfilled', 'rejected'], '連點兩下只領一次'); await go('cz2'); assert.equal(cz(), 'ggg-'); await assert.rejects(go('cz4'), /還差 1860 元/);
     const bt = await act('u4', 'batch', { list: [{ op: 'cashGift', a: { id: 'cz3' } }, { op: 'cashGift', a: { id: 'cz4' } }] }); assert.ok(bt.err); assert.ok(!P('u4').fr.cz4);
-    for (const x of ['', 'cz9', '__proto__', 'dragon', null, { a: 1 }]) await assert.rejects(go(x), /沒有這個獎勵/); await assert.rejects(act('u4', 'cashGift', { id: 'cz4', v: 9999, cz: { v: 9999 } }), /還差/, '金額只看伺服器的');
+    for (const x of ['', 'cz9', '__proto__', 'dragon', null, { a: 1 }]) await assert.rejects(go(x), /沒有這個獎勵|參數不對/); await assert.rejects(act('u4', 'cashGift', { id: 'cz4', v: 9999, cz: { v: 9999 } }), /還差|參數不對/, '金額只看伺服器的');
     { const ps = { u4: P('u4') }; R.settleSeason(ps, { t: {} }, { season: R.newSeason(null, Date.now()) }, Date.now(), R.rng(3)); const p = ps.u4; assert.ok(p.cz.v === 1140 && p.cz.g.cz3 && p.fr.cz3 && p.fa.cz3 && p.avf === 'cz1', '換季之後都還在'); }
   }
 

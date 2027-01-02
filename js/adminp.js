@@ -6,7 +6,7 @@ window.ADMP = function (A) {
   const has = k => Object.prototype.hasOwnProperty.call(E, k), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), big = n => (n >= 1e8 ? (n / 1e8).toFixed(1).replace('.0', '') + '億' : n >= 1e5 ? Math.floor(n / 1e4) + '萬' : fmt(n));
   const face = (s, c) => { const [id, v] = String(s || 'guanyu').split(':'); return `<img class="${c || 'fc'}" loading="lazy" src="assets/face/${id}${v ? '-' + v : ''}.webp" alt="">`; };
   const OPN = { day: '每日戰局', auc: '拍賣會', arena: '演武場', boss: '全服討伐', asura: '修羅場' }, OK = { day: 'dayOpen', auc: 'auOpen', arena: 'arOpen', boss: 'bzOpen', asura: 'asOpen' }, AT = { day: '試煉第 3 關', auc: `試煉第 ${R.AU.open} 關`, arena: `試煉第 ${R.AR.open} 關`, boss: `試煉第 ${R.BZ.open} 關`, asura: `試煉第 ${R.AS.open} 關` };
-  const awakeOf = (id, up) => up >= R.awakeAt(id), cardOf = id => { const g = W.p.gens[id], up = val(`gens.${id}.up`); return `assets/card/${id}${g && g.sk ? '-n' : awakeOf(id, up) ? '-x' : ''}.webp`; };
+  const cardOf = id => { const g = W.p.gens[id], up = val(`gens.${id}.up`); return `assets/card/${id}${g && g.sk ? '-n' : R.awSfx(id, up)}.webp`; };
 
   /* ---------- 現在的值、要改成的值 ---------- */
   function cur(k) {
@@ -61,7 +61,7 @@ window.ADMP = function (A) {
         ${box('官職', W.title ? R.TITLES[W.title] : '沒有')}${box('勝場', fmt(p.wins))}${box('抽過', `${fmt(p.pulls || 0)} 次`)}
         ${box('名號', `${Object.keys(p.fame || {}).length}／${R.FAME_IDS.length}`)}${box('通知', p.push ? '已開' : '未開')}${box('創角', p.created ? dt(p.created).split(' ')[0] : '—')}
       </div>
-      <h3>部隊</h3><div class="sqs">${sq.map(([s, i]) => `<div class="sqr"><em>${'一二三四五'[i]}</em><span>${s.g.map(id => (id ? face(id + (awakeOf(id, (p.gens[id] || {}).up || 0) ? ':x' : '')) : '<i class="no"></i>')).join('')}</span><div><b>${s.g[0] ? gn(s.g[0]) + ' 隊' : '空的'}</b><small>${s.g[0] ? `${s.st === 'gar' && s.amb ? '埋伏' : st[s.st] || ''} · 兵 ${fmt(s.tr.reduce((a, b) => a + b, 0))}` : '沒有編武將'}</small></div><b class="pw">${s.g[0] ? fmt(pw(i)) : ''}</b></div>`).join('')}</div>
+      <h3>部隊</h3><div class="sqs">${sq.map(([s, i]) => `<div class="sqr"><em>${'一二三四五'[i]}</em><span>${s.g.map(id => (id ? face(id + R.awSfx(id, (p.gens[id] || {}).up).replace('-', ':')) : '<i class="no"></i>')).join('')}</span><div><b>${s.g[0] ? gn(s.g[0]) + ' 隊' : '空的'}</b><small>${s.g[0] ? `${s.st === 'gar' && s.amb ? '埋伏' : st[s.st] || ''} · 兵 ${fmt(s.tr.reduce((a, b) => a + b, 0))}` : '沒有編武將'}</small></div><b class="pw">${s.g[0] ? fmt(pw(i)) : ''}</b></div>`).join('')}</div>
       ${ro() ? '' : `<div class="row"><button class="btn gold" data-a="give">發獎勵給他</button></div>
       <div class="sec"><h3>登入密碼</h3><p class="dim t13">帳號 <b class="au">${esc(W.acct || '—')}</b>。密碼存進去就打亂了，誰都看不到原本的，忘記只能換新的。</p>
         <div class="pwr"><input id="usrPw" type="text" maxlength="32" placeholder="新密碼（6 到 32 個字）" value="${esc(npw)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="btn ghost" data-a="rnd">幫我想</button><button class="btn gold" data-a="pw">換掉</button></div><div id="pwOk"></div></div>
@@ -81,10 +81,10 @@ window.ADMP = function (A) {
   let gid = '';
   function genSheet(id) {
     gid = id; const p = W.p, g = p.gens[id], o = own(id), k = x => `gens.${id}.${x}`, up = val(k('up')), at = R.awakeAt(id), T = R.TAC[R.innate(id)], D = A.D, sc = $('#sheet .box'), y = $('#sheet').classList.contains('on') && sc.dataset.g === id ? sc.scrollTop : 0;
-    const who = (D ? D.players : []).filter(x => x.g && x.g[id] != null && x.uid !== uid).map(x => ({ a: x.alias, up: x.g[id] % 10, lv: Math.floor(x.g[id] / 10) })).sort((a, b) => b.up - a.up || b.lv - a.lv), sq = p.squads.findIndex(s => s.g.includes(id));
+    const who = (D ? D.players : []).filter(x => x.g && x.g[id] != null && x.uid !== uid).map(x => ({ a: x.alias, up: x.g[id] % 100, lv: Math.floor(x.g[id] / 100) })).sort((a, b) => b.up - a.up || b.lv - a.lv), sq = p.squads.findIndex(s => s.g.includes(id));
     sheet(`<div class="gh s${G[id].s}"><img src="${cardOf(id)}" alt=""><div><b>${G[id].n}</b><p>${'★'.repeat(G[id].s)}　${{ wei: '魏國', shu: '蜀國', wu: '吳國', qun: '群雄' }[G[id].f]} · ${{ cav: '騎兵', inf: '步兵', arc: '弓兵' }[G[id].tp] || ''}</p>${o && g ? `<p class="dim">${sq >= 0 ? `在第${'一二三四五'[sq]}隊` : '沒有編在隊伍裡'}</p><p class="dim">戰法 ${(g.t || []).filter(Boolean).map(t => R.TAC[t].n).join('、') || '沒裝'}</p><p class="gq">${(g.eq || []).map(e => (e && p.gear[e] ? pic('gear/' + p.gear[e].b) : '')).join('')}</p>` : `<p class="dim">${o ? '存了之後就會送給他' : '他還沒有這位武將'}</p>`}</div></div>
       ${ro() ? `<p class="t13 dim">Lv${val(k('lv'))} · 突破 ${up} 階</p>` : o ? `
-      <div class="fd"><label>突破<small>第 ${at} 階覺醒，換成覺醒立繪</small></label><div class="seg" data-k="${k('up')}">${[0, 1, 2, 3, 4, 5].map(n => `<button data-v="${n}" class="${n === up ? 'on' : ''}${n === at ? ' ax' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="fd"><label>突破<small>第 ${at} 階覺醒，換成覺醒立繪</small></label><div class="seg" data-k="${k('up')}">${Array.from({ length: R.upTop(id) + 1 }, (_, i) => i).map(n => `<button data-v="${n}" class="${n === up ? 'on' : ''}${n === at ? ' ax' : ''}">${n}</button>`).join('')}</div></div>
       <div class="fd"><label>等級<small>1 到 ${R.LV_MAX}</small></label>${step(k('lv'), 1, R.LV_MAX, 1)}<input type="range" min="1" max="${R.LV_MAX}" value="${val(k('lv'))}" data-r="${k('lv')}"></div>
       <div class="fd"><label>將魂<small>拿來突破或傳承</small></label>${step(k('so'), 0, 999, 1)}</div>
       <div class="fd"><label>${T.n}<small>自帶戰法等級</small></label>${step(k('il'), 1, R.TAC_MAX, 1)}</div>
@@ -106,7 +106,7 @@ window.ADMP = function (A) {
   function gearSheet(e) {
     const p = W.p, it = p.gear[e], B = R.GEAR[it.b], o = R.gearOwner(p, e), st = R.gearStat(it).map((v, i) => (v ? `${['武力', '智力', '統率', '速度'][i]} +${Math.round(v * 10) / 10}` : '')).filter(Boolean).join('、');
     sheet(`<div class="gh" style="--q:${qc(it.b)}"><img class="sq" src="assets/gear/${it.b}.webp" alt=""><div><b>${B.n}</b><p>${R.GQ[B.q].n} · ${R.SLOT_N[B.s]}${B.own ? ` · ${gn(B.own)}專屬` : B.set ? ` · ${R.SETS[B.set].n}套裝` : ''}</p><p class="dim">${st}</p><p class="dim">${o ? gn(o) + '穿著' : '沒人穿'}${it.x && it.x.length ? ' · ' + it.x.map(R.affText).join('、') : ''}</p></div></div>
-      ${ro() ? '' : `<div class="fd"><label>強化<small>+5、+10、+15 各多一條詞條</small></label>${step(`gear.${e}.l`, 0, R.GEAR_LV, 1)}</div>${B.own ? `<div class="fd"><label>星數<small>1 到 ${R.STAR_MAX}</small></label><div class="seg" data-k="gear.${e}.s">${[1, 2, 3, 4, 5].map(n => `<button data-v="${n}" class="${n === val(`gear.${e}.s`) ? 'on' : ''}">${n}</button>`).join('')}</div></div>` : ''}
+      ${ro() ? '' : `<div class="fd"><label>強化<small>+5、+10、+15 各多一條詞條</small></label>${step(`gear.${e}.l`, 0, R.GEAR_LV, 1)}</div>${B.own ? `<div class="fd"><label>星數<small>1 到 ${R.STAR_TOP}</small></label><div class="seg" data-k="gear.${e}.s">${[1, 2, 3, 4, 5].map(n => `<button data-v="${n}" class="${n === val(`gear.${e}.s`) ? 'on' : ''}">${n}</button>`).join('')}</div></div>` : ''}
       <div class="row"><button class="btn gold" data-a="ok">好</button><button class="btn ${val(`gear.${e}.del`) ? 'ghost' : 'danger'}" data-sw="gear.${e}.del" style="flex:none">${val(`gear.${e}.del`) ? '不收回了' : '收回'}</button></div>`}`);
     $('#sheet .box').dataset.g = 'e:' + e;
   }
@@ -138,7 +138,7 @@ window.ADMP = function (A) {
       ${ro() ? '' : '<div class="row"><button class="btn ghost" data-b="open">全部打開</button></div>'}
       <h3 style="margin-top:16px">百戰試煉</h3><div class="it${has('trial.top') ? ' ch' : ''}">${pic('item/trophy')}<div><b>打到第 ${t} 關</b><small>直接跳關的不會給首次通關獎勵</small></div>${ro() ? '' : step('trial.top', 0, R.TRIALS.length, 1)}</div>
       <h3 style="margin-top:16px">建築 <small class="dim">其他建築不會超過主城府</small></h3>${ro() ? '' : `<div class="row" style="margin:0 0 10px"><button class="btn ghost" data-b="bld">全部升到跟主城府一樣</button></div>`}
-      <div class="its">${Object.keys(R.BLD).map(id => { const k = 'bld.' + id, q = (p.queue || []).find(x => x.id === id), mx = id === 'palace' ? 20 : Math.min(R.BLD[id].max || 20, Math.max(cur(k), pal)); return `<div class="it${has(k) ? ' ch' : ''}">${pic('bld/' + id)}<div><b>${R.BLD[id].name}</b><small>${q ? '正在升級' : id === 'drill' ? `可以帶 ${clamp(val(k), 1, 5)} 隊` : id === 'palace' ? `可以佔 ${R.landMax({ bld: { palace: pal } })} 塊地` : ''}</small></div>${ro() ? `<em>Lv${cur(k)}</em>` : step(k, 0, mx, 1)}</div>`; }).join('')}</div>`;
+      <div class="its">${Object.keys(R.BLD).map(id => { const k = 'bld.' + id, q = (p.queue || []).find(x => x.id === id), mx = id === 'palace' ? R.PAL_MAX : Math.min(R.BLD[id].max || 20, Math.max(cur(k), pal)); return `<div class="it${has(k) ? ' ch' : ''}">${pic('bld/' + id)}<div><b>${R.BLD[id].name}</b><small>${q ? '正在升級' : id === 'drill' ? `可以帶 ${clamp(val(k), 1, 5)} 隊` : id === 'palace' ? `可以佔 ${R.landMax({ bld: { palace: pal } })} 塊地` : ''}</small></div>${ro() ? `<em>Lv${cur(k)}</em>` : step(k, 0, mx, 1)}</div>`; }).join('')}</div>`;
   }
 
   /* ---------- 紀錄 ---------- */
@@ -219,11 +219,11 @@ window.ADMP = function (A) {
 
   /* ---------- 所有人總表 ---------- */
   let view = 'list', ts = ['score', -1];
-  const cnt = (g, f) => Object.keys(g || {}).filter(id => G[id] && f(id, g[id] % 10, Math.floor(g[id] / 10))).length;
-  const COL = [['score', '分數', p => p.score], ['land', '土地', p => p.land], ['palace', '主城府', p => p.palace], ['power', '戰力', p => p.power], ['trial', '試煉', p => p.trial || 0], ['gens', '武將', p => p.gens], ['s5', '五星', p => cnt(p.g, id => G[id].s === 5)], ['aw', '覺醒', p => cnt(p.g, (id, up) => up >= R.awakeAt(id))], ['lv', '最高等級', p => Math.max(1, ...Object.values(p.g || {}).map(x => Math.floor(x / 10)))], ['gear', '兵器', p => p.gear || 0], ['god', '神器', p => p.god || 0], ['tokens', '招募令', p => p.tokens], ['coin', '銅幣', p => p.coin], ['twd', '新台幣', p => p.twd || 0], ['bp', '圖紙', p => p.bp || 0], ['xt', '玄鐵', p => p.xt || 0], ['tp', '戰法點', p => p.tp || 0], ['wins', '勝場', p => p.wins], ['last', '上線', p => p.last]];
+  const cnt = (g, f) => Object.keys(g || {}).filter(id => G[id] && f(id, g[id] % 100, Math.floor(g[id] / 100))).length;
+  const COL = [['score', '分數', p => p.score], ['land', '土地', p => p.land], ['palace', '主城府', p => p.palace], ['power', '戰力', p => p.power], ['trial', '試煉', p => p.trial || 0], ['gens', '武將', p => p.gens], ['s5', '五星', p => cnt(p.g, id => G[id].s === 5)], ['aw', '覺醒', p => cnt(p.g, (id, up) => up >= R.awakeAt(id))], ['lv', '最高等級', p => Math.max(1, ...Object.values(p.g || {}).map(x => Math.floor(x / 100)))], ['gear', '兵器', p => p.gear || 0], ['god', '神器', p => p.god || 0], ['tokens', '招募令', p => p.tokens], ['coin', '銅幣', p => p.coin], ['twd', '新台幣', p => p.twd || 0], ['bp', '圖紙', p => p.bp || 0], ['xt', '玄鐵', p => p.xt || 0], ['tp', '戰法點', p => p.tp || 0], ['wins', '勝場', p => p.wins], ['last', '上線', p => p.last]];
   function table() {
     if (view === 'time') return window.ADMT.html(A.D, A);
-    const D = A.D, one = p => { const x = p.g && p.g[pf]; return x == null ? -1 : (x % 10) * 100 + Math.floor(x / 10); }, C = pf ? [['one', G[pf].n, one]].concat(COL) : COL, S = C.find(c => c[0] === ts[0]) || COL[0], l = D.players.filter(p => !p.ai).sort((a, b) => (S[2](a) - S[2](b)) * ts[1]), top = Object.fromEntries(C.map(c => [c[0], Math.max(...l.map(c[2]), 1)]));
+    const D = A.D, one = p => { const x = p.g && p.g[pf]; return x == null ? -1 : (x % 100) * 100 + Math.floor(x / 100); }, C = pf ? [['one', G[pf].n, one]].concat(COL) : COL, S = C.find(c => c[0] === ts[0]) || COL[0], l = D.players.filter(p => !p.ai).sort((a, b) => (S[2](a) - S[2](b)) * ts[1]), top = Object.fromEntries(C.map(c => [c[0], Math.max(...l.map(c[2]), 1)]));
     return `<div class="tools"><select id="pf" aria-label="看誰有這位武將"><option value="">看誰有哪位武將…</option>${IDS.slice().sort((a, b) => G[b].s - G[a].s).map(id => `<option value="${id}" ${id === pf ? 'selected' : ''}>${'★'.repeat(G[id].s)} ${G[id].n}</option>`).join('')}</select></div>
       <div class="card tb"><table><thead><tr><th>主公</th>${C.map(c => `<th data-th="${c[0]}" class="${ts[0] === c[0] ? 'on' : ''}">${c[1]}${ts[0] === c[0] ? (ts[1] < 0 ? '↓' : '↑') : ''}</th>`).join('')}</tr></thead><tbody>${l.map(p => `<tr data-uid="${p.uid}"><th>${face(p.face)}<span><b>${esc(p.alias)}</b><small style="color:${FAC[p.fac][1]}">${FAC[p.fac][0]}</small></span></th>${C.map(c => { const v = c[2](p); return `<td class="${v === top[c[0]] && c[0] !== 'last' && v > 0 ? 'mx' : ''}">${c[0] === 'one' ? (v < 0 ? '<i class="dim">沒有</i>' : `${Math.floor(v / 100)} 階<small>Lv${v % 100}</small>`) : c[0] === 'last' ? ago(v) : c[0] === 'palace' || c[0] === 'lv' ? 'Lv' + v : big(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="dim t13">點欄位名稱可以排序，點人進去看細節。金色是全服最高</p>`;
   }

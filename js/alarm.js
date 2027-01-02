@@ -14,7 +14,7 @@
   function check() {
     const l = list(), ids = new Set(l.map(m => m.id));
     if (known) for (const m of l) if (!known.has(m.id)) {
-      if (!document.body.classList.contains('battling')) { edge.classList.remove('on'); void edge.offsetWidth; edge.classList.add('on'); SFX.drum(); setTimeout(() => SFX.drum(), 260); FX.shake = 6; if (ZL.page === 'map') ZL.toast(`${m.a} 的部隊往你的${m.raid ? '主城' : ' ' + where(m) + ' '}過來了，${fmtT((m.t1 - ZL.now()) / 1000)} 後抵達`); }
+      if (!document.body.classList.contains('battling')) { edge.classList.remove('on'); void edge.offsetWidth; edge.classList.add('on'); SFX.drum(); setTimeout(() => SFX.drum(), 260); FX.shake = 6; if (ZL.page === 'map' && !m.cl) ZL.toast(`${m.a} 的部隊往你的${m.raid ? '主城' : ' ' + where(m) + ' '}過來了，${fmtT((m.t1 - ZL.now()) / 1000)} 後抵達`); }
     }
     known = ids; render();
   }

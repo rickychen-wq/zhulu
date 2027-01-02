@@ -53,7 +53,7 @@
   /** 買 n 份會不會白花錢：會的話回傳原因。兵器庫滿了、錦囊帶滿了、神器和戰法已經有了，都先擋下來 */
   R.cashNo = (p, it, n) => {
     if (it.box || it.k === 'gear') { const l = R.GEAR_MAX - R.gearN(p); if (l < 1) return '兵器庫滿了，先分解一些'; if (n > l) return `兵器庫只放得下 ${l} 件了`; }
-    if (it.k === 'gear' && R.GEAR[it.i].own && Object.values(p.gear || {}).some(x => x.b === it.i)) return '你已經有這件神器了';
+    if (it.k === 'gear' && R.GEAR[it.i].own && !R.dupOk(p, it.i)) return '你已經有這件神器了';
     if (it.k === 'tac' && (p.tac || {})[it.i]) return '這個戰法你已經會了';
     if (it.plot) { const l = R.PLOT_MAX - R.plotN(p); if (l < 1) return `錦囊最多帶 ${R.PLOT_MAX} 張，先用掉一些`; if (n > l) return `錦囊最多帶 ${R.PLOT_MAX} 張，現在只能再買 ${l} 張`; }
     return '';

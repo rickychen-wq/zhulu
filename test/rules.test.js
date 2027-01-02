@@ -3,14 +3,14 @@ const R = require('../js/rules.js'), assert = require('assert'), ids = Object.ke
 /* 每位武將都有自帶戰法、可傳承的戰法；說明文字都產生得出來，沒有漏字 */
 for (const id of ids) { assert.ok(R.TAC['g_' + id], id); assert.ok(R.INHERIT[id], '不能傳承 ' + id); }
 for (const id in R.TAC) for (const lv of [1, 10]) { const t = R.tacText(id, lv); assert.ok(!/undefined|NaN|null|\]/.test(t), id + ' ' + t); assert.ok(t.length > 6); }
-assert.equal(R.LEARN.length, 40);
+assert.equal(R.LEARN.length, 46);
 const ic = {}; for (const id in R.TAC) (ic[R.TAC[id].ic] = ic[R.TAC[id].ic] || []).push(R.TAC[id].n);
 /* 陣形環：每種剋兩種、被兩種剋 */
 for (const a of R.FORM_IDS) { assert.equal(R.FORM_IDS.filter(b => R.formVs(a, b) === 1).length, 2); assert.equal(R.FORM_IDS.filter(b => R.formVs(a, b) === -1).length, 2, a); }
 /* 戰鬥：同樣的種子結果一模一樣；快速模式和完整模式結果相同；數字都正常 */
 const rnd = R.rng(3), pick = a => a[Math.floor(rnd() * a.length)], WX = Object.keys(R.WX), TR = Object.keys(R.TERR);
 for (let i = 0; i < 4000; i++) {
-  const mk = () => { const g = [pick(ids), pick(ids), pick(ids)].filter((x, j, a) => a.indexOf(x) === j), lv = 1 + Math.floor(rnd() * 50); return g.map((id, j) => R.mkUnit(id, { lv, up: Math.floor(rnd() * 6), il: 1 + Math.floor(rnd() * 10), troops: 100 + Math.floor(rnd() * 12000), bond: R.bondFx(g), tac: [[pick(R.LEARN), 5], [pick(R.LEARN), 9]] }, j)); };
+  const mk = () => { const g = [pick(ids), pick(ids), pick(ids)].filter((x, j, a) => a.indexOf(x) === j), lv = 1 + Math.floor(rnd() * 50); return g.map((id, j) => R.mkUnit(id, { lv, up: Math.floor(rnd() * (R.upTop(id) + 1)), il: 1 + Math.floor(rnd() * 10), troops: 100 + Math.floor(rnd() * 12000), bond: R.bondFx(g), tac: [[pick(R.LEARN), 5], [pick(R.LEARN), 9]] }, j)); };
   const A = mk(), D = mk(), o = { form: [pick(R.FORM_IDS), rnd() < .2 ? null : pick(R.FORM_IDS)], terr: pick(TR), wx: pick(WX), night: rnd() < .5, amb: rnd() < .1, morale: [70, 100] }, s = i * 77 + 1;
   const b = R.battle(A, D, s, o), f = R.battle(A, D, s, Object.assign({ fast: true }, o));
   assert.deepEqual([b.win, b.draw, b.rounds, b.a, b.d, b.mor], [f.win, f.draw, f.rounds, f.a, f.d, f.mor]);
@@ -20,7 +20,7 @@ for (let i = 0; i < 4000; i++) {
   if (i < 500) { const hp = [A, D].map(x => x.map(u => u.troops)); for (const e of b.log) { for (const t of e.t) { if (t[2] === 'd') hp[t[0]][t[1]] -= t[3]; else if (t[2] === 'h') hp[t[0]][t[1]] += t[3]; } if (e.h) e.h.forEach((x, s) => x.forEach((v, j) => assert.ok(Math.abs(v - hp[s][j]) <= 1, `第 ${i} 場紀錄對不上 ${v} ${hp[s][j]}`))); } }
 }
 /* 試煉：敵人組得出來、獎勵沒有寫錯、三星條件文字正常 */
-assert.equal(R.TRIALS.length, 40);
+assert.equal(R.TRIALS.length, 60);
 for (const S of R.TRIALS) { const E = R.trialFoes(S); assert.ok(E.length >= 1 && E.every(u => u.troops > 0 && u.atk > 0 && u.tac.every(t => R.TAC[t.id])), S.name); assert.equal(R.trialGoal(S).filter(Boolean).length, 3, S.name); for (const i of [1, 2, 3]) { const r = R.trialReward(S, i); if (r.form) assert.ok(R.FORMS[r.form]); if (r.tac) assert.ok(R.TAC[r.tac] && !R.TAC[r.tac].innate, S.name); } }
 assert.deepEqual([...new Set(R.TRIALS.map(s => s.rw && s.rw.form).filter(Boolean))].sort(), R.FORM_IDS.filter(f => !['fangyuan', 'fengshi'].includes(f)).sort(), '六種陣形都拿得到');
 /* 守軍：每一格都組得出來 */
@@ -60,8 +60,8 @@ for (let i = 0; i < 40; i++) {
 }
 /* ---------- 兵器：資料完整、穿脫、強化、鍛造、分解、套裝與人器合一 ---------- */
 {
-  assert.equal(R.GEAR_IDS.length, 98); assert.deepEqual([4, 5, 6].map(q => R.GEAR_IDS.filter(b => R.GEAR[b].q === q).length), [32, 9, 33]);
-  assert.deepEqual(R.GEAR_IDS.filter(b => R.GEAR[b].own).map(b => R.GEAR[b].own).sort(), ids.filter(g => R.GEN[g].s >= 4).concat(['zhangjiao']).sort(), '每位四五星武將和張角各一件'); assert.equal(R.LEARN.length, 40);
+  assert.equal(R.GEAR_IDS.length, 104); assert.deepEqual([4, 5, 6].map(q => R.GEAR_IDS.filter(b => R.GEAR[b].q === q).length), [32, 9, 39]);
+  assert.deepEqual(R.GEAR_IDS.filter(b => R.GEAR[b].own).map(b => R.GEAR[b].own).sort(), ids.filter(g => R.GEN[g].s >= 4).concat(['zhangjiao']).sort(), '每位四五星武將和張角各一件'); assert.equal(R.LEARN.length, 46);
   for (const b of R.GEAR_IDS) { const g = R.GEAR[b]; assert.ok(Math.abs(g.st.reduce((x, y) => x + y, 0) - 1) < .011, b); for (const k in g.m || {}) assert.ok(R.GM[k], b + k); if (g.own) assert.ok(R.tacText('y_' + g.own, 10).length > 6); }
   const now = Date.now(), p = R.newPlayer('g', 'g', 'shu', [5, 15], now), ctx = o => Object.assign({ now, speed: 20, p, uid: 'g', rnd: R.rng(4), reports: [] }, o); assert.equal(R.gearN(p), 3); const zf = p.gens.zhangfei; assert.equal(zf.eq.filter(Boolean).length, 3);
   const pw0 = R.power(R.squadUnits(p, 0)); p.gens.guanyu = R.newGen(); assert.throws(() => R.ops.forge(ctx(), { b: 's_guanyu' }), /Lv4 開放/); p.bld.palace = 4; Object.assign(p, { bp: 200, xt: 500, coin: 1e5 }); p.res.鐵 = 1e6;
@@ -87,8 +87,8 @@ for (let i = 0; i < 40; i++) {
   const b2 = JSON.parse(JSON.stringify(b)); R.settle(b2, now + 5 * 3600e3, 20); assert.ok(!b2.fi[fk] && R.prod(b2)[res] === pr[res], '四小時後火滅了恢復產量');
   run(a, { c: 'lure', to: R.unkey(fk) }); assert.equal(b.squads[0].st, 'out'); assert.ok(!map.t[fk].gd);
   b.res.糧 = 30000; a.res.糧 = 100; const w0 = a.res.糧, bo = run(a, { c: 'borrow', to: [35, 5] }); assert.equal(bo.out.got.糧, Math.min(Math.round(R.cap(b) * .02), 2400)); assert.ok(a.res.糧 > w0); assert.equal(bo.reports.length, 2);
-  const ft = run(a, { c: 'feint', to: [35, 5] }); assert.equal(ft.notes.length, 1); const fm = Object.values(live.m)[0]; assert.ok(fm.fake && fm.v === 'b'); const c = { now: fm.t1 + 1, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: { b }, rnd: R.rng(1), reports: [] }; assert.ok(R.ops.resolve(c, { id: fm.id }).feint); assert.equal(Object.keys(live.m).length, 0); assert.equal(c.reports.length, 2);
-  run(a, { c: 'shadow' }); a.land.push('32,5'); map.t['32,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [35, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(Object.values(live.m)[0].hid && !a.sh);
+  const ft = run(a, { c: 'feint', to: [35, 5] }); assert.equal(ft.notes.length, 1); const fm = Object.values(live.m)[0]; assert.ok(R.isFake(a, fm) && !R.isFake(b, fm) && fm.v === 'b', '只有自己知道是假的'); { const w = JSON.parse(JSON.stringify(a)), L = { m: {} }; delete w.sh; w.land.push('32,5'); w.res.糧 = 1e6; w.squads[0].st = 'home'; for (const bluff of [0, 1]) { L.m = {}; const cx = { now, speed: 20, season: S, uid: 'a', p: JSON.parse(JSON.stringify(w)), map: { t: Object.assign({ '32,5': { o: 'a', f: 'wei', a: 'a' } }, map.t) }, live: L, meta: bluff ? { mind: { bluff: 1 } } : {}, others: { b }, rnd: R.rng(5 + bluff), reports: [], notes: [] }; R.ops.march(cx, { i: 0, to: [35, 5], b: 1 }); cx.p.pl = { n: { feint: 1 }, t: now, k: 0 }; R.ops.plot(cx, { c: 'feint', to: [35, 5] }); const [x, y] = Object.values(L.m); assert.deepEqual(Object.keys(x).sort(), Object.keys(y).sort(), '公開的資料分不出真假'); assert.equal(x.id.length, y.id.length); assert.equal(x.tr % 100 === 0, bluff ? true : x.tr % 100 === 0); if (bluff) assert.ok(x.cl === x.tr && y.cl === y.tr && y.tr % 100 === 0); } } const c = { now: fm.t1 + 1, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: { b }, rnd: R.rng(1), reports: [] }; assert.ok(R.ops.resolve(c, { id: fm.id }).feint); assert.equal(Object.keys(live.m).length, 0); assert.equal(c.reports.length, 2);
+  run(a, { c: 'shadow' }); a.land.push('32,5'); map.t['32,5'] = { o: 'a', f: 'wei', a: 'a' }; a.res.糧 = 1e6; const mc = { now, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: {}, rnd: R.rng(2), reports: [], notes: [] }; R.ops.march(mc, { i: 0, to: [35, 5] }); assert.equal(mc.notes.length, 0, '暗度陳倉不會觸發預警'); assert.ok(!Object.keys(live.m).length && !a.sh, '公開的資料裡看不到'); { const h = Object.values(a.hm)[0]; assert.ok(h.hid && mc.hide.id === h.id && mc.hide.t1 === h.t1); assert.throws(() => R.ops.march(Object.assign({}, mc, { p: Object.assign(a, { squads: a.squads.map((s, i) => i === 1 ? Object.assign({}, a.squads[0], { st: 'home', m: null }) : s) }) }), { i: 1, to: [35, 5] }), /已經有部隊在前往/); const rc = { now: h.t1 - 5, speed: 20, season: S, uid: 'a', p: a, map, live, meta: {}, others: { b }, rnd: R.rng(3), reports: [] }; assert.ok(R.ops.resolve(rc, { id: h.id }).skip && a.hm, '還沒到就不公開'); const a2 = JSON.parse(JSON.stringify(a)), b2 = JSON.parse(JSON.stringify(b)), m2 = JSON.parse(JSON.stringify(map)), l2 = { m: {} }; R.ops.resolve(Object.assign({}, rc, { now: h.t1 + 5, p: a2, map: m2, live: l2, others: { b: b2 } }), { id: h.id }); assert.ok(!a2.hm && l2.m[h.id] && l2.m[h.id].ph === 'back', '到了就公開'); }
   b.pl = { n: { empty: 1 }, t: now, k: 0 }; run(b, { c: 'empty' }); b.squads.forEach(q => { q.st = 'out'; }); a.bld.spy = 1; const sc = R.ops.scout({ now, p: a, map, others: { b } }, { to: [35, 5] }); assert.ok(sc.gar && sc.gar.troops > 5000 && sc.out === 0, '空城計：偵查看到重兵');
 }
 /* ---------- 主線：八局棋 ---------- */
@@ -354,7 +354,7 @@ for (let i = 0; i < 40; i++) {
 /* ---------- 輪換卡池：每兩天一檔，三檔剛好 12 位五星 ---------- */
 {
   { const n = Date.UTC(2026, 11, 23, 4); if (R.BN_ON === 2) for (let i = 0; i < 6; i++) assert.deepEqual(R.bannersAt(n + i * 864e5).map(b => b.id), ['b1', 'b2']); } R.BN_ON = 6;
-  const D = 864e5, t0 = Date.UTC(2026, 11, 23, 4), s5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), all = [0, 1, 2].flatMap(k => R.bannersAt(t0, k).flatMap(b => b.feat)); assert.equal(new Set(all).size, 12); assert.ok(all.every(i => s5.includes(i)) && s5.length === 12); const end = R.bannerEnd(t0); assert.ok(end > t0 && end - t0 <= 2 * D && (end + 8 * 36e5) % D === 0); assert.deepEqual(R.bannersAt(end - 1), R.bannersAt(t0)); assert.deepEqual(R.bannersAt(end), R.bannersAt(t0, 1)); assert.deepEqual(R.bannersAt(end + 4 * D), R.bannersAt(t0)); assert.ok(R.bannersAt(t0).length === 2 && R.BANNERS.every(b => b.name.length === 4));
+  const D = 864e5, t0 = Date.UTC(2026, 11, 23, 4), s5 = Object.keys(R.GEN).filter(i => R.GEN[i].s === 5), all = [0, 1, 2].flatMap(k => R.bannersAt(t0, k).flatMap(b => b.feat)); assert.equal(new Set(all).size, 12); assert.ok(all.every(i => s5.includes(i)) && s5.length === 15); const end = R.bannerEnd(t0); assert.ok(end > t0 && end - t0 <= 2 * D && (end + 8 * 36e5) % D === 0); assert.deepEqual(R.bannersAt(end - 1), R.bannersAt(t0)); assert.deepEqual(R.bannersAt(end), R.bannersAt(t0, 1)); assert.deepEqual(R.bannersAt(end + 4 * D), R.bannersAt(t0)); assert.ok(R.bannersAt(t0).length === 2 && R.BANNERS.every(b => b.name.length === 4));
   const p = R.newPlayer('b', '抽卡', 'wu', R.pickHome('wu', { t: {} }, () => .4), t0), go = (b, now) => R.ops.recruit({ now, uid: 'b', p, rnd: () => .3 }, { n: 1, b }); p.tokens = 9; go(R.bannersAt(t0)[1].id, t0); assert.throws(() => go(R.bannersAt(t0, 1)[0].id, t0), /剛結束/); assert.equal(p.tokens, 8, '被擋下來不會扣招募令'); go(undefined, t0); p.pity = R.PITY - 1; let i = 0; const f = R.bannersAt(t0)[1]; assert.ok(f.feat.includes(R.ops.recruit({ now: t0, uid: 'b', p, rnd: () => [.4, .7][i++ % 2] }, { n: 1, b: f.id }).res[0].id));
 }
 /* ---------- 陣前單挑 ---------- */

@@ -4,14 +4,17 @@
  *       world/meta.kp＝{ 國家: 等級 }（加成看這個，手機一直都有）；玩家身上 p.kv 這一季捐了多少、p.kg 賀禮領到第幾級、p.dn 今天靠捐獻拿了多少戰功 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
   const O = R.ops, HOUR = 3600e3, RES = R.RES, fail = m => { throw new R.Err(m); }, needP = ctx => ctx.p || fail('還沒建立角色');
-  const K = R.KEEP = { at: { wei: [51, 3], shu: [19, 28], wu: [59, 22] }, max: 20, min: 1000, mr: 40, log: 8, top: 40 };
+  const K = R.KEEP = { at: { wei: [51, 3], shu: [19, 28], wu: [59, 22] }, max: 25, min: 1000, mr: 40, log: 8, top: 40 };
   /** 升下一級要多少（四種資源一比一加起來），以一國八個人為準 */
-  R.KP_NEED = [100e3, 250e3, 500e3, 900e3, 1500e3, 2400e3, 3800e3, 5500e3, 8e6, 11e6, 15e6, 20e6, 26e6, 33e6, 41e6, 50e6, 60e6, 72e6, 86e6, 102e6];
+  R.KP_NEED = [100e3, 250e3, 500e3, 900e3, 1500e3, 2400e3, 3800e3, 5500e3, 8e6, 11e6, 15e6, 20e6, 26e6, 33e6, 41e6, 50e6, 60e6, 72e6, 86e6, 102e6, 120e6, 140e6, 162e6, 186e6, 212e6];
   /** 特定等級的加成（種類跟國策共用，R.po 會一起算） */
   R.KP_FX = {
     2: ['rf', .05, '補兵花費 -5%'], 4: ['tc', .03, '每位武將帶兵 +3%'], 6: ['bl', .04, '蓋房子時間 -4%'], 8: ['dm', .02, '地圖上的戰鬥，傷害 +2%'], 10: ['tc', .04, '每位武將帶兵再 +4%'],
-    12: ['mv', .05, '行軍時間 -5%'], 14: ['tk', .02, '地圖上的戰鬥，受傷 -2%'], 16: ['tc', .05, '每位武將帶兵再 +5%'], 18: ['mo', 4, '地圖上的戰鬥，開場士氣 +4'], 20: ['dm', .04, '地圖上的戰鬥，傷害再 +4%']
+    12: ['mv', .05, '行軍時間 -5%'], 14: ['tk', .02, '地圖上的戰鬥，受傷 -2%'], 16: ['tc', .05, '每位武將帶兵再 +5%'], 18: ['mo', 4, '地圖上的戰鬥，開場士氣 +4'], 20: ['dm', .04, '地圖上的戰鬥，傷害再 +4%'],
+    22: ['rf', .07, '補兵花費再 -7%'], 24: ['tk', .03, '地圖上的戰鬥，受傷再 -3%'], 25: ['tc', .06, '每位武將帶兵再 +6%']
   };
+  /** 現在最高到幾級：20 級以後要開「貢品」才能蓋（gong.js） */
+  R.kpMax = () => K.max;
   let cur = null;
   /** 跟著 meta 一起更新（policy.js 的 npUse 會叫） */
   R.kpUse = meta => { cur = (meta || {}).kp || null; };
@@ -25,15 +28,15 @@
   /** 一個國家的大主堡（只看不改） */
   R.kpOf = (doc, f) => Object.assign(blank(), (doc || {})[f]);
   /** 升下一級總共要多少。人少的國家要的也少 */
-  R.kpNeed = P => P.lv >= K.max ? 0 : nice(R.KP_NEED[P.lv] * Math.max(3, Math.min(16, P.n || 8)) / 8);
+  R.kpNeed = P => P.lv >= R.kpMax() ? 0 : nice(R.KP_NEED[P.lv] * Math.max(3, Math.min(16, P.n || 8)) / 8);
   /** 升到第 l 級的時候：全國加多少國力、每個人領什麼 */
   R.kpPt = l => 40 + 20 * l;
   R.kpGift = l => ({ tokens: l % 2 ? 1 : 2, coin: 100 + 50 * l });
   /** 還有幾級的賀禮沒領 */
   R.kpDue = p => Math.max(0, R.kpLv(p.fac) - (p.kg || 0));
   /** 升級：可能一次升好幾級。會動到 meta（國力、等級）和頻道 */
-  const grow = (ctx, f, P, who) => {
-    const ups = []; for (let need = R.kpNeed(P); P.lv < K.max && P.xp >= need; need = R.kpNeed(P)) { P.xp -= need; P.lv++; ups.push(P.lv); } if (P.lv >= K.max) P.xp = 0; if (!ups.length) return ups;
+  const grow = R.kpGrow = (ctx, f, P, who) => {
+    const ups = []; for (let need = R.kpNeed(P); P.lv < R.kpMax() && P.xp >= need; need = R.kpNeed(P)) { P.xp -= need; P.lv++; ups.push(P.lv); if (P.lv === 20) { P.xp = 0; break; } } if (P.lv >= R.kpMax()) P.xp = 0; if (!ups.length) return ups;
     const m = ctx.meta; m.kp = Object.assign({}, m.kp, { [f]: P.lv }); R.npAdd(m, f, ups.reduce((a, l) => a + R.kpPt(l), 0)); R.kpUse(m);
     R.worldLog(ctx, { k: 'keep', f, a: who, c: P.lv }); const C = ctx.chats ? ctx.chats[f] : ctx.chat, fx = ups.map(l => R.KP_FX[l]).filter(Boolean).map(x => x[2]);
     if (C) C.m = (C.m || []).concat([{ u: 'sys', a: '大主堡', t: ctx.now, x: `大主堡蓋到 Lv${P.lv} 了！全國產量 +${P.lv}%${fx.length ? '，' + fx.join('，') : ''}。每個人都有賀禮，到大主堡領`, sys: true }]).slice(-60); return ups;
@@ -42,7 +45,7 @@
   R.kpMerit = (p, now, v) => { const u = p.dn && p.dn.d === R.day(now) ? p.dn.m || 0 : 0, h = RES.reduce((a, r) => a + R.prod(p)[r], 0) * 20; return Math.max(0, Math.min(K.mr - u, Math.floor(v / Math.max(1, h) * K.mr / 2))); };
   /** 捐獻：a.r＝{ 糧, 木, 鐵, 石 } 各多少 */
   O.keepGive = (ctx, a) => {
-    const p = needP(ctx), f = p.fac, d = ctx.kd, P = d[f] = R.kpOf(d, f), r = {}; if (P.lv >= K.max) fail('大主堡已經蓋到最高了');
+    const p = needP(ctx), f = p.fac, d = ctx.kd, P = d[f] = R.kpOf(d, f), r = {}; if (P.lv >= 20 && R.kpMax() > 20) fail('20 級以後只收貢品'); if (P.lv >= R.kpMax()) fail('大主堡已經蓋到最高了');
     let v = 0; for (const k of RES) { const n = Math.max(0, Math.floor(+(a.r || {})[k] || 0)); if (n > p.res[k]) fail(k + '不夠'); r[k] = n; v += n; } if (v < K.min) fail(`一次至少捐 ${K.min.toLocaleString('en-US')}`);
     const day = R.day(ctx.now), mr = R.kpMerit(p, ctx.now, v); for (const k of RES) p.res[k] -= r[k];
     if (!p.dn || p.dn.d !== day) p.dn = { d: day, c: {} }; p.dn.m = (p.dn.m || 0) + mr; if (mr) R.addMerit(p, mr); p.kv = (p.kv || 0) + v; R.tally(p, 'keep'); R.dqAdd(p, ctx.now, 'donate');
@@ -56,7 +59,7 @@
   /** 諸侯每個鐘頭也會捐一點；順便更新人數。info 從 R.npInfo 來 */
   R.kpTick = (ctx, info) => {
     const h = Math.floor(ctx.now / HOUR), d = ctx.kd; let ch = false;
-    for (const f in info) { const I = info[f], P = d[f] = R.kpOf(d, f), n = Math.round((I.n - I.ai + I.ai * .25) * 4) / 4; if (P.n !== n) { P.n = n; ch = true; } if (P.ah == null) { P.ah = h; ch = true; } const k = Math.min(24, h - P.ah); if (k <= 0) continue; P.ah = h; ch = true; if (P.lv >= K.max || !I.ai) continue; P.xp += Math.round(800 * Math.pow(I.pal || 3, 1.5) * I.ai * k); grow(ctx, f, P, '眾諸侯'); }
+    for (const f in info) { const I = info[f], P = d[f] = R.kpOf(d, f), n = Math.round((I.n - I.ai + I.ai * .25) * 4) / 4; if (P.n !== n) { P.n = n; ch = true; } if (P.ah == null) { P.ah = h; ch = true; } const k = Math.min(24, h - P.ah); if (k <= 0) continue; P.ah = h; ch = true; if (P.lv >= Math.min(20, R.kpMax()) || !I.ai) continue; P.xp += Math.round(800 * Math.pow(I.pal || 3, 1.5) * I.ai * k); grow(ctx, f, P, '眾諸侯'); }
     return ch;
   };
 });

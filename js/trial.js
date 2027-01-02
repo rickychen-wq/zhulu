@@ -1,4 +1,4 @@
-/* 《逐鹿》百戰試煉：40 關單人關卡。前 10 關每關教一個系統，後面每關都是一道「看情報 → 換配將」的題目。
+/* 《逐鹿》百戰試煉：60 關單人關卡。前 10 關每關教一個系統，後面每關都是一道「看情報 → 換配將」的題目。
  * 雙方兵力由關卡指定，不損兵、可以一直重打。等級、戰法、加點、陣形用玩家自己的。
  * 敵軍兵力倍率 EM 由 test/calib.js 用模擬玩家校準：配得好才會贏，亂配很難贏。 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
@@ -8,7 +8,9 @@
     { n: '第一章 · 黃巾之亂', y: '西元 184 年', d: '蒼天已死，黃天當立。十關，學會打仗的每一件事。' },
     { n: '第二章 · 諸侯討董', y: '西元 190 年', d: '十八路諸侯會盟，虎牢關前沒有人敢出戰。' },
     { n: '第三章 · 群雄逐鹿', y: '西元 194 年', d: '強者都有弱點，找到它。' },
-    { n: '第四章 · 三分天下', y: '西元 208 年', d: '能走到這裡的人，已經知道沒有無敵的隊伍。' }
+    { n: '第四章 · 三分天下', y: '西元 208 年', d: '能走到這裡的人，已經知道沒有無敵的隊伍。' },
+    { n: '第五章 · 秋風北伐', y: '西元 228 年', d: '從這裡開始會掉高階星晶。五星滿階的隊伍，剛好夠用。' },
+    { n: '第六章 · 天命之局', y: '史書以外', d: '對面也有六星。史書沒有寫過這些仗，因為沒有人打贏過。' }
   ];
   const ST = [
     /* ---------- 第一章 ---------- */
@@ -94,12 +96,54 @@
     { name: '虎衛', terr: '城池', wx: 'sun', night: 1, form: 'fangyuan', boss: 1, e: [G('caocao', ['wangmei', 'danshi'], { up: 4 }), G('dianwei', ['huchi', 'ganglie'], { up: 5 }), G('xuchu', ['huchi', 'sizhan'], { up: 5 })],
       tip: '要碰到曹操，得先過兩個人。他們同時嘲諷，還有洞察，你沒辦法控制。', hint: '嘲諷只持續 3 回合。先發展，等嘲諷結束再打曹操；或是用無視嘲諷的戰法直接打主將。', s3: { keep: 0.3 }, rw: { tokens: 10 } },
     { name: '八陣圖', terr: '山地', wx: 'fog', form: 'heyi', boss: 1, e: [G('zhugeliang', ['jiedongfeng', 'bamen'], { up: 5 }), G('jiangwei', ['fencheng', 'danshi'], { up: 5 }), G('luxun', ['huoji', 'guamu'], { up: 5 })],
-      tip: '功蓋三分國，名成八陣圖。', hint: '沒有提示了。你知道的，已經比我多。', s3: { keep: 0.25 }, rw: { tokens: 30, tp: 200 } }
+      tip: '功蓋三分國，名成八陣圖。', hint: '沒有提示了。你知道的，已經比我多。', s3: { keep: 0.25 }, rw: { tokens: 30, tp: 200 } },
+    /* ---------- 第五章：40 關之後，守軍穿著滿的突破；打贏會掉高階星晶 ---------- */
+    { name: '街亭', terr: '山地', wx: 'sun', form: 'yanxing', e: [G('zhanghe', ['xushi', 'tuji'], { up: 5 }), G('xiahouyuan', ['benxi', 'lianzhu'], { up: 5 }), N('郭淮', 'inf', [108, 84, 112, 80], ['duanliang', 'tiebi'])],
+      tip: '他們把山下的水源斷了，拖越久你的士氣掉越快。', hint: '帶會加士氣的指揮，或是前三回合就把郭淮打掉。山地對騎兵不利，張郃其實沒那麼可怕。', s3: { r: 6 } },
+    { name: '陳倉道', terr: '城池', wx: 'fog', form: 'fangyuan', e: [N('郝昭', 'inf', [96, 88, 138, 58], ['tiebi', 'huchi']), G('caoren', ['tiebi', 'gushou'], { up: 5 }), G('yujin', ['ganglie', 'gushou'], { up: 5 })],
+      tip: '一千人守住了幾萬人二十天。城池又讓守方受到的傷害 -12%。', hint: '計策傷害看的是智力和統率的平均，比硬砍划算。破甲之後再集火。', s3: { r: 7 } },
+    { name: '洛水之濱', terr: '河岸', wx: 'rain', form: 'heyi', e: [G('zhenji', ['luoshen', 'shuiyan'], { up: 3 }), G('caocao', ['wangmei', 'fanjian'], { up: 4 }), G('guojia', ['yiji', 'luolei'], { up: 4 })],
+      tip: '甄姬一直把人泡進水裡，郭嘉和曹操等著劈雷。', hint: '水淹是負面狀態，清除就沒事。甄姬在補血，先打她。', s3: { keep: 0.35 } },
+    { name: '木牛流馬', terr: '丘陵', wx: 'sun', form: 'fangyuan', lim: { cost: 12 }, e: [G('huangyueying', ['tiebi', 'liannu'], { up: 5 }), G('jiangwei', ['danshi', 'xushi'], { up: 5 }), G('liaohua', ['guwu', 'gushou'], { up: 5 })],
+      tip: '統御上限 12。黃月英每回合都在發護盾。', hint: '護盾擋不住灼燒以外的士氣流失。四星武將的羈絆，比一位孤單的五星有用。', s3: { alive: 1 } },
+    { name: '鐵索連環', terr: '河岸', wx: 'east', form: 'heyi', boss: 1, e: [G('pangtong', ['lianhuan', 'huoji'], { up: 5 }), G('zhouyu', ['jiedongfeng', 'fencheng'], { up: 4 }), G('huanggai', ['huoji', 'dujian'], { up: 5 })],
+      tip: '龐統先把你們鎖在一起，再點火。身上已經著火的人，連環計打得更痛。', hint: '下雨火就熄了，被水淹也點不燃。沒有這些，就要會清除。', s3: { keep: 0.3 }, rw: { tac: 'lianhuan', bag: { msoul: 2 } } },
+    { name: '單刀赴會', terr: '城池', wx: 'sun', form: 'yulin', e: [G('guanyu', ['weifeng', 'yiqidangqian'], { up: 5, k: 1.06 }), G('zhoucang', ['huchi', 'gushou'], { up: 5 }), G('lusu', ['tashang', 'guwu'], { up: 5 })],
+      tip: '關羽放完戰法會再補一刀給你的主將。魯肅讓他們的士氣一直往上。', hint: '主將換一位統率高的，擺魚鱗陣。打散士氣這一套在這裡沒有用。', s3: { r: 7 } },
+    { name: '落鳳坡', terr: '森林', wx: 'fog', form: 'yanxing', night: 1, e: [N('張任', 'arc', [122, 74, 96, 104], ['lianzhu', 'chencang']), G('huangzhong', ['chencang', 'baibu'], { up: 5 }), G('taishici', ['lianzhu', 'laodang'], { up: 5 })],
+      tip: '他們只認得騎白馬的那個人，也就是你的主將。', hint: '大霧有 15% 會打空，但神射和定軍斬將不會。護盾、護主、替主將分擔，都有用。', s3: { alive: 1 } },
+    { name: '白帝託孤', terr: '山地', wx: 'sun', form: 'fangyuan', e: [G('liubei', ['yiboyuntian', 'guagu'], { up: 5, k: 1.05 }), G('zhugeliang', ['jiedongfeng', 'zhiheng'], { up: 5 }), G('zhaoyun', ['longdan', 'huchi'], { up: 5 })],
+      tip: '諸葛亮讓全隊很難打，劉備把血補回來，趙雲擋在前面。', hint: '這一隊的輸出不高，贏在拖。中毒加上集火，一次帶走一個。', s3: { r: 7 } },
+    { name: '一騎絕塵', terr: '平原', wx: 'sun', form: 'fengshi', lim: { tp: 'arc' }, e: [G('machao', ['chongzhen', 'qixi'], { up: 5, k: 1.04 }), G('madai', ['tuji', 'xiejia'], { up: 5 }), G('pangde', ['sizhan', 'chongzhen'], { up: 5 })],
+      tip: '只能帶弓兵。他們前兩回合的衝鋒，會讓你沒有第三回合。', hint: '弓兵剋騎兵。先手控制住馬超，或是用減傷撐過鋒矢陣的前兩回合。', s3: { keep: 0.35 } },
+    { name: '秋風五丈原', terr: '丘陵', wx: 'fog', night: 1, form: 'heyi', boss: 1, e: [G('zhugeliang', ['bamen', 'jiedongfeng'], { up: 6 }), G('jiangwei', ['fencheng', 'danshi'], { up: 5 }), G('weiyan', ['chencang', 'sizhan'], { up: 5 })],
+      tip: '六星的諸葛亮。每一回合開始，天上的星都會替他打你一次。', hint: '從這裡開始，你會需要一位六星武將。全體傷害躲不掉，那就比誰先倒。', s3: { keep: 0.25 }, rw: { tokens: 10, bag: { msoul: 3 } } },
+    /* ---------- 第六章 ---------- */
+    { name: '江東不夜天', terr: '河岸', wx: 'sun', night: 1, form: 'changshe', e: [G('xiaoqiao', ['guose', 'meiren'], { up: 5 }), G('zhouyu', ['fanjian', 'huoji'], { up: 6 }), G('sunce', ['qixi', 'danshi'], { up: 5 })],
+      tip: '小喬讓人迷路，周瑜讓人著火，孫策負責收尾。', hint: '洞察可以免疫混亂。帶一位有洞察的當主將。', s3: { alive: 1 } },
+    { name: '魏武揮鞭', terr: '平原', wx: 'sun', form: 'fengshi', e: [G('caocao', ['wangmei', 'weifeng'], { up: 6 }), G('zhangliao', ['weifeng', 'tuji'], { up: 5 }), G('xiahoudun', ['ganglie', 'sizhan'], { up: 5 })],
+      tip: '曹操每放一次戰法，你全隊的統率就往下掉一點。', hint: '前期搶攻。拖到第五回合，你的統率已經被他扣掉一截了。', s3: { r: 6 } },
+    { name: '東風不與', terr: '河岸', wx: 'rain', form: 'heyi', e: [G('luxun', ['shuiyan', 'luolei'], { up: 5, k: 1.12 }), G('sunquan', ['zhiheng', 'guwu'], { up: 6 }), G('ganning', ['jieying', 'weifeng'], { up: 5 })],
+      tip: '下雨天，火攻沒有用，這次換他們用水。', hint: '六星的孫權每回合都在補人。先用技窮關住陸遜，再慢慢處理。', s3: { r: 7 } },
+    { name: '布衣將軍', terr: '丘陵', wx: 'sun', form: 'yulin', lim: { star: 4 }, e: [G('guanyu', ['baibu', 'xushi'], { up: 5 }), G('zhangfei', ['paoxiao', 'huchi'], { up: 5 }), G('zhaoyun', ['longdan', 'yiqidangqian'], { up: 5 })],
+      tip: '不能帶五星武將，六星當然也不行。', hint: '四星滿階加上好的神器，不會輸給他們。這一關考的是你有沒有只養一隊。', s3: { keep: 0.3 } },
+    { name: '人中呂布', terr: '平原', wx: 'sun', form: 'fengshi', boss: 1, solo: 1, e: [G('lubu', ['yiqidangqian', 'sizhan'], { up: 9, k: 1.24, x: 2.7 })],
+      tip: '又是他，又是一個人。這一次，他每回合會打你兩次。', hint: '繳械之後就沒有連擊。前三回合是他最強的時候。', s3: { keep: 0.3 }, rw: { bag: { msoul: 3 } } },
+    { name: '冢虎', terr: '城池', wx: 'fog', form: 'fangyuan', e: [G('simayi', ['yinren', 'fanjian'], { up: 8 }), G('zhenji', ['luoshen', 'zhiheng'], { up: 5 }), G('caoren', ['tiebi', 'huchi'], { up: 5 })],
+      tip: '你每放一次主動戰法，他有兩種方式反擊你。', hint: '全被動、全指揮、全追擊。三十五關教過你的事，這裡再考一次。', s3: { keep: 0.3 } },
+    { name: '小霸王', terr: '山地', wx: 'sun', form: 'changshe', e: [G('sunce', ['qixi', 'xushi'], { up: 8 }), G('taishici', ['lianzhu', 'baibu'], { up: 5 }), G('zhoutai', ['ganglie', 'huchi'], { up: 5 })],
+      tip: '孫策前三回合一定先動，而且每放一次戰法就更痛一點。', hint: '不要讓他放第四次。恐懼、技窮、暈眩都可以。', s3: { r: 6 } },
+    { name: '三顧', terr: '森林', wx: 'snow', form: 'fangyuan', e: [G('liubei', ['yiboyuntian', 'jianxian'], { up: 7 }), G('zhugeliang', ['jiedongfeng', 'bamen'], { up: 8 }), G('pangtong', ['lianhuan', 'fencheng'], { up: 7 })],
+      tip: '臥龍、鳳雛，兩個人都在他那裡。', hint: '得一人可安天下，他有兩個。你至少要有一個六星，才有資格坐下來談。', s3: { r: 7 } },
+    { name: '三國', terr: '城池', wx: 'sun', form: 'heyi', e: [G('caocao', ['wangmei', 'danshi'], { up: 9 }), G('sunquan', ['zhiheng', 'tashang'], { up: 9 }), G('liubei', ['yiboyuntian', 'guagu'], { up: 9 })],
+      tip: '三個人這輩子只有在這裡會站在同一邊。', hint: '三個人都在幫隊友，沒有一個人專心打你。那就由你來專心。', s3: { r: 7 } },
+    { name: '天命', terr: '平原', wx: 'fog', night: 1, form: 'yulin', boss: 1, e: [G('guanyu', ['baibu', 'yiqidangqian'], { up: 11 }), G('zhugeliang', ['bamen', 'jiedongfeng'], { up: 11 }), G('lubu', ['sizhan', 'yiqidangqian'], { up: 11 })],
+      tip: '史書上沒有這一場。', hint: '走到這裡的人，自己就是天命。', s3: { keep: 0.2 }, rw: { tokens: 30, tp: 300, bag: { msoul: 4 } } }
   ];
   // 推薦等級：1 → 50
-  const LV = [1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 50];
-  /** 敵軍兵力倍率（test/calib.js 校準，有算進兵器）。同等級、認真配隊的勝率：第二章 6 成降到 5 成、第三章 4 成降到 3 成、第四章 2 成多、最後一關不到一成 */
-  const EM = R.TRIAL_EM = [1.1, 1.02, 1.18, 1.13, 1.17, 1.44, 1.29, 1.44, 1.44, 0.99, 1.54, 1.54, 1.5, 1.28, 1.08, 1.22, 1.21, 1.46, 1.6, 1.27, 1.23, 1.31, 1.38, 1.25, 1.71, 1.65, 1.29, 1.76, 1.18, 1.44, 1.49, 1.6, 1.82, 1.55, 1.15, 1.91, 1.36, 2.02, 1.63, 1.57];
+  const LV = [1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50];
+  /** 敵軍兵力倍率（test/calib.js 校準，有算進兵器）。同等級、認真配隊的勝率：第二章 6 成降到 5 成、第三章 4 成降到 3 成、第四章 2 成多、最後一關不到一成。第五章用五星滿階配一件五星神器校準，第六章用一位六星校準 */
+  const EM = R.TRIAL_EM = [1.1, 1.02, 1.18, 1.13, 1.17, 1.44, 1.29, 1.44, 1.44, 0.99, 1.54, 1.54, 1.5, 1.28, 1.08, 1.22, 1.21, 1.46, 1.6, 1.27, 1.23, 1.31, 1.38, 1.25, 1.71, 1.65, 1.29, 1.76, 1.18, 1.44, 1.49, 1.6, 1.82, 1.55, 1.15, 1.91, 1.36, 2.02, 1.63, 1.57, 1.6, 1.6, 1.6, 1.4, 1.6, 1.6, 1.6, 1.6, 1.3, 1.6, 1.7, 1.7, 1.7, 1.2, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7];
   R.TRIALS = ST.map((s, i) => Object.assign({ n: i + 1, ch: Math.floor(i / 10), lv: LV[i], tl: Math.max(1, Math.min(10, Math.round(LV[i] / 5))), tr: Math.round((3000 + i * 210) / 100) * 100, form: null }, s));
   R.trialFoes = S => {
     if (S.E) return S.E.map(u => Object.assign({}, u, { tac: u.tac.slice() }));      // 主線棋局：敵軍已經擺好了
@@ -139,7 +183,7 @@
     const n = S.n; if (i === 2) return { tp: 5 + Math.floor(n / 2), coin: 100 + n * 10 };
     if (i === 3) return { tokens: 1, tp: 5 + Math.floor(n / 2) };
     const r = { tp: 10 + n * 2, coin: 150 + n * 30, tokens: n % 10 === 0 ? 6 : n % 5 === 0 ? 3 : 1, bag: n % 5 === 0 ? { bookL: 1 } : { bookS: 1 + Math.floor(n / 12) } };
-    const w = S.rw || {}; r.xt = 2 + Math.floor(n / 4); if (n % 10 === 0) r.bp = 15; else if (n % 5 === 0) r.bp = 8; for (const k of ['tp', 'tokens']) if (w[k]) r[k] += w[k]; if (w.form) r.form = w.form; if (w.tac) r.tac = w.tac;
+    const w = S.rw || {}; r.xt = 2 + Math.floor(n / 4); if (n % 10 === 0) r.bp = 15; else if (n % 5 === 0) r.bp = 8; for (const k of ['tp', 'tokens']) if (w[k]) r[k] += w[k]; if (w.bag) r.bag = Object.assign({}, r.bag, w.bag); if (w.form) r.form = w.form; if (w.tac) r.tac = w.tac;
     return r;
   };
 

@@ -1,4 +1,4 @@
-/* 《逐鹿》兵器：98 件（神器 33、傳說 9、套裝 8×4、散件 24）、強化、詞條、鍛造、戰功商店。
+/* 《逐鹿》兵器：104 件（神器 39、傳說 9、套裝 8×4、散件 24）、強化、詞條、鍛造、戰功商店。
  * 一件兵器：{ b 種類, l 強化等級, s 神器星數, x 詞條 [[屬性, 數值]…], f 連續失敗次數, k 上鎖 }；穿在武將的 gens[id].eq = [武器, 防具, 坐騎, 寶物]
  * 特效用跟戰法一樣的寫法（x_ 兵器本身、y_ 人器合一、z_ 套裝），引擎不用另外處理，說明也自動產生。 */
 (function (f) { if (typeof module === 'object' && module.exports) module.exports = f; else f(window.ZLR); })(function (R) {
@@ -49,6 +49,12 @@
   own('yuanshao', 't', '四世玉璧', '璧', [.35, .3, .35, 0], ['jade', 'jade'], { arrow: .1 }, [{ w: 'cast', k: 'morale', to: 'a', v: 8 }]);
   own('huatuo', 't', '青囊書', '囊', [0, .75, .25, 0], ['scroll', 'jade'], { heal: .15 }, [{ w: 'round', k: 'cleanse', to: 'a1', v: 1, p: .45 }, { w: 'round', k: 'heal', to: 'a2', m: .35 }]);
   own('zhangjiao', 'w', '九節杖', '杖', [0, .8, .2, 0], ['staff', 'gold'], { thunder: .14 }, [{ w: 'cast', k: 'st', to: 'er', s: 'soak', n: 1, p: .6 }]);
+  own('xiahouyuan', 'w', '疾風鷹弓', '鷹', [.7, 0, .1, .2], ['bow', 'azure'], { arrow: .1 }, [{ w: 'cast', k: 'mod', to: 'me', s: 'dmg', v: .08, n: 8, stack: 4 }]);
+  own('zhenji', 't', '洛水琴', '洛', [0, .7, .3, 0], ['qin', 'azure'], { heal: .14 }, [{ w: 'round', k: 'shield', to: 'a1', m: .5, i: 1 }]);
+  own('pangtong', 't', '鳳鳴鐵索', '鎖', [0, .85, .15, 0], ['chain', 'fire'], { fire: .14 }, [{ w: 'cast', k: 'mod', to: 'ea', s: 'def', v: -.06, n: 3 }]);
+  own('xushu', 'w', '青萍劍', '萍', [.3, .55, .15, 0], ['sword', 'jade'], { mi: .06 }, [{ w: 'cast', k: 'dmg', to: 'e1', m: .55, i: 1 }]);
+  own('lusu', 't', '盟約金匱', '匱', [.1, .4, .5, 0], ['scroll', 'fire'], { grd: -.05 }, [{ k: 'mod', to: 'aa', s: 'grd', v: -.06, n: 8 }]);
+  own('xiaoqiao', 'w', '落英雙扇', '英', [0, .8, .2, 0], ['fan', 'rose'], { mi: .07 }, [{ w: 'cast', k: 'heal', to: 'a1', m: .7 }]);
 
   /* ================= 傳說：誰裝都有完整效果 ================= */
   const leg = (id, s, n, ic, st, art, m, list) => { add(id, s, 5, n, st, art, { m, x: list ? 'x_' + id : null }); if (list) fx('x_' + id, n, ic, list); };
@@ -87,7 +93,7 @@
 
   /* ================= 數值 ================= */
   R.GEAR_LV = 15; R.GEAR_MAX = 150; R.STAR_MAX = 5;
-  const starK = s => 1 + 0.05 * ((s || 1) - 1);
+  const starK = s => s >= 7 ? 1.9 : s >= 6 ? 1.5 : 1 + 0.05 * ((s || 1) - 1), ownK = s => s >= 7 ? 1.5 : s >= 6 ? 1.12 : 0.5 + 0.06 * (s || 1); R.ownK = ownK;
   /** 一件兵器的四圍加成 */
   R.gearStat = it => { const B = G[it.b], v = R.GQ[B.q].b * (1 + 0.05 * (it.l || 0)) * (B.own ? starK(it.s) : 1); return B.st.map(x => Math.round(v * x * 10) / 10); };
   /* 詞條：前四個是固定數值，其他是百分比 */
@@ -106,8 +112,8 @@
     const g = (p.gens || {})[gid], eq = (g && g.eq) || [], st = [0, 0, 0, 0], m = {}, tac = [], sets = {}, items = []; let sig = null;
     const mix = (o, k) => { for (const x in o || {}) m[x] = (m[x] || 0) + o[x] * (k || 1); };
     for (const id of eq) {
-      const it = id && p.gear && p.gear[id]; if (!it || !G[it.b]) continue; const B = G[it.b], sk = B.own ? 0.5 + 0.06 * (it.s || 1) : 1; items.push(it);
-      R.gearStat(it).forEach((v, i) => { st[i] += v; }); mix(B.m, sk); if (B.x) tac.push([B.x, 10]); if (B.own === gid) { sig = it; tac.push(['y_' + gid, (it.s || 1) * 2]); } if (B.set) sets[B.set] = (sets[B.set] || 0) + 1;
+      const it = id && p.gear && p.gear[id]; if (!it || !G[it.b]) continue; const B = G[it.b], sk = B.own ? ownK(it.s) : 1; items.push(it);
+      R.gearStat(it).forEach((v, i) => { st[i] += v; }); mix(B.m, sk); if (B.x) tac.push([B.x, 10]); if (B.own === gid) { sig = it; tac.push(['y_' + gid, (it.s || 1) * 2]); } if (it.s >= 6) tac.push(...R.godTac(it.b, it.s)); if (B.set) sets[B.set] = (sets[B.set] || 0) + 1;
       for (const [k, v] of it.x || []) if (k in FLAT) st[FLAT[k]] += v; else m[k] = (m[k] || 0) + v;
     }
     for (const k in sets) { const S = R.SETS[k]; if (sets[k] >= 2) { if (S.two.st) S.two.st.forEach((v, i) => { st[i] += v; }); mix(S.two.m); if (S.two.fx) tac.push(['zz_' + k, 10]); } if (sets[k] >= 4) { mix(S.fourM); if (S.four) tac.push(['z_' + k, 10]); } }
@@ -128,8 +134,8 @@
   R.addGear = (p, b, must) => { p.gear = p.gear || {}; (p.gk = p.gk || {})[b] = 1; if (!must && R.gearN(p) >= R.GEAR_MAX) { p.xt = (p.xt || 0) + R.GQ[G[b].q].melt; return null; } p.gn = (p.gn || 0) + 1; const id = 'e' + p.gn.toString(36), it = { b, l: 0 }; if (G[b].own) it.s = 1; p.gear[id] = it; return id; };
   const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
   R.setAt = terr => Object.keys(R.SETS).find(k => R.SETS[k].at === terr);
+  R.CITY_LEG = 0.05;      // 破城那一刻抽到傳說的機率（縣城、郡城、洛陽都一樣），沒抽中就給一件八陣
   /** 打贏一塊地掉什麼兵器。o：{ lv, terr, city, night, raid } */
-  R.CITY_LEG = 0.05;      // 城被打下來的那一刻抽到傳說兵器的機率，縣城、郡城、洛陽都一樣；沒抽中一定給一件八陣
   R.gearDrop = (o, rnd) => {
     if (o.city) return rnd() < R.CITY_LEG ? pick(LOOSE(5), rnd) : `bazhen_${pick(R.SLOTS, rnd)}`;
     if (rnd() > (o.raid ? 0.5 : 0.22 + o.lv * 0.035) * (o.lucky || 1)) return null;
@@ -185,7 +191,7 @@
   };
   /** 洗鍊：重抽一條詞條 */
   O.gearRe = (ctx, a) => { const p = needP(ctx), it = needI(p, a.id), i = a.i | 0; if (!it.x || !it.x[i]) fail('這條詞條還沒開啟'); free(p, a.id); pay(p, R.RE_COST); const old = it.x[i], rest = it.x.filter((_, j) => j !== i); it.x[i] = rollAff({ b: it.b, x: rest }, ctx.rnd); return { i, old, now: it.x[i] }; };
-  O.forge = (ctx, a) => { const p = needP(ctx), B = G[a.b]; if (!B || B.q < 4) fail('這件不能鍛造'); if (p.bld.palace < R.FORGE_PALACE) fail(`主城府 Lv${R.FORGE_PALACE} 開放鍛造`); if (R.gearN(p) >= R.GEAR_MAX) fail('兵器庫滿了，先分解一些'); if (B.own && Object.values(p.gear || {}).some(x => x.b === a.b)) fail('已經有這件神器了，用圖紙升星'); pay(p, R.FORGE[B.q]); const id = R.addGear(p, a.b); p.forged = (p.forged || 0) + 1; return { id, b: a.b }; };
+  O.forge = (ctx, a) => { const p = needP(ctx), B = G[a.b]; if (!B || B.q < 4) fail('這件不能鍛造'); if (p.bld.palace < R.FORGE_PALACE) fail(`主城府 Lv${R.FORGE_PALACE} 開放鍛造`); if (R.gearN(p) >= R.GEAR_MAX) fail('兵器庫滿了，先分解一些'); if (B.own && !R.dupOk(p, a.b)) fail('已經有這件神器了，用圖紙升星'); pay(p, R.FORGE[B.q]); const id = R.addGear(p, a.b); p.forged = (p.forged || 0) + 1; return { id, b: a.b }; };
   O.gearStar = (ctx, a) => { const p = needP(ctx), it = needI(p, a.id); if (!G[it.b].own) fail('只有神器可以升星'); const s = it.s || 1; if (s >= R.STAR_MAX) fail('已經五星了'); pay(p, { bp: R.STAR_COST[s], xt: s * 5 }); it.s = s + 1; return { s: it.s }; };
 
   /* ================= 戰功商店 ================= */

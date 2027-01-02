@@ -31,6 +31,7 @@
           <div><span>音效</span>${toggle('sound', S.sound, '開', '關')}</div>
           <div><span>音樂</span>${toggle('music', S.music, '開', '關')}</div>
           <div><span>戰鬥速度</span><div class="tg" data-k="bspeed">${[[1.5, '×1'], [3, '×2']].map(([k, n]) => `<button class="${(S.bspeed > 2) === (k > 2) ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
+          <div><span>戰鬥畫面<small class="pst">兩軍交戰，跑不動再換圖卡</small></span>${toggle('field', S.field !== false, '戰場', '圖卡')}</div>
           <div><span>打完自動播放</span>${toggle('autoplay', S.autoplay, '開', '關')}</div>
           <div><span>畫面特效</span>${toggle('fx', S.fx !== 'low', '華麗', '省電')}</div>
           <div><span>字體大小</span><div class="tg" data-k="font">${[['l', '大'], ['m', '中'], ['s', '小']].map(([k, n]) => `<button class="${S.font === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>
@@ -69,7 +70,7 @@
       if (k === 'push') { if (busy) return; busy = true; SFX.tap(); if (on) await ZL.Push.enable(); else await ZL.Push.disable(); busy = false; setTimeout(render, 600); return; }
       if (k === 'quiet') { SFX.tap(); N.call('setQuiet', { on }).then(() => { ZL.apply(); render(); }).catch(er => ZL.toast(er.message)); return; }
       if (k === 'font') { S.font = tg.dataset.v; ZL.saveSet(); ZL.fit(); SFX.tap(); render(); return; }
-      if (k === 'sound') S.sound = on; else if (k === 'music') { S.music = on; ZL.Music.sync(); } else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
+      if (k === 'sound') S.sound = on; else if (k === 'music') { S.music = on; ZL.Music.sync(); } else if (k === 'bspeed') S.bspeed = +tg.dataset.v; else if (k === 'autoplay') S.autoplay = on; else if (k === 'field') S.field = on; else if (k === 'fx') S.fx = on ? 'high' : 'low';
       ZL.saveSet(); SFX.tap(); render(); return;
     }
     const a = e.target.closest('[data-a]'); if (!a) return;

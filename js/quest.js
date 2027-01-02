@@ -4,7 +4,7 @@
   const DGO = { d_march: 'map', d_win: 'map', d_build: 'city', d_pull: 'rec', d_refill: 'army', d_trial: 'trial', d_day: 'trial', d_gear: 'gen', d_meet: 'map', d_arena: 'trial', d_boss: 'map', d_dn: 'map' };
   /** 到了那一頁還要再打開的東西 */
   const JUMP = { d_day: () => ZL.Day.open(), d_gear: () => ZL.Gen.open(ZL.view.squads[0].g[0] || Object.keys(ZL.view.gens)[0], 'eq'), d_meet: () => $('#mtBtn').click(), d_arena: () => ZL.Trial.arena(), d_boss: () => ZL.Boss.open('weak'), d_dn: () => ZL.Rank.open('pol') };
-  const GO = { daily1: 'shop', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', of3: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map', col10: 'rec', col20: 'rec', col30: 'rec', col40: 'rec', day1: 'trial', plot1: 'map', raid1: 'map', rally1: 'map', city1: 'map', tac1: 'gen', equip1: 'gen', tacup5: 'gen', form6: 'trial', trial1: 'trial', trial5: 'trial', trial10: 'trial', trial20: 'trial', trial30: 'trial', trial40: 'trial' };
+  const GO = { daily1: 'store', land1: 'map', farm3: 'city', pull1: 'rec', sq2: 'army', refill1: 'army', palace4: 'city', of3: 'city', land5: 'map', book1: 'shop', barracks4: 'city', drill3: 'city', win10: 'map', up1: 'gen', land10: 'map', palace6: 'city', land20: 'map', col10: 'rec', col20: 'rec', col30: 'rec', col40: 'rec', day1: 'trial', plot1: 'map', raid1: 'map', rally1: 'map', city1: 'map', tac1: 'gen', equip1: 'gen', tacup5: 'gen', form6: 'trial', trial1: 'trial', trial5: 'trial', trial10: 'trial', trial20: 'trial', trial30: 'trial', trial40: 'trial' };
   let busy = false, sig = '', tab = 'new';
   const rw = ZL.rw;
   /** 先顯示能領的，再來是主線這一章的目標，最後才是其他目標 */

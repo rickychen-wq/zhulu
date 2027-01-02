@@ -15,7 +15,7 @@
   const html = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = s; ZL.fades(); } };
   ZL.setHTML = html;
   /** 上方列只放這一頁用得到的；每小時多少、倉庫多大，點一下才看 */
-  const SHOW = { map: R.RES, city: R.RES, army: ['糧', '木'], gen: ['$'], shop: ['$'], rec: ['令'] }, IC = { $: ['coin', '銅幣'], 令: ['token', '招募令'] };
+  const SHOW = { map: R.RES, city: R.RES, army: ['糧', '木'], gen: ['$'], shop: ['$'], store: ['$'], rec: ['令'] }, IC = { $: ['coin', '銅幣'], 令: ['token', '招募令'] };
   ZL.renderRes = () => {
     const v = ZL.view; if (!v) return;
     html($('#res'), (SHOW[cur] || []).map(k => {
@@ -39,7 +39,7 @@
   $('#me').onclick = e => { e.stopPropagation(); ZL.SFX.tap(); ZL.Profile.open(); };
 
   /* ---------- 分頁 ---------- */
-  const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, trial: ZL.Trial, shop: ZL.Shop, rec: ZL.Rec };
+  const pages = { map: ZL.Map, city: ZL.City, army: ZL.Army, gen: ZL.Gen, trial: ZL.Trial, shop: ZL.Shop, store: ZL.Shop, rec: ZL.Rec };
   let cur = null;
   function go(p) {
     if (!(p in pages)) p = 'map';
@@ -61,7 +61,7 @@
   function dots() {
     const v = ZL.view, now = ZL.now(); if (!v) return; if (!dotS) { try { dotS = JSON.parse(localStorage.getItem(dotK())) || {}; } catch (e) { dotS = {}; } }
     const lead = new Set(v.squads.flatMap(s => s.g)), on = {
-      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need() || ZL.Boss.need(), shop: v.daily !== R.day(now),
+      map: R.questState(v).concat(R.dqState(v, now)).some(x => !x.done && x.cur >= x.q.need) || ZL.Story.need() || ZL.Meet.need() || ZL.Boss.need(), store: v.daily !== R.day(now),
       city: v.queue.length < R.QUEUE && Object.keys(R.BLD).some(id => !v.queue.some(q => q.id === id) && v.bld[id] < R.bldMax(v, id) && Object.entries(R.bldCost(id, v.bld[id])).every(([k, x]) => v.res[k] >= x)) && 'q' + v.queue.length,
       gen: Object.keys(v.gens).filter(id => { const g = v.gens[id], up = g.up || 0; return (up < R.UP_MAX && R.soulsOf(g) >= R.UP_COST[up] && R.GEN[id].s >= 4) || R.ptsOf(R.genLv(g.exp)) - g.pt.reduce((a, b) => a + b, 0) >= 10 && lead.has(id); }).map(id => id + (v.gens[id].up || 0)).join(),
       rec: v.tokens >= 10 && 'r' + Math.floor(v.tokens / 10), trial: ZL.Day.need() && R.day(now)

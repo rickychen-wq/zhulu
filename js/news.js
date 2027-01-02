@@ -1,8 +1,27 @@
 /* 更新內容：只有文字，一版一段。個人頁打得開；換了大版本，玩過舊版的人第一次進來會自己跳出來（新玩家不跳） */
 (function () {
-  const { $, SFX } = ZL, N = ZL.Net, VER = '3.1', land = l => ZLR.landMax({ bld: { palace: l } });
-  /* 新的放上面：[版本, 日期, [[標題, 一句話]…]] */
-  const LIST = [
+  const { $, SFX } = ZL, N = ZL.Net, VER = '5.0', land = l => ZLR.landMax({ bld: { palace: l } });
+  /* 猜人的玩法：後台開了哪幾個，這裡就列哪幾個 */
+  const MIND = {
+    lane: ['三路', '點地圖上的「人心」找一個人打。兩邊偷偷把兵分到三條路，同時翻開。開打之前要先說主力在哪，可以騙人'],
+    bluff: ['吹牛', '打別人的時候可以多報一倍的兵。對方只看得到你報的人數，要猜你是不是真的'],
+    spoil: ['分贓', '每天配一個人，桌上一筆錢，各自偷偷選平分或獨吞，晚上九點揭曉'],
+    trap: ['套話', '每天給你一個人和一個詞，想辦法讓他在頻道打出來。你也可能正被別人套'],
+    paper: ['邸報', '每天早上七點一份，寫昨天誰騙了誰。裡面有一則是假的，猜中有獎']
+  };
+  /* 新的放上面：[版本, 日期, [[標題, 一句話]…]]，第四個放人心的話，就把開著的玩法接在後面 */
+  const R = ZLR, C6 = R.S6_COST, LIST = [
+    ['六星', '2027 年 1 月 2 日', [
+      ['五星武將能升六星', `五星突破到頂之後，在武將的「突破」分頁升上去。要 ${R.S6_SOUL} 份他的將魂和試煉掉的星晶。升完換上全新的立繪，多一個天命戰法，等級從 1 重新練起`],
+      ['神器能衝六星、七星', '強化到 +15 的五星神器，再吃一把一樣的，就有機會衝上去。失敗材料會用掉，兵器不會壞，下次機率更高'],
+      ['試煉多了 20 關', `41 到 ${R.TRIALS.length} 關很難，打贏有機會掉高階星晶。打過的關可以再進去刷，每天前 ${R.TF_DAY} 次會掉`],
+      ['六位新武將', ['zhenji', 'pangtong', 'xiaoqiao', 'xiahouyuan', 'xushu', 'lusu'].map(i => R.GEN[i].n).join('、') + '，招募就抽得到'],
+      ['商店和行囊重新做過', '東西分開放，找得到也看得清楚。五星覺醒卡換了新的立繪'] ]],
+    ['新戰場', '2027 年 1 月 2 日', [
+      ['兵真的會動', '兩軍真的打在一起，兵會衝、會打、會倒。想看原本的圖卡，點頭像到設定裡切換'],
+      ['地滿了還能打', `地佔滿之後，還是可以打別國的地。打贏那塊變成你的，後面最低級的一塊會自動放掉，一天最多換 ${ZLR.SWAP_DAY} 塊`],
+      ['換將不會丟兵', '把武將換下來，兵會留在兵營，放誰上去都自動補回來'],
+      ['推演變準了', '打別人的地，推演會把對方的城牆算進去。地塊的資訊卡也會寫守軍多幾級'] ], 1],
     ['新台幣什麼都能買', '2026 年 12 月 30 日', [
       ['武將、兵器、戰法', '儲值商城多了三個分頁：五星和四星武將、神器和傳說兵器、S 級和 A 級戰法，全部自己挑'],
       ['單買', '招募令、銅幣和每一種物資都能單買，數量自己選，沒有次數上限'] ]],
@@ -40,7 +59,7 @@
   function open() {
     document.querySelectorAll('#news').forEach(x => x.remove()); const el = document.createElement('div'); el.id = 'news';
     el.innerHTML = `<div class="bg"></div><div class="hd"><h2 class="br">更新內容</h2><button class="x" aria-label="關閉">×</button></div>
-      <div class="ls">${LIST.map(([v, d, l]) => `<section><h3 class="br">${v}</h3><small>${d}</small><div>${l.map(([t, x]) => `<p><b>${t}</b>${x}</p>`).join('')}</div></section>`).join('')}</div>`;
+      <div class="ls">${LIST.map(([v, d, l, m]) => [v, d, m ? l.concat(Object.keys(MIND).filter(k => ZLR.miOn(N.meta, k)).map(k => MIND[k])) : l]).map(([v, d, l]) => `<section><h3 class="br">${v}</h3><small>${d}</small><div>${l.map(([t, x]) => `<p><b>${t}</b>${x}</p>`).join('')}</div></section>`).join('')}</div>`;
     $('#stage').appendChild(el); requestAnimationFrame(() => el.classList.add('on')); SFX.whoosh(.35); el.onclick = e => { if (e.target.closest('.x')) { SFX.tap(); close(el); } };
   }
   ZL.News = { open, maybe() { let s = ''; try { s = localStorage.getItem('zl-news-' + N.uid) || ''; } catch (e) {} if (!s) { mark(); return false; } if (s !== VER && ZL.view && ZL.view.land.length && !ZL.Guide.active()) { setTimeout(() => { if (!document.body.classList.contains('battling') && !$('#fin')) open(); }, 1100); return true; } return false; } };

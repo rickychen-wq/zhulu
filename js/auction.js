@@ -112,7 +112,7 @@
     const d = ctx.au, now = ctx.now, got = [];
     d.l.forEach((L, i) => {
       if (L.x || now < L.e) return; L.x = now; const b = L.b; if (!b) return;
-      if (!R.isAI(b.u)) { const q = b.u === ctx.uid ? ctx.p : (ctx.others || {})[b.u]; if (!q) { delete L.x; return; } R.auGive(q, L, ctx.rnd); if (q !== ctx.p) (ctx.touched = ctx.touched || []).push(b.u); R.worldLog(ctx, { k: 'auc', f: b.f, a: b.a, c: L.got ? `盲盒，打開是${L.got.n}` : L.n, v: b.v }); const z = R.auRival(L), zp = z && (ctx.others || {})[z.u]; if (zp) { R.foeAdd(zp, q, 'auc', R.key(...q.home), now); (ctx.touched = ctx.touched || []).push(z.u); } if (ctx.notes) ctx.notes.push({ k: 'aucwin', uid: b.u, n: L.n, v: b.v, g: L.got ? `${L.got.n}（${L.got.d}）` : '' }); }
+      if (!R.isAI(b.u)) { const q = b.u === ctx.uid ? ctx.p : (ctx.others || {})[b.u]; if (!q) { L.b = null; got.push({ i, gone: 1 }); return; } R.auGive(q, L, ctx.rnd); if (q !== ctx.p) (ctx.touched = ctx.touched || []).push(b.u); R.worldLog(ctx, { k: 'auc', f: b.f, a: b.a, c: L.got ? `盲盒，打開是${L.got.n}` : L.n, v: b.v }); const z = R.auRival(L), zp = z && (ctx.others || {})[z.u]; if (zp) { R.foeAdd(zp, q, 'auc', R.key(...q.home), now); (ctx.touched = ctx.touched || []).push(z.u); } if (ctx.notes) ctx.notes.push({ k: 'aucwin', uid: b.u, n: L.n, v: b.v, g: L.got ? `${L.got.n}（${L.got.d}）` : '' }); }
       got.push({ i, u: b.u, a: b.a, v: b.v });
     });
     if (d.l.some(x => x.bx)) { const l = d.l.filter(x => !x.x); if (l.length) d.t0 = Math.min(...l.map(x => x.s)); }      // 白天開過盲盒，晚上那四場還是照原本的時間

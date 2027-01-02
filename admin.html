@@ -153,6 +153,7 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 .lg .pc{font:900 22px var(--serif);color:var(--gold2);text-align:right}
 .lg .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}.lg .chips span{font-size:12.5px;color:var(--dim);padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.25);border:1px solid var(--line2)}.lg .chips b{color:var(--ink,#f0e6cf)}
 .lg p{font-size:13px;line-height:1.6;margin-top:4px}.lg .get{color:var(--gold2)}
+.ycn{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}.ycn label{font-size:13px;line-height:1.5}.ycn input{display:block;width:100%;height:40px;margin-top:3px;padding:0 10px;font-size:16px;border-radius:8px;box-sizing:border-box}.mindc{display:block;margin-bottom:12px}.mindc .mh b{font-size:16px}.mindc .mh small{display:block;margin:2px 0 10px;color:var(--dim,#9aa);line-height:1.5}.mindc .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.mt{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;text-align:left;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;font:inherit}.mt i{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:#4a4d59;transition:background .2s}.mt i:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}.mt.on{border-color:#5fbf8a;background:rgba(80,190,130,.12)}.mt.on i{background:#3fae74}.mt.on i:after{left:21px}.mt b{display:block;font-size:15px}.mt small{display:block;font-size:12.5px;line-height:1.4;opacity:.72}
 </style>
 <link rel="stylesheet" href="css/admin.css">
 </head>
@@ -211,8 +212,17 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
 <script src="js/policy.js"></script>
 <script src="js/keep.js"></script>
 <script src="js/begin.js"></script>
+<script src="js/mind.js"></script>
+<script src="js/yecha.js"></script>
+<script src="js/drill.js"></script>
+<script src="js/gong.js"></script>
+<script src="js/econ.js"></script>
+<script src="js/rule.js"></script>
+<script src="js/spy.js"></script>
+<script src="js/road.js"></script>
 <script src="js/cash.js"></script>
 <script src="js/fun.js"></script>
+<script src="js/six.js"></script>
 <script src="js/gm.js"></script>
 <script src="js/adminp.js"></script>
 <script src="js/admintime.js"></script>
@@ -239,9 +249,11 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
   let fb = null, D = null, page = 'home', q = '', sort = 'score';
   const PWK = 'zl-admin-pw';
   let PW = ''; try { PW = localStorage.getItem(PWK) || ''; } catch (e) {}
+  /* 這支手機的鑰匙：登入成功過就會被記住，別人一直亂猜密碼把後台鎖住的時候，這支照樣進得去 */
+  let DEV = ''; try { DEV = localStorage.getItem('zl-adm-dev') || ''; if (!/^[0-9a-f]{32}$/.test(DEV)) { DEV = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('zl-adm-dev', DEV); } } catch (e) {}
   async function call(op, args, pw) {
     if (DEMO) return demoCall(op, args);
-    try { const r = await fb.functions('asia-east1').httpsCallable('admin', { timeout: 290000 })(Object.assign({ op, pw: pw || PW }, args || {})); return r.data; }
+    try { const r = await fb.functions('asia-east1').httpsCallable('admin', { timeout: 290000 })(Object.assign({ op, pw: pw || PW, dev: DEV }, args || {})); return r.data; }
     catch (e) {
       if (e.code === 'functions/permission-denied' || /permission-denied/.test(e.code || '')) { logout('密碼錯誤或已經更換，請重新登入'); }
       throw new Error(e.message || '連線失敗');
@@ -286,6 +298,9 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
         <div class="card kpi"><small>行軍中</small><b>${D.marches}</b><em>支部隊</em></div>
       </div>
       <div class="card gatec ${ai.on ? '' : 'shut'}"><div><b>AI 諸侯${ai.on ? ` ${lords.length} 位` : '已關閉'}</b><p>${ai.on ? `${lords.sort((a, b) => b.land - a.land).slice(0, 5).map(p => `${esc(p.alias)} ${p.land} 格`).join('、') || '幾分鐘內會進場'}。強度跟著玩家平均進度走，人越多諸侯越少` : lords.length ? `還有 ${lords.length} 位正在離開，幾分鐘內會清完` : '地圖上只有真人，沒打開就不會再出現。拍賣會也不會有諸侯來搶'}</p></div><button class="btn ${ai.on ? 'ghost' : 'gold'}" id="aiTog">${ai.on ? '關掉諸侯' : '打開諸侯'}</button></div>
+      <div class="card mindc"><div class="mh"><b>人心（猜人的玩法）</b><small>開了哪幾種，玩家的地圖上才會出現按鈕。早上七點到晚上九點之間打開，馬上出今天的題</small></div><div class="mg">${[['spoil', '每天配一個人，平分還是獨吞，九點揭曉'], ['trap', '套別人的話，讓他在頻道打出指定的詞'], ['paper', '早上七點一份報紙，有一則是假的'], ['bluff', '打別人的時候可以多報一倍的兵'], ['lane', '兩個人偷偷分兵，同時翻開']].map(([k, d]) => { const o = !!(D.meta.mind || {})[k]; return `<button class="mt ${o ? 'on' : ''}" data-mind="${k}"><i></i><span><b>${window.ZLR.MIND[k]}</b><small>${d}</small></span></button>`; }).join('')}</div></div>
+      <div class="card mindc"><div class="mh"><b>新玩法</b><small>一個一個開。關掉之後玩家馬上看不到，已經有的東西會留著。商道、治理、暗線會互相影響，建議照順序開，每開一個先放幾天看看</small></div><div class="mg">${[['drill', '每位武將帶的兵不一樣，花糧木銅幣慢慢練'], ['gong', '大主堡 20 級以後只收貢品，越深入別國越多'], ['trade', '特產、工坊、市集、商隊、商號、大工程'], ['rule', '民心、稅率、政務、變法'], ['spy', '臥底、抓臥底、跟別人簽密約'], ['road', '霸業、商道、民心、暗線四條路一起算名次。只有新的一季開始才會換']].map(([k, d]) => { const o = !!(D.meta.nx || {})[k]; return `<button class="mt ${o ? 'on' : ''}" data-nx="${k}"><i></i><span><b>${window.ZLR.NX[k]}</b><small>${d}</small></span></button>`; }).join('')}</div></div>
+      <div class="card mindc" id="ycCard"><div class="mh"><b>夜叉局</b><small>早上八點發牌、晚上八點開牌。下午四點以前打開，馬上發今天的牌；四點以後打開，明天早上開始。前一天有上線的人不到 5 個，那天就不開</small></div><div class="mg"><button class="mt ${(D.meta.mind || {}).yecha ? 'on' : ''}" data-mind="yecha"><i></i><span><b>夜叉局</b><small>每天一個人是夜叉，其他人找他</small></span></button></div><div class="ycn">${(q => [['hit', '投中，每人加'], ['yHit', '夜叉被抓，扣'], ['hide0', '夜叉躲過，最少加'], ['hide1', '夜叉躲過，最多加'], ['miss', '投錯或沒投，扣'], ['bait', '被投錯的人，加'], ['acc', '提早猜中，加'], ['accX', '提早猜錯，扣'], ['yAcc', '提早猜錯，夜叉加']].map(([k, n]) => `<label>${n}<input type="number" min="0" max="500" data-yc="${k}" value="${q[k]}"></label>`).join(''))(window.ZLR.ycPay(D.meta))}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn gold" id="ycSave">存這些數字</button><button class="btn ghost" id="ycReset">改回原本的</button></div></div>
       <div class="facs">${['wei', 'shu', 'wu'].map(f => `<div class="card fac"><img src="assets/ui/emb-${f}.webp" alt=""><div><b style="color:${FAC[f][1]}">${FAC[f][0]}</b> <span>${c[f] || 0} 人 · 總分 ${fmt(nat[f])}</span><div class="bar"><i style="width:${(c[f] || 0) / tot * 100}%;background:${FAC[f][1]}"></i></div></div></div>`).join('')}</div>
       <div class="two">
         <div class="card season"><h3>目前賽季</h3><b class="nm">${esc(s.name || '—')}</b>
@@ -445,6 +460,10 @@ nav button.on{background:rgba(233,196,122,.14);color:var(--gold2)}
     if (t.id === 'evOff') { if (!confirm('全部關掉？年獸、福氣、整點紅包馬上停止，玩家已經拿到的東西不會不見。')) return; busy(() => call('event', { off: 1 }), '活動都關掉了'); return; }
     if (t.id === 'evReset') { busy(() => call('event', { reset: 1 }), '照內建的檔期走'); return; }
     if (t.id === 'filmTog') { const film = !((D.meta.gate || {}).film); busy(() => call('gate', { film }), film ? '等待頁已放上開場動畫' : '等待頁的按鈕拿掉了'); return; }
+    const mt = e.target.closest('[data-mind]'); if (mt) { const k = mt.dataset.mind, o = !!(D.meta.mind || {})[k], n = window.ZLR.MIND[k]; if (!confirm(o ? `關掉「${n}」？玩家馬上就看不到，紀錄會留著。` : `打開「${n}」？所有玩家馬上看得到。`)) return; busy(() => call('mind', { on: { [k]: o ? 0 : 1 } }), o ? `${n}關掉了` : `${n}打開了`); return; }
+    const nt = e.target.closest('[data-nx]'); if (nt) { const k = nt.dataset.nx, o = !!(D.meta.nx || {})[k], n = window.ZLR.NX[k]; if (!confirm(o ? `關掉「${n}」？玩家馬上就看不到，已經有的會留著。` : `打開「${n}」？所有玩家馬上看得到。`)) return; busy(() => call('nx', { on: { [k]: o ? 0 : 1 } }), o ? `${n}關掉了` : `${n}打開了`); return; }
+    if (t.id === 'ycSave') { const pay = {}; document.querySelectorAll('[data-yc]').forEach(i => { pay[i.dataset.yc] = +i.value; }); busy(() => call('yecha', { pay }), '夜叉局的數字改好了，今天這局就照新的算'); return; }
+    if (t.id === 'ycReset') { busy(() => call('yecha', { reset: 1 }), '改回原本的數字了'); return; }
     if (t.id === 'aiTog') {
       const on = !((D.meta.ai || { on: true }).on);
       if (!confirm(on ? '打開 AI 諸侯？每國會自動補滿到 7 位主公。' : '關掉 AI 諸侯？他們會全部離開，土地變成無主之地，之後不會再自己跑出來。')) return;

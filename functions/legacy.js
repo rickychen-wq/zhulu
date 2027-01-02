@@ -42,7 +42,7 @@ exports.relocate = (players, now, rnd) => {
     const n = (p.land || []).length, home = R.pickHome(p.fac, map, rnd), old = p.home; p.home = home; p.land = [];
     map.t[R.key(...home)] = Object.assign({ o: p.uid, f: p.fac, a: p.alias, h: 1 }, p.ai ? {} : { np: now + 24 * HOUR });
     p.squads.forEach(s => { Object.assign(s, { st: 'home', m: null, back: 0, ok: false, at: null, amb: false, arr: 0 }); });
-    p.foes = {}; p.fi = {}; p.poi = {}; if (p.ai) p.aiNext = now + Math.floor(rnd() * 6 * 60e3);
+    p.foes = {}; p.fi = {}; p.poi = {}; delete p.hm; delete p.fk; if (p.ai) p.aiNext = now + Math.floor(rnd() * 6 * 60e3);
     st.push({ p, want: Math.min(n, R.landMax(p)), seen: new Set([R.key(...home)]), q: [home], old });
   }
   for (let go = true, g = 0; go && g < 200; g++) {

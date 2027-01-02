@@ -20,7 +20,7 @@
   /** 打贏守城部隊之後：記貢獻、扣城防、歸零就破城 */
   R.cityStrike = (ctx, x) => {
     const { p, k, t } = x, now = ctx.now, lv = t.city.lv, hp0 = R.cityHp(ctx.live, k, now, lv), C = ctx.live.ct = ctx.live.ct || {}, c = R.cityState(ctx.live, k, now) || { d: {} };
-    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1) * (1 + R.po(p, 'sg')) * R.tr(now, 'siege'))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
+    const hit = Math.min(hp0, Math.round(R.cityHit(x.left, x.rn, lv) * (x.od ? R.DEC.hit : 1) * (1 + R.po(p, 'sg')) * (x.ku || 1) * R.tr(now, 'siege'))), me = c.d[p.uid] || { a: p.alias, f: p.fac, n: 0, h: 0 };
     me.n += hit; me.h++; c.d[p.uid] = me; c.hp = hp0 - hit; c.t = now; C[k] = c;
     const out = { hit, hp: c.hp, mx: R.CITY_HP[lv], rn: x.rn, fall: c.hp <= 0 };
     if (out.fall) { R.cityFall(ctx, x, c); delete C[k]; }
@@ -53,6 +53,7 @@
     const F = R.FAC_NAME;
     if (e.k === 'fall') return `${F[e.f]} ${e.a} 攻破${e.c}${e.o ? `，從${F[e.o]}手中奪下` : ''}！${e.top.length > 1 ? '出力最多：' + e.top.slice(0, 3).map(x => `${x[0]} ${x[2]}%`).join('、') : ''}`;
     if (e.k === 'raid') return `${F[e.f]} ${e.a} 殺進 ${e.b} 的主城，搬走一批物資`;
+    if (e.k === 'pj') return `${F[e.f]}蓋好了「${e.c}」，最後一批貨是 ${e.a} 送的`; if (e.k === 'lean') return `${e.b}的 ${e.c} 塊地，半夜投靠了${F[e.f]} ${e.a}`; if (e.k === 'road') return `這星期結算，四條路總分：${e.c}`;
     if (e.k === 'amb') return `${F[e.f]} ${e.a} 在${e.c}設伏，把 ${e.b} 打得落荒而逃`;
     if (e.k === 'rally') return `${F[e.f]} ${e.a} 號召攻打${e.c}`;
     if (e.k === 'pact') return `${F[e.f]}和${F[e.g]}結盟，一起對付${F[e.c]}！24 小時內互不侵犯`;
@@ -101,11 +102,12 @@
   R.TITLE_MIN = 60;                            // 至少要有這麼多戰功
   R.titleOf = (meta, uid) => { const o = (meta || {}).of || {}; for (const f of FAC) { const i = (o[f] || []).indexOf(uid); if (i >= 0) return i + 1; } return 0; };
   R.officersOf = (players, now) => Object.fromEntries(FAC.map(f => [f, Object.values(players).filter(p => p && !p.ai && !p.ban && p.fac === f && (p.mt || 0) >= R.TITLE_MIN && now - (p.seen || p.last || 0) < 7 * DAY).sort((a, b) => b.mt - a.mt || (a.uid < b.uid ? -1 : 1)).slice(0, 4).map(p => p.uid)]));
-  /** 榜上的一行：u 帳號、a 名字、f 國家、g 頭像、s 賽季分數、n 土地、c 城、m 戰功、t 試煉、w 最強一隊的戰力、b 那一隊是誰 */
+  /** 榜上的一行：u 帳號、a 名字、f 國家、g 頭像、s 賽季分數、n 土地、c 城、m 戰功、t 試煉、w 最強一隊的戰力、b 那一隊是誰、l 城牆等級（e 正在升、什麼時候好）：別人出征前推演守軍要用 */
   R.rankRow = p => {
     let w = 0, b = []; p.squads.forEach((s, i) => { if (!s.g[0]) return; const x = Math.round(R.power(R.squadUnits(p, i, true))); if (x > w) { w = x; b = s.g.filter(Boolean); } });
-    return Object.assign(R.fameOf && R.fameOf(p) ? { h: R.fameOf(p) } : {}, R.frameOf && R.frameOf(p) ? { v: R.frameOf(p) } : {}, { u: p.uid, a: p.alias, f: p.fac, g: p.avatar || b[0] || 'guanyu', s: R.seasonScore(p), n: p.land.length, c: p.land.filter(k => R.tile(...R.unkey(k)).city).length, m: p.mt || 0, t: R.trialTop(p), w, b }, R.ssRow && R.ssRow(p) ? { z: R.ssRow(p) } : {});
+    return Object.assign(R.fameOf && R.fameOf(p) ? { h: R.fameOf(p) } : {}, R.frameOf && R.frameOf(p) ? { v: R.frameOf(p) } : {}, { u: p.uid, a: p.alias, f: p.fac, g: p.avatar || b[0] || 'guanyu', s: R.seasonScore(p), n: p.land.length, c: p.land.filter(k => R.tile(...R.unkey(k)).city).length, m: p.mt || 0, t: R.trialTop(p), w, b, l: (p.bld || {}).wall || 0, k: (p.bld || {}).palace || 0 }, (q => (q ? { e: q.end } : {}))((p.queue || []).find(x => x.id === 'wall')), R.ssRow && R.ssRow(p) ? { z: R.ssRow(p) } : {});
   };
+  R.wallOf = (row, now) => (row ? (row.l || 0) + (row.e && row.e <= now ? 1 : 0) : 0);
   R.rankDoc = (players, now, ai) => ({ t: now, l: Object.values(players).filter(p => p && p.alias && (ai || !p.ai) && !p.ban && now - (p.seen || p.last || 0) < 21 * DAY).map(R.rankRow) });
   R.BOARDS = [['s', '功業'], ['w', '戰力'], ['m', '戰功'], ['t', '試煉']];
   R.boardOf = (l, k) => l.slice().sort((a, b) => b[k] - a[k] || b.m - a.m || b.s - a.s || (a.u < b.u ? -1 : 1));
@@ -136,7 +138,7 @@
   /** 一位諸侯決定要不要加入；成功回傳 true */
   R.aiRally = (ctx, ra) => {
     const p = ctx.p; if (!p.ai || ra.f !== p.fac || ra.us[p.uid] || !R.rallyWantsAI(ra, ctx.now)) return false;
-    const cap = R.troopCap(p), l = p.squads.map((s, i) => i).filter(i => i < R.squadSlots(p) && p.squads[i].st === 'home' && p.squads[i].g[0] && p.squads[i].tr[0] > 0 && p.squads[i].tr.reduce((a, b) => a + b, 0) >= cap * p.squads[i].g.filter(Boolean).length * 0.55).sort((a, b) => R.power(R.squadUnits(p, b)) - R.power(R.squadUnits(p, a)));
+    const l = p.squads.map((s, i) => i).filter(i => i < R.squadSlots(p) && p.squads[i].st === 'home' && p.squads[i].g[0] && p.squads[i].tr[0] > 0 && p.squads[i].tr.reduce((a, b) => a + b, 0) >= R.squadCap(p, i) * 0.55).sort((a, b) => R.power(R.squadUnits(p, b)) - R.power(R.squadUnits(p, a)));
     for (const i of l.slice(0, 3)) if (run(ctx, 'march', { i, to: ra.to, ra: ra.id })) { R.lordSay(ctx, 'join', { a: ra.a, t: ra.nm }); return true; }
     ra.no = (ra.no || 0) + 1; return false;
   };

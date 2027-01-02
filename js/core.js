@@ -6,7 +6,7 @@
 
   /* 玩家設定（存在這支手機） */
   // v＝設定的版本：正式版開始是 2，測試版留下來的設定不沿用，大家都從預設開始
-  const SET = ZL.SET = Object.assign({ v: 2, sound: true, music: true, fx: 'high', bspeed: 1.5, autoplay: false, font: 'm' }, (() => { try { const o = JSON.parse(localStorage.getItem('zl-set') || '{}'); return o.v === 2 ? o : {}; } catch (e) { return {}; } })());
+  const SET = ZL.SET = Object.assign({ v: 2, sound: true, music: true, fx: 'high', field: true, bspeed: 1.5, autoplay: false, font: 'm' }, (() => { try { const o = JSON.parse(localStorage.getItem('zl-set') || '{}'); return o.v === 2 ? o : {}; } catch (e) { return {}; } })());
   ZL.saveSet = () => { try { localStorage.setItem('zl-set', JSON.stringify(SET)); } catch (e) {} if (ZL.SFX) ZL.SFX.muted = !SET.sound; };
 
   /* ---------- 舞台：填滿整個螢幕 ----------
@@ -20,15 +20,15 @@
   let rotDismissed = false, lastSig = '';
   function fit(force) {
     const a = document.activeElement; if (!force && a && /INPUT|TEXTAREA/.test(a.tagName)) return;   // 鍵盤彈出時不要重排
-    const iw = innerWidth, ih = innerHeight; if (!iw || !ih) return;
-    const cs = getComputedStyle(probe), pad = ['Left', 'Right', 'Top', 'Bottom'].map(k => parseFloat(cs['padding' + k]) || 0);
+    let iw = innerWidth, ih = innerHeight; if (!iw || !ih) return; const rot = !!ZL.autoRot && ih > iw, sw = iw; if (rot) [iw, ih] = [ih, iw];      // autoRot：手機直著拿的時候自己轉成橫的
+    const cs = getComputedStyle(probe), pad = (rot ? ['Top', 'Bottom', 'Right', 'Left'] : ['Left', 'Right', 'Top', 'Bottom']).map(k => parseFloat(cs['padding' + k]) || 0); V.rot = rot; V.sw = sw;
     const sig = [iw, ih, pad, SET.font, devicePixelRatio].join(); if (!force && sig === lastSig) return; lastSig = sig;
     const vh = Math.max(440, Math.min(600, ih * 0.72)) * ({ s: 1.08, m: 1, l: 0.92 }[SET.font] || 1);
     let s = ih / vh; if (iw / s < 860) s = iw / 860;
     V.s = s; V.VW = iw / s; V.VH = ih / s; [V.sl, V.sr, V.st, V.sb] = pad.map(x => x / s);
     V.sk = Math.min(V.VW / 1280, V.VH / 720); V.sx = (V.VW - 1280 * V.sk) / 2; V.sy = (V.VH - 720 * V.sk) / 2;
     V.k = Math.min(2, Math.max(1, s * (devicePixelRatio || 1)));
-    Object.assign(stage.style, { width: V.VW + 'px', height: V.VH + 'px', transform: `scale(${s})` });
+    Object.assign(stage.style, { width: V.VW + 'px', height: V.VH + 'px', transform: rot ? `translate(${sw}px,0) rotate(90deg) scale(${s})` : `scale(${s})` });
     const P = { sl: V.sl, sr: V.sr, st: V.st, sb: Math.min(V.sb, 16), sx: V.sx, sy: V.sy, ox: V.sx / V.sk, oy: V.sy / V.sk };
     for (const k in P) stage.style.setProperty('--' + k, P[k].toFixed(2) + 'px'); stage.style.setProperty('--sk', V.sk);
     const use = V.VW - V.sl - V.sr;   // 扣掉瀏海留白之後真的能用的寬度
@@ -48,7 +48,7 @@
   /** 場景座標（1280×720）→ 舞台座標 */
   ZL.sc = (x, y) => [V.sx + x * V.sk, V.sy + y * V.sk];
   /** 元素中心在舞台上的位置 */
-  ZL.stagePos = el => { const r = el.getBoundingClientRect(); return [(r.left + r.width / 2) / V.s, (r.top + r.height / 2) / V.s]; };
+  ZL.stagePos = el => { const r = el.getBoundingClientRect(); if (V.rot) return [(r.top + r.height / 2) / V.s, (V.sw - r.left - r.width / 2) / V.s]; return [(r.left + r.width / 2) / V.s, (r.top + r.height / 2) / V.s]; };
   ZL.mid = () => [V.VW / 2, V.VH / 2];
 
   /* ---------- 特效畫布：沒有粒子就完全停下來，不耗電 ---------- */
@@ -58,7 +58,7 @@
   const FX = ZL.FX = {}; let amb = 0, shake = 0, on = false, last = 0, quick = 0;   // quick：畫面上還有快速火花的截止時間，過了就改成每秒 30 格省電
   const wake = () => { if (!on && !document.hidden) { on = true; last = performance.now(); requestAnimationFrame(frame); } };
   Object.defineProperty(FX, 'ambient', { get: () => amb, set: v => { amb = v; if (v) wake(); } });
-  Object.defineProperty(FX, 'shake', { get: () => shake, set: v => { shake = v; if (v) wake(); } });
+  Object.defineProperty(FX, 'shake', { get: () => shake, set: v => { if (FX.still) { if (v > 0) FX.still(v); return; } shake = v; if (v) wake(); } });      // FX.still：立體戰場自己震鏡頭，畫面和文字不跟著晃
   const q = () => SET.fx === 'low' ? 0.35 : 1;
   FX.clear = () => { parts.length = 0; };
   FX.spark = (x, y, n, col, sp = [3, 12], life = [0.4, 1], g = 0.12) => {
@@ -114,7 +114,7 @@
   const part = (t, f, a, d, p) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * pk; env(g, t, a, p, d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + 0.05); }, R0 = Math.random;
   const DRY = /^(tap|tick|page|chime|heal|bad)$/, TUNE = /^(chime|heal|gong|burst|bad|tap)$/;      // 有音高的不要亂飄
   /** 常用的打擊聲先在背景算好存成錄音（每種 2～3 個版本輪流放），播放時只剩一個節點，手機不用現場合成。[長度秒, 版本數] */
-  const BAKE = { slash: [0.75, 3], clang: [0.95, 3], boom: [1.35, 2], drum: [0.8, 2], thunder: [1.9, 2], fire: [1.15, 2], water: [1.3, 2], arrow: [0.45, 3], ctl: [1.1, 1], glass: [1, 2], gong: [3.3, 1], fw: [1.5, 3] }, RCP = {}, CAN = {}, DUCK = { burst: [800, .3], boom: [240, .55], thunder: [420, .5], gong: [500, .5] };
+  const BAKE = { slash: [0.75, 3], clang: [0.95, 3], boom: [1.35, 2], drum: [0.8, 2], thunder: [1.9, 2], fire: [1.15, 2], water: [1.3, 2], arrow: [0.45, 3], ctl: [1.1, 1], glass: [1, 2], gong: [3.3, 1], fw: [1.5, 3], hoof: [2.7, 1], trot: [0.95, 2], roar: [2.6, 1], clink: [0.26, 4], thud: [0.42, 2] }, RCP = {}, CAN = {}, DUCK = { burst: [800, .3], boom: [240, .55], thunder: [420, .5], gong: [500, .5] };
   const S = (n, f) => { RCP[n] = f; SFX[n] = (...a) => { if (!audio()) return; if (DUCK[n] && ZL.Music) ZL.Music.hit(...DUCK[n]); const c = CAN[n]; if (c && c.length) { const s = ac.createBufferSource(); s.buffer = c[R0() * c.length | 0]; s.playbackRate.value = TUNE.test(n) ? 1 : vary(); s.connect(bus); s.start(); return; } to = DRY.test(n) ? dry : bus; pk = TUNE.test(n) ? 1 : vary(); f(ac.currentTime, ...a); pk = 1; }; };
   async function bake() {
     const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, live = ac; if (!OC) return;
@@ -145,6 +145,12 @@
   S('swell', (t, d = 0.6) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(420, t + d); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(240, t); lp.frequency.exponentialRampToValueAtTime(3600, t + d); swell(o, t, d, 0.16, lp); const n = ac.createBufferSource(); n.buffer = nb; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(6500, t + d); swell(n, t, d, 0.3, f); });
   S('burst', (t, k = 3) => { tone(t, 'sine', 170 - k * 10, 30, 0.6 + k * 0.16, 0.95); noise(t, 0.35 + k * 0.14, 'lowpass', 2400, 90, 0.6); noise(t, 0.7, 'highpass', 5200, 9000, 0.1 + k * 0.02); const n = k > 4 ? [523, 659, 784, 1046, 1318, 1568] : k > 3 ? [466, 587, 698, 932, 1175] : [523, 784, 1046]; n.forEach((f, i) => { tone(t + 0.05 + i * 0.055, 'sine', f, f, 1.1 + k * 0.22, 0.1); tone(t + 0.05 + i * 0.055, 'triangle', f * 2, f * 2, 0.5, 0.025); }); if (k > 4) [131, 196, 262, 330].forEach(f => { tone(t, 'sawtooth', f, f * 1.003, 1.9, 0.028); tone(t, 'sawtooth', f * 1.006, f * 1.002, 1.9, 0.028); }); });
   S('page', (t, n = 5) => { for (let i = 0; i < n; i++) noise(t + i * 0.055 + Math.random() * 0.02, 0.07, 'bandpass', 2600 + Math.random() * 1800, 1200, 0.16, 0.8); });
+  /* 立體戰場：馬蹄、全軍吶喊、兵器輕碰、人倒地 */
+  S('hoof', t => { for (let i = 0; i < 64; i++) { const u = i / 64, a = t + 2.3 * u + R0() * 0.05, p = 0.10 + 0.24 * Math.sin(Math.PI * Math.min(1, u * 1.15)); noise(a, 0.05, 'lowpass', 520 - R0() * 200, 110, p); tone(a, 'sine', 104 + R0() * 34, 46, 0.09, p * 0.9); } noise(t, 2.4, 'lowpass', 120, 210, 0.2); });
+  S('trot', t => { for (let i = 0; i < 20; i++) { const u = i / 20, a = t + 0.72 * u + R0() * 0.03, p = 0.08 + 0.2 * Math.sin(Math.PI * u); noise(a, 0.05, 'lowpass', 500 - R0() * 180, 110, p); tone(a, 'sine', 100 + R0() * 30, 46, 0.08, p * 0.8); } });
+  S('roar', t => { for (const [f, p] of [[430, 0.34], [780, 0.3], [1250, 0.2], [2300, 0.08]]) noise(t + R0() * 0.05, 2.1, 'bandpass', f, f * 0.82, p, 2.4, 0.16); for (let i = 0; i < 18; i++) { const f = 128 + R0() * 150, a = t + R0() * 0.26; tone(a, 'sawtooth', f * 1.12, f * (0.8 + R0() * 0.1), 1.1 + R0() * 0.8, 0.017); } });
+  S('clink', t => { const f = 2100 + R0() * 1700; noise(t, 0.018, 'highpass', 5200, 3800, 0.07); [1, 1.53, 2.31].forEach((r, i) => part(t, f * r, 0.001, 0.13 - i * 0.03, 0.034 - i * 0.009)); });
+  S('thud', t => { tone(t, 'sine', 96, 42, 0.2, 0.3); noise(t, 0.09, 'lowpass', 900, 160, 0.22); });
   S('bad', t => { tone(t, 'triangle', 330, 180, 0.35, 0.14); tone(t + 0.12, 'triangle', 247, 130, 0.5, 0.14); });
   addEventListener('pointerdown', audio, { once: true });
 
@@ -161,7 +167,7 @@
   /* ---------- 圖示 ---------- */
   const svg = (d, o) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${o || 1.8}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   ZL.SVG = {
-    cav: svg('<path d="M5 20c0-6 2-8 5-10l-1-4 5 2c4 1 6 4 6 7l-4 1-2-2c-2 2-2 4-2 6"/><path d="M12 10h.01"/>'), inf: svg('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 7v10M8.5 11h7"/>'), arc: svg('<path d="M6 4c9 1 13 6 13 14"/><path d="M6 4l13 14M4 20L15 9M15 9h-4M15 9v4"/>'),
+    cav: '<img class="tpi" src="assets/ui/tp-cav.webp" alt="騎">', inf: '<img class="tpi" src="assets/ui/tp-inf.webp" alt="步">', arc: '<img class="tpi" src="assets/ui/tp-arc.webp" alt="弓">',
     sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'), rain: svg('<path d="M7 14a4 4 0 0 1 .6-8A5 5 0 0 1 17 7.5a3.3 3.3 0 0 1 0 6.5z"/><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3"/>'),
     fog: svg('<path d="M4 8h12M7 12h13M4 16h11M18 16h2M19 8h1"/>'), east: svg('<path d="M3 9h11a2.5 2.5 0 1 0-2.4-3.2M3 13h15a2.7 2.7 0 1 1-2.6 3.5M3 17h7a2 2 0 1 1-1.9 2.6"/>'), snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2"/>'),
     moon: svg('<path d="M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lock: svg('<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'), eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'), swords: svg('<path d="M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M17 17l3 3M7 17l-3 3"/>'), sand: svg('<path d="M4 6h16v12H4z"/><path d="M4 12c3-3 5 2 8-1s5 1 8-1M9 6v3M15 15v3"/>')
@@ -173,9 +179,9 @@
   const FP = { fengshi: [[12, 4], [8, 10], [16, 10], [4, 16], [12, 16], [20, 16]], heyi: [[2, 5], [6, 9], [10, 13], [14, 13], [18, 9], [22, 5]], fangyuan: [[7, 5], [17, 5], [3, 11.5], [21, 11.5], [7, 18], [17, 18], [12, 11.5]], yulin: [[12, 4], [8, 9], [16, 9], [4, 14], [12, 14], [20, 14], [8, 19], [16, 19]], yanxing: [[4, 18], [8, 14.5], [12, 11], [16, 7.5], [20, 4]], changshe: [[3, 6], [8, 9], [12, 13], [8, 17], [14, 19], [20, 17]] };
   ZL.formI = (f, c) => f && ZL.art('form', f) ? `<img class="fi pic ${c || ''}" src="assets/form/${f}.webp" alt="">` : f && FP[f] ? `<svg class="fi ${c || ''}" viewBox="0 0 24 23">${FP[f].map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${(f === 'fangyuan' ? i === 6 : i === 0) ? 2.7 : 1.9}"/>`).join('')}</svg>` : `<svg class="fi nil ${c || ''}" viewBox="0 0 24 23" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 7.5v8M8 11.5h8"/><path d="M12 2.5a9 9 0 1 1 0 18 9 9 0 0 1 0-18" stroke-dasharray="2.6 2.6"/></svg>`;
   /** 突破階數：固定大小的菱形小章，幾階都不會撞到旁邊的字 */
-  ZL.upI = n => n ? `<span class="upd${n >= window.ZLR.UP_MAX ? ' mx' : ''}" title="突破 ${n} 階"><b>${n}</b></span>` : '';
+  ZL.upI = n => n > 5 ? `<span class="upd s6" title="六星 突破 ${n - 6} 階"><b>${n > 6 ? n - 6 : '六'}</b></span>` : n ? `<span class="upd${n >= window.ZLR.UP_MAX ? ' mx' : ''}" title="突破 ${n} 階"><b>${n}</b></span>` : '';
   /* 還能往下（往右）捲的地方，邊緣淡出，才看得出來後面還有 */
-  const SCV = '#tile .in,#mdlg .plan,#mdlg .sqs,#sqsum .scv,#glist,#gdetail .con,#tdet .sc,:is(#tprep,#dprep) .ctl,#shopbox .grid,#rpt .list,#rpt .dsc,#prof .right,.ql,.fgrid,.tgrid,.ggrid,.gpk .gl,.gd2 .scy,.gsh .scy,.pgr,.res .bx>.an,#story .in2,#story .chs,.avs', SCH = '.rowx,#chat .quick';
+  const SCV = '#tile .in,#mdlg .plan,#mdlg .sqs,#sqsum .scv,#glist,#gdetail .con,#tdet .sc,:is(#tprep,#dprep) .ctl,#shopbox .grid,#storebox .grid,#rpt .list,#rpt .dsc,#prof .right,.ql,.fgrid,.tgrid,.ggrid,.gpk .gl,.gd2 .scy,.gsh .scy,.pgr,.res .bx>.an,#story .in2,#story .chs,.avs', SCH = '.rowx,#chat .quick';
   let fq = 0;
   const fade1 = (e, h) => { const m = h ? e.scrollWidth - e.scrollLeft - e.clientWidth > 5 : e.scrollHeight - e.scrollTop - e.clientHeight > 5, k = h ? 'mrt' : 'mdn'; if (m !== e.classList.contains(k)) e.classList.toggle(k, m); };
   const fades = () => { fq = 0; stage.querySelectorAll(SCV).forEach(e => e.clientHeight && fade1(e)); stage.querySelectorAll(SCH).forEach(e => e.clientWidth && fade1(e, 1)); };
