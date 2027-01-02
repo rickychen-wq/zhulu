@@ -31,20 +31,31 @@
   /** 武將頁的點擊（由 generals.js 轉過來）。回傳 true＝處理掉了 */
   function genClick(e, gid) {
     const s = e.target.closest('[data-gs]'), f = e.target.closest('[data-forge]'), b = e.target.closest('[data-a=best]');
-    if (s) { SFX.tap(); const g = V().gens[gid], id = (g.eq || [])[R.SLOTS.indexOf(s.dataset.gs)]; id ? sheet(id, gid) : picker(gid, s.dataset.gs); return true; }
+    if (s) { SFX.tap(); const g = V().gens[gid], id = (g.eq || [])[R.SLOTS.indexOf(s.dataset.gs)]; id ? menu(s, id, gid) : picker(gid, s.dataset.gs); return true; }
     if (f) { SFX.tap(); const h = Object.keys(V().gear || {}).find(x => V().gear[x].b === f.dataset.forge); h ? sheet(h, gid) : forgeSheet(f.dataset.forge); return true; }
     if (b) { call('wearBest', { g: gid }, r => { SFX.gong(); const [x, y] = ZL.stagePos($('#gdetail')); FX.spark(x, y, 60, '255,214,140', [4, 14]); ZL.toast(`換上 ${r.n} 件更好的`); }); return true; }
     return false;
   }
+
+  /** 點穿在身上的兵器：在那一格下面跳出「卸下、更換、強化」。點別的地方就收起來 */
+  function menu(el, id, gid) {
+    const box = el.parentNode, was = box.querySelector('.gmn'), slot = el.dataset.gs; box.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); if (was) { const same = was.dataset.s === slot; was.remove(); if (same) return; }
+    const out = V().squads.some(x => x.st !== 'home' && x.g.includes(gid)), m = document.createElement('div'); m.className = 'gmn'; m.dataset.s = slot; m.style.setProperty('--i', R.SLOTS.indexOf(slot));
+    m.innerHTML = `${out ? '<p>出征中，回城後才能換裝</p>' : ''}<button data-m="off" ${out ? 'disabled' : ''}>卸下</button><button data-m="swap" ${out ? 'disabled' : ''}>更換</button><button data-m="up">強化</button>`; box.appendChild(m); el.classList.add('sel');
+    const end = () => { m.remove(); if (!box.querySelector('.gmn')) el.classList.remove('sel'); document.removeEventListener('pointerdown', away, true); }, away = e => { if (!m.isConnected || !e.target.closest('.gmn, [data-gs]')) end(); }; document.addEventListener('pointerdown', away, true);
+    m.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-m]'); if (!b || b.disabled) return; end(); SFX.tap(); if (b.dataset.m === 'off') off(id, gid); else if (b.dataset.m === 'swap') picker(gid, slot); else sheet(id, gid); };
+  }
+  /** 卸下：兵器回到行囊的兵器庫 */
+  const off = (id, gid, ok) => { const b = V().gear[id].b; call('wear', { g: gid, s: G[b].s, id: null }, () => { ZL.toast(`卸下${G[b].n}，放回兵器庫了`); ok && ok(); }); };
 
   /* ================= 換裝視窗 ================= */
   function picker(gid, s, sel) {
     const v = V(), i = R.SLOTS.indexOf(s), g = v.gens[gid], cur = (g.eq || [])[i], ids = Object.keys(v.gear || {}).filter(x => G[v.gear[x].b].s === s).sort((a, b) => R.gearScore(v.gear[b], gid) - R.gearScore(v.gear[a], gid)); sel = sel || ids.find(x => x !== cur) || ids[0];
     const it = sel && v.gear[sel], ow = sel && R.gearOwner(v, sel), now = cur && v.gear[cur], d = it ? R.gearStat(it).map((x, k) => x - (now && sel !== cur ? R.gearStat(now)[k] : 0)) : null;
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><h3>${R.GEN[gid].n} · ${R.SLOT_N[s]}<small>分數高的排前面</small></h3>${ids.length ? `<div class="gpk"><div class="gl">${ids.map(x => { const o = R.gearOwner(v, x); return `<button data-g="${x}" class="${x === sel ? 'on' : ''}">${ZL.gearOf(v.gear[x], { who: o })}</button>`; }).join('')}</div>
-      <div class="gd2">${head(it)}<div class="scy">${lines(it, gid)}</div>${cur && cur !== sel ? `<p class="cmp">換上之後：${d.map((x, k) => Math.abs(x) >= .1 ? `<span class="${x > 0 ? 'good' : 'bad'}">${SN[k]} ${x > 0 ? '+' : ''}${Math.round(x * 10) / 10}</span>` : '').join('') || '四圍一樣'}</p>` : ''}<div class="row">${sel === cur ? '<button class="btn ghost" data-k="off">脫下</button><button class="btn gold" data-k="open">強化</button>' : `<button class="btn ghost" data-k="open">詳情</button><button class="btn gold" data-k="on">${ow ? `從${R.GEN[ow].n}身上換過來` : '裝上'}</button>`}</div></div></div>` : `<p class="none">還沒有${R.SLOT_N[s]}。打贏野地、攻城、劫掠都會掉，也可以到「行囊 › 鍛造」打造。</p>`}`, e => {
+      <div class="gd2">${head(it)}<div class="scy">${lines(it, gid)}</div>${cur && cur !== sel ? `<p class="cmp">換上之後：${d.map((x, k) => Math.abs(x) >= .1 ? `<span class="${x > 0 ? 'good' : 'bad'}">${SN[k]} ${x > 0 ? '+' : ''}${Math.round(x * 10) / 10}</span>` : '').join('') || '四圍一樣'}</p>` : ''}<div class="row">${sel === cur ? '<button class="btn ghost" data-k="off">卸下</button><button class="btn gold" data-k="open">強化</button>' : `<button class="btn ghost" data-k="open">詳情</button><button class="btn gold" data-k="on">${ow ? `從${R.GEN[ow].n}身上換過來` : '裝上'}</button>`}</div></div></div>` : `<p class="none">還沒有${R.SLOT_N[s]}。打贏野地、攻城、劫掠都會掉，也可以到「行囊 › 鍛造」打造。</p>`}`, e => {
       const b = e.target.closest('[data-g]'), k = (e.target.closest('[data-k]') || {}).dataset; if (b) { SFX.tap(); const y = $('#pick .gl').scrollTop; picker(gid, s, b.dataset.g); $('#pick .gl').scrollTop = y; return; } if (!k) return;
-      if (k.k === 'open') { SFX.tap(); sheet(sel, gid); } else if (k.k === 'off') call('wear', { g: gid, s, id: null }, () => { SFX.tap(); ZL.pickClose(); }); else call('wear', { g: gid, id: sel }, () => { SFX.gong(); ZL.pickClose(); if (R.gearOf(V(), gid).sig && G[it.b].own === gid) unite(gid); });
+      if (k.k === 'open') { SFX.tap(); sheet(sel, gid); } else if (k.k === 'off') { SFX.tap(); off(sel, gid, ZL.pickClose); } else call('wear', { g: gid, id: sel }, () => { SFX.gong(); ZL.pickClose(); if (R.gearOf(V(), gid).sig && G[it.b].own === gid) unite(gid); });
     });
   }
   /** 人器合一：第一次裝上專屬神器的演出 */
@@ -63,14 +74,14 @@
   function sheet(id, gid) {
     const v = V(), it = (v.gear || {})[id]; if (!it) { ZL.pickClose(); return; } const B = G[it.b], o = R.gearOwner(v, id), max = (it.l || 0) >= R.GEAR_LV, c = max ? {} : R.gearUpCost(it), rate = R.gearRate(it), star = B.own && (it.s || 1) < R.STAR_MAX ? { bp: R.STAR_COST[it.s || 1], xt: (it.s || 1) * 5 } : null, mg = R.meltGain(it);
     ZL.pickOpen(`<button class="x" aria-label="關閉">×</button><div class="gsh"><div class="lft"><div class="anv" id="anv">${ZL.gearOf(it, { c: 'big' })}<div class="fl"></div></div>${qn(it.b)}<span><em class="qt q${B.q}">${Q(it.b).n}</em>${R.SLOT_N[B.s]}</span><span class="dim">${o ? R.GEN[o].n + '穿著' : '沒有人穿'}</span>
-        <div class="sm3"><button class="btn ghost sm" data-k="lock">${it.k ? '解鎖' : '上鎖'}</button><button class="btn ghost sm" data-k="wear">${o ? '換人穿' : '給人穿'}</button><button class="btn ghost sm mlt" data-k="melt" ${o || it.k ? 'disabled' : ''}>分解</button></div></div>
+        <div class="sm3"><button class="btn ghost sm" data-k="lock">${it.k ? '解鎖' : '上鎖'}</button><button class="btn ghost sm" data-k="wear">${o ? '換人穿' : '給人穿'}</button>${o ? '<button class="btn ghost sm" data-k="off">卸下</button>' : `<button class="btn ghost sm mlt" data-k="melt" ${it.k ? 'disabled' : ''}>分解</button>`}</div></div>
       <div class="rgt">${purse()}<div class="scy">${lines(it, gid || o, true)}</div>
         <div class="upb">${max ? ZL.Six.godBar(id) || `<span class="good">已經強化到最高 +15${B.own && (it.s || 1) < 5 ? '，升到五星之後可以衝六星' : ''}</span>` : `<div>${cost(c)}<small>成功率 <b class="${rate >= .8 ? 'good' : rate >= .5 ? 'au' : 'bad'}">${Math.round(rate * 100)}%</b>${it.f ? `　失敗 ${it.f} 次，下次比較容易` : (it.l || 0) >= 5 ? '　失敗不掉級' : ''}</small></div><button class="btn gold" data-k="up" ${can(c) && !busy ? '' : 'disabled'}>強化 +${(it.l || 0) + 1}</button>`}${star ? `<button class="btn red" data-k="star" ${can(star) && !busy ? '' : 'disabled'}>升星 ${ZL.bpI}${star.bp}</button>` : ''}</div></div></div>`, e => {
       const re = e.target.closest('[data-re]'), b = e.target.closest('[data-k]'); if (busy) return;
       if (re) { busy = true; N.call('gearRe', { id, i: +re.dataset.re }).then(r => { busy = false; ZL.apply(); SFX.chime(2); ZL.toast(`${R.affText(r.old)} → ${R.affText(r.now)}`); sheet(id, gid); ZL.tick(); }).catch(er => { busy = false; ZL.toast(er.message); }); return; }
       if (!b || b.disabled) return; const k = b.dataset.k;
       if (k === 'god') { ZL.Six.god(id, () => sheet(id, gid)); return; } if (k === 'dup') { SFX.tap(); forgeSheet(it.b); return; } if (k === 'up') hammer(id, gid); else if (k === 'star') call('gearStar', { id }, r => { SFX.gong(); FX.shake = 9; burst(120); ZL.toast(`升到 ${r.s} 星！`); sheet(id, gid); });
-      else if (k === 'lock') call('gearLock', { id }, () => { SFX.tap(); sheet(id, gid); }); else if (k === 'wear') { SFX.tap(); who(id); }
+      else if (k === 'lock') call('gearLock', { id }, () => { SFX.tap(); sheet(id, gid); }); else if (k === 'wear') { SFX.tap(); who(id); } else if (k === 'off') { SFX.tap(); off(id, o, () => sheet(id, gid)); }
       else if (k === 'melt') { if (B.q >= 4 && !confirm(`分解「${B.n}」？會得到玄鐵 ${mg.xt}${mg.bp ? `、圖紙 ${mg.bp}` : ''}，不能復原。`)) return; call('melt', { ids: [id] }, r => { SFX.boom(); ZL.pickClose(); ZL.gain({ xt: r.xt, bp: r.bp }, { mini: 1 }); }); }
     });
   }
